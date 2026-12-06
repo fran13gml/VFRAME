@@ -1,0 +1,1 @@
+{"detail":"Campo de ordenación 'NO_EXISTE_CAMPO' no existe en la tabla 'ART_M'.","error":"Campo de ordenación 'NO_EXISTE_CAMPO' no existe en la tabla 'ART_M'.","message":"Campo de ordenación 'NO_EXISTE_CAMPO' no existe en la tabla 'ART_M'.","status":400,"title":"Bad Request","type":"https://velneo.com/api/problems/400"}

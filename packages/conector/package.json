@@ -1,0 +1,16 @@
+{
+  "name": "@velneo-builder/conector",
+  "version": "0.1.0",
+  "description": "Cliente de la API REST de instancia de Velneo vServer 38 e importador de esquema",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  }
+}

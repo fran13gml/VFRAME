@@ -1,0 +1,1 @@
+{"detail":"Falta cabecera Authorization: Bearer <token>","error":"Falta cabecera Authorization: Bearer <token>","message":"Falta cabecera Authorization: Bearer <token>","status":401,"title":"Unauthorized","type":"https://velneo.com/api/problems/401"}
