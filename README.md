@@ -9,8 +9,8 @@ Diseño y decisiones: documentos del proyecto (`MODELO-APLICACION.md`, `CONECTOR
 | Paquete | Estado |
 |---|---|
 | `packages/conector` — cliente de la API de instancia e importador de esquema | Lectura, objetos, procesos, búsquedas, estáticas, fechas e importador de esquema (`velneo-esquema`). Pendiente: escrituras e inspector |
-| `packages/modelo` — formato JSON de la app y validador | Pendiente |
-| `packages/runtime` — app Next.js que interpreta la definición | Pendiente |
+| `packages/modelo` — formato JSON de la app y validador | v0: app.json, páginas, fuentes lista/registro/búsqueda, componentes `seccion`, `texto`, `rejilla`, acciones de proceso/aviso/refrescar/navegar, expresiones simples |
+| `packages/runtime` — app Next.js que interpreta la definición | v0: pinta páginas, rejilla paginada con miniaturas (proxy de imágenes) y botón de proceso por fila. Sin login (usa el primer rol) |
 | `packages/editor` — editor visual | Pendiente |
 
 ## Requisitos
@@ -33,6 +33,24 @@ $env:VELNEO_URL = "https://77.216.204.2/fwk_api"
 $env:VELNEO_KEY = "TU_CLAVE"
 node packages/conector/ejemplos/probar.mjs
 ```
+
+### Ver el ejemplo de artículos en el navegador
+
+```powershell
+# 1. Configura el ejemplo (una vez)
+copy ejemplos\articulos\.env.example ejemplos\articulos\.env   # y pon tu clave en VELNEO_KEY
+$env:VELNEO_URL = "https://77.216.204.2/fwk_api"
+$env:VELNEO_KEY = "TU_CLAVE"
+$env:NODE_TLS_REJECT_UNAUTHORIZED = "0"                         # solo con el certificado propio, solo pruebas
+npm run build -w @velneo-builder/conector
+node packages/conector/dist/cli/velneo-esquema.js --salida ejemplos/articulos/esquema.lock.json --rol admin=VELNEO_KEY
+
+# 2. Arranca el runtime apuntando a la app
+$env:VFRAME_APP = "$PWD\ejemplos\articulos"
+npm run dev
+```
+
+Abre http://localhost:3000. Edita `ejemplos/articulos/paginas/articulos.json` y recarga: los cambios se ven al momento, y si algo no cuadra con tu Velneo (un campo mal escrito, un proceso sin acceso web…) el runtime te lo dice en pantalla.
 
 ### Generar el esquema de tu solución
 

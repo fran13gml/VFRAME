@@ -1,0 +1,225 @@
+/**
+ * Validador de una app contra su esquema.lock.json.
+ * Devuelve problemas para mostrar en el editor (o en el runtime en desarrollo); no lanza.
+ */
+import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
+import type { z } from "zod";
+import { declaracion } from "./componentes.js";
+import { App, Pagina, type Accion, type Fuente, type Nodo } from "./esquemas.js";
+import { referencias, type Referencia } from "./expresiones.js";
+
+export interface Problema {
+  nivel: "error" | "aviso";
+  /** Dónde: "app.json", "paginas/articulos.json › rejilla › columnas". */
+  donde: string;
+  mensaje: string;
+}
+
+export interface AppCargada {
+  app: App;
+  paginas: Pagina[];
+}
+
+/** Valida la estructura de ficheros crudos (JSON parseado). */
+export function validarEstructura(appCruda: unknown, paginasCrudas: { fichero: string; datos: unknown }[]): { cargada: AppCargada | null; problemas: Problema[] } {
+  const problemas: Problema[] = [];
+  const zodAProblemas = (donde: string, e: z.ZodError) => {
+    for (const i of e.issues) problemas.push({ nivel: "error", donde: [donde, ...i.path.map(String)].join(" › "), mensaje: i.message });
+  };
+  const a = App.safeParse(appCruda);
+  if (!a.success) zodAProblemas("app.json", a.error);
+  const paginas: Pagina[] = [];
+  for (const p of paginasCrudas) {
+    const r = Pagina.safeParse(p.datos);
+    if (r.success) paginas.push(r.data);
+    else zodAProblemas(p.fichero, r.error);
+  }
+  return { cargada: a.success && problemas.length === 0 ? { app: a.data, paginas } : null, problemas };
+}
+
+/** Valida una app ya estructurada contra el esquema de la instancia. */
+export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema[] {
+  const out: Problema[] = [];
+  const err = (donde: string, mensaje: string) => out.push({ nivel: "error", donde, mensaje });
+  const aviso = (donde: string, mensaje: string) => out.push({ nivel: "aviso", donde, mensaje });
+
+  if (!esquema) aviso("esquema.lock.json", "Sin esquema: no se comprueban tablas, campos ni procesos (genera uno con velneo-esquema)");
+  const tablas = new Map((esquema?.tablas ?? []).map((t) => [t.id, t]));
+  const procesos = new Map((esquema?.procesos ?? []).map((p) => [p.id, p]));
+  const busquedas = new Map((esquema?.busquedas ?? []).map((b) => [b.id, b]));
+  const idsPagina = new Set<string>();
+
+  // app.json
+  for (const p of c.paginas) {
+    if (idsPagina.has(p.id)) err(`paginas/${p.id}.json`, `id de página repetido: ${p.id}`);
+    idsPagina.add(p.id);
+  }
+  if (!idsPagina.has(c.app.inicio)) err("app.json › inicio", `La página de inicio "${c.app.inicio}" no existe`);
+  for (const m of c.app.navegacion?.menu ?? []) {
+    if (!idsPagina.has(m.pagina)) err(`app.json › menú › ${m.id}`, `La página "${m.pagina}" no existe`);
+  }
+  const rutas = new Map<string, string>();
+  for (const p of c.paginas) {
+    const otra = rutas.get(p.ruta);
+    if (otra) err(`paginas/${p.id}.json › ruta`, `Ruta ${p.ruta} repetida (también en ${otra})`);
+    rutas.set(p.ruta, p.id);
+  }
+
+  // Permisos: lo que usa la app debe poder usarlo cada rol
+  const usos = { tablas: new Set<string>(), procesos: new Set<string>(), busquedas: new Set<string>() };
+
+  const campoExiste = (t: TablaEsquema, campo: string) => t.campos.some((x) => x.id === campo);
+
+  for (const p of c.paginas) {
+    const base = `paginas/${p.id}.json`;
+    const tablaDeFuente = new Map<string, TablaEsquema | undefined>();
+
+    // Fuentes
+    for (const [nombre, f] of Object.entries(p.fuentes)) {
+      const donde = `${base} › fuentes › ${nombre}`;
+      tablaDeFuente.set(nombre, validarFuente(f, donde));
+    }
+
+    function validarFuente(f: Fuente, donde: string): TablaEsquema | undefined {
+      if (f.tipo === "busqueda") {
+        usos.busquedas.add(f.busqueda);
+        const b = busquedas.get(f.busqueda);
+        if (esquema && !b) err(donde, `La búsqueda ${f.busqueda} no existe o no tiene acceso`);
+        for (const v of Object.keys(f.variables)) {
+          if (b && !b.variables.some((x) => x.id === v)) err(`${donde} › variables › ${v}`, `La búsqueda ${f.busqueda} no tiene la variable ${v}`);
+        }
+        return undefined;
+      }
+      usos.tablas.add(f.tabla);
+      const t = tablas.get(f.tabla);
+      if (esquema && !t) {
+        err(donde, `La tabla ${f.tabla} no existe en Velneo o no es accesible`);
+        return undefined;
+      }
+      if (!t) return undefined;
+      if (Array.isArray(f.campos)) for (const cmp of f.campos) if (!campoExiste(t, cmp)) err(`${donde} › campos`, `${f.tabla}.${cmp} no existe`);
+      if (f.tipo === "lista") {
+        for (const o of f.orden) {
+          const cmp = o.replace(/^-/, "");
+          if (!campoExiste(t, cmp)) err(`${donde} › orden`, `${f.tabla}.${cmp} no existe`);
+        }
+        for (const fl of f.filtros) if (!campoExiste(t, fl.campo)) err(`${donde} › filtros`, `${f.tabla}.${fl.campo} no existe`);
+      }
+      if (f.tipo === "registro" && f.campoClave && !campoExiste(t, f.campoClave)) err(`${donde} › campoClave`, `${f.tabla}.${f.campoClave} no existe`);
+      return t;
+    }
+
+    // Nodos
+    const idsNodo = new Set<string>();
+    const visitar = (n: Nodo, camino: string) => {
+      const donde = `${camino} › ${n.id}`;
+      if (idsNodo.has(n.id)) err(donde, `id de nodo repetido en la página: ${n.id}`);
+      idsNodo.add(n.id);
+      const decl = declaracion(n.tipo);
+      if (!decl) {
+        err(donde, `Componente desconocido: "${n.tipo}"`);
+        return;
+      }
+      const props = decl.propiedades.safeParse(n.props ?? {});
+      if (!props.success) {
+        for (const i of props.error.issues) err([donde, "props", ...i.path.map(String)].join(" › "), i.message);
+      } else if (n.tipo === "rejilla") {
+        validarRejilla(props.data as RejillaProps, donde);
+      }
+      if (n.hijos?.length && !decl.hijos) err(donde, `"${n.tipo}" no admite hijos`);
+      for (const [ev, acciones] of Object.entries(n.eventos ?? {})) validarAcciones(acciones, `${donde} › eventos › ${ev}`, null, new Set());
+      for (const h of n.hijos ?? []) visitar(h, donde);
+    };
+
+    interface RejillaProps {
+      fuente: string;
+      columnas: (string | { campo: string })[];
+      accionesFila: { id: string; alPulsar: Accion[] }[];
+    }
+    function validarRejilla(pr: RejillaProps, donde: string) {
+      const f = p.fuentes[pr.fuente];
+      if (!f) {
+        err(`${donde} › props › fuente`, `La fuente "${pr.fuente}" no existe en la página`);
+        return;
+      }
+      if (f.tipo === "registro") err(`${donde} › props › fuente`, `Una rejilla necesita una fuente de lista o búsqueda, no "${f.tipo}"`);
+      const t = tablaDeFuente.get(pr.fuente);
+      for (const col of pr.columnas) {
+        const campo = typeof col === "string" ? col : col.campo;
+        if (t && !campoExiste(t, campo)) err(`${donde} › columnas`, `${t.id}.${campo} no existe`);
+      }
+      for (const a of pr.accionesFila) validarAcciones(a.alPulsar, `${donde} › accionesFila › ${a.id}`, t ?? null, new Set());
+    }
+
+    function validarRef(r: Referencia, donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>) {
+      if (r.origen === "fila") {
+        if (!tablaFila && esquema) err(donde, `$fila solo existe dentro de una rejilla con fuente de tabla`);
+        else if (tablaFila && !campoExiste(tablaFila, r.ruta[0]!)) err(donde, `${tablaFila.id}.${r.ruta[0]} no existe`);
+      } else if (r.origen === "resultado") {
+        if (!resultados.has(r.ruta[0]!)) err(donde, `No hay ningún proceso anterior con resultado "${r.ruta[0]}"`);
+        else if (r.ruta[1] !== "variables" && r.ruta[1] !== "valor") err(donde, `Usa $resultado.${r.ruta[0]}.variables.X o $resultado.${r.ruta[0]}.valor`);
+      } else if (r.origen === "param") {
+        const nombres = [...p.ruta.matchAll(/:([a-z0-9_]+)/gi)].map((m) => m[1]);
+        if (!nombres.includes(r.ruta[0]!)) err(donde, `La ruta ${p.ruta} no tiene el parámetro :${r.ruta[0]}`);
+      }
+    }
+
+    function validarValor(v: unknown, donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>) {
+      if (typeof v !== "string") return;
+      const { validas, invalidas } = referencias(v);
+      for (const i of invalidas) err(donde, `Expresión no válida: ${i}`);
+      for (const r of validas) validarRef(r, donde, tablaFila, resultados);
+    }
+
+    function validarAcciones(acciones: Accion[], donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>) {
+      acciones.forEach((a, i) => {
+        const d = `${donde} › ${i + 1}:${a.accion}`;
+        switch (a.accion) {
+          case "ejecutarProceso": {
+            usos.procesos.add(a.proceso);
+            const pr = procesos.get(a.proceso);
+            if (esquema && !pr) err(d, `El proceso ${a.proceso} no existe, es privado o no tiene acceso web`);
+            for (const [k, v] of Object.entries(a.argumentos ?? {})) {
+              if (pr && !pr.variables.some((x) => x.id === k)) err(`${d} › argumentos › ${k}`, `${a.proceso} no tiene la variable ${k}`);
+              validarValor(v, `${d} › argumentos › ${k}`, tablaFila, resultados);
+            }
+            const despues = new Set(resultados);
+            if (a.resultado) despues.add(a.resultado);
+            if (a.siOk) validarAcciones(a.siOk, `${d} › siOk`, tablaFila, despues);
+            if (a.siError) validarAcciones(a.siError, `${d} › siError`, tablaFila, resultados);
+            if (a.resultado) resultados.add(a.resultado);
+            break;
+          }
+          case "aviso":
+            validarValor(a.texto, `${d} › texto`, tablaFila, resultados);
+            break;
+          case "refrescar":
+            for (const f of a.fuentes ?? []) if (!p.fuentes[f]) err(d, `La fuente "${f}" no existe en la página`);
+            break;
+          case "navegar":
+            if (!idsPagina.has(a.pagina)) err(d, `La página "${a.pagina}" no existe`);
+            for (const [k, v] of Object.entries(a.parametros ?? {})) validarValor(v, `${d} › parametros › ${k}`, tablaFila, resultados);
+            break;
+        }
+      });
+    }
+
+    visitar(p.raiz, base);
+  }
+
+  // Permisos por rol
+  if (esquema) {
+    for (const rol of c.app.roles) {
+      const perm = esquema.roles[rol.id];
+      const donde = `app.json › roles › ${rol.id}`;
+      if (!perm) {
+        aviso(donde, `Sin permisos importados para este rol (velneo-esquema --rol ${rol.id}=${rol.apiKeyEnv})`);
+        continue;
+      }
+      for (const t of usos.tablas) if (!perm.tablas[t]?.includes("GET")) err(donde, `No puede leer la tabla ${t} (perfil de seguridad de la ruta)`);
+      for (const pr of usos.procesos) if (!perm.procesos.includes(pr)) err(donde, `No puede ejecutar el proceso ${pr}`);
+      for (const b of usos.busquedas) if (!perm.busquedas.includes(b)) err(donde, `No puede ejecutar la búsqueda ${b}`);
+    }
+  }
+  return out;
+}

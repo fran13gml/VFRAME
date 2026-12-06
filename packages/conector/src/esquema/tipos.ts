@@ -113,7 +113,7 @@ export interface EsquemaLock {
   tablasEstaticas: TablaEstaticaEsquema[];
   procesos: ProcesoEsquema[];
   busquedas: BusquedaEsquema[];
-  /** Permisos por rol. "diseño" = la credencial de diseño (acceso completo). */
+  /** Permisos por rol. "diseno" = la credencial de diseño (acceso completo). */
   roles: Record<string, PermisosRol>;
   avisos: AvisoEsquema[];
 }

@@ -71,8 +71,8 @@ describe("importarEsquema", () => {
     expect(e.busquedas.map((b) => b.id)).toEqual(["EXS_ALT", "EXS_ALT_LOT"]);
     expect(e.busquedas[0]!.variables.map((v) => v.id)).toEqual(["ALM", "ART", "EMP", "LOT", "PRE"]);
 
-    expect(Object.keys(e.roles)).toEqual(["diseño", "comercial"]);
-    expect(e.roles["diseño"]).toEqual({
+    expect(Object.keys(e.roles)).toEqual(["diseno", "comercial"]);
+    expect(e.roles["diseno"]).toEqual({
       etag: ETAG,
       tablas: { ART_M: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], FAM_M: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] },
       procesos: ["FWK_PRUEBA"],

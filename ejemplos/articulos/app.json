@@ -1,0 +1,17 @@
+{
+  "modelo": "1.0",
+  "id": "ejemplo-articulos",
+  "nombre": "Artículos (prueba del framework)",
+  "version": "0.1.0",
+  "inicio": "articulos",
+  "zonaHoraria": "Europe/Madrid",
+  "roles": [
+    { "id": "admin", "nombre": "Administración", "apiKeyEnv": "VELNEO_KEY" }
+  ],
+  "navegacion": {
+    "menu": [
+      { "id": "m_articulos", "texto": "Artículos", "icono": "package", "pagina": "articulos" }
+    ]
+  },
+  "tema": { "base": "claro", "colorPrincipal": "#185FA5", "densidad": "comoda" }
+}

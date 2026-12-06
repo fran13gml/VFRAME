@@ -1,0 +1,151 @@
+/**
+ * Estructura del modelo de aplicación v1 (claude/MODELO-APLICACION.md), validada con Zod.
+ *
+ * v0 del paquete: cubre lo necesario para la primera página de prueba (fuentes lista/registro/búsqueda,
+ * nodos genéricos, acciones ejecutarProceso / aviso / refrescar / navegar). El resto del formato se añade
+ * sin cambiar lo existente.
+ */
+import { z } from "zod";
+
+export const VERSION_MODELO = "1.0";
+
+const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, "id: minúscula inicial, letras, números y _");
+const idVelneo = z.string().regex(/^[A-Za-z0-9_]+$/, "identificador Velneo: letras, números y _");
+
+/** Expresión o valor literal: "$fila.NAME", "$param.id", "'texto'", 3, true. */
+export const ValorExpresion = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export type ValorExpresion = z.infer<typeof ValorExpresion>;
+
+// ---------------------------------------------------------------- App
+
+export const Rol = z.object({
+  id: idNodo,
+  nombre: z.string().min(1),
+  /** NOMBRE de la variable de entorno con la credencial, nunca la credencial. */
+  apiKeyEnv: z.string().regex(/^[A-Z][A-Z0-9_]*$/, "nombre de variable de entorno en mayúsculas"),
+});
+
+export const ElementoMenu = z.object({
+  id: idNodo,
+  texto: z.string().min(1),
+  icono: z.string().optional(),
+  pagina: idNodo,
+  roles: z.array(idNodo).optional(),
+});
+
+export const App = z.object({
+  modelo: z.literal(VERSION_MODELO),
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  nombre: z.string().min(1),
+  version: z.string(),
+  inicio: idNodo,
+  roles: z.array(Rol).min(1),
+  navegacion: z.object({ menu: z.array(ElementoMenu) }).optional(),
+  tema: z
+    .object({
+      base: z.enum(["claro", "oscuro"]).default("claro"),
+      colorPrincipal: z.string().optional(),
+      logo: z.string().optional(),
+      densidad: z.enum(["compacta", "comoda"]).optional(),
+    })
+    .optional(),
+  /** Zona horaria IANA de la instancia (Velneo devuelve fechas en hora local sin zona). */
+  zonaHoraria: z.string().default("Europe/Madrid"),
+});
+export type App = z.infer<typeof App>;
+
+// ---------------------------------------------------------------- Fuentes
+
+export const OperadorFiltro = z.enum(["eq", "ne", "gt", "gte", "lt", "lte", "between", "contains", "notContains", "empty", "notEmpty"]);
+
+export const FiltroFuente = z.object({
+  campo: idVelneo,
+  op: OperadorFiltro,
+  valor: z.union([ValorExpresion, z.tuple([ValorExpresion, ValorExpresion])]).optional(),
+});
+
+export const FuenteLista = z.object({
+  tipo: z.literal("lista"),
+  tabla: idVelneo,
+  campos: z.union([z.literal("auto"), z.array(idVelneo)]).default("auto"),
+  filtros: z.array(FiltroFuente).default([]),
+  orden: z.array(z.string().regex(/^-?[A-Za-z0-9_]+$/)).default([]),
+  pagina: z.number().int().min(1).max(500).default(20),
+});
+
+export const FuenteRegistro = z.object({
+  tipo: z.literal("registro"),
+  tabla: idVelneo,
+  clave: ValorExpresion,
+  campoClave: idVelneo.optional(),
+  campos: z.union([z.literal("auto"), z.array(idVelneo)]).default("auto"),
+});
+
+export const FuenteBusqueda = z.object({
+  tipo: z.literal("busqueda"),
+  busqueda: idVelneo,
+  variables: z.record(z.string(), ValorExpresion).default({}),
+  pagina: z.number().int().min(1).max(500).default(20),
+});
+
+export const Fuente = z.discriminatedUnion("tipo", [FuenteLista, FuenteRegistro, FuenteBusqueda]);
+export type Fuente = z.infer<typeof Fuente>;
+export type FuenteLista = z.infer<typeof FuenteLista>;
+
+// ---------------------------------------------------------------- Acciones
+
+export type Accion =
+  | { accion: "ejecutarProceso"; proceso: string; argumentos?: Record<string, ValorExpresion>; resultado?: string; siOk?: Accion[]; siError?: Accion[] }
+  | { accion: "aviso"; tipo?: "exito" | "info" | "aviso" | "error"; texto: string }
+  | { accion: "refrescar"; fuentes?: string[] }
+  | { accion: "navegar"; pagina: string; parametros?: Record<string, ValorExpresion> };
+
+export const Accion: z.ZodType<Accion> = z.lazy(() =>
+  z.discriminatedUnion("accion", [
+    z.object({
+      accion: z.literal("ejecutarProceso"),
+      proceso: idVelneo,
+      argumentos: z.record(idVelneo, ValorExpresion).optional(),
+      resultado: idNodo.optional(),
+      siOk: z.array(Accion).optional(),
+      siError: z.array(Accion).optional(),
+    }),
+    z.object({ accion: z.literal("aviso"), tipo: z.enum(["exito", "info", "aviso", "error"]).optional(), texto: z.string() }),
+    z.object({ accion: z.literal("refrescar"), fuentes: z.array(idNodo).optional() }),
+    z.object({ accion: z.literal("navegar"), pagina: idNodo, parametros: z.record(z.string(), ValorExpresion).optional() }),
+  ]),
+) as z.ZodType<Accion>;
+
+// ---------------------------------------------------------------- Nodos y páginas
+
+export interface Nodo {
+  id: string;
+  tipo: string;
+  props?: Record<string, unknown>;
+  hijos?: Nodo[];
+  visibleSi?: string;
+  roles?: string[];
+  eventos?: Record<string, Accion[]>;
+}
+
+export const Nodo: z.ZodType<Nodo> = z.lazy(() =>
+  z.object({
+    id: idNodo,
+    tipo: z.string().min(1),
+    props: z.record(z.string(), z.unknown()).optional(),
+    hijos: z.array(Nodo).optional(),
+    visibleSi: z.string().optional(),
+    roles: z.array(idNodo).optional(),
+    eventos: z.record(z.string(), z.array(Accion)).optional(),
+  }),
+) as z.ZodType<Nodo>;
+
+export const Pagina = z.object({
+  id: idNodo,
+  ruta: z.string().regex(/^\/[a-z0-9\-/:_]*$/, "ruta: empieza por / (p. ej. /articulos o /articulos/:clave)"),
+  titulo: z.string().optional(),
+  roles: z.array(idNodo).optional(),
+  fuentes: z.record(idNodo, Fuente).default({}),
+  raiz: Nodo,
+});
+export type Pagina = z.infer<typeof Pagina>;

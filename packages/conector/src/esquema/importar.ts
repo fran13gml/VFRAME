@@ -28,7 +28,7 @@ export interface OpcionesImportar {
   ahora?: () => Date;
 }
 
-export const ROL_DISENO = "diseño";
+export const ROL_DISENO = "diseno";
 
 async function enParalelo<T, R>(items: readonly T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);

@@ -2,12 +2,17 @@
   "name": "velneo-builder",
   "private": true,
   "description": "Framework constructor de apps web (Next.js) para backends Velneo 38",
-  "workspaces": ["packages/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && npm run build -w @velneo-builder/runtime",
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && npm run dev -w @velneo-builder/runtime"
   },
   "devDependencies": {
     "typescript": "^5.6.0",

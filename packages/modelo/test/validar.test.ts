@@ -1,0 +1,119 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { traducirTabla, type EsquemaLock, type EsquemaTablaVelneo } from "@velneo-builder/conector";
+import { describe, expect, it } from "vitest";
+import { evaluar, plantilla, validarApp, validarEstructura, type AppCargada } from "../src/index.js";
+
+const leer = (ruta: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), "utf8"));
+
+const EJEMPLO = "../../../ejemplos/articulos/";
+const schemaArt = leer("../../conector/test/fixtures/schema-art-m.json") as EsquemaTablaVelneo;
+
+/** Esquema con la ART_M REAL (sondeo 1) y el proceso de prueba. */
+function esquema(): EsquemaLock {
+  return {
+    formato: "1.0",
+    generado: "2026-12-06T22:00:00.000Z",
+    huella: "sha256:x",
+    origen: { url: "https://77.216.204.2/fwk_api/", titulo: null, version: "38.0" },
+    tablas: [traducirTabla(schemaArt, "Artículos")],
+    tablasEstaticas: [],
+    procesos: [{ id: "FWK_PRUEBA", variables: [{ id: "NUM", tipo: "integer" }, { id: "TXT", tipo: "string" }] }],
+    busquedas: [],
+    roles: {
+      diseno: { etag: null, tablas: { ART_M: ["GET", "HEAD"] }, procesos: ["FWK_PRUEBA"], busquedas: [], tablasEstaticas: [] },
+      admin: { etag: null, tablas: { ART_M: ["GET", "HEAD"] }, procesos: ["FWK_PRUEBA"], busquedas: [], tablasEstaticas: [] },
+    },
+    avisos: [],
+  };
+}
+
+function ejemplo(): AppCargada {
+  const r = validarEstructura(leer(`${EJEMPLO}app.json`), [{ fichero: "paginas/articulos.json", datos: leer(`${EJEMPLO}paginas/articulos.json`) }]);
+  expect(r.problemas).toEqual([]);
+  return r.cargada!;
+}
+
+const clonar = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+
+describe("ejemplo de artículos", () => {
+  it("es válido contra la ART_M real", () => {
+    expect(validarApp(ejemplo(), esquema())).toEqual([]);
+  });
+
+  it("aplica valores por defecto", () => {
+    const c = ejemplo();
+    const f = c.paginas[0]!.fuentes.articulos!;
+    expect(f).toMatchObject({ tipo: "lista", campos: "auto", filtros: [], pagina: 20 });
+  });
+});
+
+describe("errores que detecta el validador", () => {
+  it("campo de columna mal escrito", () => {
+    const c = ejemplo();
+    const rejilla = c.paginas[0]!.raiz.hijos![1]!;
+    (rejilla.props!.columnas as unknown[]).push("NAM");
+    expect(validarApp(c, esquema())).toEqual([
+      { nivel: "error", donde: "paginas/articulos.json › principal › rejilla › columnas", mensaje: "ART_M.NAM no existe" },
+    ]);
+  });
+
+  it("proceso inexistente, variable desconocida y $fila mal escrito", () => {
+    const c = ejemplo();
+    const accion = (c.paginas[0]!.raiz.hijos![1]!.props!.accionesFila as { alPulsar: Record<string, unknown>[] }[])[0]!.alPulsar[0]!;
+    accion.argumentos = { TXT: "$fila.NOMBRE", OTRA: 1 };
+    const e = esquema();
+    e.procesos = [];
+    const m = validarApp(c, e).map((p) => p.mensaje);
+    expect(m).toContain("El proceso FWK_PRUEBA no existe, es privado o no tiene acceso web");
+    expect(m).toContain("ART_M.NOMBRE no existe");
+    expect(m).toHaveLength(2); // sin el proceso en el esquema no se puede comprobar la variable OTRA
+  });
+
+  it("$resultado sin proceso anterior", () => {
+    const c = ejemplo();
+    const rejilla = c.paginas[0]!.raiz.hijos![1]!;
+    (rejilla.props!.accionesFila as { alPulsar: unknown[] }[])[0]!.alPulsar = [{ accion: "aviso", texto: "{{$resultado.otro.variables.X}}" }];
+    expect(validarApp(c, esquema())[0]!.mensaje).toBe('No hay ningún proceso anterior con resultado "otro"');
+  });
+
+  it("tabla sin permiso para el rol", () => {
+    const e = esquema();
+    e.roles.admin!.tablas = {};
+    expect(validarApp(ejemplo(), e)).toContainEqual({
+      nivel: "error",
+      donde: "app.json › roles › admin",
+      mensaje: "No puede leer la tabla ART_M (perfil de seguridad de la ruta)",
+    });
+  });
+
+  it("componente desconocido y estructura incorrecta", () => {
+    const pag = clonar(leer(`${EJEMPLO}paginas/articulos.json`)) as { raiz: { hijos: { tipo: string }[] }; ruta: string };
+    pag.raiz.hijos[0]!.tipo = "carrusel";
+    const r = validarEstructura(leer(`${EJEMPLO}app.json`), [{ fichero: "paginas/articulos.json", datos: pag }]);
+    expect(validarApp(r.cargada!, esquema())[0]!.mensaje).toBe('Componente desconocido: "carrusel"');
+
+    pag.ruta = "articulos";
+    const r2 = validarEstructura(leer(`${EJEMPLO}app.json`), [{ fichero: "paginas/articulos.json", datos: pag }]);
+    expect(r2.cargada).toBeNull();
+    expect(r2.problemas[0]!.donde).toBe("paginas/articulos.json › ruta");
+  });
+
+  it("sin esquema: solo un aviso", () => {
+    expect(validarApp(ejemplo(), null)).toEqual([
+      { nivel: "aviso", donde: "esquema.lock.json", mensaje: "Sin esquema: no se comprueban tablas, campos ni procesos (genera uno con velneo-esquema)" },
+    ]);
+  });
+});
+
+describe("expresiones v0", () => {
+  const ctx = { fila: { NAME: "POLLO1", PVP: 100 }, resultado: { prueba: { valor: null, variables: { TXT: "RECIBIDOPOLLO1", NUM: 200 } } } };
+  it("referencias, literales y plantillas", () => {
+    expect(evaluar("$fila.NAME", ctx)).toBe("POLLO1");
+    expect(evaluar("$fila.PVP", ctx)).toBe(100);
+    expect(evaluar("'hola'", ctx)).toBe("hola");
+    expect(evaluar(3, ctx)).toBe(3);
+    expect(plantilla("TXT = {{$resultado.prueba.variables.TXT}}, NUM = {{ $resultado.prueba.variables.NUM }}", ctx)).toBe("TXT = RECIBIDOPOLLO1, NUM = 200");
+    expect(plantilla("{{$fila.NO_HAY}}", ctx)).toBe("");
+  });
+});
