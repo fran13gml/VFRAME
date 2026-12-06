@@ -41,3 +41,12 @@ export type { ObjetoDescargado } from "./objetos.js";
 export type { OpcionesProceso, PaginaBusqueda, ValorArgumento } from "./procesos.js";
 export { LIMITE_MAXIMO, LIMITE_POR_DEFECTO } from "./consulta.js";
 export type * from "./tipos.js";
+
+// Esquema
+export { importarEsquema, calcularHuella, ROL_DISENO } from "./esquema/importar.js";
+export type { OpcionesImportar } from "./esquema/importar.js";
+export { compararEsquemas } from "./esquema/comparar.js";
+export type { CambioEsquema, GravedadCambio } from "./esquema/comparar.js";
+export { tipoSemantico, tipoIndice, leerOpenApi } from "./esquema/traducir.js";
+export { FORMATO_ESQUEMA } from "./esquema/tipos.js";
+export type * from "./esquema/tipos.js";

@@ -8,7 +8,7 @@ Diseño y decisiones: documentos del proyecto (`MODELO-APLICACION.md`, `CONECTOR
 
 | Paquete | Estado |
 |---|---|
-| `packages/conector` — cliente de la API de instancia e importador de esquema | Núcleo hecho (lectura, objetos, procesos, búsquedas, estáticas, fechas). Pendiente: escrituras, importador de esquema |
+| `packages/conector` — cliente de la API de instancia e importador de esquema | Lectura, objetos, procesos, búsquedas, estáticas, fechas e importador de esquema (`velneo-esquema`). Pendiente: escrituras e inspector |
 | `packages/modelo` — formato JSON de la app y validador | Pendiente |
 | `packages/runtime` — app Next.js que interpreta la definición | Pendiente |
 | `packages/editor` — editor visual | Pendiente |
@@ -33,6 +33,16 @@ $env:VELNEO_URL = "https://77.216.204.2/fwk_api"
 $env:VELNEO_KEY = "TU_CLAVE"
 node packages/conector/ejemplos/probar.mjs
 ```
+
+### Generar el esquema de tu solución
+
+```powershell
+$env:VELNEO_URL = "https://77.216.204.2/fwk_api"
+$env:VELNEO_KEY = "CLAVE_DEL_PERFIL_DE_DISEÑO"
+node packages/conector/dist/cli/velneo-esquema.js --salida C:\pruebas\esquema.lock.json
+```
+
+Con roles: `--rol comercial=VELNEO_KEY_COMERCIAL` (repetible; cada variable con la clave de ese perfil). Si el fichero ya existe, muestra los cambios respecto a la versión anterior. Las claves se leen siempre de variables de entorno, nunca como argumento.
 
 ### Certificado propio del vServer
 

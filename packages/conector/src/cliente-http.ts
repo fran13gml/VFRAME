@@ -36,6 +36,8 @@ export interface OpcionesCliente {
 export interface OpcionesPeticion {
   query?: URLSearchParams | undefined;
   cuerpo?: unknown;
+  /** Cabeceras extra (p. ej. If-None-Match). No pueden sustituir a Authorization. */
+  cabeceras?: Record<string, string> | undefined;
 }
 
 const LECTURAS: ReadonlySet<MetodoHttp> = new Set(["GET", "HEAD"]);
@@ -116,6 +118,9 @@ export class ClienteHttp {
       authorization: `Bearer ${this.credencial}`,
       accept: "application/json, application/problem+json, */*",
     };
+    for (const [k, v] of Object.entries(op.cabeceras ?? {})) {
+      if (k.toLowerCase() !== "authorization") headers[k.toLowerCase()] = v;
+    }
     let body: string | undefined;
     if (op.cuerpo !== undefined) {
       headers["content-type"] = "application/json";
