@@ -9,7 +9,8 @@
  * Las claves se leen de variables de entorno (nunca como argumento: quedarían en el historial).
  * Si el fichero de salida ya existe, se usa como lock anterior y se muestran los cambios.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { compararEsquemas, crearCliente, importarEsquema, VelneoError, type ClienteVelneo, type EsquemaLock } from "../index.js";
 
@@ -50,7 +51,15 @@ async function main(): Promise<void> {
     roles[nombre] = nuevo(leerClave(variable));
   }
 
-  const salida = values.salida;
+  const salida = resolve(values.salida);
+  // Comprobar ANTES de leer la instancia que se podrá escribir el resultado (crea la carpeta si falta).
+  try {
+    mkdirSync(dirname(salida), { recursive: true });
+    accessSync(dirname(salida), constants.W_OK);
+    if (existsSync(salida)) accessSync(salida, constants.W_OK);
+  } catch (e) {
+    salir(`No se puede escribir en ${salida}: ${e instanceof Error ? e.message : String(e)}`);
+  }
   let anterior: EsquemaLock | undefined;
   if (existsSync(salida)) {
     try {
