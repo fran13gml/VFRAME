@@ -137,7 +137,7 @@ export class ClienteHttp {
       } catch (causa) {
         const err = errorDeRed(metodo, rutaTraza, causa);
         this.trazar({ metodo, ruta: rutaTraza, status: 0, ms: Date.now() - t0, intento });
-        if (intento < maxIntentos) {
+        if (err.reintentable && intento < maxIntentos) {
           await this.esperar(this.retroceso(intento));
           continue;
         }

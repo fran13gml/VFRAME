@@ -67,6 +67,7 @@ export class VelneoError extends Error {
   }
 
   get reintentable(): boolean {
+    if (this.tipo === "certificado") return false;
     return this.status === 0 || this.status === 429 || this.status === 503;
   }
 
@@ -130,14 +131,45 @@ export function errorDesdeRespuesta(params: {
   });
 }
 
+/** Códigos de Node que indican un problema de certificado: reintentar no sirve. */
+const CODIGOS_CERTIFICADO = new Set([
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "CERT_HAS_EXPIRED",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+]);
+
+/** fetch de Node envuelve el motivo real en `cause` ("fetch failed" no dice nada). */
+function causaReal(causa: unknown): { codigo: string | undefined; detalle: string } {
+  let e: unknown = causa;
+  let codigo: string | undefined;
+  let detalle = causa instanceof Error ? causa.message : String(causa);
+  for (let i = 0; i < 4 && e instanceof Error; i++) {
+    const c = (e as Error & { code?: unknown }).code;
+    if (typeof c === "string") codigo = c;
+    if (e !== causa) detalle = e.message;
+    e = (e as Error & { cause?: unknown }).cause;
+  }
+  return { codigo, detalle };
+}
+
 export function errorDeRed(metodo: string, ruta: string, causa: unknown): VelneoError {
   const esTimeout = causa instanceof Error && (causa.name === "TimeoutError" || causa.name === "AbortError");
-  const detalle = causa instanceof Error ? causa.message : String(causa);
+  if (esTimeout) {
+    return new VelneoError({ status: 0, tipo: "timeout", mensaje: "Velneo no respondió a tiempo", metodo, ruta });
+  }
+  const { codigo, detalle } = causaReal(causa);
+  const esCertificado = codigo !== undefined && CODIGOS_CERTIFICADO.has(codigo);
   return new VelneoError({
     status: 0,
-    tipo: esTimeout ? "timeout" : "red",
-    mensaje: esTimeout ? "Velneo no respondió a tiempo" : `No se pudo conectar con Velneo: ${detalle}`,
+    tipo: esCertificado ? "certificado" : "red",
+    mensaje: esCertificado
+      ? `Certificado del servidor no aceptado (${codigo}). Ver README: NODE_EXTRA_CA_CERTS`
+      : `No se pudo conectar con Velneo: ${detalle}${codigo ? ` (${codigo})` : ""}`,
     metodo,
     ruta,
+    codigo,
   });
 }

@@ -73,6 +73,40 @@ describe("errores problem+json reales", () => {
   });
 });
 
+describe("errores de red", () => {
+  it("certificado no aceptado: mensaje claro y sin reintentos", async () => {
+    let n = 0;
+    const cliente = crearCliente({
+      url: "https://77.216.204.2/fwk_api",
+      credencial: "x",
+      esperar: async () => {},
+      fetch: async () => {
+        n++;
+        const causa = Object.assign(new Error("self-signed certificate in certificate chain"), { code: "SELF_SIGNED_CERT_IN_CHAIN" });
+        throw new TypeError("fetch failed", { cause: causa });
+      },
+    });
+    const err = (await cliente.tablas.catalogo().catch((x: unknown) => x)) as VelneoError;
+    expect(err.tipo).toBe("certificado");
+    expect(err.codigo).toBe("SELF_SIGNED_CERT_IN_CHAIN");
+    expect(err.mensaje).toContain("NODE_EXTRA_CA_CERTS");
+    expect(n).toBe(1);
+  });
+
+  it("otros fallos de red muestran el motivo real", async () => {
+    const cliente = crearCliente({
+      url: "https://77.216.204.2/fwk_api",
+      credencial: "x",
+      reintentos: 0,
+      fetch: async () => {
+        throw new TypeError("fetch failed", { cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }) });
+      },
+    });
+    const err = (await cliente.tablas.catalogo().catch((x: unknown) => x)) as VelneoError;
+    expect(err.mensaje).toBe("No se pudo conectar con Velneo: connect ECONNREFUSED (ECONNREFUSED)");
+  });
+});
+
 describe("reintentos", () => {
   it("reintenta lecturas ante 503 respetando Retry-After", async () => {
     const { cliente, llamadas, esperas } = clienteSimulado([
