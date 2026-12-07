@@ -79,6 +79,7 @@ describe("login con Velneo", () => {
 
   it("roles y destino seguro", () => {
     expect(rolesDeApp(app, "almacen;admin, admin ,x")).toEqual(["almacen", "admin"]);
+    expect(rolesDeApp(app, "ADMIN,Almacen")).toEqual(["admin", "almacen"]);
     expect(destinoSeguro("/articulos?p=2", "/")).toBe("/articulos?p=2");
     expect(destinoSeguro("//malo.com", "/")).toBe("/");
     expect(destinoSeguro("https://malo.com", "/")).toBe("/");

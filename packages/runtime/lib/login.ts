@@ -13,8 +13,13 @@ const verdadero = (v: unknown) => v === true || v === 1 || v === "1" || v === "t
 
 /** Roles del texto "admin, almacen" que existen en la app (los demás se ignoran). */
 export function rolesDeApp(app: App, rolesTexto: string): string[] {
-  const validos = new Set(app.roles.map((r) => r.id));
-  return [...new Set(rolesTexto.split(/[,;\s]+/).map((r) => r.trim()).filter((r) => validos.has(r)))];
+  // Sin distinguir mayúsculas: "ADMIN" en Velneo es el rol "admin" de app.json.
+  const porNombre = new Map(app.roles.map((r) => [r.id.toLowerCase(), r.id]));
+  const ids = rolesTexto
+    .split(/[,;\s]+/)
+    .map((r) => porNombre.get(r.trim().toLowerCase()))
+    .filter((r): r is string => r !== undefined);
+  return [...new Set(ids)];
 }
 
 export type UsuarioSesionLogin = UsuarioSesion;
