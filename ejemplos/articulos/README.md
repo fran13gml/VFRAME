@@ -1,7 +1,11 @@
 # Ejemplo: artículos
 
 Caso de prueba del framework (no es una app de negocio): una página con la rejilla de `ART_M`,
-miniaturas de `IMG` y un botón por fila que lanza el proceso `FWK_PRUEBA`.
+miniaturas de `IMG`, un botón "Nuevo artículo", y por fila "Editar" y "Probar proceso" (`FWK_PRUEBA`).
+La ficha (`/articulo` para alta, `/articulo/5` para editar) permite crear, modificar y eliminar.
+
+El perfil del rol `admin` necesita en `ART_M` permiso de lectura, alta, modificación y baja
+(si falta alguno, el validador lo dice al arrancar).
 
 Requisitos en la instancia: ruta "Apirest instancia", tabla `ART_M` (vERP) y el proceso de prueba `FWK_PRUEBA`
 (variables `TXT` alfa y `NUM` numérica, acceso web).

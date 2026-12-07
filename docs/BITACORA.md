@@ -5,6 +5,33 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-08 (noche del 7) — Fase 1, tarea 6, primer paso: la ficha (CRUD de artículos)
+
+**Hecho**
+- **Sondeo 4 (escrituras) contra Velneo real** → `claude/HALLAZGOS-API-V38-ESCRITURAS.md`: alta 201 con la ficha completa; PATCH/PUT 200 sin la ficha; DELETE 200; alta masiva con errores por índice; las peticiones de la API gastan licencias de ejecución.
+- **Conector**: `crear`, `modificar` (PATCH con `{"fields"}`), `eliminar`, `crearVarios`. Modificar y eliminar reciben la **clave**; el `_dir` se obtiene en el momento con una lectura por clave (deuda: quitarla si Velneo admite PATCH/DELETE con `?key[…]` [VALIDAR]). Las escrituras nunca se reintentan. 8 tests con respuestas reales.
+- **Modelo**: componentes `formulario`, `campo` y `boton`; rutas con parámetro opcional (`/articulo/:clave?`) y `construirRuta`/`encajarRuta`; validador: campos que existen, calculados u objeto (se muestran sin editar), campo fuera de formulario, fórmulas con los `#CAMPO` de la ficha, permisos de alta/modificación/baja de cada rol, parámetros obligatorios de `navegar`.
+- **Runtime**:
+  - Ficha con controles según el tipo (texto con longitud máxima, número con coma decimal, sí/no, fecha, fecha y hora, hora; el resto, solo lectura).
+  - Guardar: el servidor decide qué campos se graban (los declarados que el rol puede ver y editar, recalculando `soloLecturaSi`/`obligatorioSi` con el registro real); en modificación solo envía lo que cambia; tras guardar relee la ficha (los triggers).
+  - Eliminar con confirmación; exige poder editar la ficha.
+  - Botón de página y `navegar` de verdad (también desde las acciones de fila), con los avisos viajando a la página siguiente (id de un solo uso, no el texto en la URL).
+  - Errores de Velneo (trigger que rechaza, permisos, 503 de licencias) en la ficha.
+- **Ejemplo**: botón "Nuevo artículo", acción de fila "Editar" y página `ficha_articulo` (`/articulo/:clave?`).
+- Recorrido en navegador contra un Velneo simulado con datos en memoria: nuevo, obligatorio, trigger que rechaza, alta con coma decimal, recarga sin repetir aviso, sin cambios, modificación (solo lo cambiado), volver, editar desde la fila, eliminar, ficha eliminada.
+- Tests: 53 conector + 64 modelo + 24 runtime.
+
+**[VALIDAR] con Velneo real**
+- Formato de fecha al grabar (`AAAA-MM-DD`, `AAAA-MM-DDTHH:mm:ss`).
+- PATCH/DELETE por clave (`?key[ID]=`).
+
+**Deuda técnica**
+- Las condiciones de pantalla (`visibleSi`, `soloLecturaSi`…) se calculan al pintar, no mientras se escribe (el evaluador ya sirve en el navegador: añadirlo con los siguientes componentes).
+- Punteros como texto (código del maestro) hasta el `buscadorMaestro`.
+- Campos objeto (imagen, texto largo) sin editar.
+
+---
+
 ## 2026-12-07 — Fase 1, tarea 5: login (método Velneo) y sesión
 
 **Hecho (VFRAME)**

@@ -41,6 +41,16 @@ Cambio menor (solo añade), dentro de 0.2.
 - **Añadido en las fórmulas:** `usuario.id`, `usuario.nombre`.
 - **Reservado:** las rutas `/entrar`, `/salir`, `/api`, `/_next`; el argumento `FWK_USUARIO` (lo pone VFRAME).
 
+### 0.2 · añadido (2026-12-08, tarea 6, primer paso) — fichas
+
+Cambio menor (solo añade), dentro de 0.2.
+
+- **Componente `formulario`** (ficha): `fuente` (de tipo `registro`), `textoGuardar`, `permitirEliminar`, `textoEliminar`, `confirmarEliminar`, `alGuardar`, `alEliminar`. Clave de la fuente vacía = alta; con valor = modificación. En `alGuardar`/`alEliminar`, `#CAMPO` es el registro guardado o eliminado.
+- **Componente `campo`**: `campo`, `etiqueta`, `ayuda`. El control sale del tipo del esquema. Usa las propiedades comunes (`soloLecturaSi`, `obligatorioSi`, `rolesEdicion`…), cuyas fórmulas ven el registro de la ficha.
+- **Componente `boton`**: `texto`, `variante` (`principal`, `secundario`, `peligro`), `confirmar`; acciones en `eventos.alPulsar`.
+- **Rutas con parámetro opcional al final**: `/articulo/:clave?`.
+- `navegar` exige los parámetros obligatorios de la ruta destino (validador).
+
 ## Próximo (previsto)
 
 Mapa `componentes` con versión por componente.
