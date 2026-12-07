@@ -7,12 +7,12 @@ const acciones: Accion[] = [
   {
     accion: "ejecutarProceso",
     proceso: "FWK_PRUEBA",
-    argumentos: { TXT: "$fila.NAME", NUM: "$fila.PVP" },
+    argumentos: { TXT: "#NAME", NUM: "#PVP" },
     resultado: "prueba",
-    siOk: [{ accion: "aviso", tipo: "exito", texto: "TXT = {{$resultado.prueba.variables.TXT}}" }, { accion: "refrescar" }],
-    siError: [{ accion: "aviso", tipo: "error", texto: "Falló: {{$error.mensaje}}" }],
+    siOk: [{ accion: "aviso", tipo: "exito", texto: "'TXT = ' + resultado.prueba.variables.TXT" }, { accion: "refrescar" }],
+    siError: [{ accion: "aviso", tipo: "error", texto: "'Falló: ' + error.mensaje" }],
   },
-  { accion: "aviso", texto: "después" },
+  { accion: "aviso", texto: "'después'" },
 ];
 
 describe("motor de acciones", () => {

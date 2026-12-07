@@ -36,13 +36,13 @@
                 {
                   "accion": "ejecutarProceso",
                   "proceso": "FWK_PRUEBA",
-                  "argumentos": { "TXT": "$fila.NAME", "NUM": "$fila.PVP" },
+                  "argumentos": { "TXT": "#NAME", "NUM": "#PVP" },
                   "resultado": "prueba",
                   "siOk": [
-                    { "accion": "aviso", "tipo": "exito", "texto": "Velneo devolvió TXT = {{$resultado.prueba.variables.TXT}} y NUM = {{$resultado.prueba.variables.NUM}}" }
+                    { "accion": "aviso", "tipo": "exito", "texto": "'Velneo devolvió TXT = ' + resultado.prueba.variables.TXT + ' y NUM = ' + resultado.prueba.variables.NUM" }
                   ],
                   "siError": [
-                    { "accion": "aviso", "tipo": "error", "texto": "{{$error.mensaje}}" }
+                    { "accion": "aviso", "tipo": "error", "texto": "error.mensaje" }
                   ]
                 }
               ]

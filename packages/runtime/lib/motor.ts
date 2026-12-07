@@ -3,7 +3,7 @@
  * Garantías: los procesos no se reintentan; un error de Velneo corta la cadena y ejecuta siError.
  */
 import { VelneoError, type ClienteVelneo } from "@velneo-builder/conector";
-import { evaluar, plantilla, type Accion, type ContextoExpresion } from "@velneo-builder/modelo";
+import { aTexto, evaluarValor, type Accion, type ContextoValores } from "@velneo-builder/modelo";
 
 export interface Aviso {
   tipo: "exito" | "info" | "aviso" | "error";
@@ -26,17 +26,17 @@ function aArgumento(v: unknown): string | number | boolean | null {
   return JSON.stringify(v);
 }
 
-export async function ejecutarAcciones(acciones: readonly Accion[], ctx: ContextoExpresion, procesos: Procesos): Promise<ResultadoAcciones> {
+export async function ejecutarAcciones(acciones: readonly Accion[], ctx: ContextoValores, procesos: Procesos): Promise<ResultadoAcciones> {
   const r: ResultadoAcciones = { avisos: [], refrescar: false, navegar: null, ok: true };
   await correr(acciones, ctx, procesos, r);
   return r;
 }
 
-async function correr(acciones: readonly Accion[], ctx: ContextoExpresion, procesos: Procesos, r: ResultadoAcciones): Promise<boolean> {
+async function correr(acciones: readonly Accion[], ctx: ContextoValores, procesos: Procesos, r: ResultadoAcciones): Promise<boolean> {
   for (const a of acciones) {
     switch (a.accion) {
       case "aviso":
-        r.avisos.push({ tipo: a.tipo ?? "info", texto: plantilla(a.texto, ctx) });
+        r.avisos.push({ tipo: a.tipo ?? "info", texto: aTexto(evaluarValor(a.texto, ctx)) });
         break;
       case "refrescar":
         r.refrescar = true;
@@ -44,11 +44,11 @@ async function correr(acciones: readonly Accion[], ctx: ContextoExpresion, proce
       case "navegar":
         r.navegar = {
           pagina: a.pagina,
-          parametros: Object.fromEntries(Object.entries(a.parametros ?? {}).map(([k, v]) => [k, String(evaluar(v, ctx) ?? "")])),
+          parametros: Object.fromEntries(Object.entries(a.parametros ?? {}).map(([k, v]) => [k, aTexto(evaluarValor(v, ctx))])),
         };
         break;
       case "ejecutarProceso": {
-        const args = Object.fromEntries(Object.entries(a.argumentos ?? {}).map(([k, v]) => [k, aArgumento(evaluar(v, ctx))]));
+        const args = Object.fromEntries(Object.entries(a.argumentos ?? {}).map(([k, v]) => [k, aArgumento(evaluarValor(v, ctx))]));
         try {
           const res = await procesos.ejecutar(a.proceso, args);
           if (a.resultado) {

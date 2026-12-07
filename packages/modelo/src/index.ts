@@ -1,7 +1,8 @@
 /** @velneo-builder/modelo — formato de las apps y validador. Ver claude/MODELO-APLICACION.md. */
 export * from "./esquemas.js";
 export * from "./componentes.js";
-export * from "./expresiones.js";
+export * from "./valores.js";
 export * from "./validar.js";
 export * from "./migraciones.js";
+export { expresionAFormula, literalTexto } from "./migracion-0.2.js";
 export * from "./formulas/index.js";

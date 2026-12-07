@@ -30,7 +30,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
 
   const sp = await searchParams;
   const query = Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string"));
-  const datos = await cargarFuentes(app, pagina, { param }, (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1));
+  const datos = await cargarFuentes(app, pagina, { param, zonaHoraria: app.app.zonaHoraria }, (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1));
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");
   return (

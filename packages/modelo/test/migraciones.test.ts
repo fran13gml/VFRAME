@@ -1,17 +1,19 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { migrarApp, prepararApp, VERSION_MODELO, type AppCruda, type Migracion } from "../src/index.js";
+import { expresionAFormula, migrarApp, prepararApp, VERSION_MODELO, type AppCruda, type Migracion } from "../src/index.js";
 
 const leer = (ruta: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), "utf8"));
 const EJEMPLO = "../../../ejemplos/articulos/";
 
-function ejemplo(): AppCruda {
+function ejemplo(carpeta = EJEMPLO): AppCruda {
   return {
-    app: leer(`${EJEMPLO}app.json`) as Record<string, unknown>,
-    paginas: [{ fichero: "paginas/articulos.json", datos: leer(`${EJEMPLO}paginas/articulos.json`) }],
+    app: leer(`${carpeta}app.json`) as Record<string, unknown>,
+    paginas: [{ fichero: "paginas/articulos.json", datos: leer(`${carpeta}paginas/articulos.json`) }],
   };
 }
+/** El ejemplo tal como era en el formato 0.1. */
+const ejemplo01 = () => ejemplo("./fixtures/articulos-0.1/");
 
 /** Migraciones de prueba: 0.1 → 0.2 renombra "titulo" de las páginas; 0.2 → 0.3 solo avisa. */
 const deMentira: Migracion[] = [
@@ -35,7 +37,7 @@ const deMentira: Migracion[] = [
 
 describe("versión del formato", () => {
   it("la versión actual es 0.x mientras no haya usuarios externos", () => {
-    expect(VERSION_MODELO).toBe("0.1");
+    expect(VERSION_MODELO).toBe("0.2");
   });
 
   it("el ejemplo ya está al día: no se migra nada", () => {
@@ -48,7 +50,7 @@ describe("versión del formato", () => {
 
 describe("mecanismo de migraciones", () => {
   it("encadena migraciones hasta la versión actual sin tocar el original", () => {
-    const original = ejemplo();
+    const original = ejemplo01();
     const r = migrarApp(original, { migraciones: deMentira, actual: "0.3" });
     expect(r.error).toBeNull();
     expect(r.aplicadas).toEqual(["0.1 → 0.2", "0.2 → 0.3"]);
@@ -77,5 +79,53 @@ describe("mecanismo de migraciones", () => {
     const a = ejemplo();
     delete a.app.modelo;
     expect(migrarApp(a).error).toContain("no indica la versión");
+  });
+});
+
+describe("migración 0.1 → 0.2: expresiones v0 → fórmulas", () => {
+  it("convierte referencias, literales y plantillas", () => {
+    const f = (v: string) => expresionAFormula(v).formula;
+    expect(f("$fila.NAME")).toBe("#NAME");
+    expect(f("$param.id")).toBe("param.id");
+    expect(f("$resultado.p.variables.TXT")).toBe("resultado.p.variables.TXT");
+    expect(f("$error.mensaje")).toBe("error.mensaje");
+    expect(f("'hola'")).toBe("'hola'");
+    expect(f("Guardado")).toBe("'Guardado'");
+    expect(f("l'ego")).toBe("'l\\'ego'");
+    expect(f("")).toBe("''");
+    expect(f("TXT = {{$fila.NAME}} €")).toBe("'TXT = ' + #NAME + ' €'");
+    expect(f("{{$error.mensaje}}")).toBe("error.mensaje");
+    // Empieza por texto para que + concatene (como en Velneo) aunque el primer dato sea un número.
+    expect(f("{{$fila.PVP}} €")).toBe("'' + #PVP + ' €'");
+    expect(expresionAFormula("$otra.cosa").aviso).toContain("no era una expresión válida");
+  });
+
+  it("el ejemplo 0.1 queda exactamente como el ejemplo 0.2", () => {
+    const r = migrarApp(ejemplo01());
+    expect(r.error).toBeNull();
+    expect(r.aplicadas).toEqual(["0.1 → 0.2"]);
+    expect(r.avisos).toEqual([]);
+    expect(r.app).toEqual(ejemplo());
+  });
+
+  it("el runtime puede cargar una app 0.1: se migra en memoria con aviso", () => {
+    const r = prepararApp(ejemplo01());
+    expect(r.cargada).not.toBeNull();
+    expect(r.problemas).toHaveLength(1);
+    expect(r.problemas[0]!.mensaje).toContain("Formato 0.1 migrado en memoria");
+  });
+
+  it("migra filtros, clave de registro, variables de búsqueda y navegar", () => {
+    const a = ejemplo01();
+    const pag = a.paginas[0]!.datos as Record<string, any>;
+    pag.fuentes.uno = { tipo: "registro", tabla: "ART_M", clave: "$param.id" };
+    pag.fuentes.bus = { tipo: "busqueda", busqueda: "B", variables: { X: "$param.q", N: 3 } };
+    pag.fuentes.articulos.filtros = [{ campo: "PVP", op: "between", valor: ["$param.desde", 100] }];
+    pag.raiz.eventos = { alCargar: [{ accion: "navegar", pagina: "otra", parametros: { id: "$fila.ID" } }] };
+    const p = migrarApp(a).app.paginas[0]!.datos as Record<string, any>;
+    expect(p.fuentes.uno.clave).toBe("param.id");
+    expect(p.fuentes.bus.variables).toEqual({ X: "param.q", N: 3 });
+    expect(p.fuentes.articulos.filtros[0].valor).toEqual(["param.desde", 100]);
+    expect(p.raiz.eventos.alCargar[0].parametros.id).toBe("#ID");
   });
 });

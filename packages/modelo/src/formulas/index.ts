@@ -86,15 +86,15 @@ export function dependencias(arbol: NodoFormula): Dependencias {
 
 export interface ContextoFormula {
   /** Registro en curso (fila de la rejilla o ficha): para #CAMPO. Admite "FAM.NAME" plano o anidado. */
-  registro?: Record<string, unknown>;
+  registro?: Record<string, unknown> | undefined;
   /** Variables de sesión: para $VARIABLE. */
-  sesion?: Record<string, unknown>;
+  sesion?: Record<string, unknown> | undefined;
   /** Resto del contexto: { usuario: {...}, estado: {...}, param: {...}, fuentes: {...}, resultado: {...}, error: {...} }. */
-  contexto?: Record<string, unknown>;
+  contexto?: Record<string, unknown> | undefined;
   /** Momento actual (pruebas). Por defecto, ahora. */
-  ahora?: () => Date;
+  ahora?: (() => Date) | undefined;
   /** Zona horaria de la instancia. Por defecto Europe/Madrid. */
-  zonaHoraria?: string;
+  zonaHoraria?: string | undefined;
 }
 
 function comoValor(v: unknown): ValorFormula {

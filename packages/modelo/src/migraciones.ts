@@ -6,9 +6,10 @@
  * - Se encadenan: de 0.1 a 0.3 se pasa por 0.1→0.2→0.3.
  * - Nunca se modifican versiones publicadas: el editor migra al abrir y el runtime migra en memoria.
  */
+import { MIGRACION_0_2 } from "./migracion-0.2.js";
 
 /** Versión actual del formato. En 0.x mientras no haya usuarios externos (VERSIONADO.md §9). */
-export const VERSION_MODELO = "0.1";
+export const VERSION_MODELO = "0.2";
 
 /** App sin validar, tal como llega de los ficheros o del almacén. */
 export interface AppCruda {
@@ -33,8 +34,8 @@ export interface ResultadoMigracion {
   error: string | null;
 }
 
-/** Migraciones registradas, en orden. La primera real será 0.1 → 0.2 (fórmulas). */
-export const MIGRACIONES: readonly Migracion[] = [];
+/** Migraciones registradas, en orden. */
+export const MIGRACIONES: readonly Migracion[] = [MIGRACION_0_2];
 
 /** Versiones que este paquete sabe leer: la actual y todas las que tienen migración hasta ella. */
 export function versionesConocidas(migraciones: readonly Migracion[] = MIGRACIONES): string[] {

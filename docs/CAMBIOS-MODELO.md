@@ -7,7 +7,7 @@ Cada entrada: **Añadido** · **Obsoleto** · **Retirado** · **Migración**.
 
 ---
 
-## 0.1 — 2026-12-07 (versión actual)
+## 0.1 — 2026-12-07
 
 Primera versión numerada. Corresponde a lo implementado en la v0 del modelo y el runtime (el ejemplo de artículos).
 
@@ -15,6 +15,14 @@ Primera versión numerada. Corresponde a lo implementado en la v0 del modelo y e
 - **Cambio de numeración:** el ejemplo decía `"modelo": "1.0"`; pasa a `"0.1"` porque el formato aún no es estable (VERSIONADO.md §9).
 - **Migración:** ninguna (punto de partida). El mecanismo existe (`migrarApp`, `prepararApp`) y se prueba con migraciones de prueba.
 
-## 0.2 — en preparación
+## 0.2 — 2026-12-07 (versión actual)
 
-Previsto: fórmulas con sintaxis Velneo (`FORMULAS.md`) con migración de las expresiones v0; propiedades comunes (`roles`, `rolesEdicion`, `visibleSi`, `activoSi`, `soloLecturaSi`, `obligatorioSi`, `estiloSi`); `sesion` en `app.json`; mapa `componentes` con versión por componente.
+- **Cambiado:** los valores de la definición son **fórmulas con sintaxis Velneo** (`claude/FORMULAS.md`). Un texto en un sitio de valor (argumentos de proceso, parámetros de `navegar`, valor de filtros, variables de búsqueda, clave de registro, texto de `aviso`) es una fórmula; números, booleanos y null siguen siendo constantes. Los textos fijos van entre comillas (`'Guardado'`) y se unen con `+`, como en Velneo.
+- **Referencias:** `#CAMPO` (registro en curso), `$VARIABLE` (sesión, llega con el login), `param.x`, `resultado.p.valor`, `resultado.p.variables.X`, `error.mensaje`, `error.codigo`.
+- **Retirado:** expresiones v0 (`$fila.X`, `$param.x`, `$resultado…`, `$error…`, plantillas `{{…}}`). En 0.2 `$` significa variable de sesión.
+- **Migración automática:** `$fila.NAME` → `#NAME`; `$param.id` → `param.id`; `"Hola"` → `'Hola'`; `"TXT = {{$fila.NAME}} €"` → `'TXT = ' + #NAME + ' €'`; una plantilla que empieza por un dato se antepone `''` para que `+` concatene. Las referencias no válidas pasan a texto fijo con aviso.
+- No cambian: textos de los componentes (`titulo`, `texto` de `texto`, etiquetas de botones), que siguen siendo texto fijo.
+
+## Próximo (previsto)
+
+Propiedades comunes (`roles`, `rolesEdicion`, `visibleSi`, `activoSi`, `soloLecturaSi`, `obligatorioSi`, `estiloSi`); `sesion` en `app.json`; mapa `componentes` con versión por componente.

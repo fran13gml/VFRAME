@@ -5,6 +5,22 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-07 — Fase 1, tarea 3: formato 0.2 (fórmulas en la definición)
+
+**Decisión (Frankie):** los textos que mezclan palabras fijas y datos se escriben como **fórmula**, igual que en Velneo: `'Artículo: ' + #NAME + ' (' + #COD + ')'`. Sin plantillas `{{ }}`.
+
+**Hecho**
+- Formato `0.2`, con migración automática desde `0.1` (`packages/modelo/src/migracion-0.2.ts`). El ejemplo de artículos ya está en 0.2; el 0.1 se guarda como caso de prueba y se comprueba que migra exactamente al 0.2.
+- `src/valores.ts` sustituye a `expresiones.ts`: `evaluarValor` (con caché de fórmulas compiladas; una fórmula rota da vacío y no tumba la página), `formulasDeAcciones`, `camposDeAcciones`.
+- Validador: cada fórmula se compila y se señalan errores con columna y "Velneo la calcularía como: …"; campos que no existen; olvidos de `#` ("¿Querías decir #NAME?"); `$VARIABLE` aún no declarables; `resultado.x` sin proceso anterior; `param.x` que no está en la ruta; aviso para `#PUNTERO.CAMPO` (la API no navega punteros).
+- Runtime: motor de acciones y carga de fuentes usan las fórmulas, con la zona horaria de la app.
+- Tests: 45 conector + 44 modelo + 3 runtime.
+
+**Siguiente**
+- Tarea 4: propiedades comunes.
+
+---
+
 ## 2026-12-07 — Fase 1, tarea 2: núcleo de las fórmulas
 
 **Hecho**

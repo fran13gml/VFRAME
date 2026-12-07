@@ -2,7 +2,7 @@
 /** Acciones de servidor del runtime. */
 import { revalidatePath } from "next/cache";
 import { VelneoError, type Registro } from "@velneo-builder/conector";
-import { referencias, type Accion, type Nodo } from "@velneo-builder/modelo";
+import { camposDeAcciones, type Accion, type Nodo } from "@velneo-builder/modelo";
 import { cargarApp } from "@/lib/app";
 import { ejecutarAcciones, type Aviso } from "@/lib/motor";
 import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
@@ -16,17 +16,6 @@ function buscarNodo(n: Nodo, id: string): Nodo | null {
     if (r) return r;
   }
   return null;
-}
-
-function camposFila(acciones: readonly Accion[]): string[] {
-  const out = new Set<string>();
-  const ver = (v: unknown) => {
-    if (typeof v === "string") {
-      for (const r of referencias(v).validas) if (r.origen === "fila") out.add(r.ruta[0]!);
-    } else if (v && typeof v === "object") for (const x of Object.values(v)) ver(x);
-  };
-  ver(acciones);
-  return [...out];
 }
 
 const fallo = (texto: string): EstadoAccion => ({ avisos: [{ tipo: "error", texto }] });
@@ -48,7 +37,7 @@ export async function ejecutarAccionFila(_previo: EstadoAccion, datos: FormData)
   const clave = String(datos.get("clave") ?? "");
   let fila: Registro;
   try {
-    const campos = camposFila(accionFila.alPulsar);
+    const campos = camposDeAcciones(accionFila.alPulsar);
     const campoId = campoClave(tablaEsquema(app, fuente.tabla));
     if (clave.startsWith("dir:")) fila = await velneo.tablas.leer(fuente.tabla, { dir: Number(clave.slice(4)) }, { campos });
     else if (campoId) fila = await velneo.tablas.leer(fuente.tabla, { partes: { [campoId]: clave } }, { campos });
@@ -57,7 +46,7 @@ export async function ejecutarAccionFila(_previo: EstadoAccion, datos: FormData)
     return fallo(e instanceof VelneoError ? e.mensaje : "No se pudo leer el registro");
   }
 
-  const r = await ejecutarAcciones(accionFila.alPulsar, { fila }, velneo.procesos);
+  const r = await ejecutarAcciones(accionFila.alPulsar, { fila, zonaHoraria: app.app.zonaHoraria }, velneo.procesos);
   if (r.refrescar) revalidatePath(pagina.ruta);
   return { avisos: r.avisos };
 }

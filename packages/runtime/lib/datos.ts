@@ -1,7 +1,7 @@
 /** Carga de las fuentes de datos de una página. */
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { evaluar, referencias, type ContextoExpresion, type Fuente, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { camposDeAcciones, evaluarValor, type Accion, type ContextoValores, type Fuente, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
 
@@ -21,20 +21,13 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
     if (!s) usados.set(fuente, (s = new Set()));
     s.add(campo);
   };
-  const recogerFila = (fuente: string, valor: unknown) => {
-    if (typeof valor === "string") {
-      for (const r of referencias(valor).validas) {
-        if (r.origen === "fila") anadir(fuente, r.ruta[0]!);
-      }
-    } else if (valor && typeof valor === "object") {
-      for (const v of Object.values(valor)) recogerFila(fuente, v);
-    }
-  };
   const visitar = (n: Nodo) => {
     if (n.tipo === "rejilla" && n.props) {
       const fuente = String(n.props.fuente);
       for (const c of (n.props.columnas as (string | { campo: string })[]) ?? []) anadir(fuente, typeof c === "string" ? c : c.campo);
-      recogerFila(fuente, n.props.accionesFila);
+      for (const af of (n.props.accionesFila as { alPulsar: Accion[] }[] | undefined) ?? []) {
+        for (const c of camposDeAcciones(af.alPulsar)) anadir(fuente, c);
+      }
     }
     for (const h of n.hijos ?? []) visitar(h);
   };
@@ -42,15 +35,15 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
   return usados;
 }
 
-function filtroDe(f: { campo: string; op: string; valor?: unknown }, ctx: ContextoExpresion): Filtro | null {
+function filtroDe(f: { campo: string; op: string; valor?: unknown }, ctx: ContextoValores): Filtro | null {
   if (f.op === "empty" || f.op === "notEmpty") return { campo: f.campo, op: f.op };
   if (f.op === "between" && Array.isArray(f.valor)) {
-    const a = evaluar(f.valor[0], ctx);
-    const b = evaluar(f.valor[1], ctx);
+    const a = evaluarValor(f.valor[0], ctx);
+    const b = evaluarValor(f.valor[1], ctx);
     if (a === undefined || a === null || a === "" || b === undefined || b === null || b === "") return null;
     return { campo: f.campo, op: "between", valor: [a as string | number, b as string | number] };
   }
-  const v = evaluar(f.valor as string, ctx);
+  const v = evaluarValor(f.valor as string, ctx);
   // Un filtro cuyo valor queda vacío se omite (búsquedas opcionales).
   if (v === undefined || v === null || v === "") return null;
   return { campo: f.campo, op: f.op as Exclude<Filtro["op"], "between" | "empty" | "notEmpty">, valor: v as string | number | boolean };
@@ -59,7 +52,7 @@ function filtroDe(f: { campo: string; op: string; valor?: unknown }, ctx: Contex
 export async function cargarFuentes(
   app: AppEnEjecucion,
   pagina: Pagina,
-  ctx: ContextoExpresion,
+  ctx: ContextoValores,
   numeroPagina: (fuente: string) => number,
 ): Promise<Record<string, DatosFuente>> {
   const velneo = clienteVelneo(app);
@@ -85,12 +78,12 @@ export async function cargarFuentes(
           const n = numeroPagina(nombre);
           const vars = Object.fromEntries(
             Object.entries(f.variables)
-              .map(([k, v]) => [k, evaluar(v, ctx)] as const)
+              .map(([k, v]) => [k, evaluarValor(v, ctx)] as const)
               .filter((e): e is readonly [string, string | number | boolean] => e[1] !== undefined && e[1] !== null),
           );
           datos.pagina = await velneo.busquedas.ejecutar(f.busqueda, vars, { limite: f.pagina, offset: (n - 1) * f.pagina });
         } else {
-          const valor = evaluar(f.clave, ctx);
+          const valor = evaluarValor(f.clave, ctx);
           if (valor === undefined || valor === null || valor === "") datos.registro = null;
           else {
             const campo = f.campoClave ?? clave;

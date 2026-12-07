@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { traducirTabla, type EsquemaLock, type EsquemaTablaVelneo } from "@velneo-builder/conector";
 import { describe, expect, it } from "vitest";
-import { evaluar, plantilla, validarApp, validarEstructura, type AppCargada } from "../src/index.js";
+import { evaluarValor, validarApp, validarEstructura, type AppCargada } from "../src/index.js";
 
 const leer = (ruta: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), "utf8"));
 
@@ -58,22 +58,22 @@ describe("errores que detecta el validador", () => {
     ]);
   });
 
-  it("proceso inexistente, variable desconocida y $fila mal escrito", () => {
+  it("proceso inexistente, variable desconocida y campo mal escrito", () => {
     const c = ejemplo();
     const accion = (c.paginas[0]!.raiz.hijos![1]!.props!.accionesFila as { alPulsar: Record<string, unknown>[] }[])[0]!.alPulsar[0]!;
-    accion.argumentos = { TXT: "$fila.NOMBRE", OTRA: 1 };
+    accion.argumentos = { TXT: "#NOMBRE", OTRA: 1 };
     const e = esquema();
     e.procesos = [];
     const m = validarApp(c, e).map((p) => p.mensaje);
     expect(m).toContain("El proceso FWK_PRUEBA no existe, es privado o no tiene acceso web");
-    expect(m).toContain("ART_M.NOMBRE no existe");
+    expect(m).toContain("#NOMBRE: ART_M.NOMBRE no existe");
     expect(m).toHaveLength(2); // sin el proceso en el esquema no se puede comprobar la variable OTRA
   });
 
-  it("$resultado sin proceso anterior", () => {
+  it("resultado sin proceso anterior", () => {
     const c = ejemplo();
     const rejilla = c.paginas[0]!.raiz.hijos![1]!;
-    (rejilla.props!.accionesFila as { alPulsar: unknown[] }[])[0]!.alPulsar = [{ accion: "aviso", texto: "{{$resultado.otro.variables.X}}" }];
+    (rejilla.props!.accionesFila as { alPulsar: unknown[] }[])[0]!.alPulsar = [{ accion: "aviso", texto: "'X = ' + resultado.otro.variables.X" }];
     expect(validarApp(c, esquema())[0]!.mensaje).toBe('No hay ningún proceso anterior con resultado "otro"');
   });
 
@@ -106,14 +106,24 @@ describe("errores que detecta el validador", () => {
   });
 });
 
-describe("expresiones v0", () => {
+describe("fórmulas en la definición", () => {
   const ctx = { fila: { NAME: "POLLO1", PVP: 100 }, resultado: { prueba: { valor: null, variables: { TXT: "RECIBIDOPOLLO1", NUM: 200 } } } };
-  it("referencias, literales y plantillas", () => {
-    expect(evaluar("$fila.NAME", ctx)).toBe("POLLO1");
-    expect(evaluar("$fila.PVP", ctx)).toBe(100);
-    expect(evaluar("'hola'", ctx)).toBe("hola");
-    expect(evaluar(3, ctx)).toBe(3);
-    expect(plantilla("TXT = {{$resultado.prueba.variables.TXT}}, NUM = {{ $resultado.prueba.variables.NUM }}", ctx)).toBe("TXT = RECIBIDOPOLLO1, NUM = 200");
-    expect(plantilla("{{$fila.NO_HAY}}", ctx)).toBe("");
+  it("evalúa campos, resultados y constantes", () => {
+    expect(evaluarValor("#NAME", ctx)).toBe("POLLO1");
+    expect(evaluarValor("#PVP * 2", ctx)).toBe(200);
+    expect(evaluarValor("'TXT = ' + resultado.prueba.variables.TXT", ctx)).toBe("TXT = RECIBIDOPOLLO1");
+    expect(evaluarValor(3, ctx)).toBe(3);
+    expect(evaluarValor("#NO_HAY", ctx)).toBe(null);
+    expect(evaluarValor("1 +", ctx)).toBe(null); // rota: no tumba la página
+  });
+
+  it("señala fórmulas mal escritas, olvidos de # y $ sin declarar", () => {
+    const c = ejemplo();
+    const accion = (c.paginas[0]!.raiz.hijos![1]!.props!.accionesFila as { alPulsar: Record<string, unknown>[] }[])[0]!.alPulsar[0]!;
+    accion.argumentos = { TXT: "NAME", NUM: "#PVP + 1 * 2", OTRA: "$EMPRESA" };
+    const m = validarApp(c, esquema()).map((p) => p.mensaje);
+    expect(m).toContain('"NAME" no es nada conocido: usa #CAMPO, $VARIABLE, param.x, resultado.x o error.x. ¿Querías decir #NAME?');
+    expect(m.some((x) => x.includes("Velneo la calcularía como: (#PVP + 1) * 2"))).toBe(true);
+    expect(m).toContain("$EMPRESA: variable de sesión no declarada (las variables de sesión llegan con el login)");
   });
 });

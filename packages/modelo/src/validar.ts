@@ -6,8 +6,8 @@ import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import type { z } from "zod";
 import { declaracion } from "./componentes.js";
 import { App, Pagina, type Accion, type Fuente, type Nodo } from "./esquemas.js";
-import { referencias, type Referencia } from "./expresiones.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
+import { formula, RAICES_CONTEXTO } from "./valores.js";
 
 export interface Problema {
   nivel: "error" | "aviso";
@@ -173,24 +173,35 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       for (const a of pr.accionesFila) validarAcciones(a.alPulsar, `${donde} › accionesFila › ${a.id}`, t ?? null, new Set());
     }
 
-    function validarRef(r: Referencia, donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>) {
-      if (r.origen === "fila") {
-        if (!tablaFila && esquema) err(donde, `$fila solo existe dentro de una rejilla con fuente de tabla`);
-        else if (tablaFila && !campoExiste(tablaFila, r.ruta[0]!)) err(donde, `${tablaFila.id}.${r.ruta[0]} no existe`);
-      } else if (r.origen === "resultado") {
-        if (!resultados.has(r.ruta[0]!)) err(donde, `No hay ningún proceso anterior con resultado "${r.ruta[0]}"`);
-        else if (r.ruta[1] !== "variables" && r.ruta[1] !== "valor") err(donde, `Usa $resultado.${r.ruta[0]}.variables.X o $resultado.${r.ruta[0]}.valor`);
-      } else if (r.origen === "param") {
-        const nombres = [...p.ruta.matchAll(/:([a-z0-9_]+)/gi)].map((m) => m[1]);
-        if (!nombres.includes(r.ruta[0]!)) err(donde, `La ruta ${p.ruta} no tiene el parámetro :${r.ruta[0]}`);
-      }
-    }
-
     function validarValor(v: unknown, donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>) {
       if (typeof v !== "string") return;
-      const { validas, invalidas } = referencias(v);
-      for (const i of invalidas) err(donde, `Expresión no válida: ${i}`);
-      for (const r of validas) validarRef(r, donde, tablaFila, resultados);
+      const f = formula(v);
+      if (!f.ok) {
+        const e = f.error;
+        err(donde, `Fórmula no válida, columna ${e.columna}: ${e.mensaje}${e.sugerencia ? ` · Velneo la calcularía como: ${e.sugerencia}` : ""}`);
+        return;
+      }
+      for (const c of f.dependencias.campos) {
+        const [campo, ...resto] = c.split(".");
+        if (!tablaFila) {
+          if (esquema) err(donde, `#${c}: los campos solo existen dentro de una rejilla con fuente de tabla`);
+        } else if (!campoExiste(tablaFila, campo!)) err(donde, `#${c}: ${tablaFila.id}.${campo} no existe`);
+        else if (resto.length) aviso(donde, `#${c}: leer campos de un maestro aún no está disponible (la API no navega punteros)`);
+      }
+      for (const n of f.dependencias.variables) err(donde, `$${n}: variable de sesión no declarada (las variables de sesión llegan con el login)`);
+      for (const c of f.dependencias.contexto) {
+        const [raiz, primero, segundo] = c.split(".");
+        if (!(RAICES_CONTEXTO as readonly string[]).includes(raiz!) || raiz === "usuario" || raiz === "estado") {
+          const pista = tablaFila && !c.includes(".") && campoExiste(tablaFila, c) ? ` ¿Querías decir #${c}?` : "";
+          err(donde, `"${c}" no es nada conocido: usa #CAMPO, $VARIABLE, param.x, resultado.x o error.x.${pista}`);
+        } else if (raiz === "resultado") {
+          if (!primero || !resultados.has(primero)) err(donde, `No hay ningún proceso anterior con resultado "${primero ?? ""}"`);
+          else if (segundo !== "variables" && segundo !== "valor") err(donde, `Usa resultado.${primero}.variables.X o resultado.${primero}.valor`);
+        } else if (raiz === "param") {
+          const nombres = [...p.ruta.matchAll(/:([a-z0-9_]+)/gi)].map((m) => m[1]);
+          if (!primero || !nombres.includes(primero)) err(donde, `La ruta ${p.ruta} no tiene el parámetro :${primero ?? ""}`);
+        }
+      }
     }
 
     function validarAcciones(acciones: Accion[], donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>) {
