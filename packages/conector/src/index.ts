@@ -40,6 +40,7 @@ export type { FechaVelneo } from "./fechas.js";
 export type { ObjetoDescargado } from "./objetos.js";
 export type { OpcionesProceso, PaginaBusqueda, ValorArgumento } from "./procesos.js";
 export { LIMITE_MAXIMO, LIMITE_POR_DEFECTO } from "./consulta.js";
+export type { CamposGrabar, ResultadoAlta, ResultadoAltaVarios } from "./tablas.js";
 export type * from "./tipos.js";
 
 // Esquema

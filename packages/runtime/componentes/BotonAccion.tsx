@@ -7,7 +7,7 @@
 import { useActionState } from "react";
 import { ejecutarAccionFila, type EstadoAccion } from "@/app/acciones";
 
-export function BotonAccion(props: { pagina: string; nodo: string; accion: string; clave: string; texto: string; activo?: boolean }) {
+export function BotonAccion(props: { pagina: string; nodo: string; accion: string; clave: string; texto: string; activo?: boolean; camino?: string }) {
   const [estado, enviar, pendiente] = useActionState<EstadoAccion, FormData>(ejecutarAccionFila, null);
   return (
     <form action={enviar} className="accion-fila">
@@ -15,6 +15,7 @@ export function BotonAccion(props: { pagina: string; nodo: string; accion: strin
       <input type="hidden" name="nodo" value={props.nodo} />
       <input type="hidden" name="accion" value={props.accion} />
       <input type="hidden" name="clave" value={props.clave} />
+      <input type="hidden" name="camino" value={props.camino ?? ""} />
       <button type="submit" disabled={pendiente || props.activo === false} className="boton">
         {pendiente ? "Ejecutando…" : props.texto}
       </button>

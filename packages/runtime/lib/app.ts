@@ -12,7 +12,7 @@ import "server-only";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { prepararApp, validarApp, type App, type Pagina, type Problema } from "@velneo-builder/modelo";
+import { encajarRuta, prepararApp, validarApp, type App, type Pagina, type Problema } from "@velneo-builder/modelo";
 
 export interface AppEnEjecucion {
   dir: string;
@@ -74,21 +74,11 @@ function cargar(): ResultadoCarga {
   }
 }
 
-/** Busca la página cuya ruta encaja ("/articulos/:clave") y devuelve sus parámetros. */
+/** Busca la página cuya ruta encaja ("/articulos/:clave", "/articulo/:clave?") y devuelve sus parámetros. */
 export function buscarPagina(app: AppEnEjecucion, ruta: string): { pagina: Pagina; param: Record<string, string> } | null {
-  const partes = ruta.split("/").filter(Boolean);
   for (const p of app.paginas) {
-    const patron = p.ruta.split("/").filter(Boolean);
-    if (patron.length !== partes.length) continue;
-    const param: Record<string, string> = {};
-    const encaja = patron.every((seg, i) => {
-      if (seg.startsWith(":")) {
-        param[seg.slice(1)] = decodeURIComponent(partes[i]!);
-        return true;
-      }
-      return seg === partes[i];
-    });
-    if (encaja) return { pagina: p, param };
+    const param = encajarRuta(p.ruta, ruta);
+    if (param) return { pagina: p, param };
   }
   return null;
 }

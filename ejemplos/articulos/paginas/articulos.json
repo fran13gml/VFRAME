@@ -3,17 +3,44 @@
   "ruta": "/articulos",
   "titulo": "Artículos",
   "fuentes": {
-    "articulos": { "tipo": "lista", "tabla": "ART_M", "orden": ["NAME"], "pagina": 20 }
+    "articulos": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "orden": [
+        "NAME"
+      ],
+      "pagina": 20
+    }
   },
   "raiz": {
     "id": "principal",
     "tipo": "seccion",
-    "props": { "titulo": "Artículos" },
+    "props": {
+      "titulo": "Artículos"
+    },
     "hijos": [
       {
         "id": "intro",
         "tipo": "texto",
-        "props": { "texto": "Primera página del framework: definida en JSON y leída de Velneo en vivo.", "estilo": "nota" }
+        "props": {
+          "texto": "Primera página del framework: definida en JSON y leída de Velneo en vivo.",
+          "estilo": "nota"
+        }
+      },
+      {
+        "id": "nuevo",
+        "tipo": "boton",
+        "props": {
+          "texto": "+ Nuevo artículo"
+        },
+        "eventos": {
+          "alPulsar": [
+            {
+              "accion": "navegar",
+              "pagina": "ficha_articulo"
+            }
+          ]
+        }
       },
       {
         "id": "rejilla",
@@ -21,14 +48,36 @@
         "props": {
           "fuente": "articulos",
           "columnas": [
-            { "campo": "IMG", "titulo": "Foto" },
+            {
+              "campo": "IMG",
+              "titulo": "Foto"
+            },
             "ID",
             "NAME",
             "FAM",
-            { "campo": "PVP", "titulo": "Precio" },
-            { "campo": "ALT_TIM", "titulo": "Alta" }
+            {
+              "campo": "PVP",
+              "titulo": "Precio"
+            },
+            {
+              "campo": "ALT_TIM",
+              "titulo": "Alta"
+            }
           ],
           "accionesFila": [
+            {
+              "id": "editar",
+              "texto": "Editar",
+              "alPulsar": [
+                {
+                  "accion": "navegar",
+                  "pagina": "ficha_articulo",
+                  "parametros": {
+                    "clave": "#ID"
+                  }
+                }
+              ]
+            },
             {
               "id": "probar",
               "texto": "Probar proceso",
@@ -36,13 +85,24 @@
                 {
                   "accion": "ejecutarProceso",
                   "proceso": "FWK_PRUEBA",
-                  "argumentos": { "TXT": "#NAME", "NUM": "#PVP" },
+                  "argumentos": {
+                    "TXT": "#NAME",
+                    "NUM": "#PVP"
+                  },
                   "resultado": "prueba",
                   "siOk": [
-                    { "accion": "aviso", "tipo": "exito", "texto": "'Velneo devolvió TXT = ' + resultado.prueba.variables.TXT + ' y NUM = ' + resultado.prueba.variables.NUM" }
+                    {
+                      "accion": "aviso",
+                      "tipo": "exito",
+                      "texto": "'Velneo devolvió TXT = ' + resultado.prueba.variables.TXT + ' y NUM = ' + resultado.prueba.variables.NUM"
+                    }
                   ],
                   "siError": [
-                    { "accion": "aviso", "tipo": "error", "texto": "error.mensaje" }
+                    {
+                      "accion": "aviso",
+                      "tipo": "error",
+                      "texto": "error.mensaje"
+                    }
                   ]
                 }
               ]

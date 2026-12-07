@@ -1,6 +1,7 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
 import { notFound, redirect } from "next/navigation";
-import { RAIZ, rolPermitido, type Problema } from "@velneo-builder/modelo";
+import { construirRuta, RAIZ, rolPermitido, type Problema } from "@velneo-builder/modelo";
+import { tomarAvisos } from "@/lib/navegar";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
 import { cargarFuentes } from "@/lib/datos";
@@ -23,7 +24,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   const camino = `/${ruta.map(encodeURIComponent).join("/")}`;
   if (camino === "/") {
     const inicio = app.paginas.find((p) => p.id === app.app.inicio)!;
-    redirect(inicio.ruta);
+    redirect(construirRuta(inicio.ruta, {}));
   }
   const encontrada = buscarPagina(app, camino);
   if (!encontrada) notFound();
@@ -52,7 +53,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   }
 
   const sp = await searchParams;
-  const query = Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string"));
+  const query = Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string" && !e[0].startsWith("_")));
   const valores = {
     param,
     usuario: { rol: rol.id, id: sesion.usuario.id, nombre: sesion.usuario.nombre },
@@ -62,6 +63,8 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   const datos = await cargarFuentes(app, pagina, valores, (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1));
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");
+  // Avisos de la acción anterior (p. ej. "Guardado" tras navegar).
+  const avisosAccion = tomarAvisos(sp._avisos);
   return (
     <Marco {...marco}>
       {avisos.length > 0 && process.env.NODE_ENV !== "production" && (
@@ -76,7 +79,12 @@ export default async function PaginaApp({ params, searchParams }: Props) {
           </ul>
         </details>
       )}
-      <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles } }} />
+      {avisosAccion.map((a, i) => (
+        <div key={i} className={`aviso aviso-${a.tipo} aviso-pagina`} role={a.tipo === "error" ? "alert" : "status"}>
+          {a.texto}
+        </div>
+      ))}
+      <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino }} />
     </Marco>
   );
 }

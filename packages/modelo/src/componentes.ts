@@ -81,3 +81,56 @@ export const Rejilla = definirComponente({
     miniaturas: z.boolean().default(true),
   }),
 });
+
+// ---------------------------------------------------------------- Fichas (fase 1, tarea 6)
+
+/**
+ * Formulario (ficha) ligado a una fuente `registro`. Si la clave de la fuente queda vacía es un ALTA; si no,
+ * una MODIFICACIÓN. Equivale al formulario de vDevelop con su registro. Graba solo los `campo` que contiene.
+ * En `alGuardar` y `alEliminar`, `#CAMPO` es el registro guardado (o el que se ha eliminado).
+ */
+export const Formulario = definirComponente({
+  tipo: "formulario",
+  nombre: "Formulario (ficha)",
+  categoria: "campos",
+  hijos: true,
+  editable: true,
+  propiedades: z.object({
+    fuente: z.string(),
+    textoGuardar: z.string().min(1).default("Guardar"),
+    permitirEliminar: z.boolean().default(false),
+    textoEliminar: z.string().min(1).default("Eliminar"),
+    confirmarEliminar: z.string().min(1).default("¿Seguro que quieres eliminarlo?"),
+    alGuardar: z.array(Accion).default([]),
+    alEliminar: z.array(Accion).default([]),
+  }),
+});
+
+/** Campo de la tabla del formulario. El tipo de control sale del esquema (texto, número, fecha, sí/no…). */
+export const Campo = definirComponente({
+  tipo: "campo",
+  nombre: "Campo",
+  categoria: "campos",
+  hijos: false,
+  editable: true,
+  propiedades: z.object({
+    campo: z.string().regex(/^[A-Za-z0-9_]+$/),
+    /** Por defecto, el nombre del campo en el esquema. */
+    etiqueta: z.string().optional(),
+    ayuda: z.string().optional(),
+  }),
+});
+
+/** Botón de página: lanza sus acciones (`eventos.alPulsar`) en el servidor. */
+export const Boton = definirComponente({
+  tipo: "boton",
+  nombre: "Botón",
+  categoria: "acciones",
+  hijos: false,
+  propiedades: z.object({
+    texto: z.string().min(1),
+    variante: z.enum(["principal", "secundario", "peligro"]).default("principal"),
+    /** Si se indica, se pide confirmación con este texto antes de ejecutar. */
+    confirmar: z.string().optional(),
+  }),
+});

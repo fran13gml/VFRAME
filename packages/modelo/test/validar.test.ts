@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { traducirTabla, type EsquemaLock, type EsquemaTablaVelneo } from "@velneo-builder/conector";
 import { describe, expect, it } from "vitest";
-import { evaluarValor, validarApp, validarEstructura, type AppCargada } from "../src/index.js";
+import { evaluarValor, validarApp, validarEstructura, type AppCargada, type Nodo } from "../src/index.js";
 
 const leer = (ruta: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), "utf8"));
 
 const EJEMPLO = "../../../ejemplos/articulos/";
+const PAGINAS = ["articulos.json", "ficha_articulo.json"];
 const schemaArt = leer("../../conector/test/fixtures/schema-art-m.json") as EsquemaTablaVelneo;
 
 /** Esquema con la ART_M REAL (sondeo 1) y el proceso de prueba. */
@@ -21,20 +22,25 @@ function esquema(): EsquemaLock {
     procesos: [{ id: "FWK_PRUEBA", variables: [{ id: "NUM", tipo: "integer" }, { id: "TXT", tipo: "string" }] }],
     busquedas: [],
     roles: {
-      diseno: { etag: null, tablas: { ART_M: ["GET", "HEAD"] }, procesos: ["FWK_PRUEBA"], busquedas: [], tablasEstaticas: [] },
-      admin: { etag: null, tablas: { ART_M: ["GET", "HEAD"] }, procesos: ["FWK_PRUEBA"], busquedas: [], tablasEstaticas: [] },
+      diseno: { etag: null, tablas: { ART_M: ["GET", "HEAD", "POST", "PATCH", "DELETE"] }, procesos: ["FWK_PRUEBA"], busquedas: [], tablasEstaticas: [] },
+      admin: { etag: null, tablas: { ART_M: ["GET", "HEAD", "POST", "PATCH", "DELETE"] }, procesos: ["FWK_PRUEBA"], busquedas: [], tablasEstaticas: [] },
     },
     avisos: [],
   };
 }
 
 function ejemplo(): AppCargada {
-  const r = validarEstructura(leer(`${EJEMPLO}app.json`), [{ fichero: "paginas/articulos.json", datos: leer(`${EJEMPLO}paginas/articulos.json`) }]);
+  const r = validarEstructura(leer(`${EJEMPLO}app.json`), PAGINAS.map((f) => ({ fichero: `paginas/${f}`, datos: leer(`${EJEMPLO}paginas/${f}`) })));
   expect(r.problemas).toEqual([]);
   return r.cargada!;
 }
 
 const clonar = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+
+/** La rejilla de la página de artículos (sin depender de su posición). */
+function rejillaDe(c: AppCargada): Nodo {
+  return c.paginas[0]!.raiz.hijos!.find((h) => h.tipo === "rejilla")!;
+}
 
 describe("ejemplo de artículos", () => {
   it("es válido contra la ART_M real", () => {
@@ -51,7 +57,7 @@ describe("ejemplo de artículos", () => {
 describe("errores que detecta el validador", () => {
   it("campo de columna mal escrito", () => {
     const c = ejemplo();
-    const rejilla = c.paginas[0]!.raiz.hijos![1]!;
+    const rejilla = rejillaDe(c);
     (rejilla.props!.columnas as unknown[]).push("NAM");
     expect(validarApp(c, esquema())).toEqual([
       { nivel: "error", donde: "paginas/articulos.json › principal › rejilla › columnas", mensaje: "ART_M.NAM no existe" },
@@ -60,7 +66,7 @@ describe("errores que detecta el validador", () => {
 
   it("proceso inexistente, variable desconocida y campo mal escrito", () => {
     const c = ejemplo();
-    const accion = (c.paginas[0]!.raiz.hijos![1]!.props!.accionesFila as { alPulsar: Record<string, unknown>[] }[])[0]!.alPulsar[0]!;
+    const accion = (rejillaDe(c).props!.accionesFila as { id: string; alPulsar: Record<string, unknown>[] }[]).find((a) => a.id === "probar")!.alPulsar[0]!;
     accion.argumentos = { TXT: "#NOMBRE", OTRA: 1 };
     const e = esquema();
     e.procesos = [];
@@ -72,7 +78,7 @@ describe("errores que detecta el validador", () => {
 
   it("resultado sin proceso anterior", () => {
     const c = ejemplo();
-    const rejilla = c.paginas[0]!.raiz.hijos![1]!;
+    const rejilla = rejillaDe(c);
     (rejilla.props!.accionesFila as { alPulsar: unknown[] }[])[0]!.alPulsar = [{ accion: "aviso", texto: "'X = ' + resultado.otro.variables.X" }];
     expect(validarApp(c, esquema())[0]!.mensaje).toBe('No hay ningún proceso anterior con resultado "otro"');
   });
@@ -119,7 +125,7 @@ describe("fórmulas en la definición", () => {
 
   it("señala fórmulas mal escritas, olvidos de # y $ sin declarar", () => {
     const c = ejemplo();
-    const accion = (c.paginas[0]!.raiz.hijos![1]!.props!.accionesFila as { alPulsar: Record<string, unknown>[] }[])[0]!.alPulsar[0]!;
+    const accion = (rejillaDe(c).props!.accionesFila as { id: string; alPulsar: Record<string, unknown>[] }[]).find((a) => a.id === "probar")!.alPulsar[0]!;
     accion.argumentos = { TXT: "NAME", NUM: "#PVP + 1 * 2", OTRA: "$EMPRESA" };
     const m = validarApp(c, esquema()).map((p) => p.mensaje);
     expect(m).toContain('"NAME" no es nada conocido: usa #CAMPO, $VARIABLE, param.x, resultado.x o error.x. ¿Querías decir #NAME?');
@@ -132,7 +138,7 @@ describe("propiedades comunes en el validador", () => {
   it("roles inexistentes, condiciones mal escritas y propiedades sin efecto", () => {
     const c = ejemplo();
     const raiz = c.paginas[0]!.raiz;
-    const rejilla = raiz.hijos![1]!;
+    const rejilla = rejillaDe(c);
     raiz.roles = ["admin", "comercial"];
     rejilla.visibleSi = "#PVP > 0"; // fuera de la fila no hay #CAMPO
     rejilla.activoSi = "usuario.rol = 'admin'";
@@ -154,7 +160,7 @@ describe("propiedades comunes en el validador", () => {
 
   it("dentro de la fila, las condiciones de las acciones ven los campos", () => {
     const c = ejemplo();
-    const af = (c.paginas[0]!.raiz.hijos![1]!.props!.accionesFila as Record<string, unknown>[])[0]!;
+    const af = (rejillaDe(c).props!.accionesFila as Record<string, unknown>[]).find((a) => a.id === "probar")!;
     af.visibleSi = "!isEmpty(#NAME)";
     af.activoSi = "#PVP > 0";
     expect(validarApp(c, esquema())).toEqual([]);
@@ -166,7 +172,7 @@ describe("login y sesión en el validador", () => {
     const c = ejemplo();
     c.app.login = { apiKeyEnv: "VELNEO_KEY_LOGIN", validarCadaMinutos: 5, caducidadHoras: 8 };
     c.app.sesion = { variables: { EMPRESA: { tipo: "texto", opcional: false } }, inicio: "FWK_SESION_INICIO" };
-    const accion = (c.paginas[0]!.raiz.hijos![1]!.props!.accionesFila as { alPulsar: Record<string, unknown>[] }[])[0]!.alPulsar[0]!;
+    const accion = (rejillaDe(c).props!.accionesFila as { id: string; alPulsar: Record<string, unknown>[] }[]).find((a) => a.id === "probar")!.alPulsar[0]!;
     accion.argumentos = { TXT: "$EMPRESA + ' ' + usuario.nombre", FWK_USUARIO: "'yo'" };
     c.paginas[0]!.ruta = "/entrar";
     const e = esquema();
@@ -185,5 +191,49 @@ describe("login y sesión en el validador", () => {
     const e = esquema();
     e.procesos.push({ id: "FWK_SESION_INICIO", variables: [{ id: "EMPRESA", tipo: "string" }] });
     expect(validarApp(c, e).map((p) => p.mensaje)).toContain("FWK_SESION_INICIO no tiene la variable EJERCICIO");
+  });
+});
+
+describe("fichas: formulario, campo y botón", () => {
+  it("la ficha de artículos del ejemplo es válida", () => {
+    const c = ejemplo();
+    expect(c.paginas.map((p) => p.ruta)).toEqual(["/articulos", "/articulo/:clave?"]);
+    expect(validarApp(c, esquema())).toEqual([]);
+  });
+
+  const ficha = (c: AppCargada) => c.paginas[1]!.raiz.hijos!.find((h) => h.tipo === "formulario")!;
+
+  it("campos inexistentes, calculados, fuera de formulario y fórmulas con #CAMPO de la ficha", () => {
+    const c = ejemplo();
+    const f = ficha(c);
+    f.hijos!.push(
+      { id: "c_x", tipo: "campo", props: { campo: "NO_EXISTE" } },
+      { id: "c_exs", tipo: "campo", props: { campo: "EXS_DIS" } },
+      { id: "c_img", tipo: "campo", props: { campo: "IMG" } },
+      { id: "c_cond", tipo: "campo", soloLecturaSi: "#OFF & #NOEXISTE", props: { campo: "PVP" } },
+    );
+    c.paginas[1]!.raiz.hijos!.push({ id: "suelto", tipo: "campo", props: { campo: "NAME" } });
+    const m = validarApp(c, esquema()).map((p) => `${p.nivel}: ${p.mensaje}`);
+    expect(m).toContain("error: ART_M.NO_EXISTE no existe");
+    expect(m).toContain("aviso: ART_M.EXS_DIS es calculado: se muestra pero no se graba");
+    expect(m).toContain("aviso: ART_M.IMG es de tipo objeto: de momento se muestra sin editar");
+    expect(m).toContain("error: #NOEXISTE: ART_M.NOEXISTE no existe");
+    expect(m).toContain("error: Un campo tiene que ir dentro de un formulario");
+  });
+
+  it("formulario con fuente que no es de registro y permisos de escritura del rol", () => {
+    const c = ejemplo();
+    const e = esquema();
+    e.roles.admin!.tablas = { ART_M: ["GET", "HEAD", "PATCH"] };
+    const m = validarApp(c, e).map((p) => p.mensaje);
+    expect(m).toContain("No puede dar altas, eliminar en ART_M (formulario ficha). Revisa el perfil de seguridad o limita el formulario con roles");
+    ficha(c).props!.fuente = "otra";
+    expect(validarApp(c, esquema()).map((p) => p.mensaje)).toContain('La fuente "otra" no existe en la página');
+  });
+
+  it("navegar a una página con parámetro obligatorio sin darlo", () => {
+    const c = ejemplo();
+    c.paginas[1]!.ruta = "/articulo/:clave";
+    expect(validarApp(c, esquema()).map((p) => p.mensaje)).toContain('La página "ficha_articulo" (/articulo/:clave) necesita el parámetro "clave"');
   });
 });

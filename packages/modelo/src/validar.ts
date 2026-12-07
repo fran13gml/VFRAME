@@ -7,6 +7,7 @@ import type { z } from "zod";
 import { declaracion } from "./componentes.js";
 import { App, Pagina, type Accion, type Fuente, type Nodo } from "./esquemas.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
+import { segmentosRuta } from "./rutas.js";
 import { formula, RAICES_CONTEXTO } from "./valores.js";
 
 /** Primeros tramos de ruta que usa el propio runtime. */
@@ -14,6 +15,9 @@ export const RUTAS_RESERVADAS = ["entrar", "salir", "api", "_next"];
 
 /** Variable que VFRAME rellena en los procesos con el usuario de la sesión. */
 export const VARIABLE_USUARIO = "FWK_USUARIO";
+
+/** Tipos de campo que la ficha muestra sin editar (de momento). */
+const TIPOS_SOLO_LECTURA = new Set(["objeto", "imagen", "textoLargo", "textoEnriquecido", "binario", "formula", "punteroVirtual", "desconocido"]);
 
 export interface Problema {
   nivel: "error" | "aviso";
@@ -119,6 +123,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   const usos = { tablas: new Set<string>(), procesos: new Set<string>(), busquedas: new Set<string>() };
 
   const campoExiste = (t: TablaEsquema, campo: string) => t.campos.some((x) => x.id === campo);
+  /** Formularios que graban: tabla, si borran y qué roles los ven. */
+  const escrituras: { tabla: string; eliminar: boolean; roles: string[] | undefined; donde: string }[] = [];
 
   for (const p of c.paginas) {
     const base = `paginas/${p.id}.json`;
@@ -162,7 +168,13 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
 
     // Nodos
     const idsNodo = new Set<string>();
-    const visitar = (n: Nodo, camino: string) => {
+    /** Contexto del recorrido: formulario abierto (su tabla) y roles heredados (para los permisos de escritura). */
+    interface Contexto {
+      formulario: { id: string; tabla: TablaEsquema | null } | null;
+      roles: string[] | undefined;
+    }
+
+    const visitar = (n: Nodo, camino: string, ctx: Contexto) => {
       const donde = `${camino} › ${n.id}`;
       if (idsNodo.has(n.id)) err(donde, `id de nodo repetido en la página: ${n.id}`);
       idsNodo.add(n.id);
@@ -171,17 +183,64 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         err(donde, `Componente desconocido: "${n.tipo}"`);
         return;
       }
-      validarComunes(n, donde, decl.editable === true);
+      const roles = n.roles ?? ctx.roles;
+      const tablaCtx = ctx.formulario?.tabla ?? null;
+      validarComunes(n, donde, decl.editable === true, tablaCtx);
+      let hijo: Contexto = { ...ctx, roles };
       const props = decl.propiedades.safeParse(n.props ?? {});
       if (!props.success) {
         for (const i of props.error.issues) err([donde, "props", ...i.path.map(String)].join(" › "), i.message);
       } else if (n.tipo === "rejilla") {
         validarRejilla(props.data as RejillaProps, donde);
+      } else if (n.tipo === "formulario") {
+        hijo = { ...hijo, formulario: validarFormulario(props.data as FormularioProps, donde, ctx, roles, n.id) };
+      } else if (n.tipo === "campo") {
+        validarCampo(props.data as { campo: string }, donde, ctx);
+      } else if (n.tipo === "boton" && !n.eventos?.alPulsar?.length) {
+        aviso(donde, "El botón no hace nada: añade acciones en eventos › alPulsar");
       }
       if (n.hijos?.length && !decl.hijos) err(donde, `"${n.tipo}" no admite hijos`);
-      for (const [ev, acciones] of Object.entries(n.eventos ?? {})) validarAcciones(acciones, `${donde} › eventos › ${ev}`, null, new Set());
-      for (const h of n.hijos ?? []) visitar(h, donde);
+      for (const [ev, acciones] of Object.entries(n.eventos ?? {})) validarAcciones(acciones, `${donde} › eventos › ${ev}`, tablaCtx, new Set());
+      for (const h of n.hijos ?? []) visitar(h, donde, hijo);
     };
+
+    interface FormularioProps {
+      fuente: string;
+      permitirEliminar: boolean;
+      alGuardar: Accion[];
+      alEliminar: Accion[];
+    }
+    function validarFormulario(pr: FormularioProps, donde: string, ctx: Contexto, roles: string[] | undefined, id: string): Contexto["formulario"] {
+      if (ctx.formulario) err(donde, `Un formulario no puede ir dentro de otro ("${ctx.formulario.id}")`);
+      const f = p.fuentes[pr.fuente];
+      if (!f) {
+        err(`${donde} › props › fuente`, `La fuente "${pr.fuente}" no existe en la página`);
+        return { id, tabla: null };
+      }
+      if (f.tipo !== "registro") {
+        err(`${donde} › props › fuente`, `Un formulario necesita una fuente de tipo "registro", no "${f.tipo}"`);
+        return { id, tabla: null };
+      }
+      const t = tablaDeFuente.get(pr.fuente) ?? null;
+      escrituras.push({ tabla: f.tabla, eliminar: pr.permitirEliminar, roles, donde });
+      validarAcciones(pr.alGuardar, `${donde} › alGuardar`, t, new Set());
+      validarAcciones(pr.alEliminar, `${donde} › alEliminar`, t, new Set());
+      if (pr.alEliminar.length > 0 && !pr.permitirEliminar) aviso(`${donde} › alEliminar`, "No se usa: permitirEliminar está desactivado");
+      return { id, tabla: t };
+    }
+
+    function validarCampo(pr: { campo: string }, donde: string, ctx: Contexto) {
+      if (!ctx.formulario) {
+        err(donde, "Un campo tiene que ir dentro de un formulario");
+        return;
+      }
+      const t = ctx.formulario.tabla;
+      if (!t) return;
+      const c = t.campos.find((x) => x.id === pr.campo);
+      if (!c) err(`${donde} › props › campo`, `${t.id}.${pr.campo} no existe`);
+      else if (c.calculado) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} es calculado: se muestra pero no se graba`);
+      else if (TIPOS_SOLO_LECTURA.has(c.tipo)) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} es de tipo ${c.tipo}: de momento se muestra sin editar`);
+    }
 
     interface RejillaProps {
       fuente: string;
@@ -210,14 +269,14 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     }
 
     /** Propiedades comunes de un nodo (CATALOGO-COMPONENTES §2). */
-    function validarComunes(n: Nodo, donde: string, editable: boolean) {
+    function validarComunes(n: Nodo, donde: string, editable: boolean, tablaCtx: TablaEsquema | null) {
       comprobarRoles(n.roles, `${donde} › roles`);
       comprobarRoles(n.rolesEdicion, `${donde} › rolesEdicion`);
       for (const prop of ["visibleSi", "activoSi", "soloLecturaSi", "obligatorioSi"] as const) {
         const f = n[prop];
-        if (f) validarCondicion(f, `${donde} › ${prop}`, null);
+        if (f) validarCondicion(f, `${donde} › ${prop}`, tablaCtx);
       }
-      (n.estiloSi ?? []).forEach((e, i) => validarCondicion(e.condicion, `${donde} › estiloSi › ${i + 1}`, null));
+      (n.estiloSi ?? []).forEach((e, i) => validarCondicion(e.condicion, `${donde} › estiloSi › ${i + 1}`, tablaCtx));
       if (!editable) {
         for (const prop of ["rolesEdicion", "soloLecturaSi", "obligatorioSi"] as const) {
           if (n[prop] !== undefined) aviso(`${donde} › ${prop}`, `"${n.tipo}" no edita datos: ${prop} no tiene efecto`);
@@ -297,13 +356,21 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
             break;
           case "navegar":
             if (!idsPagina.has(a.pagina)) err(d, `La página "${a.pagina}" no existe`);
+            else {
+              const destino = c.paginas.find((x) => x.id === a.pagina)!;
+              for (const seg of segmentosRuta(destino.ruta)) {
+                if (seg.parametro && !seg.opcional && !(a.parametros && seg.parametro in a.parametros)) {
+                  err(d, `La página "${a.pagina}" (${destino.ruta}) necesita el parámetro "${seg.parametro}"`);
+                }
+              }
+            }
             for (const [k, v] of Object.entries(a.parametros ?? {})) validarValor(v, `${d} › parametros › ${k}`, tablaFila, resultados);
             break;
         }
       });
     }
 
-    visitar(p.raiz, base);
+    visitar(p.raiz, base, { formulario: null, roles: p.roles });
   }
 
   // Permisos por rol
@@ -318,6 +385,12 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       for (const t of usos.tablas) if (!perm.tablas[t]?.includes("GET")) err(donde, `No puede leer la tabla ${t} (perfil de seguridad de la ruta)`);
       for (const pr of usos.procesos) if (!perm.procesos.includes(pr)) err(donde, `No puede ejecutar el proceso ${pr}`);
       for (const b of usos.busquedas) if (!perm.busquedas.includes(b)) err(donde, `No puede ejecutar la búsqueda ${b}`);
+      for (const e of escrituras) {
+        if (e.roles && !e.roles.includes(rol.id)) continue;
+        const verbos = perm.tablas[e.tabla] ?? [];
+        const faltan = [["POST", "dar altas"], ["PATCH", "modificar"], ...(e.eliminar ? [["DELETE", "eliminar"]] : [])].filter(([v]) => !verbos.includes(v as never));
+        if (faltan.length) err(donde, `No puede ${faltan.map((x) => x[1]).join(", ")} en ${e.tabla} (formulario ${e.donde.split(" › ").at(-1)}). Revisa el perfil de seguridad o limita el formulario con roles`);
+      }
     }
   }
   return out;

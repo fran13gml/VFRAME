@@ -105,7 +105,7 @@ describe("migración 0.1 → 0.2: expresiones v0 → fórmulas", () => {
     expect(r.error).toBeNull();
     expect(r.aplicadas).toEqual(["0.1 → 0.2"]);
     expect(r.avisos).toEqual([]);
-    expect(r.app).toEqual(ejemplo());
+    expect(r.app).toEqual(ejemplo("./fixtures/articulos-0.2-migrado/"));
   });
 
   it("el runtime puede cargar una app 0.1: se migra en memoria con aviso", () => {

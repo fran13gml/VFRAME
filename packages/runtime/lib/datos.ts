@@ -21,7 +21,22 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
     if (!s) usados.set(fuente, (s = new Set()));
     s.add(campo);
   };
+  const camposFormula = (fuente: string, texto: string | undefined) => {
+    const f = texto ? formula(texto) : null;
+    if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c.split(".")[0]!);
+  };
+  /** Dentro de un formulario: sus campos y los #CAMPO de las condiciones de todo lo que contiene. */
+  const recogerFormulario = (fuente: string, n: Nodo) => {
+    if (n.tipo === "campo" && typeof n.props?.campo === "string") anadir(fuente, n.props.campo);
+    for (const t of [n.visibleSi, n.activoSi, n.soloLecturaSi, n.obligatorioSi, ...(n.estiloSi ?? []).map((e) => e.condicion)]) camposFormula(fuente, t);
+    for (const h of n.hijos ?? []) recogerFormulario(fuente, h);
+  };
   const visitar = (n: Nodo) => {
+    if (n.tipo === "formulario" && n.props) {
+      const fuente = String(n.props.fuente);
+      recogerFormulario(fuente, n);
+      for (const lista of [n.props.alGuardar, n.props.alEliminar]) for (const c of camposDeAcciones((lista as Accion[] | undefined) ?? [])) anadir(fuente, c);
+    }
     if (n.tipo === "rejilla" && n.props) {
       const fuente = String(n.props.fuente);
       for (const c of (n.props.columnas as (string | { campo: string })[]) ?? []) anadir(fuente, typeof c === "string" ? c : c.campo);

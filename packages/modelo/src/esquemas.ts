@@ -202,7 +202,9 @@ export const Nodo: z.ZodType<Nodo> = z.lazy(() =>
 
 export const Pagina = z.object({
   id: idNodo,
-  ruta: z.string().regex(/^\/[a-z0-9\-/:_]*$/, "ruta: empieza por / (p. ej. /articulos o /articulos/:clave)"),
+  ruta: z
+    .string()
+    .regex(/^\/[a-z0-9\-/:_]*(\?)?$/, "ruta: empieza por / (p. ej. /articulos, /articulos/:clave o /articulo/:clave? con el parámetro opcional al final)"),
   titulo: z.string().optional(),
   roles: z.array(idNodo).optional(),
   fuentes: z.record(idNodo, Fuente).default({}),

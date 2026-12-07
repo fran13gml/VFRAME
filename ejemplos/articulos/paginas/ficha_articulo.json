@@ -1,0 +1,51 @@
+{
+  "id": "ficha_articulo",
+  "ruta": "/articulo/:clave?",
+  "titulo": "Artículo",
+  "fuentes": {
+    "articulo": { "tipo": "registro", "tabla": "ART_M", "clave": "param.clave", "campoClave": "ID" }
+  },
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": { "titulo": "Ficha de artículo" },
+    "hijos": [
+      {
+        "id": "volver",
+        "tipo": "boton",
+        "props": { "texto": "‹ Volver a la lista", "variante": "secundario" },
+        "eventos": { "alPulsar": [{ "accion": "navegar", "pagina": "articulos" }] }
+      },
+      {
+        "id": "ficha",
+        "tipo": "formulario",
+        "props": {
+          "fuente": "articulo",
+          "permitirEliminar": true,
+          "confirmarEliminar": "¿Eliminar este artículo? No se puede deshacer.",
+          "alGuardar": [
+            { "accion": "aviso", "tipo": "exito", "texto": "'Guardado el artículo ' + #ID + ': ' + #NAME" },
+            { "accion": "navegar", "pagina": "ficha_articulo", "parametros": { "clave": "#ID" } }
+          ],
+          "alEliminar": [
+            { "accion": "aviso", "tipo": "exito", "texto": "'Eliminado el artículo ' + #ID" },
+            { "accion": "navegar", "pagina": "articulos" }
+          ]
+        },
+        "hijos": [
+          { "id": "c_id", "tipo": "campo", "visibleSi": "!isEmpty(#ID)", "soloLecturaSi": "true", "props": { "campo": "ID" } },
+          { "id": "c_name", "tipo": "campo", "obligatorioSi": "true", "props": { "campo": "NAME" } },
+          { "id": "c_ref", "tipo": "campo", "props": { "campo": "REF" } },
+          { "id": "c_cod_bar", "tipo": "campo", "props": { "campo": "COD_BAR" } },
+          { "id": "c_fam", "tipo": "campo", "props": { "campo": "FAM", "ayuda": "Código de la familia (el buscador de maestros llegará más adelante)" } },
+          { "id": "c_pvp", "tipo": "campo", "props": { "campo": "PVP" } },
+          { "id": "c_stk_min", "tipo": "campo", "props": { "campo": "STK_MIN" } },
+          { "id": "c_web_vis", "tipo": "campo", "props": { "campo": "WEB_VIS" } },
+          { "id": "c_off", "tipo": "campo", "props": { "campo": "OFF" } },
+          { "id": "c_alt_tim", "tipo": "campo", "visibleSi": "!isEmpty(#ID)", "soloLecturaSi": "true", "props": { "campo": "ALT_TIM" } },
+          { "id": "c_mod_tim", "tipo": "campo", "visibleSi": "!isEmpty(#ID)", "soloLecturaSi": "true", "props": { "campo": "MOD_TIM" } }
+        ]
+      }
+    ]
+  }
+}

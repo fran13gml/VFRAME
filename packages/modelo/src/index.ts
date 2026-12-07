@@ -7,3 +7,4 @@ export * from "./migraciones.js";
 export { expresionAFormula, literalTexto } from "./migracion-0.2.js";
 export * from "./formulas/index.js";
 export * from "./visibilidad.js";
+export * from "./rutas.js";

@@ -1,0 +1,1 @@
+{"count":2,"created":[{"_dir":9,"id":9,"index":0,"key":{"ID":9}},{"_dir":10,"id":10,"index":1,"key":{"ID":10}}],"errors":[{"error":"Ningún campo válido — todos desconocidos","fieldsIgnored":["NO_EXISTE_CAMPO"],"index":2}],"success":true,"totalRequested":3}

@@ -3,12 +3,15 @@
  * Para añadir un componente: declararlo en @velneo-builder/modelo y registrarlo aquí (extensibilidad uniforme).
  */
 import type { ReactNode } from "react";
-import type { CampoEsquema } from "@velneo-builder/conector";
+import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
 import { estadoAccionFila, estadoNodo, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
+import { TIPOS_EDITABLES, valorControl } from "@/lib/fichas";
 import { BotonAccion } from "./BotonAccion";
+import { BotonPagina } from "./BotonPagina";
+import { FormularioCliente } from "./FormularioCliente";
 import { alineacion, formatear } from "./formato";
 
 export interface ContextoRender {
@@ -21,6 +24,10 @@ export interface ContextoRender {
   valores: ContextoValores & { usuario: { rol: string } };
   /** Lo que el nodo hereda de su padre: roles, activo, solo lectura. */
   padre: EstadoPadre;
+  /** Camino de la URL actual (lo reenvían botones y fichas para que el servidor recalcule los parámetros). */
+  camino: string;
+  /** Dentro de un formulario: su tabla y el registro (null en un alta). */
+  formulario?: { tabla: TablaEsquema | undefined; registro: Registro | null };
 }
 
 type ComponenteRuntime = (p: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) => ReactNode | Promise<ReactNode>;
@@ -34,6 +41,9 @@ const componentes: Record<string, ComponenteRuntime> = {
   seccion: Seccion,
   texto: Texto,
   rejilla: Rejilla,
+  formulario: Formulario,
+  campo: Campo,
+  boton: Boton,
 };
 
 /**
@@ -177,6 +187,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
                           clave={clave}
                           texto={a.texto}
                           activo={estado.activo && ea.activo}
+                          camino={ctx.camino}
                         />
                       );
                     })}
@@ -195,5 +206,108 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
         {pagina.hayMas && <a href={enlace(actual + 1)}>Siguiente ›</a>}
       </nav>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- fichas
+
+function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = nodo.props as { fuente: string; textoGuardar?: string; permitirEliminar?: boolean; textoEliminar?: string; confirmarEliminar?: string };
+  const datos = ctx.datos[p.fuente];
+  if (!datos) return <div className="aviso aviso-error">Fuente inexistente: {p.fuente}</div>;
+  if (datos.error) {
+    return <div className="aviso aviso-error">{/404/.test(datos.error) ? "El registro no existe o se ha eliminado" : datos.error}</div>;
+  }
+  const registro = datos.registro ?? null;
+  const tabla = datos.tabla ? tablaEsquema(ctx.app, datos.tabla) : undefined;
+  // Los hijos ven el registro en sus fórmulas (#CAMPO) y saben que están en una ficha.
+  const hijo: ContextoRender = { ...ctx, valores: { ...ctx.valores, fila: registro ?? {} }, formulario: { tabla, registro } };
+  return (
+    <FormularioCliente
+      // Al cambiar el registro (tras guardar) se vuelven a montar los controles con los valores nuevos.
+      key={JSON.stringify(registro)}
+      pagina={ctx.pagina.id}
+      nodo={nodo.id}
+      camino={ctx.camino}
+      alta={registro === null}
+      textoGuardar={p.textoGuardar ?? "Guardar"}
+      eliminar={p.permitirEliminar ? { texto: p.textoEliminar ?? "Eliminar", confirmar: p.confirmarEliminar ?? "¿Seguro?" } : null}
+      soloLectura={estado.soloLectura || !estado.activo}
+    >
+      <Hijos nodo={nodo} ctx={hijo} />
+    </FormularioCliente>
+  );
+}
+
+function Campo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const f = ctx.formulario;
+  if (!f) return <div className="aviso aviso-error">El campo {String(nodo.props?.campo)} no está dentro de un formulario</div>;
+  const campo = String(nodo.props?.campo ?? "");
+  const def: CampoEsquema | undefined = f.tabla?.campos.find((c) => c.id === campo);
+  const etiqueta = (nodo.props?.etiqueta as string | undefined) || def?.nombre || campo;
+  const ayuda = nodo.props?.ayuda as string | undefined;
+  const valor = f.registro ? f.registro[campo] : undefined;
+  const editable = !!def && !def.calculado && TIPOS_EDITABLES.has(def.tipo) && estado.activo && !estado.soloLectura;
+  const id = `c-${nodo.id}`;
+  const comun = { id, name: `c:${campo}`, required: editable && estado.obligatorio, "aria-describedby": ayuda ? `${id}-ayuda` : undefined };
+
+  let control: React.ReactNode;
+  if (!editable) {
+    control = (
+      <output id={id} className="campo-valor">
+        {def?.tipo === "objeto" || def?.tipo === "imagen" ? (valor ? "(contenido)" : "") : formatear(valor, def) || "—"}
+      </output>
+    );
+  } else if (def!.tipo === "booleano") {
+    control = (
+      <>
+        <input type="hidden" name={`p:${campo}`} value="1" />
+        <input {...comun} type="checkbox" value="1" defaultChecked={Boolean(valor)} />
+      </>
+    );
+  } else {
+    // Números como texto con teclado numérico: así se puede escribir con coma decimal (2,5), como en España.
+    const tipoHtml = { fecha: "date", fechaHora: "datetime-local", hora: "time" }[def!.tipo as string] ?? "text";
+    const numero = def!.tipo === "numero";
+    control = (
+      <input
+        {...comun}
+        type={tipoHtml}
+        inputMode={numero ? (def!.velneo.decimales > 0 ? "decimal" : "numeric") : undefined}
+        className={numero ? "numero" : undefined}
+        maxLength={def!.tipo === "texto" && def!.velneo.longitud > 0 ? def!.velneo.longitud : undefined}
+        defaultValue={numero ? String(valorControl(def, valor)).replace(".", ",") : valorControl(def, valor)}
+      />
+    );
+  }
+  return (
+    <div className={clases(`campo campo-${def?.tipo ?? "desconocido"}`, estado)} data-nodo={nodo.id}>
+      <label htmlFor={id}>
+        {etiqueta}
+        {editable && estado.obligatorio && <span className="obligatorio"> *</span>}
+      </label>
+      {control}
+      {ayuda && (
+        <small id={`${id}-ayuda`} className="nota">
+          {ayuda}
+        </small>
+      )}
+    </div>
+  );
+}
+
+function Boton({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = nodo.props as { texto: string; variante?: string; confirmar?: string };
+  return (
+    <BotonPagina
+      pagina={ctx.pagina.id}
+      nodo={nodo.id}
+      camino={ctx.camino}
+      texto={p.texto}
+      variante={p.variante ?? "principal"}
+      {...(p.confirmar ? { confirmar: p.confirmar } : {})}
+      activo={estado.activo}
+      clases={clases("", estado)}
+    />
   );
 }
