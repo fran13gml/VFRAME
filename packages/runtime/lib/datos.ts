@@ -1,7 +1,7 @@
 /** Carga de las fuentes de datos de una página. */
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { camposDeAcciones, evaluarValor, type Accion, type ContextoValores, type Fuente, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { camposDeAcciones, evaluarValor, formula, fuentesPermitidas, type Accion, type ContextoValores, type Fuente, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
 
@@ -25,8 +25,12 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
     if (n.tipo === "rejilla" && n.props) {
       const fuente = String(n.props.fuente);
       for (const c of (n.props.columnas as (string | { campo: string })[]) ?? []) anadir(fuente, typeof c === "string" ? c : c.campo);
-      for (const af of (n.props.accionesFila as { alPulsar: Accion[] }[] | undefined) ?? []) {
+      for (const af of (n.props.accionesFila as { alPulsar: Accion[]; visibleSi?: string; activoSi?: string }[] | undefined) ?? []) {
         for (const c of camposDeAcciones(af.alPulsar)) anadir(fuente, c);
+        for (const cond of [af.visibleSi, af.activoSi]) {
+          const f = cond ? formula(cond) : null;
+          if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c.split(".")[0]!);
+        }
       }
     }
     for (const h of n.hijos ?? []) visitar(h);
@@ -57,8 +61,10 @@ export async function cargarFuentes(
 ): Promise<Record<string, DatosFuente>> {
   const velneo = clienteVelneo(app);
   const usados = camposUsados(pagina);
+  // Seguridad: las fuentes que solo usan nodos prohibidos para el rol no se piden a Velneo.
+  const permitidas = ctx.usuario ? fuentesPermitidas(pagina, ctx.usuario.rol) : new Set(Object.keys(pagina.fuentes));
   const entradas = await Promise.all(
-    Object.entries(pagina.fuentes).map(async ([nombre, f]: [string, Fuente]): Promise<[string, DatosFuente]> => {
+    Object.entries(pagina.fuentes).filter(([nombre]) => permitidas.has(nombre)).map(async ([nombre, f]: [string, Fuente]): Promise<[string, DatosFuente]> => {
       const tabla = f.tipo === "busqueda" ? null : f.tabla;
       const clave = campoClave(tabla ? tablaEsquema(app, tabla) : undefined);
       const campos = f.tipo !== "busqueda" && Array.isArray(f.campos) ? new Set(f.campos) : new Set(usados.get(nombre) ?? []);

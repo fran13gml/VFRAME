@@ -5,6 +5,29 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-07 — Fase 1, tarea 4: propiedades comunes
+
+**Hecho**
+- Modelo: `roles`, `rolesEdicion`, `visibleSi`, `activoSi`, `soloLecturaSi`, `obligatorioSi`, `estiloSi` en todos los nodos; `roles`, `visibleSi`, `activoSi` en las acciones de fila; `usuario.rol` en las fórmulas.
+- `packages/modelo/src/visibilidad.ts` (puro, probado): estado de cada nodo (permitido, visible, activo, solo lectura, obligatorio, variante) con herencia; estado de cada acción de fila con su registro; camino a un nodo y sus roles efectivos; fuentes que el rol puede necesitar.
+- Seguridad en el servidor:
+  - una página con `roles` no se muestra a otros roles;
+  - lo que el rol no puede ver no se envía al navegador;
+  - las fuentes que solo usan nodos prohibidos no se piden a Velneo;
+  - la acción de fila vuelve a comprobar el rol en el servidor;
+  - el menú oculta lo que el rol no puede abrir.
+- Pantalla: `visibleSi` falso → no se pinta; `activoSi` falso → inactivo (botones en gris, se hereda); `estiloSi` → clase `variante-*`. En la rejilla, cada fila evalúa las condiciones de sus acciones; los campos que usan se piden solos a Velneo.
+- Validador: roles inexistentes; fórmulas de cada condición; `#CAMPO` fuera de la fila; aviso si una condición solo mira el rol ("usa roles"); aviso de propiedades sin efecto en componentes no editables.
+- Prueba de humo del runtime con un Velneo simulado: todo lo anterior comprobado en el HTML.
+- Tests: 45 conector + 56 modelo + 3 runtime.
+
+**Notas**
+- `visibleSi`/`activoSi` son de pantalla: el servidor no los vuelve a comprobar al ejecutar una acción. Las reglas de negocio las valida Velneo en el proceso.
+- `rolesEdicion`, `soloLecturaSi`, `obligatorioSi` se probarán de verdad con los campos de formulario (tarea 6).
+- Mientras no haya login, el rol es el primero de `app.json` (tarea 5).
+
+---
+
 ## 2026-12-07 — Fase 1, tarea 3: formato 0.2 (fórmulas en la definición)
 
 **Decisión (Frankie):** los textos que mezclan palabras fijas y datos se escriben como **fórmula**, igual que en Velneo: `'Artículo: ' + #NAME + ' (' + #COD + ')'`. Sin plantillas `{{ }}`.

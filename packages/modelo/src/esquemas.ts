@@ -117,13 +117,45 @@ export const Accion: z.ZodType<Accion> = z.lazy(() =>
 
 // ---------------------------------------------------------------- Nodos y páginas
 
-export interface Nodo {
+/** Variantes visuales de `estiloSi` (los colores concretos los pone el tema; estilos por instancia: aplazado). */
+export const VARIANTES = ["destacado", "exito", "aviso", "error", "apagado"] as const;
+export type Variante = (typeof VARIANTES)[number];
+
+/** `estiloSi`: lista de { condicion, variante }; gana la primera que se cumple, como en Velneo. */
+export const EstiloCondicional = z.object({ condicion: z.string().min(1), variante: z.enum(VARIANTES) });
+export type EstiloCondicional = z.infer<typeof EstiloCondicional>;
+
+/**
+ * Propiedades comunes de todos los nodos (CATALOGO-COMPONENTES §2):
+ *   roles / rolesEdicion       → SEGURIDAD, en el servidor (sin el rol no se envía, no se piden sus datos,
+ *                                 sus acciones se rechazan). Si faltan, se heredan del nodo padre / la página.
+ *   visibleSi, activoSi, soloLecturaSi, obligatorioSi, estiloSi → PANTALLA (fórmulas). No son seguridad.
+ */
+export interface PropiedadesComunes {
+  roles?: string[];
+  rolesEdicion?: string[];
+  visibleSi?: string;
+  activoSi?: string;
+  soloLecturaSi?: string;
+  obligatorioSi?: string;
+  estiloSi?: EstiloCondicional[];
+}
+
+const propiedadesComunes = {
+  roles: z.array(idNodo).optional(),
+  rolesEdicion: z.array(idNodo).optional(),
+  visibleSi: z.string().min(1).optional(),
+  activoSi: z.string().min(1).optional(),
+  soloLecturaSi: z.string().min(1).optional(),
+  obligatorioSi: z.string().min(1).optional(),
+  estiloSi: z.array(EstiloCondicional).optional(),
+};
+
+export interface Nodo extends PropiedadesComunes {
   id: string;
   tipo: string;
   props?: Record<string, unknown>;
   hijos?: Nodo[];
-  visibleSi?: string;
-  roles?: string[];
   eventos?: Record<string, Accion[]>;
 }
 
@@ -133,9 +165,8 @@ export const Nodo: z.ZodType<Nodo> = z.lazy(() =>
     tipo: z.string().min(1),
     props: z.record(z.string(), z.unknown()).optional(),
     hijos: z.array(Nodo).optional(),
-    visibleSi: z.string().optional(),
-    roles: z.array(idNodo).optional(),
     eventos: z.record(z.string(), z.array(Accion)).optional(),
+    ...propiedadesComunes,
   }),
 ) as z.ZodType<Nodo>;
 

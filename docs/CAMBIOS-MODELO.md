@@ -23,6 +23,15 @@ Primera versión numerada. Corresponde a lo implementado en la v0 del modelo y e
 - **Migración automática:** `$fila.NAME` → `#NAME`; `$param.id` → `param.id`; `"Hola"` → `'Hola'`; `"TXT = {{$fila.NAME}} €"` → `'TXT = ' + #NAME + ' €'`; una plantilla que empieza por un dato se antepone `''` para que `+` concatene. Las referencias no válidas pasan a texto fijo con aviso.
 - No cambian: textos de los componentes (`titulo`, `texto` de `texto`, etiquetas de botones), que siguen siendo texto fijo.
 
+### 0.2 · añadido (2026-12-07, tarea 4) — propiedades comunes
+
+Cambio menor (solo añade), dentro de 0.2.
+
+- **Añadido en todos los nodos:** `roles`, `rolesEdicion` (seguridad, en el servidor; se heredan del padre y de la página) · `visibleSi`, `activoSi`, `soloLecturaSi`, `obligatorioSi` (fórmulas de pantalla; activo y solo lectura se heredan) · `estiloSi`: lista de `{ condicion, variante }`, gana la primera que se cumple; variantes `destacado`, `exito`, `aviso`, `error`, `apagado`.
+- **Añadido en las acciones de fila de la rejilla:** `roles`, `visibleSi`, `activoSi` (evaluadas fila a fila, con `#CAMPO`).
+- **Añadido en las fórmulas:** `usuario.rol`.
+- **Declaración de componentes:** `editable` (solo en los editables tienen efecto `rolesEdicion`, `soloLecturaSi`, `obligatorioSi`).
+
 ## Próximo (previsto)
 
-Propiedades comunes (`roles`, `rolesEdicion`, `visibleSi`, `activoSi`, `soloLecturaSi`, `obligatorioSi`, `estiloSi`); `sesion` en `app.json`; mapa `componentes` con versión por componente.
+`sesion` en `app.json` (con el login); mapa `componentes` con versión por componente.

@@ -1,6 +1,6 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
 import { notFound, redirect } from "next/navigation";
-import type { Problema } from "@velneo-builder/modelo";
+import { RAIZ, rolPermitido, type Problema } from "@velneo-builder/modelo";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
 import { cargarFuentes } from "@/lib/datos";
@@ -28,13 +28,26 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   if (!encontrada) notFound();
   const { pagina, param } = encontrada;
 
+  const rol = rolActual(app);
+  const menu = (app.app.navegacion?.menu ?? []).filter((m) => rolPermitido(m.roles ?? app.paginas.find((x) => x.id === m.pagina)?.roles, rol.id));
+  const marco = { nombre: app.app.nombre, menu, paginas: app.paginas, actual: pagina.id, rol: rol.nombre, color: app.app.tema?.colorPrincipal };
+  // Seguridad: una página con roles no se muestra (ni se piden sus datos) a otros roles.
+  if (!rolPermitido(pagina.roles, rol.id)) {
+    return (
+      <Marco {...marco}>
+        <div className="aviso aviso-error">No tienes permiso para ver esta página.</div>
+      </Marco>
+    );
+  }
+
   const sp = await searchParams;
   const query = Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string"));
-  const datos = await cargarFuentes(app, pagina, { param, zonaHoraria: app.app.zonaHoraria }, (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1));
+  const valores = { param, usuario: { rol: rol.id }, zonaHoraria: app.app.zonaHoraria };
+  const datos = await cargarFuentes(app, pagina, valores, (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1));
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");
   return (
-    <Marco nombre={app.app.nombre} menu={app.app.navegacion?.menu ?? []} paginas={app.paginas} actual={pagina.id} rol={rolActual(app).nombre} color={app.app.tema?.colorPrincipal}>
+    <Marco {...marco}>
       {avisos.length > 0 && process.env.NODE_ENV !== "production" && (
         <details className="aviso aviso-aviso">
           <summary>{avisos.length} avisos de la definición</summary>
@@ -47,7 +60,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
           </ul>
         </details>
       )}
-      <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query }} />
+      <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles } }} />
     </Marco>
   );
 }

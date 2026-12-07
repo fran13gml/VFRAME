@@ -61,3 +61,11 @@ main { flex: 1; padding: 24px; max-width: 1200px; width: 100%; margin: 0 auto; }
 .problemas ul { list-style: none; padding: 0; }
 .problemas li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; margin-bottom: 8px; border-radius: 8px; background: #fbeaea; }
 .problemas li.aviso { background: #fff5e0; }
+
+/* Propiedades comunes: estiloSi (variantes) y activoSi */
+.inactivo { opacity: 0.55; }
+.variante-destacado { border-left: 4px solid var(--principal); }
+.variante-exito { border-left: 4px solid var(--exito); }
+.variante-aviso { border-left: 4px solid var(--avisoc); }
+.variante-error { border-left: 4px solid var(--error); }
+.variante-apagado { opacity: 0.6; }

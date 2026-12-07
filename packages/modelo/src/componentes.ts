@@ -13,17 +13,24 @@ export const ColumnaRejilla = z.union([
   z.object({ campo: z.string().regex(/^[A-Za-z0-9_]+$/), titulo: z.string().optional(), ancho: z.number().optional() }),
 ]);
 
+/** Acción de fila: botón en cada fila. `roles` es seguridad; `visibleSi`/`activoSi` se evalúan fila a fila (#CAMPO). */
 export const AccionFila = z.object({
   id: z.string().regex(/^[a-z][a-zA-Z0-9_]*$/),
   texto: z.string().min(1),
   alPulsar: z.array(Accion).min(1),
+  roles: z.array(z.string().regex(/^[a-z][a-zA-Z0-9_]*$/)).optional(),
+  visibleSi: z.string().min(1).optional(),
+  activoSi: z.string().min(1).optional(),
 });
+export type AccionFila = z.infer<typeof AccionFila>;
 
 export interface DeclaracionComponente {
   tipo: string;
   nombre: string;
   categoria: "estructura" | "campos" | "relaciones" | "datos" | "acciones" | "presentacion" | "personalizados";
   hijos: boolean;
+  /** Si el componente edita datos: solo entonces tienen efecto rolesEdicion, soloLecturaSi y obligatorioSi. */
+  editable?: boolean;
   propiedades: z.ZodType;
 }
 

@@ -8,6 +8,7 @@
  *   param.x             parámetros de la ruta
  *   resultado.p.valor / resultado.p.variables.X   lo devuelto por un proceso con `resultado: "p"`
  *   error.mensaje / error.codigo                   dentro de siError
+ *   usuario.rol         rol activo de la sesión
  *   fuentes.x           (reservado)
  */
 import type { Accion, ValorExpresion } from "./esquemas.js";
@@ -24,6 +25,8 @@ export interface ContextoValores {
   /** En siError: { mensaje, codigo }. */
   error?: { mensaje: string; codigo: number | string };
   sesion?: Record<string, unknown>;
+  /** Usuario conectado. De momento solo el rol activo (el resto llega con el login). */
+  usuario?: { rol: string };
   zonaHoraria?: string;
 }
 
@@ -52,7 +55,7 @@ export function evaluarValor(v: ValorExpresion | undefined, ctx: ContextoValores
   return evaluarFormula(f, {
     registro: ctx.fila,
     sesion: ctx.sesion,
-    contexto: { param: ctx.param, resultado: ctx.resultado, error: ctx.error, fuentes: ctx.fuentes },
+    contexto: { param: ctx.param, resultado: ctx.resultado, error: ctx.error, fuentes: ctx.fuentes, usuario: ctx.usuario },
     zonaHoraria: ctx.zonaHoraria,
   });
 }

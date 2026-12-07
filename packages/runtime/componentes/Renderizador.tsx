@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from "react";
 import type { CampoEsquema } from "@velneo-builder/conector";
-import type { Nodo, Pagina } from "@velneo-builder/modelo";
+import { estadoAccionFila, estadoNodo, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
@@ -17,9 +17,18 @@ export interface ContextoRender {
   datos: Record<string, DatosFuente>;
   /** Parámetros de la URL actual (para la paginación). */
   query: Record<string, string>;
+  /** Contexto de las fórmulas (param, usuario, zona horaria). */
+  valores: ContextoValores & { usuario: { rol: string } };
+  /** Lo que el nodo hereda de su padre: roles, activo, solo lectura. */
+  padre: EstadoPadre;
 }
 
-type ComponenteRuntime = (p: { nodo: Nodo; ctx: ContextoRender }) => ReactNode | Promise<ReactNode>;
+type ComponenteRuntime = (p: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) => ReactNode | Promise<ReactNode>;
+
+/** Clases CSS de las propiedades comunes de pantalla. */
+function clases(base: string, e: EstadoNodo): string {
+  return [base, e.variante && `variante-${e.variante}`, !e.activo && "inactivo"].filter(Boolean).join(" ");
+}
 
 const componentes: Record<string, ComponenteRuntime> = {
   seccion: Seccion,
@@ -27,10 +36,17 @@ const componentes: Record<string, ComponenteRuntime> = {
   rejilla: Rejilla,
 };
 
+/**
+ * Pinta un nodo aplicando las propiedades comunes. Sin el rol, el nodo y sus hijos NO se envían al navegador
+ * (seguridad, en el servidor). Con visibleSi falso no se pinta; con activoSi falso se pinta inactivo.
+ */
 export function Renderizar({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
+  const estado = estadoNodo(nodo, ctx.padre, ctx.valores);
+  if (!estado.permitido || !estado.visible) return null;
   const C = componentes[nodo.tipo];
   if (!C) return <div className="aviso aviso-error">Componente sin implementar en el runtime: {nodo.tipo}</div>;
-  return <C nodo={nodo} ctx={ctx} />;
+  const hijo: ContextoRender = { ...ctx, padre: { roles: estado.roles, activo: estado.activo, soloLectura: estado.soloLectura } };
+  return <C nodo={nodo} ctx={hijo} estado={estado} />;
 }
 
 function Hijos({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
@@ -43,23 +59,23 @@ function Hijos({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
   );
 }
 
-function Seccion({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
+function Seccion({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
   const titulo = nodo.props?.titulo as string | undefined;
   return (
-    <section className="seccion" data-nodo={nodo.id}>
+    <section className={clases("seccion", estado)} data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
       {titulo && <h2>{titulo}</h2>}
       <Hijos nodo={nodo} ctx={ctx} />
     </section>
   );
 }
 
-function Texto({ nodo }: { nodo: Nodo }) {
+function Texto({ nodo, estado }: { nodo: Nodo; estado: EstadoNodo }) {
   const estilo = (nodo.props?.estilo as string) ?? "normal";
   const texto = String(nodo.props?.texto ?? "");
-  if (estilo === "titulo") return <h1 data-nodo={nodo.id}>{texto}</h1>;
-  if (estilo === "subtitulo") return <h3 data-nodo={nodo.id}>{texto}</h3>;
+  if (estilo === "titulo") return <h1 className={clases("", estado) || undefined} data-nodo={nodo.id}>{texto}</h1>;
+  if (estilo === "subtitulo") return <h3 className={clases("", estado) || undefined} data-nodo={nodo.id}>{texto}</h3>;
   return (
-    <p className={estilo === "nota" ? "nota" : undefined} data-nodo={nodo.id}>
+    <p className={clases(estilo === "nota" ? "nota" : "", estado) || undefined} data-nodo={nodo.id}>
       {texto}
     </p>
   );
@@ -68,11 +84,11 @@ function Texto({ nodo }: { nodo: Nodo }) {
 interface PropsRejilla {
   fuente: string;
   columnas: (string | { campo: string; titulo?: string; ancho?: number })[];
-  accionesFila?: { id: string; texto: string }[];
+  accionesFila?: AccionFila[];
   miniaturas?: boolean;
 }
 
-function Rejilla({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
+function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
   const p = nodo.props as unknown as PropsRejilla;
   const datos = ctx.datos[p.fuente];
   if (!datos) return <div className="aviso aviso-error">Fuente inexistente: {p.fuente}</div>;
@@ -86,7 +102,8 @@ function Rejilla({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
     const def: CampoEsquema | undefined = tabla?.campos.find((x) => x.id === campo);
     return { campo, def, titulo: (typeof c === "object" && c.titulo) || def?.nombre || campo };
   });
-  const acciones = p.accionesFila ?? [];
+  // Acciones de fila: las que el rol no puede usar no se envían (seguridad).
+  const acciones = (p.accionesFila ?? []).filter((a) => estadoAccionFila(a, estado.roles, { ...ctx.valores, fila: {} }).permitido);
   const limite = pagina.limite || 1;
   const actual = Math.floor(pagina.offset / limite) + 1;
   const totalPaginas = Math.max(1, Math.ceil(pagina.total / limite));
@@ -97,7 +114,7 @@ function Rejilla({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
   };
 
   return (
-    <div className="rejilla" data-nodo={nodo.id}>
+    <div className={clases("rejilla", estado)} data-nodo={nodo.id}>
       <table>
         <thead>
           <tr>
@@ -148,9 +165,21 @@ function Rejilla({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
                 })}
                 {acciones.length > 0 && (
                   <td className="acciones">
-                    {acciones.map((a) => (
-                      <BotonAccion key={a.id} pagina={ctx.pagina.id} nodo={nodo.id} accion={a.id} clave={clave} texto={a.texto} />
-                    ))}
+                    {acciones.map((a) => {
+                      const ea = estadoAccionFila(a, estado.roles, { ...ctx.valores, fila });
+                      if (!ea.visible) return null;
+                      return (
+                        <BotonAccion
+                          key={a.id}
+                          pagina={ctx.pagina.id}
+                          nodo={nodo.id}
+                          accion={a.id}
+                          clave={clave}
+                          texto={a.texto}
+                          activo={estado.activo && ea.activo}
+                        />
+                      );
+                    })}
                   </td>
                 )}
               </tr>

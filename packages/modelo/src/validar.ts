@@ -70,6 +70,11 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   const procesos = new Map((esquema?.procesos ?? []).map((p) => [p.id, p]));
   const busquedas = new Map((esquema?.busquedas ?? []).map((b) => [b.id, b]));
   const idsPagina = new Set<string>();
+  const idsRol = new Set(c.app.roles.map((r) => r.id));
+  const comprobarRoles = (roles: string[] | undefined, donde: string) => {
+    for (const r of roles ?? []) if (!idsRol.has(r)) err(donde, `El rol "${r}" no existe en app.json`);
+  };
+  for (const m of c.app.navegacion?.menu ?? []) comprobarRoles(m.roles, `app.json › menú › ${m.id} › roles`);
 
   // app.json
   for (const p of c.paginas) {
@@ -94,6 +99,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
 
   for (const p of c.paginas) {
     const base = `paginas/${p.id}.json`;
+    comprobarRoles(p.roles, `${base} › roles`);
     const tablaDeFuente = new Map<string, TablaEsquema | undefined>();
 
     // Fuentes
@@ -142,6 +148,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         err(donde, `Componente desconocido: "${n.tipo}"`);
         return;
       }
+      validarComunes(n, donde, decl.editable === true);
       const props = decl.propiedades.safeParse(n.props ?? {});
       if (!props.success) {
         for (const i of props.error.issues) err([donde, "props", ...i.path.map(String)].join(" › "), i.message);
@@ -156,7 +163,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     interface RejillaProps {
       fuente: string;
       columnas: (string | { campo: string })[];
-      accionesFila: { id: string; alPulsar: Accion[] }[];
+      accionesFila: { id: string; alPulsar: Accion[]; roles?: string[]; visibleSi?: string; activoSi?: string }[];
     }
     function validarRejilla(pr: RejillaProps, donde: string) {
       const f = p.fuentes[pr.fuente];
@@ -170,7 +177,38 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         const campo = typeof col === "string" ? col : col.campo;
         if (t && !campoExiste(t, campo)) err(`${donde} › columnas`, `${t.id}.${campo} no existe`);
       }
-      for (const a of pr.accionesFila) validarAcciones(a.alPulsar, `${donde} › accionesFila › ${a.id}`, t ?? null, new Set());
+      for (const a of pr.accionesFila) {
+        const da = `${donde} › accionesFila › ${a.id}`;
+        comprobarRoles(a.roles, `${da} › roles`);
+        if (a.visibleSi) validarCondicion(a.visibleSi, `${da} › visibleSi`, t ?? null);
+        if (a.activoSi) validarCondicion(a.activoSi, `${da} › activoSi`, t ?? null);
+        validarAcciones(a.alPulsar, da, t ?? null, new Set());
+      }
+    }
+
+    /** Propiedades comunes de un nodo (CATALOGO-COMPONENTES §2). */
+    function validarComunes(n: Nodo, donde: string, editable: boolean) {
+      comprobarRoles(n.roles, `${donde} › roles`);
+      comprobarRoles(n.rolesEdicion, `${donde} › rolesEdicion`);
+      for (const prop of ["visibleSi", "activoSi", "soloLecturaSi", "obligatorioSi"] as const) {
+        const f = n[prop];
+        if (f) validarCondicion(f, `${donde} › ${prop}`, null);
+      }
+      (n.estiloSi ?? []).forEach((e, i) => validarCondicion(e.condicion, `${donde} › estiloSi › ${i + 1}`, null));
+      if (!editable) {
+        for (const prop of ["rolesEdicion", "soloLecturaSi", "obligatorioSi"] as const) {
+          if (n[prop] !== undefined) aviso(`${donde} › ${prop}`, `"${n.tipo}" no edita datos: ${prop} no tiene efecto`);
+        }
+      }
+    }
+
+    /** Una condición (fórmula que se lee como sí/no). Avisa si solo mira el rol: eso es seguridad → roles. */
+    function validarCondicion(texto: string, donde: string, tablaFila: TablaEsquema | null) {
+      validarValor(texto, donde, tablaFila, new Set());
+      const f = formula(texto);
+      if (f.ok && f.dependencias.campos.length === 0 && f.dependencias.variables.length === 0 && f.dependencias.contexto.length > 0 && f.dependencias.contexto.every((x) => x === "usuario.rol")) {
+        aviso(donde, "La condición solo depende del rol: si es por seguridad, usa la propiedad roles (se aplica en el servidor)");
+      }
     }
 
     function validarValor(v: unknown, donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>) {
@@ -191,7 +229,9 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       for (const n of f.dependencias.variables) err(donde, `$${n}: variable de sesión no declarada (las variables de sesión llegan con el login)`);
       for (const c of f.dependencias.contexto) {
         const [raiz, primero, segundo] = c.split(".");
-        if (!(RAICES_CONTEXTO as readonly string[]).includes(raiz!) || raiz === "usuario" || raiz === "estado") {
+        if (raiz === "usuario") {
+          if (c !== "usuario.rol") err(donde, `${c}: de momento solo existe usuario.rol (el resto llega con el login)`);
+        } else if (!(RAICES_CONTEXTO as readonly string[]).includes(raiz!) || raiz === "estado") {
           const pista = tablaFila && !c.includes(".") && campoExiste(tablaFila, c) ? ` ¿Querías decir #${c}?` : "";
           err(donde, `"${c}" no es nada conocido: usa #CAMPO, $VARIABLE, param.x, resultado.x o error.x.${pista}`);
         } else if (raiz === "resultado") {

@@ -127,3 +127,36 @@ describe("fórmulas en la definición", () => {
     expect(m).toContain("$EMPRESA: variable de sesión no declarada (las variables de sesión llegan con el login)");
   });
 });
+
+describe("propiedades comunes en el validador", () => {
+  it("roles inexistentes, condiciones mal escritas y propiedades sin efecto", () => {
+    const c = ejemplo();
+    const raiz = c.paginas[0]!.raiz;
+    const rejilla = raiz.hijos![1]!;
+    raiz.roles = ["admin", "comercial"];
+    rejilla.visibleSi = "#PVP > 0"; // fuera de la fila no hay #CAMPO
+    rejilla.activoSi = "usuario.rol = 'admin'";
+    rejilla.estiloSi = [{ condicion: "1 + 2 * 3", variante: "aviso" }];
+    rejilla.obligatorioSi = "true";
+    const af = (rejilla.props!.accionesFila as Record<string, unknown>[])[0]!;
+    af.activoSi = "#PVPP > 0";
+    af.roles = ["almacen"];
+    const r = validarApp(c, esquema());
+    const m = r.map((p) => `${p.nivel}: ${p.mensaje}`);
+    expect(m).toContain('error: El rol "comercial" no existe en app.json');
+    expect(m).toContain('error: El rol "almacen" no existe en app.json');
+    expect(m).toContain("error: #PVP: los campos solo existen dentro de una rejilla con fuente de tabla");
+    expect(m).toContain("aviso: La condición solo depende del rol: si es por seguridad, usa la propiedad roles (se aplica en el servidor)");
+    expect(m.some((x) => x.includes("Velneo la calcularía como: (1 + 2) * 3"))).toBe(true);
+    expect(m).toContain('aviso: "rejilla" no edita datos: obligatorioSi no tiene efecto');
+    expect(m).toContain("error: #PVPP: ART_M.PVPP no existe");
+  });
+
+  it("dentro de la fila, las condiciones de las acciones ven los campos", () => {
+    const c = ejemplo();
+    const af = (c.paginas[0]!.raiz.hijos![1]!.props!.accionesFila as Record<string, unknown>[])[0]!;
+    af.visibleSi = "!isEmpty(#NAME)";
+    af.activoSi = "#PVP > 0";
+    expect(validarApp(c, esquema())).toEqual([]);
+  });
+});
