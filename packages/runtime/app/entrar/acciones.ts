@@ -2,6 +2,7 @@
 /**
  * Entrar y salir. La contraseña solo pasa por aquí de camino a Velneo (FWK_LOGIN): no se guarda ni se registra.
  */
+import { VelneoError } from "@velneo-builder/conector";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cargarApp, type AppEnEjecucion } from "@/lib/app";
@@ -15,6 +16,13 @@ export type EstadoEntrada =
   | null;
 
 const SIN_VELNEO = "No se puede conectar con Velneo. Inténtalo de nuevo en unos minutos";
+
+/** Mensaje de error de conexión: en desarrollo, con la causa real (en producción, solo en el registro). */
+function sinVelneo(e: unknown): string {
+  const causa = e instanceof VelneoError ? `${e.status || ""} ${e.mensaje}`.trim() : e instanceof Error ? e.message : String(e);
+  console.error(`[vframe] login: ${causa}`);
+  return process.env.NODE_ENV === "production" ? SIN_VELNEO : `${SIN_VELNEO} · Detalle (solo en desarrollo): ${causa}`;
+}
 
 function inicio(app: AppEnEjecucion): string {
   return app.paginas.find((p) => p.id === app.app.inicio)?.ruta ?? "/";
@@ -43,8 +51,8 @@ export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<E
     if (!pendiente.usuario.roles.includes(rolElegido)) return { paso: "credenciales", mensaje: "Rol no válido. Vuelve a entrar" };
     try {
       await abrirSesion(app, pendiente.usuario, rolElegido);
-    } catch {
-      return { paso: "credenciales", mensaje: SIN_VELNEO };
+    } catch (e) {
+      return { paso: "credenciales", mensaje: sinVelneo(e) };
     }
     redirect(volver);
   }
@@ -55,16 +63,16 @@ export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<E
   let r;
   try {
     r = await comprobarCredenciales(app.app, usuario, clave, llamarLogin(app));
-  } catch {
-    return { paso: "credenciales", mensaje: SIN_VELNEO, usuario };
+  } catch (e) {
+    return { paso: "credenciales", mensaje: sinVelneo(e), usuario };
   }
   if (!r.ok) return { paso: "credenciales", mensaje: r.mensaje, usuario };
 
   if (r.usuario.roles.length === 1) {
     try {
       await abrirSesion(app, r.usuario, r.usuario.roles[0]!);
-    } catch {
-      return { paso: "credenciales", mensaje: SIN_VELNEO, usuario };
+    } catch (e) {
+      return { paso: "credenciales", mensaje: sinVelneo(e), usuario };
     }
     redirect(volver);
   }
