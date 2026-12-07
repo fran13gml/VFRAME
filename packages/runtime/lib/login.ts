@@ -27,7 +27,8 @@ export async function comprobarCredenciales(app: App, usuario: string, clave: st
   if (!u || !clave) return { ok: false, mensaje: "Escribe tu usuario y tu contraseña" };
 
   const inicio = await llamar("FWK_LOGIN_INICIO", { USUARIO: u });
-  const metodo = texto(inicio.METODO) || "velneo";
+  // Sin distinguir mayúsculas ni espacios: muchos campos alfabéticos de Velneo guardan en mayúsculas.
+  const metodo = texto(inicio.METODO).trim().toLowerCase() || "velneo";
   if (metodo !== "velneo") return { ok: false, mensaje: `Tu usuario entra con ${metodo}, que todavía no está disponible en esta app` };
 
   const r = await llamar("FWK_LOGIN", { USUARIO: u, CLAVE: clave });

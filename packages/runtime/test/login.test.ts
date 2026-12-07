@@ -38,6 +38,10 @@ describe("login con Velneo", () => {
     expect(v.llamadas.map((l) => l[0])).toEqual(["FWK_LOGIN_INICIO", "FWK_LOGIN"]);
   });
 
+  it("el método no distingue mayúsculas (campos alfabéticos de Velneo en mayúsculas)", async () => {
+    expect((await comprobarCredenciales(app, "FRAN", "1234", velneo("admin", "VELNEO ").llamar)).ok).toBe(true);
+  });
+
   it("contraseña mal: el mensaje de Velneo", async () => {
     expect(await comprobarCredenciales(app, "FRAN", "mal", velneo().llamar)).toEqual({ ok: false, mensaje: "Usuario o contraseña incorrectos" });
   });
