@@ -3,3 +3,4 @@ export * from "./esquemas.js";
 export * from "./componentes.js";
 export * from "./expresiones.js";
 export * from "./validar.js";
+export * from "./migraciones.js";

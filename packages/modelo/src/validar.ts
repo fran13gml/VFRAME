@@ -7,6 +7,7 @@ import type { z } from "zod";
 import { declaracion } from "./componentes.js";
 import { App, Pagina, type Accion, type Fuente, type Nodo } from "./esquemas.js";
 import { referencias, type Referencia } from "./expresiones.js";
+import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
 
 export interface Problema {
   nivel: "error" | "aviso";
@@ -35,6 +36,27 @@ export function validarEstructura(appCruda: unknown, paginasCrudas: { fichero: s
     else zodAProblemas(p.fichero, r.error);
   }
   return { cargada: a.success && problemas.length === 0 ? { app: a.data, paginas } : null, problemas };
+}
+
+/**
+ * Prepara una app cruda: la migra a la versión actual del formato (en memoria) y valida su estructura.
+ * Es lo que usan el runtime y las herramientas al cargar una app.
+ */
+export function prepararApp(entrada: AppCruda): { cargada: AppCargada | null; problemas: Problema[]; migracion: ResultadoMigracion } {
+  const migracion = migrarApp(entrada);
+  if (migracion.error) {
+    return { cargada: null, problemas: [{ nivel: "error", donde: "app.json › modelo", mensaje: migracion.error }], migracion };
+  }
+  const { cargada, problemas } = validarEstructura(migracion.app.app, migracion.app.paginas);
+  const avisos: Problema[] = migracion.avisos.map((mensaje) => ({ nivel: "aviso", donde: "migración", mensaje }));
+  if (migracion.aplicadas.length > 0) {
+    avisos.unshift({
+      nivel: "aviso",
+      donde: "app.json › modelo",
+      mensaje: `Formato ${migracion.versionOriginal} migrado en memoria (${migracion.aplicadas.join(", ")}). Ábrela y guárdala con el editor para actualizar los ficheros.`,
+    });
+  }
+  return { cargada, problemas: [...problemas, ...avisos], migracion };
 }
 
 /** Valida una app ya estructurada contra el esquema de la instancia. */

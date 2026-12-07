@@ -6,8 +6,7 @@
  * sin cambiar lo existente.
  */
 import { z } from "zod";
-
-export const VERSION_MODELO = "1.0";
+import { VERSION_MODELO } from "./migraciones.js";
 
 const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, "id: minúscula inicial, letras, números y _");
 const idVelneo = z.string().regex(/^[A-Za-z0-9_]+$/, "identificador Velneo: letras, números y _");

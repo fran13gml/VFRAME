@@ -74,6 +74,12 @@ Node rechaza los certificados que no son de una entidad reconocida (igual que el
 
 Si aun así falla con `ERR_TLS_CERT_ALTNAME_INVALID`, el certificado no está emitido para esa IP. Solo para pruebas en tu máquina, en esa ventana de PowerShell: `$env:NODE_TLS_REJECT_UNAUTHORIZED = "0"`. **Nunca** en producción: allí, certificado real con dominio.
 
+## Documentación
+
+- `docs/BITACORA.md`: qué se hizo en cada sesión de trabajo.
+- `docs/CAMBIOS-MODELO.md`: cambios del formato de las apps por versión.
+- Diseño y decisiones: documentos del proyecto (visión, arquitectura, modelo, fórmulas, versionado…).
+
 ## Reglas del repositorio
 
 - Las credenciales van en variables de entorno o `.env` (ignorado por git), nunca en el código.

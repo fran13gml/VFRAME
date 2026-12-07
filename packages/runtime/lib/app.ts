@@ -12,7 +12,7 @@ import "server-only";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { validarApp, validarEstructura, type App, type Pagina, type Problema } from "@velneo-builder/modelo";
+import { prepararApp, validarApp, type App, type Pagina, type Problema } from "@velneo-builder/modelo";
 
 export interface AppEnEjecucion {
   dir: string;
@@ -57,15 +57,16 @@ function cargar(): ResultadoCarga {
   try {
     const dirPaginas = join(dir, "paginas");
     const ficheros = existsSync(dirPaginas) ? readdirSync(dirPaginas).filter((f) => f.endsWith(".json")).sort() : [];
-    const { cargada, problemas } = validarEstructura(
-      leerJson(join(dir, "app.json")),
-      ficheros.map((f) => ({ fichero: `paginas/${f}`, datos: leerJson(join(dirPaginas, f)) })),
-    );
+    // Migra en memoria a la versión actual del formato y valida la estructura (VERSIONADO.md §4.2).
+    const { cargada, problemas } = prepararApp({
+      app: leerJson(join(dir, "app.json")) as Record<string, unknown>,
+      paginas: ficheros.map((f) => ({ fichero: `paginas/${f}`, datos: leerJson(join(dirPaginas, f)) })),
+    });
     if (!cargada) return { ok: false, dir, problemas };
 
     const rutaEsquema = join(dir, "esquema.lock.json");
     const esquema = existsSync(rutaEsquema) ? (leerJson(rutaEsquema) as EsquemaLock) : null;
-    const todos = validarApp(cargada, esquema);
+    const todos = [...problemas, ...validarApp(cargada, esquema)];
     if (todos.some((p) => p.nivel === "error")) return { ok: false, dir, problemas: todos };
     return { ok: true, app: { dir, ...cargada, esquema, problemas: todos } };
   } catch (e) {
