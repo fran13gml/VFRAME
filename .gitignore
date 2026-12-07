@@ -7,3 +7,6 @@ dist/
 coverage/
 .next/
 next-env.d.ts
+
+# Generado por "next dev" (reglas para agentes de IA, cambia con cada versión de Next.js)
+packages/runtime/AGENTS.md
