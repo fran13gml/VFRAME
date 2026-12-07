@@ -4,7 +4,8 @@ import { RAIZ, rolPermitido, type Problema } from "@velneo-builder/modelo";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
 import { cargarFuentes } from "@/lib/datos";
-import { rolActual } from "@/lib/velneo";
+import { salir } from "@/app/entrar/acciones";
+import { sesionActual } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
@@ -28,9 +29,19 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   if (!encontrada) notFound();
   const { pagina, param } = encontrada;
 
-  const rol = rolActual(app);
+  const sesion = await sesionActual(app);
+  if (!sesion) redirect(`/entrar?volver=${encodeURIComponent(camino)}`);
+  const rol = app.app.roles.find((r) => r.id === sesion.usuario.rol)!;
   const menu = (app.app.navegacion?.menu ?? []).filter((m) => rolPermitido(m.roles ?? app.paginas.find((x) => x.id === m.pagina)?.roles, rol.id));
-  const marco = { nombre: app.app.nombre, menu, paginas: app.paginas, actual: pagina.id, rol: rol.nombre, color: app.app.tema?.colorPrincipal };
+  const marco = {
+    nombre: app.app.nombre,
+    menu,
+    paginas: app.paginas,
+    actual: pagina.id,
+    rol: rol.nombre,
+    usuario: sesion.conLogin ? sesion.usuario.nombre : null,
+    color: app.app.tema?.colorPrincipal,
+  };
   // Seguridad: una página con roles no se muestra (ni se piden sus datos) a otros roles.
   if (!rolPermitido(pagina.roles, rol.id)) {
     return (
@@ -42,7 +53,12 @@ export default async function PaginaApp({ params, searchParams }: Props) {
 
   const sp = await searchParams;
   const query = Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string"));
-  const valores = { param, usuario: { rol: rol.id }, zonaHoraria: app.app.zonaHoraria };
+  const valores = {
+    param,
+    usuario: { rol: rol.id, id: sesion.usuario.id, nombre: sesion.usuario.nombre },
+    sesion: sesion.variables,
+    zonaHoraria: app.app.zonaHoraria,
+  };
   const datos = await cargarFuentes(app, pagina, valores, (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1));
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");
@@ -71,6 +87,7 @@ function Marco(props: {
   paginas: { id: string; ruta: string }[];
   actual: string;
   rol: string;
+  usuario: string | null;
   color: string | undefined;
   children: React.ReactNode;
 }) {
@@ -91,7 +108,18 @@ function Marco(props: {
       </header>
       <main>{props.children}</main>
       <footer className="pie">
-        VFRAME · rol: {props.rol} (v0, sin login)
+        {props.usuario ? (
+          <>
+            {props.usuario} · {props.rol} ·{" "}
+            <form action={salir}>
+              <button type="submit" className="enlace">
+                Salir
+              </button>
+            </form>
+          </>
+        ) : (
+          <>VFRAME · rol: {props.rol} (sin login: modo desarrollo)</>
+        )}
       </footer>
     </div>
   );

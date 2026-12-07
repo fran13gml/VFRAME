@@ -17,6 +17,14 @@ export type ValorExpresion = z.infer<typeof ValorExpresion>;
 
 // ---------------------------------------------------------------- App
 
+const nombreEnv = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "nombre de variable de entorno en mayúsculas");
+
+export const VariableSesion = z.object({
+  tipo: z.enum(["texto", "numero", "fecha", "booleano"]),
+  nombre: z.string().optional(),
+  opcional: z.boolean().default(false),
+});
+
 export const Rol = z.object({
   id: idNodo,
   nombre: z.string().min(1),
@@ -50,6 +58,28 @@ export const App = z.object({
     .optional(),
   /** Zona horaria IANA de la instancia (Velneo devuelve fechas en hora local sin zona). */
   zonaHoraria: z.string().default("Europe/Madrid"),
+  /**
+   * Login de usuarios (VISION-PRODUCTO §11). Sin este apartado la app funciona sin login, con el primer rol
+   * (modo de desarrollo). Con él: pantalla de entrada y procesos FWK_LOGIN_INICIO / FWK_LOGIN / FWK_SESION_VALIDA.
+   */
+  login: z
+    .object({
+      /** Variable de entorno con la clave del perfil de login (solo puede ejecutar los procesos FWK_LOGIN*). */
+      apiKeyEnv: nombreEnv,
+      /** Cada cuánto se pregunta a Velneo si el usuario sigue activo (FWK_SESION_VALIDA). */
+      validarCadaMinutos: z.number().int().min(1).max(60).default(5),
+      /** La sesión caduca tras este tiempo sin uso. */
+      caducidadHoras: z.number().min(0.25).max(720).default(8),
+    })
+    .optional(),
+  /** Variables de sesión, equivalentes a las variables globales de Velneo: `$EMPRESA` en las fórmulas. */
+  sesion: z
+    .object({
+      variables: z.record(idVelneo, VariableSesion).default({}),
+      /** Proceso que devuelve sus valores al entrar (variables con el mismo nombre). */
+      inicio: idVelneo.default("FWK_SESION_INICIO"),
+    })
+    .optional(),
 });
 export type App = z.infer<typeof App>;
 

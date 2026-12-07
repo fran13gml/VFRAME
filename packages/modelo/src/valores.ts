@@ -4,11 +4,11 @@
  *
  * Contexto disponible en las fórmulas:
  *   #CAMPO              registro en curso (fila de la rejilla)
- *   $VARIABLE           variables de sesión (llegan con el login, tarea 5)
+ *   $VARIABLE           variables de sesión (app.json › sesion)
  *   param.x             parámetros de la ruta
  *   resultado.p.valor / resultado.p.variables.X   lo devuelto por un proceso con `resultado: "p"`
  *   error.mensaje / error.codigo                   dentro de siError
- *   usuario.rol         rol activo de la sesión
+ *   usuario.rol / usuario.id / usuario.nombre   usuario conectado
  *   fuentes.x           (reservado)
  */
 import type { Accion, ValorExpresion } from "./esquemas.js";
@@ -25,8 +25,8 @@ export interface ContextoValores {
   /** En siError: { mensaje, codigo }. */
   error?: { mensaje: string; codigo: number | string };
   sesion?: Record<string, unknown>;
-  /** Usuario conectado. De momento solo el rol activo (el resto llega con el login). */
-  usuario?: { rol: string };
+  /** Usuario conectado: rol activo de la sesión, id y nombre (sin login: solo el rol). */
+  usuario?: { rol: string; id?: string; nombre?: string };
   zonaHoraria?: string;
 }
 

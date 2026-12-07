@@ -1,0 +1,84 @@
+"use server";
+/**
+ * Entrar y salir. La contraseña solo pasa por aquí de camino a Velneo (FWK_LOGIN): no se guarda ni se registra.
+ */
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cargarApp, type AppEnEjecucion } from "@/lib/app";
+import { comprobarCredenciales, destinoSeguro, variablesSesion, type UsuarioSesionLogin } from "@/lib/login";
+import { almacen, COOKIE_PENDIENTE, COOKIE_SESION, opcionesCookie } from "@/lib/sesion";
+import { llamarLogin } from "@/lib/velneo";
+
+export type EstadoEntrada =
+  | { paso: "credenciales"; mensaje?: string; usuario?: string }
+  | { paso: "rol"; roles: { id: string; nombre: string }[]; mensaje?: string }
+  | null;
+
+const SIN_VELNEO = "No se puede conectar con Velneo. Inténtalo de nuevo en unos minutos";
+
+function inicio(app: AppEnEjecucion): string {
+  return app.paginas.find((p) => p.id === app.app.inicio)?.ruta ?? "/";
+}
+
+async function abrirSesion(app: AppEnEjecucion, usuario: UsuarioSesionLogin, rol: string): Promise<void> {
+  const variables = await variablesSesion(app.app, usuario.id, rol, llamarLogin(app));
+  const s = almacen.crear({ ...usuario, rol }, variables);
+  (await cookies()).set(COOKIE_SESION, s.id, opcionesCookie(app));
+  almacen.limpiar(app.app.login?.caducidadHoras ?? 8);
+}
+
+export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<EstadoEntrada> {
+  const carga = cargarApp();
+  if (!carga.ok || !carga.app.app.login) redirect("/");
+  const app = carga.app;
+  const volver = destinoSeguro(datos.get("volver"), inicio(app));
+  const almacenCookies = await cookies();
+
+  // Paso 2: elegir rol (solo si el usuario tiene varios).
+  const rolElegido = datos.get("rol");
+  if (typeof rolElegido === "string") {
+    const pendiente = almacen.tomarPendiente(almacenCookies.get(COOKIE_PENDIENTE)?.value);
+    almacenCookies.delete(COOKIE_PENDIENTE);
+    if (!pendiente) return { paso: "credenciales", mensaje: "Ha pasado demasiado tiempo. Vuelve a entrar" };
+    if (!pendiente.usuario.roles.includes(rolElegido)) return { paso: "credenciales", mensaje: "Rol no válido. Vuelve a entrar" };
+    try {
+      await abrirSesion(app, pendiente.usuario, rolElegido);
+    } catch {
+      return { paso: "credenciales", mensaje: SIN_VELNEO };
+    }
+    redirect(volver);
+  }
+
+  // Paso 1: usuario y contraseña.
+  const usuario = String(datos.get("usuario") ?? "");
+  const clave = String(datos.get("clave") ?? "");
+  let r;
+  try {
+    r = await comprobarCredenciales(app.app, usuario, clave, llamarLogin(app));
+  } catch {
+    return { paso: "credenciales", mensaje: SIN_VELNEO, usuario };
+  }
+  if (!r.ok) return { paso: "credenciales", mensaje: r.mensaje, usuario };
+
+  if (r.usuario.roles.length === 1) {
+    try {
+      await abrirSesion(app, r.usuario, r.usuario.roles[0]!);
+    } catch {
+      return { paso: "credenciales", mensaje: SIN_VELNEO, usuario };
+    }
+    redirect(volver);
+  }
+  const pendiente = almacen.crearPendiente(r.usuario);
+  almacenCookies.set(COOKIE_PENDIENTE, pendiente.id, { ...opcionesCookie(app), maxAge: 300 });
+  return {
+    paso: "rol",
+    roles: r.usuario.roles.map((id) => ({ id, nombre: app.app.roles.find((x) => x.id === id)?.nombre ?? id })),
+  };
+}
+
+export async function salir(): Promise<void> {
+  const c = await cookies();
+  almacen.borrar(c.get(COOKIE_SESION)?.value);
+  c.delete(COOKIE_SESION);
+  redirect("/entrar");
+}

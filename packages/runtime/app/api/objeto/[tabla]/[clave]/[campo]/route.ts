@@ -5,7 +5,8 @@
  */
 import { VelneoError } from "@velneo-builder/conector";
 import { cargarApp } from "@/lib/app";
-import { campoClave, clienteVelneo, rolActual, tablaEsquema } from "@/lib/velneo";
+import { sesionActual } from "@/lib/sesion";
+import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ tabla: 
 
   const t = tablaEsquema(app, tabla);
   const def = t?.campos.find((c) => c.id === campo);
-  const permisos = app.esquema?.roles[rolActual(app).id] ?? app.esquema?.roles.diseno;
+  const sesion = await sesionActual(app);
+  if (!sesion) return new Response("Sin sesión", { status: 401 });
+  const rol = sesion.usuario.rol;
+  // Sin permisos importados para el rol se usan los de diseño (Velneo aplica de todos modos el perfil del rol).
+  const permisos = app.esquema?.roles[rol] ?? app.esquema?.roles.diseno;
   if (!t || !def || !TIPOS_OBJETO.has(def.tipo) || !permisos?.tablas[tabla]?.includes("GET")) {
     return new Response("No encontrado", { status: 404 });
   }
@@ -29,7 +34,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ tabla: 
   if (!claveRegistro) return new Response("No encontrado", { status: 404 });
 
   try {
-    const obj = await clienteVelneo(app).objetos.descargar(tabla, claveRegistro, campo);
+    const obj = await clienteVelneo(app, rol).objetos.descargar(tabla, claveRegistro, campo);
     if (!obj) return new Response(null, { status: 404 });
     const cabeceras = new Headers({
       "content-type": obj.contentType,

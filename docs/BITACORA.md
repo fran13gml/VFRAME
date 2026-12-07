@@ -5,6 +5,27 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-07 — Fase 1, tarea 5: login (método Velneo) y sesión
+
+**Hecho (VFRAME)**
+- `app.json`: `login` y `sesion` (opcionales; sin `login`, modo desarrollo con el primer rol).
+- Pantalla `/entrar`: usuario y contraseña → `FWK_LOGIN_INICIO` + `FWK_LOGIN` con la **clave del perfil de login** (no la de un rol). Si el usuario tiene varios roles de la app, elige uno (un rol activo por sesión). Mensajes de Velneo tal cual; usuario inexistente o contraseña mal, mismo mensaje.
+- Sesión en el servidor (`lib/sesiones.ts`): cookie httpOnly con un id aleatorio de 256 bits; caduca tras 8 h sin uso; `FWK_SESION_VALIDA` cada 5 min (si Velneo dice que ya no, se cierra). Salir desde el pie.
+- `FWK_SESION_INICIO` → variables de sesión (solo las declaradas) → `$EMPRESA` en las fórmulas. `usuario.id` y `usuario.nombre` disponibles.
+- `FWK_USUARIO`: el motor lo rellena con el usuario de la sesión en los procesos que tienen esa variable (según el esquema); se descarta si viene de otro sitio. El validador lo prohíbe en los argumentos.
+- Cada petición a Velneo usa la clave del **rol activo de la sesión** (página, acciones de fila y proxy de objetos).
+- Validador: variables de sesión declaradas y presentes en el proceso de inicio, procesos de login en el esquema, rutas reservadas.
+- Tests: 45 conector + 58 modelo + 15 runtime. Recorrido completo en navegador (Playwright) contra un Velneo simulado: entrar, contraseña mal, `$EMPRESA` en un `visibleSi`, `FWK_USUARIO` recibido por el proceso, salir, usuario con dos roles.
+
+**Velneo (Frankie):** campos `FWK_*` directamente en `USR_M` (decisión del autor para su vERP; la implementación de referencia para otros clientes usará tabla de extensión) y procesos de `claude/VELNEO-LOGIN-PROCESOS.md`.
+
+**Deuda técnica**
+- Sesiones en memoria: reiniciar el runtime obliga a entrar de nuevo. Resolver con el agente (fase 3).
+- Sin límite de intentos por IP en VFRAME (lo hace Velneo por usuario con `FWK_INTENTOS`). Añadir con el agente.
+- Métodos externos (Microsoft/Google): pendiente del dominio.
+
+---
+
 ## 2026-12-07 — Fase 1, tarea 4: propiedades comunes
 
 **Hecho**

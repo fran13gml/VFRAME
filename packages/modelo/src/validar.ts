@@ -9,6 +9,12 @@ import { App, Pagina, type Accion, type Fuente, type Nodo } from "./esquemas.js"
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
 import { formula, RAICES_CONTEXTO } from "./valores.js";
 
+/** Primeros tramos de ruta que usa el propio runtime. */
+export const RUTAS_RESERVADAS = ["entrar", "salir", "api", "_next"];
+
+/** Variable que VFRAME rellena en los procesos con el usuario de la sesión. */
+export const VARIABLE_USUARIO = "FWK_USUARIO";
+
 export interface Problema {
   nivel: "error" | "aviso";
   /** Dónde: "app.json", "paginas/articulos.json › rejilla › columnas". */
@@ -84,6 +90,23 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   if (!idsPagina.has(c.app.inicio)) err("app.json › inicio", `La página de inicio "${c.app.inicio}" no existe`);
   for (const m of c.app.navegacion?.menu ?? []) {
     if (!idsPagina.has(m.pagina)) err(`app.json › menú › ${m.id}`, `La página "${m.pagina}" no existe`);
+  }
+  for (const p of c.paginas) {
+    const primera = p.ruta.split("/")[1];
+    if (primera && RUTAS_RESERVADAS.includes(primera)) err(`paginas/${p.id}.json › ruta`, `La ruta /${primera} la usa VFRAME (${RUTAS_RESERVADAS.map((r) => "/" + r).join(", ")})`);
+  }
+  if (esquema && c.app.login) {
+    for (const pr of ["FWK_LOGIN_INICIO", "FWK_LOGIN", "FWK_SESION_VALIDA"]) {
+      if (!procesos.has(pr)) aviso("app.json › login", `El proceso ${pr} no está en el esquema (créalo en Velneo con acceso web y vuelve a generar el esquema)`);
+    }
+  }
+  if (c.app.sesion && Object.keys(c.app.sesion.variables).length > 0) {
+    const pr = procesos.get(c.app.sesion.inicio);
+    if (esquema && !pr) aviso("app.json › sesion › inicio", `El proceso ${c.app.sesion.inicio} no está en el esquema`);
+    for (const v of Object.keys(c.app.sesion.variables)) {
+      if (pr && !pr.variables.some((x) => x.id === v)) err(`app.json › sesion › variables › ${v}`, `${c.app.sesion.inicio} no tiene la variable ${v}`);
+    }
+    if (!c.app.login) aviso("app.json › sesion", "Sin login, las variables de sesión quedan vacías");
   }
   const rutas = new Map<string, string>();
   for (const p of c.paginas) {
@@ -226,11 +249,13 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         } else if (!campoExiste(tablaFila, campo!)) err(donde, `#${c}: ${tablaFila.id}.${campo} no existe`);
         else if (resto.length) aviso(donde, `#${c}: leer campos de un maestro aún no está disponible (la API no navega punteros)`);
       }
-      for (const n of f.dependencias.variables) err(donde, `$${n}: variable de sesión no declarada (las variables de sesión llegan con el login)`);
+      for (const n of f.dependencias.variables) {
+        if (!c.app.sesion?.variables[n]) err(donde, `$${n}: variable de sesión no declarada en app.json › sesion › variables`);
+      }
       for (const c of f.dependencias.contexto) {
         const [raiz, primero, segundo] = c.split(".");
         if (raiz === "usuario") {
-          if (c !== "usuario.rol") err(donde, `${c}: de momento solo existe usuario.rol (el resto llega con el login)`);
+          if (!["usuario.rol", "usuario.id", "usuario.nombre"].includes(c)) err(donde, `${c}: el usuario tiene rol, id y nombre`);
         } else if (!(RAICES_CONTEXTO as readonly string[]).includes(raiz!) || raiz === "estado") {
           const pista = tablaFila && !c.includes(".") && campoExiste(tablaFila, c) ? ` ¿Querías decir #${c}?` : "";
           err(donde, `"${c}" no es nada conocido: usa #CAMPO, $VARIABLE, param.x, resultado.x o error.x.${pista}`);
@@ -252,6 +277,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
             usos.procesos.add(a.proceso);
             const pr = procesos.get(a.proceso);
             if (esquema && !pr) err(d, `El proceso ${a.proceso} no existe, es privado o no tiene acceso web`);
+            if (a.argumentos && VARIABLE_USUARIO in a.argumentos) err(`${d} › argumentos › ${VARIABLE_USUARIO}`, `${VARIABLE_USUARIO} lo rellena VFRAME con el usuario de la sesión: quítalo de los argumentos`);
             for (const [k, v] of Object.entries(a.argumentos ?? {})) {
               if (pr && !pr.variables.some((x) => x.id === k)) err(`${d} › argumentos › ${k}`, `${a.proceso} no tiene la variable ${k}`);
               validarValor(v, `${d} › argumentos › ${k}`, tablaFila, resultados);

@@ -124,7 +124,7 @@ describe("fórmulas en la definición", () => {
     const m = validarApp(c, esquema()).map((p) => p.mensaje);
     expect(m).toContain('"NAME" no es nada conocido: usa #CAMPO, $VARIABLE, param.x, resultado.x o error.x. ¿Querías decir #NAME?');
     expect(m.some((x) => x.includes("Velneo la calcularía como: (#PVP + 1) * 2"))).toBe(true);
-    expect(m).toContain("$EMPRESA: variable de sesión no declarada (las variables de sesión llegan con el login)");
+    expect(m).toContain("$EMPRESA: variable de sesión no declarada en app.json › sesion › variables");
   });
 });
 
@@ -158,5 +158,32 @@ describe("propiedades comunes en el validador", () => {
     af.visibleSi = "!isEmpty(#NAME)";
     af.activoSi = "#PVP > 0";
     expect(validarApp(c, esquema())).toEqual([]);
+  });
+});
+
+describe("login y sesión en el validador", () => {
+  it("variables de sesión declaradas, FWK_USUARIO automático y rutas reservadas", () => {
+    const c = ejemplo();
+    c.app.login = { apiKeyEnv: "VELNEO_KEY_LOGIN", validarCadaMinutos: 5, caducidadHoras: 8 };
+    c.app.sesion = { variables: { EMPRESA: { tipo: "texto", opcional: false } }, inicio: "FWK_SESION_INICIO" };
+    const accion = (c.paginas[0]!.raiz.hijos![1]!.props!.accionesFila as { alPulsar: Record<string, unknown>[] }[])[0]!.alPulsar[0]!;
+    accion.argumentos = { TXT: "$EMPRESA + ' ' + usuario.nombre", FWK_USUARIO: "'yo'" };
+    c.paginas[0]!.ruta = "/entrar";
+    const e = esquema();
+    e.procesos.push({ id: "FWK_SESION_INICIO", variables: [{ id: "ID_USUARIO", tipo: "string" }, { id: "EMPRESA", tipo: "string" }] });
+    const m = validarApp(c, e).map((p) => `${p.nivel}: ${p.mensaje}`);
+    expect(m.some((x) => x.includes("$EMPRESA"))).toBe(false);
+    expect(m).toContain("error: FWK_USUARIO lo rellena VFRAME con el usuario de la sesión: quítalo de los argumentos");
+    expect(m.some((x) => x.startsWith("error: La ruta /entrar la usa VFRAME"))).toBe(true);
+    expect(m).toContain("aviso: El proceso FWK_LOGIN no está en el esquema (créalo en Velneo con acceso web y vuelve a generar el esquema)");
+  });
+
+  it("la variable de sesión debe existir en el proceso de inicio", () => {
+    const c = ejemplo();
+    c.app.login = { apiKeyEnv: "VELNEO_KEY_LOGIN", validarCadaMinutos: 5, caducidadHoras: 8 };
+    c.app.sesion = { variables: { EJERCICIO: { tipo: "numero", opcional: false } }, inicio: "FWK_SESION_INICIO" };
+    const e = esquema();
+    e.procesos.push({ id: "FWK_SESION_INICIO", variables: [{ id: "EMPRESA", tipo: "string" }] });
+    expect(validarApp(c, e).map((p) => p.mensaje)).toContain("FWK_SESION_INICIO no tiene la variable EJERCICIO");
   });
 });

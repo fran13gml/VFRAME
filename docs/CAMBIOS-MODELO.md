@@ -32,6 +32,15 @@ Cambio menor (solo añade), dentro de 0.2.
 - **Añadido en las fórmulas:** `usuario.rol`.
 - **Declaración de componentes:** `editable` (solo en los editables tienen efecto `rolesEdicion`, `soloLecturaSi`, `obligatorioSi`).
 
+### 0.2 · añadido (2026-12-07, tarea 5) — login y sesión
+
+Cambio menor (solo añade), dentro de 0.2.
+
+- **Añadido en `app.json`:** `login` (`apiKeyEnv` de la clave del perfil de login, `validarCadaMinutos` = 5, `caducidadHoras` = 8). Sin él, la app funciona sin login con el primer rol (modo desarrollo).
+- **Añadido en `app.json`:** `sesion` (`variables` con `tipo`, `nombre`, `opcional`; `inicio` = `FWK_SESION_INICIO`). En las fórmulas: `$EMPRESA`.
+- **Añadido en las fórmulas:** `usuario.id`, `usuario.nombre`.
+- **Reservado:** las rutas `/entrar`, `/salir`, `/api`, `/_next`; el argumento `FWK_USUARIO` (lo pone VFRAME).
+
 ## Próximo (previsto)
 
-`sesion` en `app.json` (con el login); mapa `componentes` con versión por componente.
+Mapa `componentes` con versión por componente.

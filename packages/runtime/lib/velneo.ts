@@ -1,26 +1,20 @@
 /**
  * Acceso a Velneo desde el servidor (BFF). Las credenciales nunca salen de aquí.
- *
- * v0 SIN LOGIN: se usa siempre el PRIMER rol de app.json. Deuda técnica consciente: el login
- * (usuario → rol → credencial) está pendiente de decisión (MODELO-APLICACION §10).
+ * Cada rol de app.json tiene su clave (perfil de seguridad en Velneo); el login usa otra aparte.
  */
 import "server-only";
 import { crearCliente, type ClienteVelneo, type TablaEsquema } from "@velneo-builder/conector";
 import type { AppEnEjecucion } from "./app";
+import type { LlamarProceso } from "./login";
 
 const clientes = new Map<string, ClienteVelneo>();
 
-export function rolActual(app: AppEnEjecucion) {
-  return app.app.roles[0]!;
-}
-
-export function clienteVelneo(app: AppEnEjecucion): ClienteVelneo {
-  const rol = rolActual(app);
+function cliente(envClave: string, descripcion: string): ClienteVelneo {
   const url = process.env.VELNEO_URL;
-  const credencial = process.env[rol.apiKeyEnv];
+  const credencial = process.env[envClave];
   if (!url) throw new Error("Falta VELNEO_URL (en el .env de la app o en el entorno)");
-  if (!credencial) throw new Error(`Falta la variable ${rol.apiKeyEnv} con la clave del rol "${rol.id}"`);
-  const clave = `${url}|${rol.apiKeyEnv}`;
+  if (!credencial) throw new Error(`Falta la variable ${envClave} con la clave ${descripcion}`);
+  const clave = `${url}|${envClave}`;
   let c = clientes.get(clave);
   if (!c) {
     c = crearCliente({
@@ -31,6 +25,20 @@ export function clienteVelneo(app: AppEnEjecucion): ClienteVelneo {
     clientes.set(clave, c);
   }
   return c;
+}
+
+/** Cliente con la clave del rol activo de la sesión. */
+export function clienteVelneo(app: AppEnEjecucion, rolId: string): ClienteVelneo {
+  const rol = app.app.roles.find((r) => r.id === rolId);
+  if (!rol) throw new Error(`El rol "${rolId}" no existe en app.json`);
+  return cliente(rol.apiKeyEnv, `del rol "${rol.id}"`);
+}
+
+/** Ejecuta procesos de login con la clave del perfil de login (solo puede ejecutar FWK_LOGIN*). */
+export function llamarLogin(app: AppEnEjecucion): LlamarProceso {
+  if (!app.app.login) throw new Error("La app no tiene login (app.json › login)");
+  const c = cliente(app.app.login.apiKeyEnv, "del perfil de login");
+  return async (proceso, argumentos) => (await c.procesos.ejecutar(proceso, argumentos)).variables;
 }
 
 export function tablaEsquema(app: AppEnEjecucion, tabla: string): TablaEsquema | undefined {

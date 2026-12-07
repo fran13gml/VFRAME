@@ -2,12 +2,19 @@
 /** Acciones de servidor del runtime. */
 import { revalidatePath } from "next/cache";
 import { VelneoError, type Registro } from "@velneo-builder/conector";
-import { caminoA, camposDeAcciones, rolesDelCamino, rolesEfectivos, rolPermitido, type AccionFila } from "@velneo-builder/modelo";
+import { caminoA, camposDeAcciones, rolesDelCamino, rolesEfectivos, rolPermitido, VARIABLE_USUARIO, type AccionFila } from "@velneo-builder/modelo";
+import type { AppEnEjecucion } from "@/lib/app";
 import { cargarApp } from "@/lib/app";
 import { ejecutarAcciones, type Aviso } from "@/lib/motor";
-import { campoClave, clienteVelneo, rolActual, tablaEsquema } from "@/lib/velneo";
+import { sesionActual } from "@/lib/sesion";
+import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
 
 export type EstadoAccion = { avisos: Aviso[] } | null;
+
+/** Procesos del esquema que tienen esa variable (para rellenar FWK_USUARIO solo donde existe). */
+function procesosConVariable(app: AppEnEjecucion, variable: string): Set<string> {
+  return new Set((app.esquema?.procesos ?? []).filter((p) => p.variables.some((v) => v.id === variable)).map((p) => p.id));
+}
 
 const fallo = (texto: string): EstadoAccion => ({ avisos: [{ tipo: "error", texto }] });
 
@@ -24,11 +31,13 @@ export async function ejecutarAccionFila(_previo: EstadoAccion, datos: FormData)
   const fuente = pagina.fuentes[String(nodo.props?.fuente)];
   if (!accionFila || !fuente || fuente.tipo === "busqueda") return fallo("Acción no encontrada");
 
+  const sesion = await sesionActual(app);
+  if (!sesion) return fallo("Tu sesión ha caducado. Vuelve a entrar");
   // Seguridad: se vuelve a comprobar el rol en el servidor (página, antepasados, rejilla y acción).
-  const rol = rolActual(app).id;
+  const rol = sesion.usuario.rol;
   if (!rolPermitido(rolesEfectivos(accionFila.roles, rolesDelCamino(pagina, camino)), rol)) return fallo("No tienes permiso para esta acción");
 
-  const velneo = clienteVelneo(app);
+  const velneo = clienteVelneo(app, rol);
   // La fila se relee de Velneo: los valores que llegan del navegador no se usan.
   const clave = String(datos.get("clave") ?? "");
   let fila: Registro;
@@ -42,7 +51,10 @@ export async function ejecutarAccionFila(_previo: EstadoAccion, datos: FormData)
     return fallo(e instanceof VelneoError ? e.mensaje : "No se pudo leer el registro");
   }
 
-  const r = await ejecutarAcciones(accionFila.alPulsar, { fila, usuario: { rol }, zonaHoraria: app.app.zonaHoraria }, velneo.procesos);
+  const r = await ejecutarAcciones(accionFila.alPulsar, { fila, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria },
+    velneo.procesos,
+    { usuario: sesion.conLogin ? sesion.usuario.id : null, procesosConUsuario: procesosConVariable(app, VARIABLE_USUARIO) },
+  );
   if (r.refrescar) revalidatePath(pagina.ruta);
   return { avisos: r.avisos };
 }

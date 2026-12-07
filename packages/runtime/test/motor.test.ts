@@ -56,3 +56,27 @@ describe("motor de acciones", () => {
     expect(r.avisos[0]!.texto).toContain("sigue ejecutándose");
   });
 });
+
+describe("FWK_USUARIO", () => {
+  const conUsuario: Accion[] = [{ accion: "ejecutarProceso", proceso: "FWK_PRUEBA", argumentos: { TXT: "'hola'", FWK_USUARIO: "'falso'" } }];
+  const capturar = () => {
+    const llamadas: unknown[] = [];
+    return {
+      llamadas,
+      procesos: {
+        ejecutar: async (id: string, args?: Record<string, unknown>) => {
+          llamadas.push(args);
+          return { idProceso: id, nombreProceso: "", estado: "success", valorRetorno: null, variables: {}, ambito: "data" };
+        },
+      },
+    };
+  };
+
+  it("lo pone el servidor con el usuario de la sesión, solo si el proceso tiene la variable", async () => {
+    const c = capturar();
+    await ejecutarAcciones(conUsuario, {}, c.procesos, { usuario: "FRAN", procesosConUsuario: new Set(["FWK_PRUEBA"]) });
+    await ejecutarAcciones(conUsuario, {}, c.procesos, { usuario: "FRAN", procesosConUsuario: new Set() });
+    await ejecutarAcciones(conUsuario, {}, c.procesos, { usuario: null, procesosConUsuario: new Set(["FWK_PRUEBA"]) });
+    expect(c.llamadas).toEqual([{ TXT: "hola", FWK_USUARIO: "FRAN" }, { TXT: "hola" }, { TXT: "hola" }]);
+  });
+});

@@ -59,7 +59,7 @@ export async function cargarFuentes(
   ctx: ContextoValores,
   numeroPagina: (fuente: string) => number,
 ): Promise<Record<string, DatosFuente>> {
-  const velneo = clienteVelneo(app);
+  const velneo = clienteVelneo(app, ctx.usuario?.rol ?? app.app.roles[0]!.id);
   const usados = camposUsados(pagina);
   // Seguridad: las fuentes que solo usan nodos prohibidos para el rol no se piden a Velneo.
   const permitidas = ctx.usuario ? fuentesPermitidas(pagina, ctx.usuario.rol) : new Set(Object.keys(pagina.fuentes));
