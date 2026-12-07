@@ -5,6 +5,31 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-07 — Fase 1, tarea 2: núcleo de las fórmulas
+
+**Hecho**
+- `packages/modelo/src/formulas/`: léxico, sintaxis (árbol), evaluador y catálogo de funciones. Sintaxis Velneo: `#CAMPO`, `#PUNTERO.CAMPO`, `$VARIABLE`, `usuario.rol`/`estado.x`…, textos con `'` o `"`, `= ! & |` y también `== != && ||`.
+- **Regla de paréntesis**: mezclar operadores de distinta prioridad sin paréntesis es error, con la fórmula corregida propuesta (de izquierda a derecha, que es lo que calcularía Velneo).
+- `+`: decide el primer operando (texto concatena, número suma). Vacío = `""` / `0`.
+- Primer lote de funciones (nombres de Velneo): choose, abs, round, cut, max, min, len, left, right, mid, toUpper, toLower, isEmpty, currentDate, addDays, dateToString, year, month, day.
+- Cada función es una **declaración** (categoría, parámetros, descripción, ejemplo): de ahí saldrán el panel del editor de fórmulas y lo que sabe la IA. Las propias se registran con `definirFuncion`.
+- API: `compilarFormula()` (árbol + dependencias, o error con columna y sugerencia) y `evaluarFormula()`. Puro: sirve en servidor y navegador.
+- Tests: 24 nuevos. Total: 45 conector + 39 modelo + 3 runtime.
+
+**Comprobado en la documentación de Velneo**
+- `mid`: la primera posición es la 0; sin longitud, hasta el final.
+- `dateToString`: d dd ddd dddd · M MM MMM MMMM · yy yyyy; el texto literal entre comillas simples (estándar CLDR).
+
+**[VALIDAR] con Velneo real**
+- Dividir por cero (ahora da 0). Redondeo de medios en `round` (ahora se aleja de cero). Abreviaturas de día y mes (`ddd`, `MMM`; Velneo depende de la plataforma).
+- `choose` evalúa siempre los tres parámetros, como Velneo.
+
+**Pendiente (fuera de esta tarea)**
+- Comprobación de tipos contra el esquema (`esquema.lock.json`) y avisos de campos inexistentes.
+- Migración 0.1 → 0.2: pasar las expresiones v0 (`{{}}`, `$fila`) a fórmulas (tarea 3).
+
+---
+
 ## 2026-12-07 — Fase 1, tarea 1: base de versionado
 
 **Hecho**
