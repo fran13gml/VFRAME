@@ -1,37 +1,35 @@
 /**
- * Declaraciones de los componentes de serie (sin React): el validador y el futuro editor las usan;
- * el runtime asocia cada `tipo` a su componente visual.
- *
- * v0: las propiedades se describen con Zod directamente. El contrato final (definirComponente + prop.*,
- * MODELO-APLICACION §7.1) generará el panel del editor; se migrará cuando empiece el editor (deuda técnica).
+ * Declaraciones de los componentes de serie (sin React). De aquí salen:
+ *   - la validación de sus propiedades (validador),
+ *   - el panel de propiedades y el catálogo del editor (prop.*, descripción, icono, plantilla),
+ *   - lo que sabrán los conceptos y la IA.
+ * El runtime asocia cada `tipo` a su componente visual. Un componente propio se declara igual (extensibilidad uniforme).
  */
 import { z } from "zod";
-import { Accion, ValorExpresion } from "./esquemas.js";
+import type { Accion } from "./esquemas.js";
+import { prop } from "./props.js";
 
-export const ColumnaRejilla = z.union([
-  z.string().regex(/^[A-Za-z0-9_]+$/),
-  z.object({ campo: z.string().regex(/^[A-Za-z0-9_]+$/), titulo: z.string().optional(), ancho: z.number().optional() }),
-]);
 
-/** Acción de fila: botón en cada fila. `roles` es seguridad; `visibleSi`/`activoSi` se evalúan fila a fila (#CAMPO). */
-export const AccionFila = z.object({
-  id: z.string().regex(/^[a-z][a-zA-Z0-9_]*$/),
-  texto: z.string().min(1),
-  alPulsar: z.array(Accion).min(1),
-  roles: z.array(z.string().regex(/^[a-z][a-zA-Z0-9_]*$/)).optional(),
-  visibleSi: z.string().min(1).optional(),
-  activoSi: z.string().min(1).optional(),
-});
-export type AccionFila = z.infer<typeof AccionFila>;
+
+export type CategoriaComponente = "estructura" | "campos" | "relaciones" | "datos" | "acciones" | "presentacion" | "personalizados";
 
 export interface DeclaracionComponente {
   tipo: string;
   nombre: string;
-  categoria: "estructura" | "campos" | "relaciones" | "datos" | "acciones" | "presentacion" | "personalizados";
+  categoria: CategoriaComponente;
+  /** Una línea para el catálogo del editor (y para la IA: cuándo usarlo). */
+  descripcion?: string;
+  /** Nombre de icono (conjunto del editor). */
+  icono?: string;
   hijos: boolean;
   /** Si el componente edita datos: solo entonces tienen efecto rolesEdicion, soloLecturaSi y obligatorioSi. */
   editable?: boolean;
+  /** Eventos que admite (`eventos.alPulsar`…); el editor ofrece su editor de acciones. */
+  eventos?: readonly string[];
+  /** Objeto Zod con las propiedades (declaradas con prop.* para que el editor sepa editarlas). */
   propiedades: z.ZodType;
+  /** Propiedades iniciales al añadirlo desde el catálogo. */
+  plantilla?: () => Record<string, unknown>;
 }
 
 const registro = new Map<string, DeclaracionComponente>();
@@ -50,39 +48,89 @@ export function componentesRegistrados(): DeclaracionComponente[] {
   return [...registro.values()];
 }
 
-// ---------------------------------------------------------------- Catálogo de serie (v0)
+// ---------------------------------------------------------------- elementos compartidos
+
+export const ColumnaRejilla = z.union([
+  z.string().regex(/^[A-Za-z0-9_]+$/),
+  z.object({ campo: z.string().regex(/^[A-Za-z0-9_]+$/), titulo: z.string().optional(), ancho: z.number().optional() }),
+]);
+
+/** Campos de una acción de fila (botón en cada fila). `roles` es seguridad; `visibleSi`/`activoSi` se evalúan fila a fila. */
+const camposAccionFila = {
+  id: z.string().regex(/^[a-z][a-zA-Z0-9_]*$/).meta({ vframe: { etiqueta: "Identificador", requerida: true, editor: { control: "texto" } } }),
+  texto: prop.texto({ etiqueta: "Texto del botón", requerida: true, min: 1 }),
+  alPulsar: prop.acciones({ etiqueta: "Al pulsar", contexto: "fila", min: 1 }),
+  roles: prop.roles({ etiqueta: "Roles que lo ven", ayuda: "Seguridad: el servidor lo vuelve a comprobar.", grupo: "Seguridad" }),
+  visibleSi: prop.formula({ etiqueta: "Visible si", contexto: "fila", grupo: "Condiciones" }),
+  activoSi: prop.formula({ etiqueta: "Activo si", contexto: "fila", grupo: "Condiciones" }),
+};
+export interface AccionFila {
+  id: string;
+  texto: string;
+  alPulsar: Accion[];
+  roles?: string[];
+  visibleSi?: string;
+  activoSi?: string;
+}
+export const AccionFila = z.object(camposAccionFila) as unknown as z.ZodType<AccionFila>;
+
+// ---------------------------------------------------------------- estructura y presentación
 
 export const Seccion = definirComponente({
   tipo: "seccion",
   nombre: "Sección",
   categoria: "estructura",
+  descripcion: "Agrupa componentes con un título opcional.",
+  icono: "seccion",
   hijos: true,
-  propiedades: z.object({ titulo: z.string().optional() }),
+  propiedades: z.object({ titulo: prop.texto({ etiqueta: "Título" }) }),
+  plantilla: () => ({ titulo: "Nueva sección" }),
 });
 
 export const Texto = definirComponente({
   tipo: "texto",
   nombre: "Texto",
   categoria: "presentacion",
+  descripcion: "Texto fijo: títulos, explicaciones, notas.",
+  icono: "texto",
   hijos: false,
-  propiedades: z.object({ texto: z.string(), estilo: z.enum(["titulo", "subtitulo", "normal", "nota"]).default("normal") }),
+  propiedades: z.object({
+    texto: prop.texto({ etiqueta: "Texto", requerida: true, multilinea: true }),
+    estilo: prop.opciones({
+      etiqueta: "Estilo",
+      opciones: ["titulo", "subtitulo", "normal", "nota"],
+      etiquetas: { titulo: "Título", subtitulo: "Subtítulo", normal: "Normal", nota: "Nota" },
+      defecto: "normal",
+    }),
+  }),
+  plantilla: () => ({ texto: "Escribe aquí el texto" }),
 });
+
+// ---------------------------------------------------------------- datos
 
 export const Rejilla = definirComponente({
   tipo: "rejilla",
   nombre: "Rejilla",
   categoria: "datos",
+  descripcion: "Lista de registros de una fuente en columnas, con acciones por fila.",
+  icono: "rejilla",
   hijos: false,
   propiedades: z.object({
-    fuente: z.string(),
-    columnas: z.array(ColumnaRejilla).min(1),
-    accionesFila: z.array(AccionFila).default([]),
-    /** Muestra los campos objeto de tipo imagen como miniatura. */
-    miniaturas: z.boolean().default(true),
+    fuente: prop.fuente({ etiqueta: "Fuente de datos", tipos: ["lista", "busqueda"], requerida: true, grupo: "Datos" }),
+    columnas: prop.columnas({ etiqueta: "Columnas", propFuente: "fuente", grupo: "Datos" }),
+    accionesFila: prop.lista({
+      etiqueta: "Acciones de fila",
+      ayuda: "Un botón por fila. `#CAMPO` es el registro de esa fila.",
+      grupo: "Acciones",
+      elemento: camposAccionFila,
+      titulo: "texto",
+      nuevo: () => ({ id: "accion", texto: "Acción", alPulsar: [{ accion: "aviso", texto: "'Pulsado ' + #ID" }] }),
+    }),
+    miniaturas: prop.booleano({ etiqueta: "Miniaturas de imágenes", ayuda: "Muestra los campos imagen como miniatura.", defecto: true, grupo: "Aspecto" }),
   }),
 });
 
-// ---------------------------------------------------------------- Fichas (fase 1, tarea 6)
+// ---------------------------------------------------------------- fichas
 
 /**
  * Formulario (ficha) ligado a una fuente `registro`. Si la clave de la fuente queda vacía es un ALTA; si no,
@@ -93,23 +141,25 @@ export const Formulario = definirComponente({
   tipo: "formulario",
   nombre: "Formulario (ficha)",
   categoria: "campos",
+  descripcion: "Ficha de un registro: alta, modificación y baja. Contiene los campos.",
+  icono: "formulario",
   hijos: true,
   editable: true,
   propiedades: z.object({
-    fuente: z.string(),
-    textoGuardar: z.string().min(1).default("Guardar"),
-    permitirEliminar: z.boolean().default(false),
-    textoEliminar: z.string().min(1).default("Eliminar"),
-    confirmarEliminar: z.string().min(1).default("¿Seguro que quieres eliminarlo?"),
-    alGuardar: z.array(Accion).default([]),
-    alEliminar: z.array(Accion).default([]),
+    fuente: prop.fuente({ etiqueta: "Registro", tipos: ["registro"], requerida: true, grupo: "Datos", ayuda: "Fuente de tipo registro. Clave vacía = alta." }),
+    textoGuardar: prop.texto({ etiqueta: "Texto de Guardar", defecto: "Guardar", min: 1, grupo: "Botones" }),
+    permitirEliminar: prop.booleano({ etiqueta: "Permitir eliminar", defecto: false, grupo: "Botones" }),
+    textoEliminar: prop.texto({ etiqueta: "Texto de Eliminar", defecto: "Eliminar", min: 1, grupo: "Botones", avanzada: true }),
+    confirmarEliminar: prop.texto({ etiqueta: "Confirmación al eliminar", defecto: "¿Seguro que quieres eliminarlo?", min: 1, grupo: "Botones", avanzada: true }),
+    alGuardar: prop.acciones({ etiqueta: "Al guardar", contexto: "ficha", grupo: "Acciones", ayuda: "`#CAMPO` es el registro guardado." }),
+    alEliminar: prop.acciones({ etiqueta: "Al eliminar", contexto: "ficha", grupo: "Acciones", ayuda: "`#CAMPO` es el registro eliminado." }),
     /**
      * Valores que pone el SERVIDOR al grabar (como el contenido inicial de Velneo, pero calculado en el servidor
      * y sin que el usuario pueda tocarlos). Fórmulas: `{ "ALT_USR": "usuario.id", "EMP": "$EMPRESA" }`.
      * Un valor vacío no se envía. Ganan a lo que escriba el usuario en un campo del mismo nombre.
      */
-    valoresAlta: z.record(z.string().regex(/^[A-Za-z0-9_]+$/), ValorExpresion).default({}),
-    valoresModificacion: z.record(z.string().regex(/^[A-Za-z0-9_]+$/), ValorExpresion).default({}),
+    valoresAlta: prop.valoresCampos({ etiqueta: "Valores al dar de alta", ayuda: "Los pone el servidor; el usuario no puede tocarlos. Ej.: ALT_USR = usuario.id", grupo: "Grabación" }),
+    valoresModificacion: prop.valoresCampos({ etiqueta: "Valores al modificar", ayuda: "Ej.: MOD_USR = usuario.id", grupo: "Grabación" }),
   }),
 });
 
@@ -118,26 +168,39 @@ export const Campo = definirComponente({
   tipo: "campo",
   nombre: "Campo",
   categoria: "campos",
+  descripcion: "Un campo de la tabla de la ficha; el control sale de su tipo.",
+  icono: "campo",
   hijos: false,
   editable: true,
   propiedades: z.object({
-    campo: z.string().regex(/^[A-Za-z0-9_]+$/),
-    /** Por defecto, el nombre del campo en el esquema. */
-    etiqueta: z.string().optional(),
-    ayuda: z.string().optional(),
+    campo: prop.campo({ etiqueta: "Campo", de: "ficha", requerida: true }),
+    etiqueta: prop.texto({ etiqueta: "Etiqueta", ayuda: "Por defecto, el nombre del campo en Velneo." }),
+    ayuda: prop.texto({ etiqueta: "Ayuda", ayuda: "Texto pequeño bajo el campo." }),
   }),
+  plantilla: () => ({ campo: "NAME" }),
 });
+
+// ---------------------------------------------------------------- acciones
 
 /** Botón de página: lanza sus acciones (`eventos.alPulsar`) en el servidor. */
 export const Boton = definirComponente({
   tipo: "boton",
   nombre: "Botón",
   categoria: "acciones",
+  descripcion: "Lanza acciones: ir a otra página, ejecutar un proceso, avisar…",
+  icono: "boton",
   hijos: false,
+  eventos: ["alPulsar"],
   propiedades: z.object({
-    texto: z.string().min(1),
-    variante: z.enum(["principal", "secundario", "peligro"]).default("principal"),
-    /** Si se indica, se pide confirmación con este texto antes de ejecutar. */
-    confirmar: z.string().optional(),
+    texto: prop.texto({ etiqueta: "Texto", requerida: true, min: 1 }),
+    variante: prop.opciones({
+      etiqueta: "Variante",
+      opciones: ["principal", "secundario", "peligro"],
+      etiquetas: { principal: "Principal", secundario: "Secundario", peligro: "Peligro" },
+      defecto: "principal",
+    }),
+    confirmar: prop.texto({ etiqueta: "Pedir confirmación", ayuda: "Si se indica, se pregunta antes de ejecutar.", avanzada: true }),
   }),
+  plantilla: () => ({ texto: "Botón" }),
 });
+

@@ -1,0 +1,176 @@
+/**
+ * `prop.*`: cada propiedad de un componente se declara UNA vez y sirve para dos cosas (MODELO-APLICACION §7.1):
+ *   - validar (es un esquema Zod normal), y
+ *   - editar: lleva una descripción para el editor (etiqueta, ayuda y qué control pintar), guardada con `.meta()`.
+ *
+ * El editor recorre las propiedades de la declaración y pinta el control adecuado; un componente nuevo
+ * (de serie o de un tercero) aparece en el editor sin tocar el editor. También lo usarán los conceptos y la IA.
+ */
+import { z } from "zod";
+import { Accion, ValorExpresion } from "./esquemas.js";
+
+const idVelneo = z.string().regex(/^[A-Za-z0-9_]+$/);
+const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/);
+
+/**
+ * Dónde se evalúa una fórmula o de qué tabla son los campos:
+ *   pagina → sin registro (#CAMPO no existe) · fila → el registro de la fila de la rejilla ·
+ *   ficha → el registro del formulario que contiene el nodo.
+ */
+export type ContextoDatos = "pagina" | "fila" | "ficha";
+
+export type Control =
+  | { control: "texto"; multilinea?: boolean; placeholder?: string }
+  | { control: "numero"; min?: number; max?: number; entero?: boolean }
+  | { control: "booleano" }
+  | { control: "opciones"; opciones: readonly { valor: string; etiqueta: string }[] }
+  | { control: "formula"; contexto: ContextoDatos }
+  /** Campo de una tabla: la del formulario que lo contiene (`ficha`) o la de la fuente indicada en la prop hermana. */
+  | { control: "campo"; de: "ficha" | { propFuente: string } }
+  | { control: "fuente"; tipos?: readonly ("lista" | "registro" | "busqueda")[] }
+  | { control: "pagina" }
+  | { control: "roles" }
+  | { control: "acciones"; contexto: ContextoDatos }
+  /** Columnas de una rejilla: campos de la fuente de la prop hermana, con título y ancho. */
+  | { control: "columnas"; propFuente: string }
+  /** Mapa campo → fórmula (p. ej. valoresAlta): claves = campos de la tabla del formulario. */
+  | { control: "valoresCampos"; de: "ficha" }
+  /** Lista de objetos con sus propias propiedades (p. ej. acciones de fila). `titulo` = prop que da nombre a cada uno. */
+  | { control: "lista"; elemento: Record<string, z.ZodType>; titulo: string; nuevo: () => Record<string, unknown> };
+
+export interface MetaProp {
+  etiqueta: string;
+  ayuda?: string;
+  /** Agrupa en el panel: "Datos", "Aspecto", "Comportamiento"… */
+  grupo?: string;
+  /** Si es avanzada, el panel la muestra plegada. */
+  avanzada?: boolean;
+  defecto?: unknown;
+  requerida: boolean;
+  editor: Control;
+}
+
+const CLAVE = "vframe";
+
+function conMeta<T extends z.ZodType>(s: T, m: MetaProp): T {
+  return s.meta({ [CLAVE]: m }) as T;
+}
+
+/** Descripción para el editor de una propiedad (o undefined si no se declaró con prop.*). */
+export function metaDe(s: z.ZodType): MetaProp | undefined {
+  return (z.globalRegistry.get(s) as Record<string, unknown> | undefined)?.[CLAVE] as MetaProp | undefined;
+}
+
+/** Propiedades de un objeto declarado con prop.* en orden: [nombre, esquema, meta]. */
+export function propiedadesDe(objeto: z.ZodType): [string, z.ZodType, MetaProp][] {
+  const forma = (objeto as unknown as { shape?: Record<string, z.ZodType> }).shape ?? {};
+  return Object.entries(forma).flatMap(([k, s]) => {
+    const m = metaDe(s);
+    return m ? [[k, s, m] as [string, z.ZodType, MetaProp]] : [];
+  });
+}
+
+interface Base {
+  etiqueta: string;
+  ayuda?: string;
+  grupo?: string;
+  avanzada?: boolean;
+}
+
+/** Aplica obligatoriedad / valor por defecto y la meta (siempre en la capa exterior). */
+function cerrar<T extends z.ZodType>(s: T, o: Base & { requerida?: boolean; defecto?: unknown }, editor: Control): z.ZodType {
+  const requerida = o.requerida ?? false;
+  const capa: z.ZodType = o.defecto !== undefined ? (s.default(o.defecto as never) as unknown as z.ZodType) : requerida ? s : s.optional();
+  const meta: MetaProp = { etiqueta: o.etiqueta, requerida, editor };
+  if (o.ayuda !== undefined) meta.ayuda = o.ayuda;
+  if (o.grupo !== undefined) meta.grupo = o.grupo;
+  if (o.avanzada !== undefined) meta.avanzada = o.avanzada;
+  if (o.defecto !== undefined) meta.defecto = o.defecto;
+  return conMeta(capa, meta);
+}
+
+export const prop = {
+  texto(o: Base & { requerida?: boolean; defecto?: string; multilinea?: boolean; placeholder?: string; min?: number }) {
+    let s = z.string();
+    if (o.min) s = s.min(o.min);
+    const ed: Control = { control: "texto" };
+    if (o.multilinea) ed.multilinea = true;
+    if (o.placeholder) ed.placeholder = o.placeholder;
+    return cerrar(s, o, ed);
+  },
+  numero(o: Base & { requerida?: boolean; defecto?: number; min?: number; max?: number; entero?: boolean }) {
+    let s = z.number();
+    if (o.entero) s = s.int();
+    if (o.min !== undefined) s = s.min(o.min);
+    if (o.max !== undefined) s = s.max(o.max);
+    const ed: Control = { control: "numero" };
+    if (o.min !== undefined) ed.min = o.min;
+    if (o.max !== undefined) ed.max = o.max;
+    if (o.entero) ed.entero = true;
+    return cerrar(s, o, ed);
+  },
+  booleano(o: Base & { defecto?: boolean }) {
+    return cerrar(z.boolean(), o, { control: "booleano" });
+  },
+  opciones<const T extends readonly [string, ...string[]]>(o: Base & { opciones: T; etiquetas?: Partial<Record<T[number], string>>; requerida?: boolean; defecto?: T[number] }) {
+    const opciones = o.opciones.map((v) => ({ valor: v, etiqueta: o.etiquetas?.[v as T[number]] ?? v }));
+    return cerrar(z.enum(o.opciones), o, { control: "opciones", opciones });
+  },
+  formula(o: Base & { contexto: ContextoDatos; requerida?: boolean }) {
+    return cerrar(z.string().min(1), o, { control: "formula", contexto: o.contexto });
+  },
+  /** Constante (número / sí-no / nulo) o fórmula (texto): los valores de argumentos, filtros, parámetros. */
+  valor(o: Base & { contexto: ContextoDatos; requerida?: boolean }) {
+    return cerrar(ValorExpresion, o, { control: "formula", contexto: o.contexto });
+  },
+  campo(o: Base & { de: "ficha" | { propFuente: string }; requerida?: boolean }) {
+    return cerrar(idVelneo, o, { control: "campo", de: o.de });
+  },
+  fuente(o: Base & { tipos?: readonly ("lista" | "registro" | "busqueda")[]; requerida?: boolean }) {
+    const ed: Control = { control: "fuente" };
+    if (o.tipos) ed.tipos = o.tipos;
+    return cerrar(z.string(), o, ed);
+  },
+  pagina(o: Base & { requerida?: boolean }) {
+    return cerrar(idNodo, o, { control: "pagina" });
+  },
+  roles(o: Base) {
+    return cerrar(z.array(idNodo), o, { control: "roles" });
+  },
+  acciones(o: Base & { contexto: ContextoDatos; min?: number; defecto?: Accion[] }) {
+    let s = z.array(Accion);
+    if (o.min) s = s.min(o.min);
+    return cerrar(s, { ...o, defecto: o.defecto ?? (o.min ? undefined : []), requerida: !!o.min }, { control: "acciones", contexto: o.contexto });
+  },
+  columnas(o: Base & { propFuente: string }) {
+    const Columna = z.union([idVelneo, z.object({ campo: idVelneo, titulo: z.string().optional(), ancho: z.number().optional() })]);
+    return cerrar(z.array(Columna).min(1), { ...o, requerida: true }, { control: "columnas", propFuente: o.propFuente });
+  },
+  valoresCampos(o: Base) {
+    return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "valoresCampos", de: "ficha" });
+  },
+  lista<E extends Record<string, z.ZodType>>(o: Base & { elemento: E; titulo: keyof E & string; nuevo: () => Record<string, unknown>; defecto?: unknown[] }) {
+    return cerrar(z.array(z.object(o.elemento)), { ...o, defecto: o.defecto ?? [] }, { control: "lista", elemento: o.elemento, titulo: o.titulo, nuevo: o.nuevo });
+  },
+};
+
+// ---------------------------------------------------------------- propiedades comunes y acciones (para el editor)
+
+/** Cómo se editan las propiedades comunes de cualquier nodo (CATALOGO-COMPONENTES §2). */
+export const EDITOR_COMUNES: Record<"roles" | "rolesEdicion" | "visibleSi" | "activoSi" | "soloLecturaSi" | "obligatorioSi" | "estiloSi", Omit<MetaProp, "requerida"> & { soloEditables?: boolean }> = {
+  roles: { etiqueta: "Roles que lo ven", ayuda: "Seguridad: sin el rol, no se envía al navegador ni se piden sus datos. Vacío = lo heredado.", grupo: "Seguridad", editor: { control: "roles" } },
+  rolesEdicion: { etiqueta: "Roles que lo editan", ayuda: "Seguridad: el resto lo ve en solo lectura.", grupo: "Seguridad", editor: { control: "roles" }, soloEditables: true },
+  visibleSi: { etiqueta: "Visible si", ayuda: "Fórmula. Es aspecto, no seguridad.", grupo: "Condiciones", editor: { control: "formula", contexto: "pagina" } },
+  activoSi: { etiqueta: "Activo si", ayuda: "Fórmula. Si es falsa se ve en gris y no responde.", grupo: "Condiciones", editor: { control: "formula", contexto: "pagina" } },
+  soloLecturaSi: { etiqueta: "Solo lectura si", grupo: "Condiciones", editor: { control: "formula", contexto: "pagina" }, soloEditables: true },
+  obligatorioSi: { etiqueta: "Obligatorio si", grupo: "Condiciones", editor: { control: "formula", contexto: "pagina" }, soloEditables: true },
+  estiloSi: { etiqueta: "Estilo si", ayuda: "Gana la primera condición que se cumple, como en Velneo.", grupo: "Condiciones", editor: { control: "texto" } },
+};
+
+/** Acciones disponibles en el editor de acciones, con su descripción. */
+export const EDITOR_ACCIONES = [
+  { accion: "ejecutarProceso", nombre: "Ejecutar proceso", ayuda: "Lanza un proceso de Velneo con sus argumentos; siOk / siError según el resultado." },
+  { accion: "aviso", nombre: "Mostrar aviso", ayuda: "Mensaje para el usuario. El texto es una fórmula." },
+  { accion: "navegar", nombre: "Ir a una página", ayuda: "Con los parámetros de su ruta." },
+  { accion: "refrescar", nombre: "Refrescar datos", ayuda: "Vuelve a pedir las fuentes a Velneo." },
+] as const;
