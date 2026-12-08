@@ -5,6 +5,14 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-08 — Login con la clave del rol principal (enganches)
+
+**Visto por Frankie:** con la web en marcha aparecen **dos enganches** en vServer. Hipótesis: uno por clave de API (login + admin), no uno por usuario de la web **[VALIDAR]**: usuario de cada enganche, si crecen con más usuarios a la vez, cuánto tardan en caducar.
+
+**Decisión (Frankie):** de momento, una sola clave. `login.apiKeyEnv` pasa a ser **opcional**: sin ella, los procesos de login usan la clave del rol principal (el primero de `roles`). La clave propia de login sigue disponible como opción más estricta.
+
+---
+
 ## 2026-12-08 — Fichas: quién da el alta o modifica (valores que pone el servidor)
 
 **Visto por Frankie en su Velneo:** al crear y modificar desde la web, `ALT_USR`/`MOD_USR` quedan con el usuario de la ruta ("Velneo"), aunque se haya entrado como JUANJO. Es lo esperado (sondeo 4): las grabaciones directas a tabla las hace el usuario de la ruta.

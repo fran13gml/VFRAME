@@ -64,8 +64,12 @@ export const App = z.object({
    */
   login: z
     .object({
-      /** Variable de entorno con la clave del perfil de login (solo puede ejecutar los procesos FWK_LOGIN*). */
-      apiKeyEnv: nombreEnv,
+      /**
+       * Variable de entorno con la clave para los procesos FWK_LOGIN* / FWK_SESION*. Si se omite, se usa la del
+       * rol principal (el primero de `roles`): un enganche menos en vServer. Con una clave propia (perfil que
+       * solo puede ejecutar esos procesos), la pantalla de entrada no usa una clave con acceso a datos.
+       */
+      apiKeyEnv: nombreEnv.optional(),
       /** Cada cuánto se pregunta a Velneo si el usuario sigue activo (FWK_SESION_VALIDA). */
       validarCadaMinutos: z.number().int().min(1).max(60).default(5),
       /** La sesión caduca tras este tiempo sin uso. */

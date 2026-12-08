@@ -37,7 +37,9 @@ export function clienteVelneo(app: AppEnEjecucion, rolId: string): ClienteVelneo
 /** Ejecuta procesos de login con la clave del perfil de login (solo puede ejecutar FWK_LOGIN*). */
 export function llamarLogin(app: AppEnEjecucion): LlamarProceso {
   if (!app.app.login) throw new Error("La app no tiene login (app.json › login)");
-  const c = cliente(app.app.login.apiKeyEnv, "del perfil de login");
+  // Sin clave propia, la del rol principal (mismo enganche en vServer que los datos).
+  const env = app.app.login.apiKeyEnv ?? app.app.roles[0]!.apiKeyEnv;
+  const c = cliente(env, app.app.login.apiKeyEnv ? "del perfil de login" : `del rol principal "${app.app.roles[0]!.id}" (usada también para el login)`);
   return async (proceso, argumentos) => (await c.procesos.ejecutar(proceso, argumentos)).variables;
 }
 
