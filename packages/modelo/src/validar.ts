@@ -206,6 +206,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
 
     interface FormularioProps {
       fuente: string;
+      valoresAlta: Record<string, unknown>;
+      valoresModificacion: Record<string, unknown>;
       permitirEliminar: boolean;
       alGuardar: Accion[];
       alEliminar: Accion[];
@@ -226,6 +228,17 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       validarAcciones(pr.alGuardar, `${donde} › alGuardar`, t, new Set());
       validarAcciones(pr.alEliminar, `${donde} › alEliminar`, t, new Set());
       if (pr.alEliminar.length > 0 && !pr.permitirEliminar) aviso(`${donde} › alEliminar`, "No se usa: permitirEliminar está desactivado");
+      for (const prop of ["valoresAlta", "valoresModificacion"] as const) {
+        for (const [campo, v] of Object.entries(pr[prop])) {
+          const d = `${donde} › ${prop} › ${campo}`;
+          if (t) {
+            const c = t.campos.find((x) => x.id === campo);
+            if (!c) err(d, `${t.id}.${campo} no existe`);
+            else if (c.calculado) err(d, `${t.id}.${campo} es calculado: no se puede grabar`);
+          }
+          validarValor(v, d, t, new Set());
+        }
+      }
       return { id, tabla: t };
     }
 

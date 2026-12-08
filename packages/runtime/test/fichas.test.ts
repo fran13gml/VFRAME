@@ -121,3 +121,24 @@ describe("preparar la grabación", () => {
     expect(prepararGrabacion(campos, () => null, () => false, actual)).toEqual({ cambios: {}, errores: [] });
   });
 });
+
+describe("valores que pone el servidor", () => {
+  const t: TablaEsquema = { ...tabla, campos: [...tabla.campos, def("ALT_USR", "numero"), def("EMP", "texto"), def("WEB", "booleano")] };
+  const ctxUsuario = (id: string) => ({ usuario: { rol: "admin", id, nombre: "Juanjo" }, sesion: { EMPRESA: "01" }, fila: {} });
+
+  it("usuario, variables de sesión y tipos del campo", async () => {
+    const { valoresFijos } = await import("../lib/fichas");
+    expect(valoresFijos({ ALT_USR: "usuario.id", EMP: "$EMPRESA", WEB: "true" }, t, ctxUsuario("12"))).toEqual({
+      cambios: { ALT_USR: 12, EMP: "01", WEB: true },
+      errores: [],
+    });
+  });
+
+  it("vacío no se envía (sin login) y un tipo que no encaja es un error claro", async () => {
+    const { valoresFijos } = await import("../lib/fichas");
+    expect(valoresFijos({ ALT_USR: "usuario.id" }, t, ctxUsuario(""))).toEqual({ cambios: {}, errores: [] });
+    expect(valoresFijos({ ALT_USR: "usuario.id" }, t, ctxUsuario("JUANJO")).errores).toEqual([
+      'Valor fijo de ALT_USR: "JUANJO" no es un número (revisa la definición de la ficha)',
+    ]);
+  });
+});

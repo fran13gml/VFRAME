@@ -5,6 +5,21 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-08 — Fichas: quién da el alta o modifica (valores que pone el servidor)
+
+**Visto por Frankie en su Velneo:** al crear y modificar desde la web, `ALT_USR`/`MOD_USR` quedan con el usuario de la ruta ("Velneo"), aunque se haya entrado como JUANJO. Es lo esperado (sondeo 4): las grabaciones directas a tabla las hace el usuario de la ruta.
+
+**Decisión (Frankie):** opción B, valores que pone el servidor en el formulario (`valoresAlta`, `valoresModificacion`), frente a A (un proceso de grabación por tabla) y C (cambiar vERP).
+
+**Hecho**
+- Modelo, validador (campo existe, no calculado, fórmula válida), runtime (`valoresFijos`: convierte al tipo; vacío no se envía; error claro si no encaja, p. ej. un id no numérico en un campo numérico).
+- Ejemplo: `ALT_USR`/`MOD_USR` = `usuario.id` en el alta, `MOD_USR` en la modificación.
+- Probado con login contra el Velneo simulado: el alta envía `ALT_USR: 7, MOD_USR: 7`; la modificación, solo lo cambiado + `MOD_USR: 7`.
+
+**[VALIDAR] con vERP real:** si `ALT_USR`/`MOD_USR` se rellenan con un **trigger** anterior a alta/modificación, el trigger machaca el valor de la web. En ese caso: proceso de grabación (opción A) para esas tablas, o que el trigger solo rellene si viene vacío.
+
+---
+
 ## 2026-12-08 (noche del 7) — Fase 1, tarea 6, primer paso: la ficha (CRUD de artículos)
 
 **Hecho**

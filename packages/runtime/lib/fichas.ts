@@ -6,7 +6,7 @@
  * son obligatorios lo decide el servidor con la definición, el esquema y el registro real.
  */
 import type { CampoEsquema, CamposGrabar, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { estadoNodo, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo } from "@velneo-builder/modelo";
+import { aTexto, esVerdadero, estadoNodo, evaluarValor, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type ValorExpresion } from "@velneo-builder/modelo";
 
 /** Tipos que la ficha sabe editar (el resto se muestra sin editar). */
 export const TIPOS_EDITABLES = new Set(["texto", "numero", "booleano", "fecha", "fechaHora", "hora"]);
@@ -158,6 +158,35 @@ export function prepararGrabacion(
     if (c.estado.obligatorio && (vacio(valor) || (c.def.tipo === "numero" && Number(valor) === 0 && leer(c.campo)?.trim() === ""))) {
       errores.push(`${c.etiqueta}: es obligatorio`);
     }
+  }
+  return { cambios, errores };
+}
+
+/**
+ * Valores que pone el servidor al grabar (`valoresAlta` / `valoresModificacion`), convertidos al tipo del campo.
+ * Un valor vacío no se envía (p. ej. `usuario.id` sin login). Si no encaja con el tipo, es un error de la
+ * definición y se informa en lugar de grabar algo incorrecto.
+ */
+export function valoresFijos(
+  mapa: Record<string, ValorExpresion>,
+  tabla: TablaEsquema | undefined,
+  ctx: ContextoValores,
+): Grabacion {
+  const cambios: CamposGrabar = {};
+  const errores: string[] = [];
+  for (const [campo, expr] of Object.entries(mapa)) {
+    const v = evaluarValor(expr, ctx);
+    if (v === null || v === "") continue;
+    const def = tabla?.campos.find((c) => c.id === campo);
+    if (def?.tipo === "numero") {
+      const n = typeof v === "number" ? v : Number(aTexto(v).replace(",", "."));
+      if (!Number.isFinite(n)) {
+        errores.push(`Valor fijo de ${campo}: "${aTexto(v)}" no es un número (revisa la definición de la ficha)`);
+        continue;
+      }
+      cambios[campo] = n;
+    } else if (def?.tipo === "booleano") cambios[campo] = esVerdadero(v);
+    else cambios[campo] = typeof v === "boolean" ? v : aTexto(v);
   }
   return { cambios, errores };
 }

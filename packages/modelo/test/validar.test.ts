@@ -237,3 +237,16 @@ describe("fichas: formulario, campo y botón", () => {
     expect(validarApp(c, esquema()).map((p) => p.mensaje)).toContain('La página "ficha_articulo" (/articulo/:clave) necesita el parámetro "clave"');
   });
 });
+
+describe("valores que pone el servidor (valoresAlta / valoresModificacion)", () => {
+  it("campos que existen, no calculados, y fórmulas correctas", () => {
+    const c = ejemplo();
+    const f = c.paginas[1]!.raiz.hijos!.find((h) => h.tipo === "formulario")!;
+    f.props!.valoresAlta = { ALT_USR: "usuario.id", NO_EXISTE: "1", EXS_DIS: "1", EMP: "$EMPRESA" };
+    const m = validarApp(c, esquema()).map((p) => p.mensaje);
+    expect(m).toContain("ART_M.NO_EXISTE no existe");
+    expect(m).toContain("ART_M.EXS_DIS es calculado: no se puede grabar");
+    expect(m).toContain("$EMPRESA: variable de sesión no declarada en app.json › sesion › variables");
+    expect(m.some((x) => x.includes("ALT_USR"))).toBe(false);
+  });
+});

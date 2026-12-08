@@ -49,6 +49,7 @@ Cambio menor (solo añade), dentro de 0.2.
 - **Componente `campo`**: `campo`, `etiqueta`, `ayuda`. El control sale del tipo del esquema. Usa las propiedades comunes (`soloLecturaSi`, `obligatorioSi`, `rolesEdicion`…), cuyas fórmulas ven el registro de la ficha.
 - **Componente `boton`**: `texto`, `variante` (`principal`, `secundario`, `peligro`), `confirmar`; acciones en `eventos.alPulsar`.
 - **Rutas con parámetro opcional al final**: `/articulo/:clave?`.
+- **`formulario.valoresAlta` / `valoresModificacion`** (2026-12-08): campos que pone el servidor al grabar, con fórmulas (`{ "ALT_USR": "usuario.id", "EMP": "$EMPRESA" }`). Ganan a lo escrito por el usuario; un valor vacío no se envía; se convierten al tipo del campo.
 - `navegar` exige los parámetros obligatorios de la ruta destino (validador).
 
 ## Próximo (previsto)

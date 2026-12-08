@@ -6,7 +6,7 @@
  * MODELO-APLICACION §7.1) generará el panel del editor; se migrará cuando empiece el editor (deuda técnica).
  */
 import { z } from "zod";
-import { Accion } from "./esquemas.js";
+import { Accion, ValorExpresion } from "./esquemas.js";
 
 export const ColumnaRejilla = z.union([
   z.string().regex(/^[A-Za-z0-9_]+$/),
@@ -103,6 +103,13 @@ export const Formulario = definirComponente({
     confirmarEliminar: z.string().min(1).default("¿Seguro que quieres eliminarlo?"),
     alGuardar: z.array(Accion).default([]),
     alEliminar: z.array(Accion).default([]),
+    /**
+     * Valores que pone el SERVIDOR al grabar (como el contenido inicial de Velneo, pero calculado en el servidor
+     * y sin que el usuario pueda tocarlos). Fórmulas: `{ "ALT_USR": "usuario.id", "EMP": "$EMPRESA" }`.
+     * Un valor vacío no se envía. Ganan a lo que escriba el usuario en un campo del mismo nombre.
+     */
+    valoresAlta: z.record(z.string().regex(/^[A-Za-z0-9_]+$/), ValorExpresion).default({}),
+    valoresModificacion: z.record(z.string().regex(/^[A-Za-z0-9_]+$/), ValorExpresion).default({}),
   }),
 });
 

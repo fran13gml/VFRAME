@@ -25,10 +25,11 @@ import {
   type Fuente,
   type Nodo,
   type Pagina,
+  type ValorExpresion,
 } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import { cargarApp } from "@/lib/app";
-import { camposDeFormulario, prepararGrabacion } from "@/lib/fichas";
+import { camposDeFormulario, prepararGrabacion, valoresFijos } from "@/lib/fichas";
 import { ejecutarAcciones, type Aviso, type ResultadoAcciones } from "@/lib/motor";
 import { urlNavegar } from "@/lib/navegar";
 import { sesionActual, type SesionActual } from "@/lib/sesion";
@@ -184,13 +185,19 @@ export async function guardarFormulario(_previo: EstadoAccion, datos: FormData):
     const g = prepararGrabacion(campos, leer, (campo) => datos.get(`p:${campo}`) === "1", actual);
     if (g.errores.length) return { avisos: g.errores.map((texto) => ({ tipo: "error" as const, texto })) };
 
+    if (ficha.clave && Object.keys(g.cambios).length === 0) return { avisos: [{ tipo: "info", texto: "No hay cambios que guardar" }] };
+    // Valores que pone el servidor (quién da el alta o modifica, empresa…): ganan a lo escrito por el usuario.
+    const mapa = (c.nodo.props?.[ficha.clave ? "valoresModificacion" : "valoresAlta"] as Record<string, ValorExpresion> | undefined) ?? {};
+    const fijos = valoresFijos(mapa, tabla, { ...c.valores, fila: actual ?? {} });
+    if (fijos.errores.length) return { avisos: fijos.errores.map((texto) => ({ tipo: "error" as const, texto })) };
+    const cambios = { ...g.cambios, ...fijos.cambios };
+
     let registro: Registro;
     if (!ficha.clave) {
-      const r = await velneo.tablas.crear(ficha.fuente.tabla, g.cambios);
+      const r = await velneo.tablas.crear(ficha.fuente.tabla, cambios);
       registro = r.registro;
     } else {
-      if (Object.keys(g.cambios).length === 0) return { avisos: [{ tipo: "info", texto: "No hay cambios que guardar" }] };
-      await velneo.tablas.modificar(ficha.fuente.tabla, ficha.clave, g.cambios);
+      await velneo.tablas.modificar(ficha.fuente.tabla, ficha.clave, cambios);
       // PATCH no devuelve la ficha: se relee para ver lo que calcularon los triggers.
       registro = await velneo.tablas.leer(ficha.fuente.tabla, ficha.clave);
     }
