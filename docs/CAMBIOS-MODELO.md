@@ -55,3 +55,4 @@ Cambio menor (solo añade), dentro de 0.2.
 ## Próximo (previsto)
 
 Mapa `componentes` con versión por componente.
+- **Añadido (2026-12-08, cambio menor, sin migración):** carpetas del editor, como las de vDevelop. `app.json` → `carpetas: ["Ventas", "Ventas/Clientes"]` (también las vacías); cada página → `carpeta: "Ventas/Clientes"`. Solo organizan el editor: no cambian rutas, menú ni permisos, y el runtime las ignora. Mover una página solo toca su fichero (una página, un documento).

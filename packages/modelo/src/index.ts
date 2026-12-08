@@ -9,4 +9,5 @@ export * from "./formulas/index.js";
 export * from "./visibilidad.js";
 export * from "./rutas.js";
 export * from "./operaciones.js";
+export * from "./carpetas.js";
 export * from "./props.js";

@@ -5,6 +5,22 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-08 — Carpetas, páginas y «Nueva página»
+
+**Pedido por Frankie:** entender cómo se crean y organizan las páginas; en vDevelop hay carpetas del usuario para gestionar los objetos.
+
+**Decisión (Frankie): opción A.** La carpeta va en cada página (`"carpeta": "Ventas/Clientes"`) y `app.json` guarda la lista de carpetas (también vacías). Mover una página solo toca esa página (una página, un documento: trabajo simultáneo sin choques). Descartadas: el árbol entero en `app.json` (choques) y subcarpetas en disco (ata la organización a los ficheros; en la nube será base de datos). Las carpetas solo organizan: carpeta ≠ ruta ≠ menú. Dentro de cada carpeta, por nombre (como vDevelop).
+
+**Hecho**
+- **Modelo** (`modelo/src/carpetas.ts`): `arbolCarpetas`, `todasLasCarpetas`, operaciones para crear, renombrar o mover (arrastra subcarpetas y páginas), borrar (su contenido sube; no se pierde ninguna página) y mover una página. Todo con las operaciones genéricas: se deshace en un paso. Formato 0.2 ampliado (cambio menor, ver CAMBIOS-MODELO).
+- **Pestaña Estructura**: arriba, carpetas y páginas (ajustes de la app, nueva carpeta, nueva página, subcarpetas, renombrar con doble clic, borrar, arrastrar páginas y carpetas, icono de casa en la de inicio); abajo, solo los componentes de la página abierta (como abrir un objeto en vDevelop). Carpeta también en el panel de la página.
+- **Ventana «Nueva página»**: punto de partida (en blanco, lista de una tabla, ficha de una tabla, lista + ficha enlazadas), tabla con buscador, título, carpeta, quién la ve, «es la página de inicio», identificador y ruta (se rellenan solos), resumen de lo que se creará y comprobaciones (identificador repetido, rutas que chocan). Plantillas en `editor/lib/plantillas.ts`: columnas principales, campos de la ficha sin campos técnicos de vERP (EMP, ALT_/MOD_, *_TIM), quién crea y modifica si hay ALT_USR/MOD_USR; la ficha de «lista + ficha» va en `/ficha-<id>/:clave?` para no chocar con la lista.
+- **Arreglo**: el cuerpo del editor no ocupaba toda la altura cuando no había aviso arriba (fallo de la rejilla del marco).
+- Probado en navegador: crear carpeta y subcarpeta, arrastrar una página, crear «lista + ficha» en una subcarpeta, renombrar, deshacer, guardar (ficheros comprobados en disco); sin errores en consola.
+- Tests: 53 conector + 90 modelo + 26 runtime + 26 editor.
+
+---
+
 ## 2026-12-08 — Editor: ventana de fórmulas, datos en contexto y pestaña Velneo
 
 **Pedido por Frankie:** la lista de todas las tablas abajo a la izquierda confunde; los campos deben salir donde se usan. Las fórmulas se editan en una ventana con autocompletado (choose…). Después: empezar de cero (elegir instancia → app en blanco → tutorial hasta login + inicio + artículos).

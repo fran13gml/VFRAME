@@ -1,16 +1,17 @@
 "use client";
 /**
  * Barra izquierda con dos pestañas:
- *   · Estructura: la app, sus páginas y el árbol de componentes.
+ *   · Estructura: carpetas y páginas; debajo, los componentes de la página abierta.
  *   · Velneo: los objetos de la instancia (tablas con sus campos, procesos, búsquedas). Es de consulta: los campos
  *     que se usan al editar aparecen en el panel de propiedades del componente seleccionado.
  */
-import { declaracion, duplicarNodo, idLibre, type Nodo, type Pagina } from "@velneo-builder/modelo";
-import { ChevronDown, ChevronRight, Copy, Database, FilePlus2, Search, Trash2, Workflow } from "lucide-react";
+import { declaracion, duplicarNodo, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { ChevronDown, ChevronRight, Copy, Database, Search, Trash2, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 import { resumenNodo } from "@/lib/contexto";
 import { useEditor } from "./estado";
 import { Icono } from "./iconos";
+import { PaginasYCarpetas } from "./paginas";
 
 export function Arbol() {
   const { esquema } = useEditor();
@@ -30,25 +31,36 @@ export function Arbol() {
   );
 }
 
+/**
+ * Estructura: arriba las carpetas y páginas; abajo, los componentes de la página abierta (como en vDevelop,
+ * donde se abre un objeto y se trabaja en él sin ver el interior de los demás).
+ */
 function Estructura() {
-  const { app, seleccion, seleccionar } = useEditor();
+  const { pagina, seleccion, seleccionar } = useEditor();
   return (
-    <nav className="arbol" aria-label="Estructura de la app">
-      <div className="arbol-seccion">
+    <div className="estructura">
+      <nav className="estructura-paginas" aria-label="Páginas de la app">
+        <PaginasYCarpetas />
+      </nav>
+      <nav className="estructura-componentes" aria-label="Componentes de la página">
         <div className="arbol-titulo">
-          <span>Páginas</span>
-          <NuevaPagina />
+          <span>{pagina ? `Componentes · ${pagina.titulo ?? pagina.id}` : "Componentes"}</span>
         </div>
-        <button type="button" className={`arbol-fila nivel-0 ${seleccion.tipo === "app" ? "sel" : ""}`} onClick={() => seleccionar({ tipo: "app" })}>
-          <span className="arbol-flecha" />
-          <Icono nombre="app" />
-          <span className="arbol-nombre">{app.app.nombre}</span>
-        </button>
-        {app.paginas.map((p) => (
-          <FilaPagina key={p.id} pagina={p} />
-        ))}
-      </div>
-    </nav>
+        {pagina ? (
+          <>
+            <button type="button" className={`arbol-fila nivel-0 ${seleccion.tipo === "pagina" ? "sel" : ""}`} onClick={() => seleccionar({ tipo: "pagina", pagina: pagina.id })} title="Propiedades de la página: ruta, quién la ve, fuentes de datos">
+              <span className="arbol-flecha" />
+              <Icono nombre="pagina" />
+              <span className="arbol-nombre">Página</span>
+              <span className="arbol-detalle">ruta, roles, fuentes de datos</span>
+            </button>
+            <FilaNodo pagina={pagina} nodo={pagina.raiz} nivel={1} />
+          </>
+        ) : (
+          <div className="arbol-pista">Abre una página (clic en ella) para ver y editar sus componentes.</div>
+        )}
+      </nav>
+    </div>
   );
 }
 
@@ -70,43 +82,6 @@ function Marcas(p: { e: number; a: number }) {
       {p.e > 0 && <span className="marca marca-error" title={`${p.e} errores`}>{p.e}</span>}
       {p.a > 0 && <span className="marca marca-aviso" title={`${p.a} avisos`}>{p.a}</span>}
     </span>
-  );
-}
-
-function FilaPagina(p: { pagina: Pagina }) {
-  const { seleccion, seleccionar, problemas, app, hacer } = useEditor();
-  const [abierta, setAbierta] = useState(true);
-  const sel = seleccion.tipo === "pagina" && seleccion.pagina === p.pagina.id;
-  const m = contarProblemas(problemas, p.pagina.id, null);
-  return (
-    <>
-      <div className={`arbol-fila nivel-0 ${sel ? "sel" : ""}`}>
-        <button type="button" className="arbol-flecha" onClick={() => setAbierta(!abierta)} aria-label={abierta ? "Plegar" : "Desplegar"}>
-          {abierta ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-        </button>
-        <button type="button" className="arbol-principal" onClick={() => seleccionar({ tipo: "pagina", pagina: p.pagina.id })}>
-          <Icono nombre="pagina" />
-          <span className="arbol-nombre">{p.pagina.titulo ?? p.pagina.id}</span>
-          <span className="arbol-detalle">{p.pagina.ruta}</span>
-        </button>
-        <Marcas {...m} />
-        {app.paginas.length > 1 && (
-          <span className="arbol-acciones">
-            <button
-              type="button"
-              className="boton-icono peligro"
-              title="Borrar página"
-              onClick={() => {
-                if (confirm(`¿Borrar la página «${p.pagina.titulo ?? p.pagina.id}»? Se puede deshacer.`)) hacer({ op: "borrarPagina", pagina: p.pagina.id }, `Borrar página ${p.pagina.id}`, { tipo: "app" });
-              }}
-            >
-              <Trash2 size={13} />
-            </button>
-          </span>
-        )}
-      </div>
-      {abierta && <FilaNodo pagina={p.pagina} nodo={p.pagina.raiz} nivel={1} />}
-    </>
   );
 }
 
@@ -158,36 +133,6 @@ function FilaNodo(p: { pagina: Pagina; nodo: Nodo; nivel: number }) {
       </div>
       {abierto && hijos.map((h) => <FilaNodo key={h.id} pagina={p.pagina} nodo={h} nivel={p.nivel + 1} />)}
     </>
-  );
-}
-
-function NuevaPagina() {
-  const { app, hacer } = useEditor();
-  return (
-    <button
-      type="button"
-      className="boton-icono"
-      title="Nueva página"
-      onClick={() => {
-        const titulo = prompt("Título de la nueva página", "Nueva página");
-        if (!titulo) return;
-        const base = titulo
-          .normalize("NFD")
-          .replace(/[̀-ͯ]/g, "")
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "_")
-          .replace(/^_+|_+$/g, "");
-        const id = idLibre(base || "pagina", app.paginas.map((p) => p.id));
-        const ruta = `/${id.replace(/_/g, "-")}`;
-        hacer(
-          { op: "crearPagina", pagina: { id, ruta, titulo, fuentes: {}, raiz: { id: "principal", tipo: "seccion", props: { titulo } } } },
-          `Nueva página ${id}`,
-          { tipo: "pagina", pagina: id },
-        );
-      }}
-    >
-      <FilePlus2 size={14} />
-    </button>
   );
 }
 

@@ -6,6 +6,9 @@
 import {
   buscarNodo,
   declaracion,
+  ErrorCarpeta,
+  operacionesMoverPagina,
+  todasLasCarpetas,
   EDITOR_COMUNES,
   propiedadesDe,
   VARIANTES,
@@ -287,7 +290,7 @@ function EditorEstilos(p: { nodo: Nodo; pagina: Pagina; tablaFicha: ReturnType<t
 // ---------------------------------------------------------------- página
 
 function PanelPagina(p: { pagina: Pagina }) {
-  const { problemas, hacer, app } = useEditor();
+  const { problemas, hacer, app, avisar } = useEditor();
   const { pagina } = p;
   const mios = problemas.filter((x) => x.pagina === pagina.id && x.nodo === null);
   const cambiar = (ruta: (string | number)[], valor: unknown, etiqueta: string) => hacer({ op: "cambiarPagina", pagina: pagina.id, ruta, valor }, `${etiqueta} (${pagina.id})`);
@@ -310,6 +313,22 @@ function PanelPagina(p: { pagina: Pagina }) {
         </Fila>
         <Fila etiqueta="Ruta" ayuda="/articulos · /articulo/:clave · /articulo/:clave? (opcional)" requerida problemas={de("ruta")}>
           <input className="entrada entrada-mono" value={pagina.ruta} onChange={(e) => cambiar(["ruta"], e.target.value, "Ruta")} />
+        </Fila>
+        <Fila etiqueta="Carpeta" ayuda="Solo organiza el editor (como en vDevelop): no cambia la ruta ni el menú.">
+          <Selector
+            opciones={todasLasCarpetas(app).map((c) => ({ valor: c, etiqueta: c.replace(/\//g, " › ") }))}
+            valor={pagina.carpeta}
+            vacio="(sin carpeta)"
+            alCambiar={(c) => {
+              try {
+                const ops = operacionesMoverPagina(app, pagina.id, c ?? "");
+                if (ops.length) hacer(ops, `Mover ${pagina.id} a ${c ?? "la raíz"}`);
+              } catch (e) {
+                if (e instanceof ErrorCarpeta) avisar({ tipo: "error", texto: e.message });
+                else throw e;
+              }
+            }}
+          />
         </Fila>
         <Fila etiqueta="Roles que la ven" ayuda="Seguridad: el resto ve «No tienes permiso» y no se piden sus datos." problemas={de("roles")}>
           <SelectorRoles valor={pagina.roles} alCambiar={(r) => cambiar(["roles"], r.length ? r : undefined, "Roles")} />

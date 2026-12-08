@@ -40,6 +40,14 @@ export const ElementoMenu = z.object({
   roles: z.array(idNodo).optional(),
 });
 
+/**
+ * Carpeta del editor: "Ventas" o "Ventas/Clientes". Solo organiza (como las carpetas de vDevelop):
+ * no cambia rutas, menú ni permisos.
+ */
+export const RutaCarpeta = z
+  .string()
+  .regex(/^[^/\s](?:[^/]*[^/\s])?(?:\/[^/\s](?:[^/]*[^/\s])?)*$/, "carpeta: nombres separados por / (p. ej. Ventas/Clientes), sin espacios al principio o al final");
+
 export const App = z.object({
   modelo: z.literal(VERSION_MODELO),
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -48,6 +56,8 @@ export const App = z.object({
   inicio: idNodo,
   roles: z.array(Rol).min(1),
   navegacion: z.object({ menu: z.array(ElementoMenu) }).optional(),
+  /** Carpetas del editor (también las vacías). Cada página dice en cuál está con `carpeta`. */
+  carpetas: z.array(RutaCarpeta).optional(),
   tema: z
     .object({
       base: z.enum(["claro", "oscuro"]).default("claro"),
@@ -210,6 +220,8 @@ export const Pagina = z.object({
     .string()
     .regex(/^\/[a-z0-9\-/:_]*(\?)?$/, "ruta: empieza por / (p. ej. /articulos, /articulos/:clave o /articulo/:clave? con el parámetro opcional al final)"),
   titulo: z.string().optional(),
+  /** Carpeta del editor donde está la página ("Ventas/Clientes"). Solo organiza. */
+  carpeta: RutaCarpeta.optional(),
   roles: z.array(idNodo).optional(),
   fuentes: z.record(idNodo, Fuente).default({}),
   raiz: Nodo,
