@@ -1,0 +1,147 @@
+/**
+ * Lógica pura del editor (sin React): contexto de datos de cada propiedad, problemas por nodo, dónde insertar,
+ * nombres para el árbol. Se prueba en test/contexto.test.ts.
+ */
+import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
+import {
+  buscarNodo,
+  declaracion,
+  idLibre,
+  idsDe,
+  type AppCargada,
+  type ContextoDatos,
+  type Nodo,
+  type Operacion,
+  type Pagina,
+  type Problema,
+} from "@velneo-builder/modelo";
+
+export type Seleccion = { tipo: "app" } | { tipo: "pagina"; pagina: string } | { tipo: "nodo"; pagina: string; nodo: string };
+
+export function tabla(esquema: EsquemaLock | null, id: string | null | undefined): TablaEsquema | null {
+  if (!esquema || !id) return null;
+  return esquema.tablas.find((t) => t.id === id) ?? null;
+}
+
+/** Tabla de una fuente de la página (lista o registro; una búsqueda no tiene tabla conocida). */
+export function tablaDeFuente(pagina: Pagina, fuente: unknown, esquema: EsquemaLock | null): TablaEsquema | null {
+  const f = typeof fuente === "string" ? pagina.fuentes[fuente] : undefined;
+  return f && "tabla" in f ? tabla(esquema, f.tabla) : null;
+}
+
+/** Antepasados del nodo, de la raíz al propio nodo. */
+export function cadena(pagina: Pagina, nodo: string): Nodo[] {
+  const out: Nodo[] = [];
+  const buscar = (n: Nodo): boolean => {
+    out.push(n);
+    if (n.id === nodo) return true;
+    for (const h of n.hijos ?? []) if (buscar(h)) return true;
+    out.pop();
+    return false;
+  };
+  return buscar(pagina.raiz) ? out : [];
+}
+
+/** Tabla del formulario que contiene el nodo (o el propio nodo si es un formulario). */
+export function tablaFicha(pagina: Pagina, nodo: string, esquema: EsquemaLock | null): TablaEsquema | null {
+  const f = [...cadena(pagina, nodo)].reverse().find((n) => n.tipo === "formulario");
+  return f ? tablaDeFuente(pagina, f.props?.fuente, esquema) : null;
+}
+
+/**
+ * Tabla cuyos #CAMPO se pueden usar en una propiedad del nodo:
+ *   pagina → ninguna · fila → la fuente de la rejilla · ficha → la del formulario.
+ * Las propiedades comunes de un nodo dentro de un formulario ven la ficha aunque su contexto diga "pagina".
+ */
+export function tablaContexto(pagina: Pagina, nodo: string, contexto: ContextoDatos, esquema: EsquemaLock | null): TablaEsquema | null {
+  if (contexto === "fila") {
+    const n = buscarNodo(pagina.raiz, nodo)?.nodo;
+    return n ? tablaDeFuente(pagina, n.props?.fuente, esquema) : null;
+  }
+  return tablaFicha(pagina, nodo, esquema);
+}
+
+// ---------------------------------------------------------------- problemas
+
+export interface ProblemaUbicado extends Problema {
+  pagina: string | null;
+  nodo: string | null;
+  /** Lo que viene detrás del nodo en `donde`: ["props", "campo"], ["visibleSi"], ["eventos", "alPulsar", "1:aviso"]… */
+  ruta: string[];
+}
+
+/** Sitúa cada problema del validador en su página y su nodo ("paginas/x.json › … › nodo › props › campo"). */
+export function ubicarProblemas(app: AppCargada, problemas: readonly Problema[]): ProblemaUbicado[] {
+  return problemas.map((p) => {
+    const partes = p.donde.split(" › ").map((s) => s.trim());
+    const m = /^paginas\/([^/]+)\.json$/.exec(partes[0] ?? "");
+    if (!m) return { ...p, pagina: null, nodo: null, ruta: partes };
+    const pagina = app.paginas.find((x) => x.id === m[1]);
+    if (!pagina) return { ...p, pagina: m[1]!, nodo: null, ruta: partes.slice(1) };
+    const ids = new Set(idsDe(pagina.raiz));
+    let indice = -1;
+    partes.forEach((s, i) => {
+      if (i > 0 && ids.has(s)) indice = i;
+    });
+    return indice < 0
+      ? { ...p, pagina: pagina.id, nodo: null, ruta: partes.slice(1) }
+      : { ...p, pagina: pagina.id, nodo: partes[indice]!, ruta: partes.slice(indice + 1) };
+  });
+}
+
+// ---------------------------------------------------------------- árbol y catálogo
+
+/** Texto corto para el árbol: "Rejilla · articulos", "Campo · NAME", "Texto · «Hola…»". */
+export function resumenNodo(n: Nodo): string {
+  const p = n.props ?? {};
+  const corto = (s: unknown) => {
+    const t = String(s ?? "").replace(/\s+/g, " ").trim();
+    return t.length > 28 ? `${t.slice(0, 27)}…` : t;
+  };
+  switch (n.tipo) {
+    case "campo":
+      return String(p.campo ?? "");
+    case "texto":
+    case "boton":
+      return corto(p.texto);
+    case "seccion":
+      return corto(p.titulo);
+    case "rejilla":
+    case "formulario":
+      return String(p.fuente ?? "");
+    default:
+      return "";
+  }
+}
+
+/** Dónde va un componente nuevo: dentro del seleccionado si admite hijos; si no, detrás de él. */
+export function destinoInsercion(pagina: Pagina, seleccionado: string | null): { padre: string; posicion: number } {
+  const b = seleccionado ? buscarNodo(pagina.raiz, seleccionado) : null;
+  if (b && declaracion(b.nodo.tipo)?.hijos) return { padre: b.nodo.id, posicion: (b.nodo.hijos ?? []).length };
+  if (b?.padre) return { padre: b.padre.id, posicion: b.posicion + 1 };
+  return { padre: pagina.raiz.id, posicion: (pagina.raiz.hijos ?? []).length };
+}
+
+/** Operación para añadir un componente del catálogo, con id libre y su plantilla. */
+export function operacionAnadir(pagina: Pagina, tipo: string, seleccionado: string | null, extra?: Record<string, unknown>): { op: Operacion; id: string } {
+  const d = declaracion(tipo);
+  if (!d) throw new Error(`Componente desconocido: ${tipo}`);
+  const id = idLibre(tipo, idsDe(pagina.raiz));
+  const destino = destinoInsercion(pagina, seleccionado);
+  const nodo: Nodo = { id, tipo, props: { ...(d.plantilla?.() ?? {}), ...extra } };
+  return { op: { op: "insertarNodo", pagina: pagina.id, ...destino, nodo }, id };
+}
+
+/** Operación para subir (-1) o bajar (+1) un nodo entre sus hermanos; null si no se puede. */
+export function operacionDesplazar(pagina: Pagina, nodo: string, delta: -1 | 1): Operacion | null {
+  const b = buscarNodo(pagina.raiz, nodo);
+  if (!b?.padre) return null;
+  const destino = b.posicion + delta;
+  if (destino < 0 || destino >= (b.padre.hijos ?? []).length) return null;
+  return { op: "moverNodo", pagina: pagina.id, nodo, padre: b.padre.id, posicion: destino };
+}
+
+/** Etiqueta de un campo para listas desplegables: "NAME · Nombre (texto)". */
+export function etiquetaCampo(c: CampoEsquema): string {
+  return `${c.id} · ${c.nombre}${c.calculado ? " (calculado)" : ""}`;
+}

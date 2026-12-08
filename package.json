@@ -9,10 +9,11 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && npm run build -w @velneo-builder/runtime",
+    "build": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && npm run build -w @velneo-builder/runtime && npm run build -w @velneo-builder/editor",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "dev": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && npm run dev -w @velneo-builder/runtime"
+    "dev": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && npm run dev -w @velneo-builder/runtime",
+    "editor": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && node scripts/editor.mjs"
   },
   "devDependencies": {
     "typescript": "^5.6.0",

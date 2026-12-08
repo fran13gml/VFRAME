@@ -9,7 +9,7 @@
  *   └─ .env                (VELNEO_URL y claves; nunca en git)
  */
 import "server-only";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { encajarRuta, prepararApp, validarApp, type App, type Pagina, type Problema } from "@velneo-builder/modelo";
@@ -31,10 +31,30 @@ function leerJson(ruta: string): unknown {
   return JSON.parse(readFileSync(ruta, "utf8"));
 }
 
+let firmaCache = "";
+
+/** Firma barata de la definición: fecha de cambio de app.json, las páginas y el esquema. */
+function firma(): string {
+  const raiz = process.env.VFRAME_APP;
+  if (!raiz) return "";
+  const dir = resolve(raiz);
+  const partes: string[] = [];
+  for (const f of ["app.json", "esquema.lock.json"]) {
+    const r = join(dir, f);
+    if (existsSync(r)) partes.push(`${f}:${statSync(r).mtimeMs}`);
+  }
+  const paginas = join(dir, "paginas");
+  if (existsSync(paginas)) for (const f of readdirSync(paginas).sort()) partes.push(`${f}:${statSync(join(paginas, f)).mtimeMs}`);
+  return partes.join("|");
+}
+
 export function cargarApp(): ResultadoCarga {
-  // En desarrollo se relee en cada petición: editas el JSON y recargas el navegador.
-  if (cache && process.env.NODE_ENV === "production") return cache;
+  // Se relee solo si cambió algún fichero (lo guarda el editor o se edita a mano): la vista previa del editor
+  // ve los cambios al instante, también con `next start`.
+  const f = firma();
+  if (cache && f === firmaCache) return cache;
   cache = cargar();
+  firmaCache = f;
   return cache;
 }
 

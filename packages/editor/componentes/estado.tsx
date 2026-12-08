@@ -1,0 +1,147 @@
+"use client";
+/**
+ * Estado del editor: la app en memoria, el historial (deshacer/rehacer con operaciones), la selección, la
+ * validación al instante (en el navegador, con el mismo validador que el runtime) y el guardado.
+ */
+import type { EsquemaLock } from "@velneo-builder/conector";
+import {
+  ErrorOperacion,
+  Historial,
+  validarApp,
+  validarEstructura,
+  type AppCargada,
+  type Operacion,
+  type Pagina,
+  type Problema,
+} from "@velneo-builder/modelo";
+import { createContext, useCallback, useContext, useMemo, useReducer, type ReactNode } from "react";
+import { ubicarProblemas, type ProblemaUbicado, type Seleccion } from "@/lib/contexto";
+
+interface Estado {
+  app: AppCargada;
+  historial: Historial;
+  seleccion: Seleccion;
+  /** Cambios desde el último guardado. */
+  cambios: number;
+  /** Se incrementa al guardar: recarga la vista previa. */
+  guardados: number;
+  mensaje: { tipo: "ok" | "error" | "info"; texto: string } | null;
+}
+
+type Accion =
+  | { tipo: "hacer"; ops: Operacion[]; etiqueta: string; seleccionar?: Seleccion }
+  | { tipo: "deshacer" }
+  | { tipo: "rehacer" }
+  | { tipo: "seleccionar"; seleccion: Seleccion }
+  | { tipo: "guardado" }
+  | { tipo: "mensaje"; mensaje: Estado["mensaje"] };
+
+function reductor(s: Estado, a: Accion): Estado {
+  try {
+    switch (a.tipo) {
+      case "hacer": {
+        const r = s.historial.hacer(s.app, a.ops, a.etiqueta);
+        return { ...s, app: r.app, historial: r.historial, cambios: s.cambios + 1, seleccion: a.seleccionar ?? s.seleccion, mensaje: null };
+      }
+      case "deshacer": {
+        const r = s.historial.deshacer(s.app);
+        if (!r) return s;
+        return { ...s, app: r.app, historial: r.historial, cambios: s.cambios + 1, seleccion: seleccionValida(r.app, s.seleccion), mensaje: { tipo: "info", texto: `Deshecho: ${r.etiqueta}` } };
+      }
+      case "rehacer": {
+        const r = s.historial.rehacer(s.app);
+        if (!r) return s;
+        return { ...s, app: r.app, historial: r.historial, cambios: s.cambios + 1, seleccion: seleccionValida(r.app, s.seleccion), mensaje: { tipo: "info", texto: `Rehecho: ${r.etiqueta}` } };
+      }
+      case "seleccionar":
+        return { ...s, seleccion: a.seleccion };
+      case "guardado":
+        return { ...s, cambios: 0, guardados: s.guardados + 1, mensaje: { tipo: "ok", texto: "Guardado" } };
+      case "mensaje":
+        return { ...s, mensaje: a.mensaje };
+    }
+  } catch (e) {
+    if (e instanceof ErrorOperacion) return { ...s, mensaje: { tipo: "error", texto: e.message } };
+    throw e;
+  }
+}
+
+/** Si lo seleccionado ya no existe (tras deshacer), se sube a la página o a la app. */
+function seleccionValida(app: AppCargada, s: Seleccion): Seleccion {
+  if (s.tipo === "app") return s;
+  const p = app.paginas.find((x) => x.id === s.pagina);
+  if (!p) return { tipo: "app" };
+  if (s.tipo === "nodo" && !JSON.stringify(p.raiz).includes(`"id":"${s.nodo}"`)) return { tipo: "pagina", pagina: p.id };
+  return s;
+}
+
+export interface ContextoEditor {
+  app: AppCargada;
+  esquema: EsquemaLock | null;
+  seleccion: Seleccion;
+  pagina: Pagina | null;
+  problemas: ProblemaUbicado[];
+  historial: Historial;
+  cambios: number;
+  guardados: number;
+  mensaje: Estado["mensaje"];
+  runtimeUrl: string;
+  hacer(ops: Operacion | Operacion[], etiqueta: string, seleccionar?: Seleccion): void;
+  deshacer(): void;
+  rehacer(): void;
+  seleccionar(s: Seleccion): void;
+  marcarGuardado(): void;
+  avisar(m: Estado["mensaje"]): void;
+}
+
+const Ctx = createContext<ContextoEditor | null>(null);
+
+export function useEditor(): ContextoEditor {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useEditor fuera del editor");
+  return c;
+}
+
+/** Problemas del validador: estructura (Zod) y, si la estructura es válida, contra el esquema de Velneo. */
+export function validar(app: AppCargada, esquema: EsquemaLock | null): Problema[] {
+  const r = validarEstructura(app.app, app.paginas.map((p) => ({ fichero: `paginas/${p.id}.json`, datos: p })));
+  if (!r.cargada) return r.problemas;
+  return [...r.problemas, ...validarApp(r.cargada, esquema)];
+}
+
+export function ProveedorEditor(props: { app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; children: ReactNode }) {
+  const [s, despachar] = useReducer(reductor, undefined, () => ({
+    app: props.app,
+    historial: new Historial(),
+    seleccion: props.app.paginas[0] ? ({ tipo: "pagina", pagina: props.app.paginas[0].id } as Seleccion) : ({ tipo: "app" } as Seleccion),
+    cambios: 0,
+    guardados: 0,
+    mensaje: null,
+  }));
+
+  const problemas = useMemo(() => ubicarProblemas(s.app, validar(s.app, props.esquema)), [s.app, props.esquema]);
+  const pagina = s.seleccion.tipo === "app" ? null : (s.app.paginas.find((p) => p.id === (s.seleccion as { pagina: string }).pagina) ?? null);
+
+  const hacer = useCallback((ops: Operacion | Operacion[], etiqueta: string, seleccionar?: Seleccion) => {
+    despachar({ tipo: "hacer", ops: Array.isArray(ops) ? ops : [ops], etiqueta, ...(seleccionar ? { seleccionar } : {}) });
+  }, []);
+  const valor: ContextoEditor = {
+    app: s.app,
+    esquema: props.esquema,
+    seleccion: s.seleccion,
+    pagina,
+    problemas,
+    historial: s.historial,
+    cambios: s.cambios,
+    guardados: s.guardados,
+    mensaje: s.mensaje,
+    runtimeUrl: props.runtimeUrl,
+    hacer,
+    deshacer: () => despachar({ tipo: "deshacer" }),
+    rehacer: () => despachar({ tipo: "rehacer" }),
+    seleccionar: (seleccion) => despachar({ tipo: "seleccionar", seleccion }),
+    marcarGuardado: () => despachar({ tipo: "guardado" }),
+    avisar: (mensaje) => despachar({ tipo: "mensaje", mensaje }),
+  };
+  return <Ctx.Provider value={valor}>{props.children}</Ctx.Provider>;
+}

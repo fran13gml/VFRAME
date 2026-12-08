@@ -5,6 +5,34 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-08 — Fase 4 (adelantada): editor base, primera versión local
+
+**Decisión (Frankie):** tras probar la conexión de punta a punta (listado, ficha, login, usuario, un enganche), centrarse en el producto: el editor. "Tope de gama"; retoques sobre la marcha.
+
+**Hecho**
+- **Operaciones de edición** (`modelo/src/operaciones.ts`, Z7.4): `insertarNodo`, `borrarNodo`, `moverNodo`, `cambiarNodo`, `crearPagina`, `borrarPagina`, `cambiarPagina`, `cambiarApp`; puras, con inversa exacta; bloques todo o nada; `duplicarNodo`, `idLibre`; `Historial` (deshacer/rehacer, agrupa tecleo en la misma propiedad). Base para conceptos, IA, historial y lienzo.
+- **`prop.*`** (`modelo/src/props.ts`): cada propiedad valida (Zod) y dice cómo editarse (etiqueta, ayuda, grupo, control ligado al esquema: campo, fuente, página, fórmula con contexto ficha/fila, acciones, columnas, valores de campos, listas). Declaraciones con descripción, icono y plantilla. Resuelve la deuda "migrar a prop.*" de v0 y el [A DECIDIR] de CONCEPTOS §8 para componentes.
+- **Paquete `editor`** (Next.js, solo 127.0.0.1:3100; `npm run editor` arranca runtime + editor):
+  - Almacén detrás de una interfaz (`lib/almacen.ts`): ficheros hoy, PostgreSQL mañana. Guarda el JSON tal cual (sin defaults de Zod), con escritura atómica; borra páginas eliminadas; no guarda estructura rota.
+  - Árbol de páginas y componentes (marcas de errores/avisos, duplicar, borrar), objetos de Velneo (tablas con campos, procesos).
+  - Panel de propiedades generado por la declaración; propiedades comunes (seguridad, condiciones, estilos); eventos; página (título, ruta, roles, fuentes de datos completas: lista con orden y filtros, registro, búsqueda); app.
+  - Editor de fórmulas: comprobación en vivo, corrección de paréntesis con un clic, insertar campos de la tabla que toca, sesión, usuario, parámetros y funciones de Velneo.
+  - Editor de acciones: proceso con sus variables del esquema y siOk/siError anidados, aviso, navegar con los parámetros de la ruta destino, refrescar.
+  - Problemas del validador al instante (en el navegador), situados en su nodo y su propiedad.
+  - Vista previa: el runtime real en un iframe, con parámetros de ruta; se recarga al guardar.
+  - Catálogo por categorías, subir/bajar, atajos (Ctrl+Z, Ctrl+Shift+Z, Ctrl+S, Supr, Alt+↑/↓), aviso al cerrar con cambios.
+- **Runtime**: la definición se relee cuando cambian los ficheros (firma por fecha de cambio), también en `next start`.
+- Probado en navegador (Playwright) contra el Velneo simulado: editar, fórmula con error y corrección, aviso de seguridad, añadir, deshacer/rehacer, guardar, vista previa actualizada; sin errores en la consola.
+- Tests: 53 conector + 80 modelo + 26 runtime + 7 editor.
+
+**Siguiente (retoques sobre la marcha)**
+- Selección desde la vista previa (clic en la app → nodo en el árbol) y resaltado del nodo elegido.
+- Arrastrar en el árbol; arrastrar objetos de Velneo (tabla → rejilla, campo → campo).
+- Asistente (P1) y conceptos sobre las operaciones.
+- Editar roles, menú y sesión de la app desde el editor.
+
+---
+
 ## 2026-12-08 — Login con la clave del rol principal (enganches)
 
 **Visto por Frankie:** con la web en marcha aparecen **dos enganches** en vServer. Hipótesis: uno por clave de API (login + admin), no uno por usuario de la web **[VALIDAR]**: usuario de cada enganche, si crecen con más usuarios a la vez, cuánto tardan en caducar.

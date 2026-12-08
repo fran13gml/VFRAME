@@ -1,0 +1,420 @@
+"use client";
+/**
+ * Panel de propiedades: componente (generado por su declaración), página (con sus fuentes) o app.
+ * Todo cambio es una operación de edición (se puede deshacer).
+ */
+import {
+  buscarNodo,
+  declaracion,
+  EDITOR_COMUNES,
+  propiedadesDe,
+  VARIANTES,
+  type Fuente,
+  type MetaProp,
+  type Nodo,
+  type Pagina,
+} from "@velneo-builder/modelo";
+import { AlertCircle, ChevronDown, ChevronRight, Database, Plus, Trash2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { tabla, tablaDeFuente, tablaFicha, type ProblemaUbicado } from "@/lib/contexto";
+import { EditorAcciones } from "./acciones";
+import { BotonesFila, EditorPropiedad, EntradaFormula, Fila, mover, Selector, SelectorCampo, SelectorRoles } from "./controles";
+import { useEditor } from "./estado";
+import { Icono } from "./iconos";
+
+export function Panel() {
+  const { seleccion, pagina } = useEditor();
+  if (seleccion.tipo === "app" || !pagina) return <PanelApp />;
+  if (seleccion.tipo === "pagina") return <PanelPagina pagina={pagina} />;
+  const n = buscarNodo(pagina.raiz, seleccion.nodo)?.nodo;
+  return n ? <PanelNodo pagina={pagina} nodo={n} /> : <PanelPagina pagina={pagina} />;
+}
+
+function Grupo(p: { titulo: string; children: ReactNode; plegado?: boolean; contador?: number }) {
+  const [abierto, setAbierto] = useState(!p.plegado);
+  return (
+    <section className="grupo">
+      <button type="button" className="grupo-titulo" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
+        {abierto ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        {p.titulo}
+        {p.contador ? <span className="contador">{p.contador}</span> : null}
+      </button>
+      {abierto && <div className="grupo-cuerpo">{p.children}</div>}
+    </section>
+  );
+}
+
+function ProblemasGenerales(p: { problemas: ProblemaUbicado[] }) {
+  if (!p.problemas.length) return null;
+  return (
+    <div className="problemas-panel">
+      {p.problemas.map((x, i) => (
+        <div key={i} className={`prop-problema prop-problema-${x.nivel}`}>
+          <AlertCircle size={12} /> {x.mensaje}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- componente
+
+function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
+  const { esquema, problemas, hacer } = useEditor();
+  const { pagina, nodo } = p;
+  const decl = declaracion(nodo.tipo);
+  const mios = problemas.filter((x) => x.pagina === pagina.id && x.nodo === nodo.id);
+  const props = nodo.props ?? {};
+  const cambiar = (ruta: (string | number)[], valor: unknown, etiqueta: string) =>
+    hacer({ op: "cambiarNodo", pagina: pagina.id, nodo: nodo.id, ruta, valor }, `${etiqueta} (${nodo.id})`);
+  const deProp = (k: string) => mios.filter((x) => x.ruta[0] === k || (x.ruta[0] === "props" && x.ruta[1] === k));
+  const usados = new Set<ProblemaUbicado>();
+  const ficha = tablaFicha(pagina, nodo.id, esquema);
+
+  if (!decl) return <div className="panel-vacio">Componente desconocido: {nodo.tipo}</div>;
+  const lista = propiedadesDe(decl.propiedades);
+  const grupos = new Map<string, [string, MetaProp][]>();
+  for (const [k, , m] of lista) {
+    const g = m.grupo ?? "General";
+    if (!grupos.has(g)) grupos.set(g, []);
+    grupos.get(g)!.push([k, m]);
+  }
+  const tablaDe = (m: MetaProp) => {
+    const ed = m.editor;
+    if ((ed.control === "formula" || ed.control === "acciones") && ed.contexto === "fila") return tablaDeFuente(pagina, props.fuente, esquema);
+    if (ed.control === "lista") return tablaDeFuente(pagina, props.fuente, esquema) ?? ficha;
+    return ficha;
+  };
+
+  const pintar = (k: string, m: MetaProp) => {
+    const pr = deProp(k);
+    pr.forEach((x) => usados.add(x));
+    return (
+      <EditorPropiedad
+        key={k}
+        nombre={k}
+        meta={m}
+        valor={props[k]}
+        entorno={{ pagina, tabla: tablaDe(m), hermanas: props, problemas: pr }}
+        alCambiar={(v) => cambiar(["props", k], v, m.etiqueta)}
+      />
+    );
+  };
+
+  return (
+    <div className="panel">
+      <header className="panel-cabecera">
+        <Icono nombre={decl.icono ?? nodo.tipo} />
+        <div>
+          <div className="panel-titulo">{decl.nombre}</div>
+          <div className="panel-sub">
+            <code>{nodo.id}</code> {decl.descripcion && `· ${decl.descripcion}`}
+          </div>
+        </div>
+      </header>
+
+      {[...grupos.entries()].map(([g, ps]) => {
+        const normales = ps.filter(([, m]) => !m.avanzada);
+        const avanzadas = ps.filter(([, m]) => m.avanzada);
+        return (
+          <Grupo key={g} titulo={g}>
+            {normales.map(([k, m]) => pintar(k, m))}
+            {avanzadas.length > 0 && (
+              <Grupo titulo="Más opciones" plegado>
+                {avanzadas.map(([k, m]) => pintar(k, m))}
+              </Grupo>
+            )}
+          </Grupo>
+        );
+      })}
+
+      {(decl.eventos ?? []).map((ev) => {
+        const pr = deProp("eventos").filter((x) => x.ruta[1] === ev);
+        pr.forEach((x) => usados.add(x));
+        return (
+          <Grupo key={ev} titulo={ev === "alPulsar" ? "Al pulsar" : ev} contador={nodo.eventos?.[ev]?.length}>
+            <EditorAcciones
+              acciones={nodo.eventos?.[ev] ?? []}
+              contexto={ficha ? "ficha" : "pagina"}
+              tabla={ficha}
+              pagina={pagina}
+              alCambiar={(l) => cambiar(["eventos", ev], l.length ? l : undefined, "Acciones")}
+            />
+            <ProblemasGenerales problemas={pr} />
+          </Grupo>
+        );
+      })}
+
+      <Grupo titulo="Seguridad y condiciones" plegado={!(nodo.roles || nodo.visibleSi || nodo.activoSi || nodo.soloLecturaSi || nodo.obligatorioSi || nodo.estiloSi)}>
+        {(Object.keys(EDITOR_COMUNES) as (keyof typeof EDITOR_COMUNES)[])
+          .filter((k) => k !== "estiloSi" && (!EDITOR_COMUNES[k].soloEditables || decl.editable))
+          .map((k) => {
+            const m = EDITOR_COMUNES[k];
+            const pr = deProp(k);
+            pr.forEach((x) => usados.add(x));
+            return (
+              <EditorPropiedad
+                key={k}
+                nombre={k}
+                meta={{ ...m, requerida: false }}
+                valor={nodo[k]}
+                entorno={{ pagina, tabla: ficha, hermanas: props, problemas: pr }}
+                alCambiar={(v) => cambiar([k], v, m.etiqueta)}
+              />
+            );
+          })}
+        <EditorEstilos nodo={nodo} pagina={pagina} tablaFicha={ficha} alCambiar={(v) => cambiar(["estiloSi"], v, "Estilo si")} />
+      </Grupo>
+
+      <ProblemasGenerales problemas={mios.filter((x) => !usados.has(x) && !deProp("estiloSi").includes(x))} />
+    </div>
+  );
+}
+
+function EditorEstilos(p: { nodo: Nodo; pagina: Pagina; tablaFicha: ReturnType<typeof tablaFicha>; alCambiar: (v: unknown) => void }) {
+  const l = p.nodo.estiloSi ?? [];
+  const poner = (n: typeof l) => p.alCambiar(n.length ? n : undefined);
+  return (
+    <Fila etiqueta="Estilo si" ayuda={EDITOR_COMUNES.estiloSi.ayuda} ancho>
+      <div className="lista-editable">
+        {l.map((e, i) => (
+          <div className="fila-estilo" key={i}>
+            <EntradaFormula valor={e.condicion} tabla={p.tablaFicha} pagina={p.pagina} alCambiar={(t) => poner(l.map((x, j) => (j === i ? { ...x, condicion: t } : x)))} />
+            <Selector opciones={VARIANTES.map((v) => ({ valor: v, etiqueta: v }))} valor={e.variante} alCambiar={(v) => v && poner(l.map((x, j) => (j === i ? { ...x, variante: v as typeof e.variante } : x)))} />
+            <BotonesFila indice={i} total={l.length} mover={(a, b) => poner(mover(l, a, b))} quitar={() => poner(l.filter((_, j) => j !== i))} />
+          </div>
+        ))}
+        <button type="button" className="boton-secundario boton-pequeno" onClick={() => poner([...l, { condicion: "true", variante: "destacado" }])}>
+          <Plus size={13} /> Añadir estilo
+        </button>
+      </div>
+    </Fila>
+  );
+}
+
+// ---------------------------------------------------------------- página
+
+function PanelPagina(p: { pagina: Pagina }) {
+  const { problemas, hacer, app } = useEditor();
+  const { pagina } = p;
+  const mios = problemas.filter((x) => x.pagina === pagina.id && x.nodo === null);
+  const cambiar = (ruta: (string | number)[], valor: unknown, etiqueta: string) => hacer({ op: "cambiarPagina", pagina: pagina.id, ruta, valor }, `${etiqueta} (${pagina.id})`);
+  const de = (k: string) => mios.filter((x) => x.ruta[0] === k);
+  return (
+    <div className="panel">
+      <header className="panel-cabecera">
+        <Icono nombre="pagina" />
+        <div>
+          <div className="panel-titulo">{pagina.titulo ?? pagina.id}</div>
+          <div className="panel-sub">
+            Página <code>{pagina.id}</code>
+            {app.app.inicio === pagina.id && " · página de inicio"}
+          </div>
+        </div>
+      </header>
+      <Grupo titulo="Página">
+        <Fila etiqueta="Título" problemas={de("titulo")}>
+          <input className="entrada" value={pagina.titulo ?? ""} onChange={(e) => cambiar(["titulo"], e.target.value || undefined, "Título")} />
+        </Fila>
+        <Fila etiqueta="Ruta" ayuda="/articulos · /articulo/:clave · /articulo/:clave? (opcional)" requerida problemas={de("ruta")}>
+          <input className="entrada entrada-mono" value={pagina.ruta} onChange={(e) => cambiar(["ruta"], e.target.value, "Ruta")} />
+        </Fila>
+        <Fila etiqueta="Roles que la ven" ayuda="Seguridad: el resto ve «No tienes permiso» y no se piden sus datos." problemas={de("roles")}>
+          <SelectorRoles valor={pagina.roles} alCambiar={(r) => cambiar(["roles"], r.length ? r : undefined, "Roles")} />
+        </Fila>
+      </Grupo>
+      <Grupo titulo="Fuentes de datos" contador={Object.keys(pagina.fuentes).length}>
+        <EditorFuentes pagina={pagina} problemas={mios.filter((x) => x.ruta[0] === "fuentes")} cambiar={cambiar} />
+      </Grupo>
+      <ProblemasGenerales problemas={mios.filter((x) => !["titulo", "ruta", "roles", "fuentes"].includes(x.ruta[0] ?? ""))} />
+    </div>
+  );
+}
+
+const OPERADORES = ["eq", "ne", "gt", "gte", "lt", "lte", "between", "contains", "notContains", "empty", "notEmpty"] as const;
+
+function EditorFuentes(p: { pagina: Pagina; problemas: ProblemaUbicado[]; cambiar: (ruta: (string | number)[], valor: unknown, etiqueta: string) => void }) {
+  const { esquema } = useEditor();
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const [nueva, setNueva] = useState("");
+  const tablas = (esquema?.tablas ?? []).map((t) => ({ valor: t.id, etiqueta: `${t.id} · ${t.nombre}` }));
+  const fuentes = Object.entries(p.pagina.fuentes);
+  const poner = (nombre: string, f: Fuente | undefined, etiqueta: string) => p.cambiar(["fuentes", nombre], f, etiqueta);
+
+  return (
+    <div className="lista-editable">
+      {fuentes.map(([nombre, f]) => (
+        <div className="tarjeta-lista" key={nombre}>
+          <div className="tarjeta-cabecera">
+            <button type="button" className="boton-plegar" onClick={() => setAbierta(abierta === nombre ? null : nombre)}>
+              {abierta === nombre ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              <Database size={13} />
+              <span>
+                <code>{nombre}</code> · {f.tipo === "busqueda" ? `búsqueda ${f.busqueda}` : `${f.tipo} de ${f.tabla}`}
+              </span>
+            </button>
+            <button type="button" className="boton-icono peligro" title="Quitar fuente" onClick={() => poner(nombre, undefined, "Quitar fuente")}>
+              <Trash2 size={13} />
+            </button>
+          </div>
+          {abierta === nombre && (
+            <div className="tarjeta-cuerpo">
+              <Fila etiqueta="Tipo">
+                <Selector
+                  opciones={[
+                    { valor: "lista", etiqueta: "Lista de una tabla" },
+                    { valor: "registro", etiqueta: "Un registro (ficha)" },
+                    { valor: "busqueda", etiqueta: "Búsqueda de Velneo" },
+                  ]}
+                  valor={f.tipo}
+                  alCambiar={(t) => {
+                    if (!t || t === f.tipo) return;
+                    const tablaActual = "tabla" in f ? f.tabla : (esquema?.tablas[0]?.id ?? "");
+                    const n: Fuente =
+                      t === "lista"
+                        ? ({ tipo: "lista", tabla: tablaActual } as Fuente)
+                        : t === "registro"
+                          ? ({ tipo: "registro", tabla: tablaActual, clave: "param.clave" } as Fuente)
+                          : ({ tipo: "busqueda", busqueda: esquema?.busquedas[0]?.id ?? "" } as Fuente);
+                    poner(nombre, n, "Tipo de fuente");
+                  }}
+                />
+              </Fila>
+              {"tabla" in f && (
+                <Fila etiqueta="Tabla" requerida>
+                  <Selector opciones={tablas} valor={f.tabla} alCambiar={(t) => t && poner(nombre, { ...f, tabla: t }, "Tabla")} />
+                </Fila>
+              )}
+              {f.tipo === "registro" && (
+                <>
+                  <Fila etiqueta="Clave" ayuda="Fórmula; vacía = alta. Ej.: param.clave" ancho>
+                    <EntradaFormula valor={typeof f.clave === "string" ? f.clave : String(f.clave ?? "")} tabla={null} pagina={p.pagina} alCambiar={(t) => poner(nombre, { ...f, clave: t }, "Clave")} />
+                  </Fila>
+                  <Fila etiqueta="Campo clave" ayuda="Por defecto, el ID de la tabla.">
+                    <SelectorCampo tabla={tabla(esquema, f.tabla)} valor={f.campoClave} vacio="ID (por defecto)" alCambiar={(c) => poner(nombre, { ...f, campoClave: c } as Fuente, "Campo clave")} />
+                  </Fila>
+                </>
+              )}
+              {f.tipo === "lista" && (
+                <>
+                  <Fila etiqueta="Filas por página">
+                    <input className="entrada entrada-numero" inputMode="numeric" value={f.pagina ?? ""} placeholder="20" onChange={(e) => poner(nombre, { ...f, pagina: e.target.value ? Number(e.target.value) : undefined } as Fuente, "Filas por página")} />
+                  </Fila>
+                  <Fila etiqueta="Orden" ayuda="Campos separados por comas; - delante = descendente. Ej.: NAME, -PVP">
+                    <input className="entrada entrada-mono" value={(f.orden ?? []).join(", ")} onChange={(e) => poner(nombre, { ...f, orden: e.target.value.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean) } as Fuente, "Orden")} />
+                  </Fila>
+                  <Fila etiqueta="Filtros" ayuda="Se cumplen todos (Y)." ancho>
+                    <div className="lista-editable">
+                      {(f.filtros ?? []).map((fl, i) => {
+                        const filtros = f.filtros ?? [];
+                        const setF = (n: typeof fl) => poner(nombre, { ...f, filtros: filtros.map((x, j) => (j === i ? n : x)) }, "Filtro");
+                        return (
+                          <div className="fila-filtro" key={i}>
+                            <SelectorCampo tabla={tabla(esquema, f.tabla)} valor={fl.campo} alCambiar={(c) => c && setF({ ...fl, campo: c })} />
+                            <Selector opciones={OPERADORES.map((o) => ({ valor: o, etiqueta: o }))} valor={fl.op} alCambiar={(o) => o && setF({ ...fl, op: o as typeof fl.op })} />
+                            {!["empty", "notEmpty"].includes(fl.op) && (
+                              <EntradaFormula valor={typeof fl.valor === "string" ? fl.valor : fl.valor === undefined ? "" : JSON.stringify(fl.valor)} tabla={null} pagina={p.pagina} alCambiar={(t) => setF({ ...fl, valor: t })} />
+                            )}
+                            <button type="button" className="boton-icono peligro" onClick={() => poner(nombre, { ...f, filtros: filtros.filter((_, j) => j !== i) }, "Quitar filtro")}>
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                      <button type="button" className="boton-secundario boton-pequeno" onClick={() => poner(nombre, { ...f, filtros: [...(f.filtros ?? []), { campo: "NAME", op: "contains", valor: "''" }] }, "Añadir filtro")}>
+                        <Plus size={13} /> Añadir filtro
+                      </button>
+                    </div>
+                  </Fila>
+                </>
+              )}
+              {f.tipo === "busqueda" && (
+                <>
+                  <Fila etiqueta="Búsqueda" requerida>
+                    <Selector opciones={(esquema?.busquedas ?? []).map((b) => ({ valor: b.id, etiqueta: b.id }))} valor={f.busqueda} alCambiar={(b) => b && poner(nombre, { ...f, busqueda: b }, "Búsqueda")} />
+                  </Fila>
+                  {(esquema?.busquedas.find((b) => b.id === f.busqueda)?.variables ?? []).map((v) => (
+                    <Fila key={v.id} etiqueta={v.id} ayuda={v.tipo} ancho>
+                      <EntradaFormula
+                        valor={String(f.variables?.[v.id] ?? "")}
+                        tabla={null}
+                        pagina={p.pagina}
+                        alCambiar={(t) => {
+                          const vs = { ...(f.variables ?? {}) };
+                          if (t) vs[v.id] = t;
+                          else delete vs[v.id];
+                          poner(nombre, { ...f, variables: vs }, v.id);
+                        }}
+                      />
+                    </Fila>
+                  ))}
+                </>
+              )}
+              {p.problemas.filter((x) => x.ruta[1] === nombre).map((x, i) => (
+                <div key={i} className={`prop-problema prop-problema-${x.nivel}`}>
+                  <AlertCircle size={12} /> {x.mensaje}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+      <div className="fila-nueva">
+        <input className="entrada entrada-mono" placeholder="nombre de la fuente" value={nueva} onChange={(e) => setNueva(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} />
+        <button
+          type="button"
+          className="boton-secundario boton-pequeno"
+          disabled={!/^[a-z][a-zA-Z0-9_]*$/.test(nueva) || nueva in p.pagina.fuentes || !esquema?.tablas.length}
+          onClick={() => {
+            poner(nueva, { tipo: "lista", tabla: esquema!.tablas[0]!.id } as Fuente, "Nueva fuente");
+            setAbierta(nueva);
+            setNueva("");
+          }}
+        >
+          <Plus size={13} /> Nueva fuente
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- app
+
+function PanelApp() {
+  const { app, hacer, problemas } = useEditor();
+  const mios = problemas.filter((x) => x.pagina === null);
+  const cambiar = (ruta: string[], valor: unknown, etiqueta: string) => hacer({ op: "cambiarApp", ruta, valor }, etiqueta);
+  return (
+    <div className="panel">
+      <header className="panel-cabecera">
+        <Icono nombre="app" />
+        <div>
+          <div className="panel-titulo">{app.app.nombre}</div>
+          <div className="panel-sub">
+            App <code>{app.app.id}</code> · formato {app.app.modelo}
+          </div>
+        </div>
+      </header>
+      <Grupo titulo="App">
+        <Fila etiqueta="Nombre" requerida>
+          <input className="entrada" value={app.app.nombre} onChange={(e) => cambiar(["nombre"], e.target.value, "Nombre de la app")} />
+        </Fila>
+        <Fila etiqueta="Página de inicio" requerida>
+          <Selector opciones={app.paginas.map((p) => ({ valor: p.id, etiqueta: p.titulo ?? p.id }))} valor={app.app.inicio} alCambiar={(v) => v && cambiar(["inicio"], v, "Página de inicio")} />
+        </Fila>
+        <Fila etiqueta="Zona horaria" ayuda="La de la instancia de Velneo (las fechas llegan sin zona).">
+          <input className="entrada" value={(app.app as { zonaHoraria?: string }).zonaHoraria ?? ""} placeholder="Europe/Madrid" onChange={(e) => cambiar(["zonaHoraria"], e.target.value || undefined, "Zona horaria")} />
+        </Fila>
+      </Grupo>
+      <Grupo titulo="Roles" contador={app.app.roles.length}>
+        {app.app.roles.map((r) => (
+          <div className="fila-info" key={r.id}>
+            <code>{r.id}</code> {r.nombre} <span className="prop-ayuda">clave en {r.apiKeyEnv}</span>
+          </div>
+        ))}
+        <div className="prop-ayuda">Los roles y sus claves se configuran en app.json y en el .env (las claves nunca pasan por el editor).</div>
+      </Grupo>
+      <ProblemasGenerales problemas={mios} />
+    </div>
+  );
+}
