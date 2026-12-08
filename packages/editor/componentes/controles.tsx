@@ -4,12 +4,15 @@
  * el editor no conoce ningún componente concreto.
  */
 import type { TablaEsquema } from "@velneo-builder/conector";
-import { compilarFormula, funcionesRegistradas, metaDe, parametrosRuta, type MetaProp, type Pagina } from "@velneo-builder/modelo";
-import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, Wand2, X } from "lucide-react";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { metaDe, type MetaProp, type Pagina } from "@velneo-builder/modelo";
+import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
 import { EditorAcciones } from "./acciones";
 import { useEditor } from "./estado";
+import { EntradaFormula } from "./formula";
+
+export { EntradaFormula };
 
 export interface EntornoProp {
   pagina: Pagina;
@@ -90,7 +93,7 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
     case "formula":
       return (
         <Fila {...comun} ancho>
-          <EntradaFormula valor={typeof valor === "string" ? valor : valor === undefined || valor === null ? "" : String(valor)} tabla={entorno.tabla} pagina={entorno.pagina} alCambiar={(t) => alCambiar(t === "" ? undefined : t)} />
+          <EntradaFormula titulo={meta.etiqueta} valor={typeof valor === "string" ? valor : valor === undefined || valor === null ? "" : String(valor)} tabla={entorno.tabla} pagina={entorno.pagina} alCambiar={(t) => alCambiar(t === "" ? undefined : t)} />
         </Fila>
       );
     case "campo": {
@@ -233,99 +236,6 @@ export function SelectorRoles(p: { valor: string[] | undefined; alCambiar: (r: s
   );
 }
 
-// ---------------------------------------------------------------- fórmulas
-
-/** Lo que se puede insertar en una fórmula: campos de la tabla, sesión, usuario, parámetros y funciones. */
-function useInsertables(tabla: TablaEsquema | null, pagina: Pagina) {
-  const { app } = useEditor();
-  return useMemo(() => {
-    const grupos: { titulo: string; elementos: { texto: string; detalle: string }[] }[] = [];
-    if (tabla) grupos.push({ titulo: `Campos de ${tabla.id}`, elementos: tabla.campos.map((c) => ({ texto: `#${c.id}`, detalle: `${c.nombre} · ${c.tipo}` })) });
-    const sesion = Object.keys(app.app.sesion?.variables ?? {});
-    if (sesion.length) grupos.push({ titulo: "Sesión", elementos: sesion.map((v) => ({ texto: `$${v}`, detalle: app.app.sesion!.variables[v]!.nombre ?? "variable de sesión" })) });
-    grupos.push({
-      titulo: "Usuario",
-      elementos: [
-        { texto: "usuario.rol", detalle: "rol activo" },
-        { texto: "usuario.id", detalle: "código del usuario" },
-        { texto: "usuario.nombre", detalle: "nombre" },
-      ],
-    });
-    const params = parametrosRuta(pagina.ruta);
-    if (params.length) grupos.push({ titulo: "Parámetros de la página", elementos: params.map((p) => ({ texto: `param.${p}`, detalle: pagina.ruta })) });
-    grupos.push({ titulo: "Funciones de Velneo", elementos: funcionesRegistradas().map((f) => ({ texto: `${f.nombre}(${f.parametros.map((x) => x.nombre).join(", ")})`, detalle: f.descripcion })) });
-    return grupos;
-  }, [tabla, pagina, app.app.sesion]);
-}
-
-export function EntradaFormula(p: { valor: string; tabla: TablaEsquema | null; pagina: Pagina; alCambiar: (t: string) => void; placeholder?: string }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const [menu, setMenu] = useState(false);
-  const [filtro, setFiltro] = useState("");
-  const grupos = useInsertables(p.tabla, p.pagina);
-  const r = useMemo(() => (p.valor.trim() ? compilarFormula(p.valor) : null), [p.valor]);
-
-  const insertar = (t: string) => {
-    const el = ref.current;
-    const ini = el?.selectionStart ?? p.valor.length;
-    const fin = el?.selectionEnd ?? p.valor.length;
-    const nuevo = p.valor.slice(0, ini) + t + p.valor.slice(fin);
-    p.alCambiar(nuevo);
-    setMenu(false);
-    requestAnimationFrame(() => {
-      el?.focus();
-      const pos = ini + (t.includes("(") ? t.indexOf("(") + 1 : t.length);
-      el?.setSelectionRange(pos, pos);
-    });
-  };
-
-  return (
-    <div className="formula">
-      <div className={`formula-caja ${r && !r.ok ? "con-error" : r?.ok ? "ok" : ""}`}>
-        <input ref={ref} className="entrada entrada-mono" spellCheck={false} value={p.valor} placeholder={p.placeholder ?? "Fórmula de Velneo: #CAMPO, $VARIABLE, choose(…)"} onChange={(e) => p.alCambiar(e.target.value)} />
-        <span className="formula-estado" title={r ? (r.ok ? "Fórmula correcta" : r.error.mensaje) : ""}>
-          {r && (r.ok ? <Check size={14} /> : <AlertCircle size={14} />)}
-        </span>
-        <button type="button" className="boton-icono" title="Insertar campo, variable o función" onClick={() => setMenu((m) => !m)}>
-          <Plus size={14} />
-        </button>
-      </div>
-      {r && !r.ok && (
-        <div className="formula-error">
-          Columna {r.error.columna}: {r.error.mensaje}
-          {r.error.sugerencia && (
-            <button type="button" className="enlace" onClick={() => p.alCambiar(r.error.sugerencia!)}>
-              <Wand2 size={12} /> Poner paréntesis: <code>{r.error.sugerencia}</code>
-            </button>
-          )}
-        </div>
-      )}
-      {menu && (
-        <div className="insertar" role="dialog">
-          <input className="entrada" autoFocus placeholder="Buscar…" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
-          <div className="insertar-lista">
-            {grupos.map((g) => {
-              const el = g.elementos.filter((x) => !filtro || `${x.texto} ${x.detalle}`.toLowerCase().includes(filtro.toLowerCase()));
-              if (!el.length) return null;
-              return (
-                <div key={g.titulo}>
-                  <div className="insertar-grupo">{g.titulo}</div>
-                  {el.map((x) => (
-                    <button key={x.texto} type="button" className="insertar-elemento" onClick={() => insertar(x.texto)}>
-                      <code>{x.texto}</code>
-                      <span>{x.detalle}</span>
-                    </button>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- listas
 
 /** Botones de una fila de lista: subir, bajar, quitar. */
@@ -390,7 +300,7 @@ function EditorValoresCampos(p: { valor: Record<string, unknown>; tabla: TablaEs
         <div className="fila-valor" key={campo}>
           <code className="etiqueta-mono">{campo}</code>
           <span className="igual">=</span>
-          <EntradaFormula valor={typeof v === "string" ? v : String(v ?? "")} tabla={p.tabla} pagina={p.pagina} alCambiar={(t) => p.alCambiar({ ...p.valor, [campo]: t })} />
+          <EntradaFormula titulo={`Valor de ${campo}`} valor={typeof v === "string" ? v : String(v ?? "")} tabla={p.tabla} pagina={p.pagina} alCambiar={(t) => p.alCambiar({ ...p.valor, [campo]: t })} />
           <button type="button" className="boton-icono peligro" title="Quitar" onClick={() => p.alCambiar(Object.fromEntries(entradas.filter(([k]) => k !== campo)))}>
             <X size={13} />
           </button>

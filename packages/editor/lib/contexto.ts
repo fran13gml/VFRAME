@@ -145,3 +145,49 @@ export function operacionDesplazar(pagina: Pagina, nodo: string, delta: -1 | 1):
 export function etiquetaCampo(c: CampoEsquema): string {
   return `${c.id} · ${c.nombre}${c.calculado ? " (calculado)" : ""}`;
 }
+
+// ---------------------------------------------------------------- datos en contexto
+
+/**
+ * Qué hace un clic en un campo del apartado «Datos de TABLA» según lo seleccionado:
+ *   rejilla → añade o quita la columna · formulario → añade el campo a la ficha · campo → lo enlaza a ese campo
+ *   cualquier otro dentro de una ficha → solo consulta.
+ */
+export type ModoDatos = "columna" | "fichaCampo" | "enlazar" | "consulta";
+
+export function datosDeNodo(pagina: Pagina, nodo: Nodo, esquema: EsquemaLock | null): { tabla: TablaEsquema; modo: ModoDatos; usados: Set<string> } | null {
+  if (nodo.tipo === "rejilla") {
+    const t = tablaDeFuente(pagina, nodo.props?.fuente, esquema);
+    const cols = (nodo.props?.columnas as (string | { campo: string })[] | undefined) ?? [];
+    return t ? { tabla: t, modo: "columna", usados: new Set(cols.map((c) => (typeof c === "string" ? c : c.campo))) } : null;
+  }
+  if (nodo.tipo === "formulario") {
+    const t = tablaDeFuente(pagina, nodo.props?.fuente, esquema);
+    const usados = new Set<string>();
+    const visitar = (n: Nodo) => {
+      if (n.tipo === "campo" && typeof n.props?.campo === "string") usados.add(n.props.campo);
+      (n.hijos ?? []).forEach(visitar);
+    };
+    visitar(nodo);
+    return t ? { tabla: t, modo: "fichaCampo", usados } : null;
+  }
+  const t = tablaFicha(pagina, nodo.id, esquema);
+  if (!t) return null;
+  if (nodo.tipo === "campo") return { tabla: t, modo: "enlazar", usados: new Set(typeof nodo.props?.campo === "string" ? [nodo.props.campo] : []) };
+  return { tabla: t, modo: "consulta", usados: new Set() };
+}
+
+/** Inserta un componente «campo» por cada campo, al final del formulario, con ids legibles y sin repetir. */
+export function operacionesAnadirCampos(pagina: Pagina, formulario: string, campos: readonly string[]): { ops: Operacion[]; ids: string[] } {
+  const f = buscarNodo(pagina.raiz, formulario)?.nodo;
+  if (!f) throw new Error(`No existe el nodo ${formulario}`);
+  const existentes = idsDe(pagina.raiz);
+  const base = (f.hijos ?? []).length;
+  const ids: string[] = [];
+  const ops: Operacion[] = campos.map((campo, i) => {
+    const id = idLibre(`campo_${campo.toLowerCase()}`, [...existentes, ...ids]);
+    ids.push(id);
+    return { op: "insertarNodo", pagina: pagina.id, padre: formulario, posicion: base + i, nodo: { id, tipo: "campo", props: { campo } } };
+  });
+  return { ops, ids };
+}

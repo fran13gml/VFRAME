@@ -34,8 +34,10 @@ export class ErrorFormula extends Error {
     /** Columna (desde 1). */
     readonly columna: number,
     readonly longitud = 1,
-    /** Fórmula corregida propuesta (p. ej. con los paréntesis que faltan). */
+    /** Fórmula corregida propuesta: con los paréntesis en el orden en que la calcula Velneo (de izquierda a derecha). */
     readonly sugerencia?: string,
+    /** Otra corrección: paréntesis por prioridad (cálculos → comparaciones → & → |), lo que suele querer decirse. */
+    readonly alternativa?: string,
   ) {
     super(`Columna ${columna}: ${mensaje}`);
   }

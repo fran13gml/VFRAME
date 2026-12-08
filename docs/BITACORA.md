@@ -5,6 +5,34 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-08 — Editor: ventana de fórmulas, datos en contexto y pestaña Velneo
+
+**Pedido por Frankie:** la lista de todas las tablas abajo a la izquierda confunde; los campos deben salir donde se usan. Las fórmulas se editan en una ventana con autocompletado (choose…). Después: empezar de cero (elegir instancia → app en blanco → tutorial hasta login + inicio + artículos).
+
+**Decisión (Frankie): la vista previa trabaja siempre contra el entorno de DESARROLLO.** Lo que se crea o modifica al probar se graba de verdad, pero solo en la instancia de desarrollo; el editor nunca conoce la conexión de producción (sus claves solo viven en el agente). La instancia actual (`/fwk_api`) es de pruebas y queda como desarrollo. Pendiente para el tutorial: franja "Vista previa · datos de DESARROLLO" e interruptor **"Probar sin grabar"** (altas, modificaciones y bajas simuladas mostrando lo que se enviaría; los procesos no se pueden simular: se pregunta antes de lanzarlos).
+
+**Hecho**
+- **Ventana de fórmulas** (`editor/componentes/formula.tsx`), como el asistente de vDevelop:
+  - Autocompletado mientras se escribe: `#` campos (por identificador o por nombre), `$` variables de sesión, `usuario.` / `param.` sus miembros, palabra suelta → funciones (el cursor queda dentro del paréntesis), `true`/`false`. Ctrl+Espacio muestra todo. Nada dentro de un texto entre comillas.
+  - Ayuda de la función en curso con el parámetro que se está escribiendo resaltado.
+  - Paneles: Campos (de la tabla que toca), Variables (sesión, usuario, parámetros), Funciones por categoría con descripción y ejemplo, Operadores con ejemplos.
+  - Comprobación en vivo; "Columna N" lleva al error; avisa de campos, variables o parámetros que aquí no existen.
+  - **Dos correcciones de paréntesis**: "Lo habitual" (cálculos → comparaciones → & → |) y "Como Velneo (izquierda a derecha)". Antes solo se ofrecía la segunda, que en `#A > 1 & #B = 2` daba `((#A > 1) & #B) = 2`: correcta para Velneo pero casi nunca lo que se quería.
+  - "Probar con valores de ejemplo": rellena los campos y variables que usa la fórmula y muestra el resultado.
+  - Aceptar / Cancelar (Ctrl+Intro / Esc); nada cambia hasta aceptar.
+  - La entrada pequeña del panel tiene el mismo autocompletado; doble clic o Ctrl+Intro abre la ventana.
+- **Datos en contexto** (apartado "Datos de TABLA" en el panel): rejilla → clic añade o quita columna · formulario → clic añade el campo a la ficha, y "Añadir los que faltan" · campo → clic lo enlaza a otro campo · otro componente dentro de una ficha → clic copia `#CAMPO`.
+- **Izquierda en dos pestañas**: Estructura (páginas y componentes) y Velneo (tablas, procesos y búsquedas; el buscador encuentra también campos).
+- **Modelo**: `ErrorFormula.alternativa` (agrupación por prioridad). No cambia el formato de las apps.
+- Probado en navegador (Playwright): autocompletar función, campo y `usuario.`, corrección, probar con valores, aceptar, columna con un clic + deshacer, pestaña Velneo; sin errores en consola.
+- Tests: 53 conector + 81 modelo + 26 runtime + 20 editor.
+
+**Siguiente (orden acordado)**
+1. Pantalla de inicio del editor con la lista de apps (carpeta de trabajo, p. ej. `C:\VFRAME-apps`, separada del código) y asistente "Nueva app": conexión de desarrollo (URL + clave + "Probar conexión"), nombre, crear (carpeta, `.env`, esquema, página Inicio en blanco).
+2. Tutorial con pasos que se comprueban solos (conexión, login, inicio, lista, ficha, menú, probar) + menú, login y textos con datos editables.
+
+---
+
 ## 2026-12-08 — Fase 4 (adelantada): editor base, primera versión local
 
 **Decisión (Frankie):** tras probar la conexión de punta a punta (listado, ficha, login, usuario, un enganche), centrarse en el producto: el editor. "Tope de gama"; retoques sobre la marcha.

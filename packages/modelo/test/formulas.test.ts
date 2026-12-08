@@ -68,6 +68,20 @@ describe("fórmulas · regla de los paréntesis", () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.error.sugerencia).toBe("((#A > 1) & #B) < 2");
+    // Lo que casi siempre se quería decir: se ofrece también, y el desarrollador elige.
+    expect(r.error.alternativa).toBe("(#A > 1) & (#B < 2)");
+  });
+
+  it("alternativa por prioridad: cálculos, luego comparaciones, luego & y |", () => {
+    const r = compilarFormula("#A + 1 > 2 & #B = 3 | #C");
+    if (r.ok) throw new Error("debía fallar");
+    expect(r.error.alternativa).toBe("(((#A + 1) > 2) & (#B = 3)) | #C");
+    expect(compilarFormula(r.error.alternativa!).ok).toBe(true);
+    // Si coincide con la de izquierda a derecha no se repite.
+    const s = compilarFormula("#A * 2 + 1");
+    if (s.ok) throw new Error("debía fallar");
+    expect(s.error.sugerencia).toBe("(#A * 2) + 1");
+    expect(s.error.alternativa).toBeUndefined();
   });
 
   it("la sugerencia conserva lo que hay alrededor", () => {

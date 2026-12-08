@@ -1,5 +1,10 @@
 "use client";
-/** Barra izquierda: la app, sus páginas y el árbol de componentes; debajo, los objetos de Velneo (esquema). */
+/**
+ * Barra izquierda con dos pestañas:
+ *   · Estructura: la app, sus páginas y el árbol de componentes.
+ *   · Velneo: los objetos de la instancia (tablas con sus campos, procesos, búsquedas). Es de consulta: los campos
+ *     que se usan al editar aparecen en el panel de propiedades del componente seleccionado.
+ */
 import { declaracion, duplicarNodo, idLibre, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import { ChevronDown, ChevronRight, Copy, Database, FilePlus2, Search, Trash2, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -8,6 +13,24 @@ import { useEditor } from "./estado";
 import { Icono } from "./iconos";
 
 export function Arbol() {
+  const { esquema } = useEditor();
+  const [pestana, setPestana] = useState<"estructura" | "velneo">("estructura");
+  return (
+    <div className="lado-pestanas">
+      <div className="pestanas pestanas-lado" role="tablist">
+        <button type="button" role="tab" aria-selected={pestana === "estructura"} className={pestana === "estructura" ? "activa" : ""} onClick={() => setPestana("estructura")}>
+          Estructura
+        </button>
+        <button type="button" role="tab" aria-selected={pestana === "velneo"} className={pestana === "velneo" ? "activa" : ""} onClick={() => setPestana("velneo")}>
+          Velneo {esquema && <span className="contador">{esquema.tablas.length}</span>}
+        </button>
+      </div>
+      <div className="lado-contenido">{pestana === "estructura" ? <Estructura /> : <Velneo />}</div>
+    </div>
+  );
+}
+
+function Estructura() {
   const { app, seleccion, seleccionar } = useEditor();
   return (
     <nav className="arbol" aria-label="Estructura de la app">
@@ -25,7 +48,6 @@ export function Arbol() {
           <FilaPagina key={p.id} pagina={p} />
         ))}
       </div>
-      <Velneo />
     </nav>
   );
 }
@@ -173,45 +195,63 @@ function Velneo() {
   const { esquema } = useEditor();
   const [filtro, setFiltro] = useState("");
   const [abierta, setAbierta] = useState<string | null>(null);
+  const f = filtro.toLowerCase();
+  const pasa = (...t: string[]) => !f || t.some((x) => x.toLowerCase().includes(f));
   const tablas = useMemo(
-    () => (esquema?.tablas ?? []).filter((t) => !filtro || `${t.id} ${t.nombre}`.toLowerCase().includes(filtro.toLowerCase())),
-    [esquema, filtro],
+    // Al buscar, una tabla aparece también si coincide alguno de sus campos.
+    () => (esquema?.tablas ?? []).filter((t) => pasa(t.id, t.nombre, ...t.campos.flatMap((c) => [c.id, c.nombre]))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [esquema, f],
   );
-  if (!esquema) return <div className="arbol-seccion prop-ayuda">Sin esquema de Velneo (genera esquema.lock.json).</div>;
+  if (!esquema) return <div className="arbol-seccion prop-ayuda">Sin esquema de Velneo: falta esquema.lock.json en la carpeta de la app.</div>;
+  const procesos = esquema.procesos.filter((p) => pasa(p.id, ...p.variables.map((v) => v.id)));
+  const busquedas = esquema.busquedas.filter((b) => pasa(b.id));
   return (
-    <div className="arbol-seccion arbol-velneo">
-      <div className="arbol-titulo">
-        <span>Velneo</span>
-        <span className="arbol-detalle">{esquema.origen.titulo ?? esquema.origen.url}</span>
+    <div className="arbol arbol-velneo">
+      <div className="velneo-origen" title={esquema.origen.url}>
+        {esquema.origen.titulo ?? esquema.origen.url}
       </div>
       <label className="buscador">
         <Search size={13} />
-        <input placeholder="Buscar tabla…" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
+        <input placeholder="Buscar tabla, campo o proceso…" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
       </label>
-      {tablas.map((t) => (
-        <div key={t.id}>
-          <button type="button" className="arbol-fila nivel-0" onClick={() => setAbierta(abierta === t.id ? null : t.id)}>
-            <span className="arbol-flecha">{abierta === t.id ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</span>
-            <Database size={14} className="icono" />
-            <span className="arbol-nombre">{t.id}</span>
-            <span className="arbol-detalle">{t.nombre}</span>
-          </button>
-          {abierta === t.id &&
-            t.campos.map((c) => (
-              <div key={c.id} className="arbol-campo" title={c.nombre}>
-                <code>{c.id}</code>
-                <span className="arbol-detalle">{c.nombre}</span>
-                <span className="tipo">{c.tipo}</span>
-              </div>
-            ))}
-        </div>
-      ))}
-      {esquema.procesos.length > 0 && <div className="arbol-subtitulo">Procesos</div>}
-      {esquema.procesos.map((p) => (
-        <div key={p.id} className="arbol-campo" title={p.variables.map((v) => v.id).join(", ")}>
+      <div className="arbol-subtitulo">Tablas · {tablas.length}</div>
+      {tablas.map((t) => {
+        const abiertaAhora = abierta === t.id || (!!f && !pasa(t.id, t.nombre));
+        return (
+          <div key={t.id}>
+            <button type="button" className="arbol-fila nivel-0" onClick={() => setAbierta(abierta === t.id ? null : t.id)}>
+              <span className="arbol-flecha">{abiertaAhora ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</span>
+              <Database size={14} className="icono" />
+              <span className="arbol-nombre">{t.id}</span>
+              <span className="arbol-detalle">{t.nombre}</span>
+            </button>
+            {abiertaAhora &&
+              t.campos
+                .filter((c) => abierta === t.id || pasa(c.id, c.nombre))
+                .map((c) => (
+                  <div key={c.id} className="arbol-campo" title={c.nombre}>
+                    <code>{c.id}</code>
+                    <span className="arbol-detalle">{c.nombre}</span>
+                    <span className="tipo">{c.calculado ? "calc." : c.tipo}</span>
+                  </div>
+                ))}
+          </div>
+        );
+      })}
+      {procesos.length > 0 && <div className="arbol-subtitulo">Procesos · {procesos.length}</div>}
+      {procesos.map((p) => (
+        <div key={p.id} className="arbol-campo" title={p.variables.map((v) => v.id).join(", ") || "Sin variables"}>
           <Workflow size={13} className="icono" />
           <code>{p.id}</code>
-          <span className="arbol-detalle">{p.variables.length} variables</span>
+          <span className="arbol-detalle">{p.variables.length ? `${p.variables.length} variables` : ""}</span>
+        </div>
+      ))}
+      {busquedas.length > 0 && <div className="arbol-subtitulo">Búsquedas · {busquedas.length}</div>}
+      {busquedas.map((b) => (
+        <div key={b.id} className="arbol-campo">
+          <Search size={13} className="icono" />
+          <code>{b.id}</code>
         </div>
       ))}
     </div>

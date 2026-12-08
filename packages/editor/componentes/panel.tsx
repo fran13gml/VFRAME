@@ -14,9 +14,9 @@ import {
   type Nodo,
   type Pagina,
 } from "@velneo-builder/modelo";
-import { AlertCircle, ChevronDown, ChevronRight, Database, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { tabla, tablaDeFuente, tablaFicha, type ProblemaUbicado } from "@/lib/contexto";
+import { datosDeNodo, operacionesAnadirCampos, tabla, tablaDeFuente, tablaFicha, type ProblemaUbicado } from "@/lib/contexto";
 import { EditorAcciones } from "./acciones";
 import { BotonesFila, EditorPropiedad, EntradaFormula, Fila, mover, Selector, SelectorCampo, SelectorRoles } from "./controles";
 import { useEditor } from "./estado";
@@ -113,6 +113,8 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
         </div>
       </header>
 
+      <DatosTabla pagina={pagina} nodo={nodo} />
+
       {[...grupos.entries()].map(([g, ps]) => {
         const normales = ps.filter(([, m]) => !m.avanzada);
         const avanzadas = ps.filter(([, m]) => m.avanzada);
@@ -168,6 +170,96 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
 
       <ProblemasGenerales problemas={mios.filter((x) => !usados.has(x) && !deProp("estiloSi").includes(x))} />
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- datos de la tabla, en contexto
+
+const AYUDA_DATOS = {
+  columna: "Clic en un campo para añadirlo o quitarlo de las columnas.",
+  fichaCampo: "Clic en un campo para añadirlo a la ficha.",
+  enlazar: "Clic en otro campo para que este control lo muestre.",
+  consulta: "Campos de la ficha. Clic para copiar #CAMPO y pegarlo en una fórmula.",
+} as const;
+
+function DatosTabla(p: { pagina: Pagina; nodo: Nodo }) {
+  const { esquema, hacer, avisar, seleccionar } = useEditor();
+  const [filtro, setFiltro] = useState("");
+  const d = datosDeNodo(p.pagina, p.nodo, esquema);
+  if (!d) return null;
+  const { tabla: t, modo, usados } = d;
+  const f = filtro.toLowerCase();
+  const campos = t.campos.filter((c) => !f || `${c.id} ${c.nombre}`.toLowerCase().includes(f));
+  const faltan = t.campos.filter((c) => !usados.has(c.id));
+  const columnas = (p.nodo.props?.columnas as (string | { campo: string })[] | undefined) ?? [];
+  const cambiar = (ruta: (string | number)[], valor: unknown, etiqueta: string) => hacer({ op: "cambiarNodo", pagina: p.pagina.id, nodo: p.nodo.id, ruta, valor }, etiqueta);
+
+  const pulsar = (id: string) => {
+    switch (modo) {
+      case "columna":
+        if (usados.has(id)) cambiar(["props", "columnas"], columnas.filter((c) => (typeof c === "string" ? c : c.campo) !== id), `Quitar columna ${id}`);
+        else cambiar(["props", "columnas"], [...columnas, id], `Añadir columna ${id}`);
+        return;
+      case "fichaCampo": {
+        const { ops } = operacionesAnadirCampos(p.pagina, p.nodo.id, [id]);
+        hacer(ops, `Añadir ${id} a la ficha`);
+        return;
+      }
+      case "enlazar":
+        cambiar(["props", "campo"], id, `Campo ${id}`);
+        return;
+      case "consulta":
+        void navigator.clipboard?.writeText(`#${id}`);
+        avisar({ tipo: "info", texto: `#${id} copiado` });
+    }
+  };
+
+  return (
+    <Grupo titulo={`Datos de ${t.id}`} contador={modo === "consulta" || modo === "enlazar" ? undefined : usados.size}>
+      <div className="datos-cabecera">
+        <span className="datos-tabla">
+          <Database size={13} /> {t.nombre}
+        </span>
+        {modo === "fichaCampo" && faltan.length > 0 && (
+          <button
+            type="button"
+            className="enlace"
+            title="Añade al final de la ficha un control por cada campo que todavía no está"
+            onClick={() => {
+              if (!confirm(`¿Añadir a la ficha los ${faltan.length} campos que faltan?`)) return;
+              hacer(operacionesAnadirCampos(p.pagina, p.nodo.id, faltan.map((c) => c.id)).ops, `Añadir ${faltan.length} campos a la ficha`);
+            }}
+          >
+            <ListPlus size={13} /> Añadir los que faltan ({faltan.length})
+          </button>
+        )}
+      </div>
+      <div className="prop-ayuda">{AYUDA_DATOS[modo]}</div>
+      {t.campos.length > 10 && (
+        <label className="buscador buscador-panel">
+          <Search size={13} />
+          <input placeholder={`Buscar en ${t.campos.length} campos…`} value={filtro} onChange={(e) => setFiltro(e.target.value)} />
+        </label>
+      )}
+      <div className="datos-lista">
+        {campos.map((c) => {
+          const usado = usados.has(c.id);
+          return (
+            <button key={c.id} type="button" className={`dato ${usado ? "usado" : ""}`} onClick={() => pulsar(c.id)} title={usado && modo === "columna" ? "Clic para quitar la columna" : c.nombre}>
+              <span className="dato-marca">{usado ? <Check size={12} /> : modo === "consulta" || modo === "enlazar" ? null : <Plus size={12} />}</span>
+              <code>{c.id}</code>
+              <span className="dato-nombre">{c.nombre}</span>
+              <span className="dato-tipo">{c.calculado ? "calc." : c.tipo}</span>
+            </button>
+          );
+        })}
+      </div>
+      {modo === "fichaCampo" && usados.size > 0 && (
+        <div className="prop-ayuda">
+          Los campos de la ficha están en el árbol, dentro de <button type="button" className="enlace" onClick={() => seleccionar({ tipo: "nodo", pagina: p.pagina.id, nodo: p.nodo.id })}>{p.nodo.id}</button>.
+        </div>
+      )}
+    </Grupo>
   );
 }
 

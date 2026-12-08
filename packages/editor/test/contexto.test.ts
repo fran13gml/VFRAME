@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { aplicarOperacion, validarApp, validarEstructura, type AppCargada } from "@velneo-builder/modelo";
 import { describe, expect, it } from "vitest";
-import { cadena, destinoInsercion, operacionAnadir, operacionDesplazar, resumenNodo, tablaContexto, tablaFicha, ubicarProblemas } from "../lib/contexto";
+import { cadena, datosDeNodo, destinoInsercion, operacionesAnadirCampos, operacionAnadir, operacionDesplazar, resumenNodo, tablaContexto, tablaFicha, ubicarProblemas } from "../lib/contexto";
 
 const EJ = new URL("../../../ejemplos/articulos/", import.meta.url);
 const leer = (f: string) => JSON.parse(readFileSync(new URL(f, EJ), "utf8"));
@@ -76,5 +76,35 @@ describe("insertar, mover y nombrar", () => {
     const ficha = app().paginas[1]!;
     expect(resumenNodo(ficha.raiz.hijos![1]!)).toBe("articulo");
     expect(resumenNodo({ id: "t", tipo: "texto", props: { texto: "Un texto muy largo que no cabe en la fila del árbol" } })).toMatch(/…$/);
+  });
+});
+
+describe("datos de la tabla según lo seleccionado", () => {
+  const buscar = (p: AppCargada["paginas"][number], id: string) => {
+    const r = (n: typeof p.raiz): typeof p.raiz | null => (n.id === id ? n : (n.hijos ?? []).map(r).find(Boolean) ?? null);
+    return r(p.raiz)!;
+  };
+  it("rejilla → columnas usadas · formulario → campos de la ficha · campo → enlazar · otro de la ficha → consulta", () => {
+    const [lista, ficha] = app().paginas;
+    const r = datosDeNodo(lista!, buscar(lista!, "rejilla"), esquema)!;
+    expect(r.modo).toBe("columna");
+    expect(r.usados.has("IMG") && r.usados.has("ID")).toBe(true);
+    const f = datosDeNodo(ficha!, buscar(ficha!, "ficha"), esquema)!;
+    expect(f.modo).toBe("fichaCampo");
+    expect(f.usados.has("PVP")).toBe(true);
+    expect(datosDeNodo(ficha!, buscar(ficha!, "c_pvp"), esquema)).toMatchObject({ modo: "enlazar", usados: new Set(["PVP"]) });
+    expect(datosDeNodo(ficha!, buscar(ficha!, "volver"), esquema)).toBeNull();
+    expect(datosDeNodo(lista!, buscar(lista!, "intro"), esquema)).toBeNull();
+  });
+
+  it("añadir varios campos a una ficha: al final, ids legibles sin repetir, y se puede deshacer de una vez", () => {
+    const a = app();
+    const ficha = a.paginas[1]!;
+    const { ops, ids } = operacionesAnadirCampos(ficha, "ficha", ["OBS", "OBS"]);
+    expect(ids).toEqual(["campo_obs", "campo_obs_2"]);
+    let b = a;
+    for (const op of ops) b = aplicarOperacion(b, op).app;
+    const hijos = buscar(b.paginas[1]!, "ficha").hijos!;
+    expect(hijos.slice(-2).map((h) => h.props?.campo)).toEqual(["OBS", "OBS"]);
   });
 });

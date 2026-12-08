@@ -103,11 +103,23 @@ export function analizarSintaxis(formula: string, buscarFuncion: BuscarFuncion):
       });
       const ambito = abarca(operandos[0]!, operandos[operandos.length - 1]!);
       const sugerencia = formula.slice(0, ambito.columna - 1) + acumulado + formula.slice(fin(ambito) - 1);
+      // Segunda propuesta: agrupar por prioridad (cálculos, luego comparaciones, luego & y |). Suele ser lo que
+      // se quería decir: `#A > 1 & #B = 2` → `(#A > 1) & (#B = 2)`. Velneo NO lo calcula así sin paréntesis,
+      // por eso las dos se ofrecen y el desarrollador elige.
+      const agrupar = (i: number, j: number): string => {
+        if (i === j) return texto(operandos[i]!);
+        let corte = i;
+        for (let k = i; k < j; k++) if (NIVELES[operadores[k]!.op] <= NIVELES[operadores[corte]!.op]) corte = k;
+        const lado = (a: number, b: number) => (a === b ? agrupar(a, b) : `(${agrupar(a, b)})`);
+        return `${lado(i, corte)} ${operadores[corte]!.pieza.texto} ${lado(corte + 1, j)}`;
+      };
+      const porPrioridad = formula.slice(0, ambito.columna - 1) + agrupar(0, operandos.length - 1) + formula.slice(fin(ambito) - 1);
       throw new ErrorFormula(
         "Mezcla operadores de distinta prioridad sin paréntesis; pon paréntesis para indicar el orden",
         ambito.columna,
         ambito.longitud,
         sugerencia,
+        porPrioridad !== sugerencia ? porPrioridad : undefined,
       );
     }
 
