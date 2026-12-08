@@ -45,7 +45,7 @@ export async function sesionActual(app: AppEnEjecucion): Promise<SesionActual | 
   }
   const id = (await cookies()).get(COOKIE_SESION)?.value;
   const s = almacen.obtener(id, login.caducidadHoras);
-  if (!s) return null;
+  if (!s || (s.app && s.app !== app.dir)) return null;
   if (almacen.necesitaValidacion(s, login.validarCadaMinutos)) {
     try {
       if (!(await sigueActiva(s.usuario.id, llamarLogin(app)))) {

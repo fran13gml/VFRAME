@@ -30,7 +30,7 @@ function inicio(app: AppEnEjecucion): string {
 
 async function abrirSesion(app: AppEnEjecucion, usuario: UsuarioSesionLogin, rol: string): Promise<void> {
   const variables = await variablesSesion(app.app, usuario.id, rol, llamarLogin(app));
-  const s = almacen.crear({ ...usuario, rol }, variables);
+  const s = almacen.crear({ ...usuario, rol }, variables, app.dir);
   (await cookies()).set(COOKIE_SESION, s.id, opcionesCookie(app));
   almacen.limpiar(app.app.login?.caducidadHoras ?? 8);
 }

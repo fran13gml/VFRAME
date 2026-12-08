@@ -1,6 +1,10 @@
 /**
- * Carga de la app (definición JSON) desde la carpeta indicada en VFRAME_APP.
- * La app vive FUERA del framework: el runtime solo la lee.
+ * Carga de la app (definición JSON). La app vive FUERA del framework: el runtime solo la lee.
+ *
+ * Qué carpeta:
+ *   · VFRAME_APP = carpeta de una app fija (agente en producción, pruebas).
+ *   · Si no, VFRAME_APPS = carpeta de trabajo del editor: la app activa es la que dice `.vframe-activa`
+ *     (la escribe el editor al abrir una app), para que la vista previa siga a la app que se edita.
  *
  *   VFRAME_APP/
  *   ├─ app.json
@@ -11,11 +15,14 @@
 import "server-only";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { parseEnv } from "node:util";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { encajarRuta, prepararApp, validarApp, type App, type Pagina, type Problema } from "@velneo-builder/modelo";
 
 export interface AppEnEjecucion {
   dir: string;
+  /** Variables del .env de la app (VELNEO_URL, claves). Solo servidor; cada app las suyas. */
+  env: Record<string, string>;
   app: App;
   paginas: Pagina[];
   esquema: EsquemaLock | null;
@@ -25,7 +32,22 @@ export interface AppEnEjecucion {
 export type ResultadoCarga = { ok: true; app: AppEnEjecucion } | { ok: false; dir: string | null; problemas: Problema[] };
 
 let cache: ResultadoCarga | null = null;
-let envCargado = false;
+
+/** Fichero de la carpeta de trabajo donde el editor anota qué app está abierta. */
+export const FICHERO_ACTIVA = ".vframe-activa";
+
+/** Carpeta de la app que hay que servir, o el motivo por el que no hay ninguna. */
+export function carpetaApp(): { dir: string } | { problema: string } {
+  if (process.env.VFRAME_APP) return { dir: resolve(process.env.VFRAME_APP) };
+  const apps = process.env.VFRAME_APPS;
+  if (!apps) return { problema: "Define VFRAME_APP (una app) o VFRAME_APPS (carpeta de trabajo del editor)" };
+  const activa = join(resolve(apps), FICHERO_ACTIVA);
+  if (!existsSync(activa)) return { problema: "Abre una app en el editor para verla aquí" };
+  const nombre = readFileSync(activa, "utf8").trim();
+  // Solo el nombre de una carpeta dentro de la de trabajo (nada de rutas que salgan de ella).
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(nombre)) return { problema: `${FICHERO_ACTIVA} no es válido` };
+  return { dir: join(resolve(apps), nombre) };
+}
 
 function leerJson(ruta: string): unknown {
   return JSON.parse(readFileSync(ruta, "utf8"));
@@ -35,11 +57,11 @@ let firmaCache = "";
 
 /** Firma barata de la definición: fecha de cambio de app.json, las páginas y el esquema. */
 function firma(): string {
-  const raiz = process.env.VFRAME_APP;
-  if (!raiz) return "";
-  const dir = resolve(raiz);
-  const partes: string[] = [];
-  for (const f of ["app.json", "esquema.lock.json"]) {
+  const c = carpetaApp();
+  if (!("dir" in c)) return c.problema;
+  const dir = c.dir;
+  const partes: string[] = [dir];
+  for (const f of ["app.json", "esquema.lock.json", ".env"]) {
     const r = join(dir, f);
     if (existsSync(r)) partes.push(`${f}:${statSync(r).mtimeMs}`);
   }
@@ -59,20 +81,18 @@ export function cargarApp(): ResultadoCarga {
 }
 
 function cargar(): ResultadoCarga {
-  const raiz = process.env.VFRAME_APP;
-  if (!raiz) {
-    return { ok: false, dir: null, problemas: [{ nivel: "error", donde: "VFRAME_APP", mensaje: "Define la variable VFRAME_APP con la carpeta de la app (la que contiene app.json)" }] };
-  }
-  const dir = resolve(raiz);
+  const c = carpetaApp();
+  if (!("dir" in c)) return { ok: false, dir: null, problemas: [{ nivel: "error", donde: "app", mensaje: c.problema }] };
+  const dir = c.dir;
   if (!existsSync(join(dir, "app.json"))) {
     return { ok: false, dir, problemas: [{ nivel: "error", donde: dir, mensaje: "No hay app.json en esa carpeta" }] };
   }
 
-  const env = join(dir, ".env");
-  if (!envCargado && existsSync(env)) {
-    process.loadEnvFile(env);
-    envCargado = true;
-  }
+  // El .env de cada app se lee aparte: al cambiar de app no se mezclan direcciones ni claves.
+  const rutaEnv = join(dir, ".env");
+  const env = existsSync(rutaEnv) ? (parseEnv(readFileSync(rutaEnv, "utf8")) as Record<string, string>) : {};
+  // Certificado propio del vServer (solo pruebas): afecta a todo el proceso. Deuda: por cliente (dispatcher de undici).
+  if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
   try {
     const dirPaginas = join(dir, "paginas");
@@ -88,7 +108,7 @@ function cargar(): ResultadoCarga {
     const esquema = existsSync(rutaEsquema) ? (leerJson(rutaEsquema) as EsquemaLock) : null;
     const todos = [...problemas, ...validarApp(cargada, esquema)];
     if (todos.some((p) => p.nivel === "error")) return { ok: false, dir, problemas: todos };
-    return { ok: true, app: { dir, ...cargada, esquema, problemas: todos } };
+    return { ok: true, app: { dir, env, ...cargada, esquema, problemas: todos } };
   } catch (e) {
     return { ok: false, dir, problemas: [{ nivel: "error", donde: dir, mensaje: e instanceof Error ? e.message : String(e) }] };
   }

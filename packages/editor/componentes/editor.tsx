@@ -14,9 +14,9 @@ import { ProveedorEditor, useEditor } from "./estado";
 import { Icono } from "./iconos";
 import { Panel } from "./panel";
 
-export function Editor(p: { app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[] }) {
+export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[] }) {
   return (
-    <ProveedorEditor app={p.app} esquema={p.esquema} runtimeUrl={p.runtimeUrl}>
+    <ProveedorEditor appId={p.appId} app={p.app} esquema={p.esquema} runtimeUrl={p.runtimeUrl}>
       <Marco origen={p.origen} avisos={p.avisos} />
     </ProveedorEditor>
   );
@@ -53,7 +53,7 @@ function Barra(p: { origen: string }) {
   const siguiente = e.historial.futuro[0]?.etiqueta;
   const guardar = () =>
     iniciar(async () => {
-      const r = await guardarDefinicion(e.app.app as unknown as Record<string, unknown>, e.app.paginas as unknown as Record<string, unknown>[]);
+      const r = await guardarDefinicion(e.appId, e.app.app as unknown as Record<string, unknown>, e.app.paginas as unknown as Record<string, unknown>[]);
       if (r.ok) e.marcarGuardado();
       else e.avisar({ tipo: "error", texto: r.mensaje });
     });
@@ -67,7 +67,11 @@ function Barra(p: { origen: string }) {
   return (
     <header className="barra">
       <div className="marca-vframe">
-        <span className="logo">V</span> VFRAME <span className="barra-app">{e.app.app.nombre}</span>
+        {/* Enlace normal (no de Next): si hay cambios sin guardar, el navegador pregunta antes de salir. */}
+        <a href="/" className="volver-apps" title="Volver a la lista de apps">
+          <span className="logo">V</span> VFRAME
+        </a>
+        <span className="barra-app">{e.app.app.nombre}</span>
       </div>
       <div className="barra-grupo">
         <button type="button" className="boton-icono grande" disabled={!e.historial.puedeDeshacer} title={ultimo ? `Deshacer: ${ultimo} (Ctrl+Z)` : "Deshacer"} onClick={e.deshacer}>

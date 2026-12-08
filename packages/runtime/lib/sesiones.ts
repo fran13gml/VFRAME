@@ -19,6 +19,8 @@ export interface Sesion {
   usuario: UsuarioSesion & { rol: string };
   /** Variables de sesión ($EMPRESA…), solo las declaradas en app.json. */
   variables: Record<string, unknown>;
+  /** Carpeta de la app en la que se entró: una sesión no vale en otra app (el editor cambia de app en la vista previa). */
+  app?: string;
   creada: number;
   ultimoUso: number;
   ultimaValidacion: number;
@@ -43,9 +45,9 @@ export class AlmacenSesiones {
     return randomBytes(32).toString("base64url");
   }
 
-  crear(usuario: Sesion["usuario"], variables: Record<string, unknown>): Sesion {
+  crear(usuario: Sesion["usuario"], variables: Record<string, unknown>, app?: string): Sesion {
     const t = this.ahora();
-    const s: Sesion = { id: AlmacenSesiones.nuevoId(), usuario, variables, creada: t, ultimoUso: t, ultimaValidacion: t };
+    const s: Sesion = { id: AlmacenSesiones.nuevoId(), usuario, variables, ...(app ? { app } : {}), creada: t, ultimoUso: t, ultimaValidacion: t };
     this.sesiones.set(s.id, s);
     return s;
   }

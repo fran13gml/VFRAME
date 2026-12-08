@@ -3,18 +3,21 @@
  * Cada rol de app.json tiene su clave (perfil de seguridad en Velneo); el login usa otra aparte.
  */
 import "server-only";
+import { createHash } from "node:crypto";
 import { crearCliente, type ClienteVelneo, type TablaEsquema } from "@velneo-builder/conector";
 import type { AppEnEjecucion } from "./app";
 import type { LlamarProceso } from "./login";
 
 const clientes = new Map<string, ClienteVelneo>();
 
-function cliente(envClave: string, descripcion: string): ClienteVelneo {
-  const url = process.env.VELNEO_URL;
-  const credencial = process.env[envClave];
+function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): ClienteVelneo {
+  // Primero el .env de la app; si no, el entorno del proceso (agente configurado por variables).
+  const url = app.env.VELNEO_URL ?? process.env.VELNEO_URL;
+  const credencial = app.env[envClave] ?? process.env[envClave];
   if (!url) throw new Error("Falta VELNEO_URL (en el .env de la app o en el entorno)");
   if (!credencial) throw new Error(`Falta la variable ${envClave} con la clave ${descripcion}`);
-  const clave = `${url}|${envClave}`;
+  // La huella de la clave en la llave de la caché: dos apps con la misma dirección y distinta clave no comparten cliente.
+  const clave = `${url}|${envClave}|${createHash("sha256").update(credencial).digest("hex").slice(0, 16)}`;
   let c = clientes.get(clave);
   if (!c) {
     c = crearCliente({
@@ -31,7 +34,7 @@ function cliente(envClave: string, descripcion: string): ClienteVelneo {
 export function clienteVelneo(app: AppEnEjecucion, rolId: string): ClienteVelneo {
   const rol = app.app.roles.find((r) => r.id === rolId);
   if (!rol) throw new Error(`El rol "${rolId}" no existe en app.json`);
-  return cliente(rol.apiKeyEnv, `del rol "${rol.id}"`);
+  return cliente(app, rol.apiKeyEnv, `del rol "${rol.id}"`);
 }
 
 /** Ejecuta procesos de login con la clave del perfil de login (solo puede ejecutar FWK_LOGIN*). */
@@ -39,7 +42,7 @@ export function llamarLogin(app: AppEnEjecucion): LlamarProceso {
   if (!app.app.login) throw new Error("La app no tiene login (app.json › login)");
   // Sin clave propia, la del rol principal (mismo enganche en vServer que los datos).
   const env = app.app.login.apiKeyEnv ?? app.app.roles[0]!.apiKeyEnv;
-  const c = cliente(env, app.app.login.apiKeyEnv ? "del perfil de login" : `del rol principal "${app.app.roles[0]!.id}" (usada también para el login)`);
+  const c = cliente(app, env, app.app.login.apiKeyEnv ? "del perfil de login" : `del rol principal "${app.app.roles[0]!.id}" (usada también para el login)`);
   return async (proceso, argumentos) => (await c.procesos.ejecutar(proceso, argumentos)).variables;
 }
 

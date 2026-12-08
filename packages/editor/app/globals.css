@@ -364,3 +364,45 @@ select.entrada { padding-right: 26px; }
 .resumen-pagina { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .resumen-pagina svg { color: var(--acento); }
 .pie-problemas { color: #a4232a; }
+
+/* ---------- inicio: tus apps ---------- */
+.volver-apps { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; border-radius: 8px; padding: 2px 4px 2px 0; }
+.volver-apps:hover { color: var(--acento); }
+.inicio { min-height: 100vh; }
+.inicio-cabecera { height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--borde); }
+.inicio-cuerpo { max-width: 1120px; margin: 0 auto; padding: 36px 24px 60px; }
+.inicio-titulo { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.inicio-titulo h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.01em; }
+.inicio-titulo p { margin: 0; color: var(--texto-2); }
+.inicio-botones { display: flex; gap: 8px; flex: none; }
+.tarjetas-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.tarjeta-app { display: grid; gap: 8px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; color: var(--texto); text-decoration: none; box-shadow: var(--sombra); transition: border-color 0.12s, transform 0.12s; }
+.tarjeta-app:hover { border-color: var(--acento-borde); transform: translateY(-1px); }
+.tarjeta-app-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
+.tarjeta-app-dato { display: flex; align-items: center; gap: 6px; color: var(--texto-2); font-size: 12.5px; }
+.tarjeta-app-aviso { display: flex; align-items: center; gap: 6px; color: #7a4b00; background: var(--aviso-suave); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+.tarjeta-app-id { color: var(--texto-3); font-size: 11.5px; }
+.insignia { font-size: 11px; font-weight: 600; color: var(--acento); background: var(--acento-suave); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.inicio-vacio { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 48px 24px; background: var(--panel); border: 1px dashed var(--borde-fuerte); border-radius: 14px; color: var(--texto-2); }
+.inicio-vacio > svg { color: var(--acento); }
+.inicio-vacio h2 { margin: 0; color: var(--texto); font-size: 18px; }
+.inicio-vacio p { margin: 0; max-width: 560px; line-height: 1.55; }
+
+/* ---------- asistentes ---------- */
+.formulario-asistente { display: grid; gap: 14px; }
+.formulario-asistente p { margin: 0; }
+.aviso-desarrollo { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: var(--aviso-suave); border: 1px solid #f3dfb6; border-radius: 10px; color: #5c3b00; font-size: 12.5px; line-height: 1.5; }
+.aviso-desarrollo svg { flex: none; margin-top: 2px; color: var(--aviso); }
+.entrada-con-boton { display: flex; align-items: center; gap: 4px; }
+.entrada-con-boton .entrada { flex: 1; }
+.resultado-conexion { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--borde); font-size: 13px; }
+.resultado-conexion.ok { background: #e7f7ee; border-color: #bfe8d0; }
+.resultado-conexion.ok svg { color: var(--exito); flex: none; }
+.resultado-conexion.error { background: var(--error-suave); border-color: #f3c2c2; color: #7d1d22; }
+.resultado-conexion.error svg { flex: none; }
+.detalle-tecnico { font-family: var(--mono); font-size: 11.5px; color: var(--texto-2); margin-top: 4px; overflow-wrap: anywhere; }
+.lista-pasos { margin: 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.5; }
+.pasos-indicador { margin-right: auto; display: flex; gap: 12px; font-size: 12px; color: var(--texto-3); }
+.pasos-indicador span { display: inline-flex; align-items: center; gap: 4px; }
+.pasos-indicador .activo { color: var(--acento); font-weight: 600; }
+.pasos-indicador .hecho { color: var(--exito); }

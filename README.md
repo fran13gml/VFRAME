@@ -11,7 +11,7 @@ Diseño y decisiones: documentos del proyecto (`MODELO-APLICACION.md`, `CONECTOR
 | `packages/conector` — cliente de la API de instancia e importador de esquema | Lectura, escrituras (alta, modificación por clave, baja, alta masiva), objetos, procesos, búsquedas, estáticas, fechas e importador de esquema (`velneo-esquema`). Pendiente: inspector |
 | `packages/modelo` — formato JSON de la app, validador y operaciones de edición | Formato 0.2: fórmulas con sintaxis Velneo, propiedades comunes (roles, condiciones, estilos), login y sesión, fichas (`formulario`, `campo`), `boton`, `seccion`, `texto`, `rejilla`; `prop.*` (cada propiedad dice cómo editarse); operaciones de edición con deshacer/rehacer |
 | `packages/runtime` — app Next.js que interpreta la definición | Páginas, rejilla, fichas con alta/modificación/baja, login con usuarios de Velneo, seguridad por rol en el servidor |
-| `packages/editor` — editor visual | Primera versión local: árbol, propiedades generadas por declaración, editor de fórmulas en vivo, acciones, fuentes, problemas, vista previa en vivo, deshacer/rehacer, guardar |
+| `packages/editor` — editor visual | Primera versión local: tus apps y «Nueva app», carpetas y páginas, «Nueva página» con plantillas, propiedades generadas por declaración, ventana de fórmulas con autocompletado, acciones, fuentes, problemas, vista previa en vivo, deshacer/rehacer, guardar |
 
 ## Requisitos
 
@@ -77,16 +77,26 @@ Si aun así falla con `ERR_TLS_CERT_ALTNAME_INVALID`, el certificado no está em
 ### Editor (primera versión, local)
 
 ```powershell
-$env:VFRAME_APP = "$PWD\ejemplos\articulos"
-$env:NODE_TLS_REJECT_UNAUTHORIZED = "0"   # solo si el vServer usa certificado propio
 npm run editor
 ```
 
-Abre **http://127.0.0.1:3100**. Arranca a la vez el runtime (vista previa en :3000) y el editor, sobre la
-misma carpeta. A la izquierda, las páginas y su árbol de componentes y los objetos de Velneo; en el centro, la
-app de verdad; a la derecha, las propiedades del elemento elegido (salen de la declaración de cada
-componente); abajo, los problemas del validador. Todo cambio se puede deshacer (Ctrl+Z / Ctrl+Shift+Z);
-Ctrl+S guarda en los ficheros y la vista previa se actualiza. Supr borra, Alt+↑/↓ mueve.
+Abre **http://127.0.0.1:3100**. Arranca a la vez el editor y el runtime de la vista previa (:3000).
+
+- **Tus apps** viven en una carpeta de trabajo separada del código de VFRAME: `C:\VFRAME-apps` por defecto
+  (otra con `$env:VFRAME_APPS = "D:\mis-apps"`). Una carpeta por app con su `app.json`, `paginas/`,
+  `esquema.lock.json` y `.env` (la conexión; no se sube a git).
+- **Nueva app**: conexión de desarrollo (dirección de la ruta «Apirest instancia» + clave + «Probar conexión»;
+  casilla «Certificado propio del vServer» si hace falta), nombre y crear. VFRAME crea la carpeta, guarda la
+  clave en su `.env`, lee el esquema de Velneo y abre el editor con una página «Inicio» en blanco.
+- **Añadir una app existente**: copia a la carpeta de trabajo una app de otra carpeta (por ejemplo
+  `C:\VFRAME\ejemplos\articulos`, con su `.env` y su esquema); el original no se toca.
+- La vista previa sigue a la app abierta en el editor. Usa una instancia **de pruebas**: lo que hagas en la
+  vista previa se graba de verdad.
+
+En el editor: a la izquierda, carpetas y páginas (arriba) y los componentes de la página abierta (abajo), y la
+pestaña Velneo; en el centro, la app de verdad; a la derecha, las propiedades; abajo, los problemas. Todo
+cambio se puede deshacer (Ctrl+Z / Ctrl+Shift+Z); Ctrl+S guarda. Detalle en el documento del proyecto
+`claude/EDITOR.md`.
 
 ## Documentación
 

@@ -76,6 +76,8 @@ function seleccionValida(app: AppCargada, s: Seleccion): Seleccion {
 }
 
 export interface ContextoEditor {
+  /** Identificador de la app en la carpeta de trabajo (para guardar). */
+  appId: string;
   app: AppCargada;
   esquema: EsquemaLock | null;
   seleccion: Seleccion;
@@ -109,7 +111,7 @@ export function validar(app: AppCargada, esquema: EsquemaLock | null): Problema[
   return [...r.problemas, ...validarApp(r.cargada, esquema)];
 }
 
-export function ProveedorEditor(props: { app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; children: ReactNode }) {
+export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; children: ReactNode }) {
   const [s, despachar] = useReducer(reductor, undefined, () => ({
     app: props.app,
     historial: new Historial(),
@@ -126,6 +128,7 @@ export function ProveedorEditor(props: { app: AppCargada; esquema: EsquemaLock |
     despachar({ tipo: "hacer", ops: Array.isArray(ops) ? ops : [ops], etiqueta, ...(seleccionar ? { seleccionar } : {}) });
   }, []);
   const valor: ContextoEditor = {
+    appId: props.appId,
     app: s.app,
     esquema: props.esquema,
     seleccion: s.seleccion,

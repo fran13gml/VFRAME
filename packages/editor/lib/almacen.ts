@@ -1,15 +1,16 @@
 /**
  * Almacén de definiciones (ALMACEN-Y-ORGANIZACION.md): el editor solo habla con esta interfaz.
- * Hoy: carpeta de ficheros (VFRAME_APP). Mañana: PostgreSQL de la nube, sin tocar el editor.
+ * Hoy: una carpeta por app dentro de la carpeta de trabajo (lib/apps.ts). Mañana: PostgreSQL de la nube, sin tocar el editor.
  *
  * Se guarda el JSON tal cual lo edita la persona (sin los valores por defecto que añadiría Zod), con formato
  * estable (2 espacios y salto final) para que los cambios se lean bien en git.
  */
 import "server-only";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { migrarApp, type AppCruda } from "@velneo-builder/modelo";
+import { carpetaDe } from "./apps";
 
 export interface Definicion {
   /** Carpeta o identificador del almacén (para mostrarlo). */
@@ -78,9 +79,7 @@ export class AlmacenFicheros implements Almacen {
   }
 }
 
-/** Almacén configurado (VFRAME_APP). */
-export function almacen(): Almacen {
-  const dir = process.env.VFRAME_APP;
-  if (!dir) throw new Error("Define VFRAME_APP con la carpeta de la app (la que contiene app.json)");
-  return new AlmacenFicheros(resolve(dir));
+/** Almacén de una app de la carpeta de trabajo. */
+export function almacen(id: string): Almacen {
+  return new AlmacenFicheros(carpetaDe(id));
 }

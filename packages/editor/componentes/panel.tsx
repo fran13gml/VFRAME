@@ -311,7 +311,7 @@ function PanelPagina(p: { pagina: Pagina }) {
         <Fila etiqueta="Título" problemas={de("titulo")}>
           <input className="entrada" value={pagina.titulo ?? ""} onChange={(e) => cambiar(["titulo"], e.target.value || undefined, "Título")} />
         </Fila>
-        <Fila etiqueta="Ruta" ayuda="/articulos · /articulo/:clave · /articulo/:clave? (opcional)" requerida problemas={de("ruta")}>
+        <Fila etiqueta="Ruta" ayuda="Dirección en el navegador: /clientes · /cliente/:clave (parámetro) · /cliente/:clave? (parámetro opcional)" requerida problemas={de("ruta")}>
           <input className="entrada entrada-mono" value={pagina.ruta} onChange={(e) => cambiar(["ruta"], e.target.value, "Ruta")} />
         </Fila>
         <Fila etiqueta="Carpeta" ayuda="Solo organiza el editor (como en vDevelop): no cambia la ruta ni el menú.">

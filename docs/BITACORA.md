@@ -5,6 +5,28 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-08 — Tus apps y «Nueva app» (empezar de cero)
+
+**Acordado con Frankie:** empezar desde un lienzo en blanco: entrar, elegir la instancia, crear la app y seguir un tutorial. Carpeta de trabajo separada del código (`C:\VFRAME-apps`). Componentes: entrega por lotes dentro de cada versión y pestaña «Componentes» a la izquierda (CATALOGO-COMPONENTES §8).
+
+**Hecho**
+- **Pantalla de inicio del editor** (`/`): las apps de la carpeta de trabajo (`VFRAME_APPS`; por defecto `C:\VFRAME-apps` / `~/VFRAME-apps`) con instancia, páginas, última modificación y avisos (falta `.env` o esquema); el logo del editor vuelve aquí. Cada app se edita en `/app/<id>`.
+- **Nueva app** en tres pasos: conexión de desarrollo (aviso de que se graba de verdad; dirección, clave oculta, «Certificado propio del vServer»; «Probar conexión» = lista de tablas + openapi.json, con errores explicados: clave rechazada, ruta inexistente, sin licencias, certificado, servidor inalcanzable), nombre (con la carpeta donde quedará) y crear (carpeta, `.env`, `.gitignore`, esquema completo, rol `admin` con `VELNEO_KEY`, página Inicio en blanco; si falla, no queda nada a medias) → se abre el editor.
+- **Añadir una app existente**: copia una carpeta (p. ej. `C:\VFRAME\ejemplos\articulos`, con su `.env`) a la carpeta de trabajo.
+- **Vista previa que sigue a la app abierta**: el editor anota la app activa en `.vframe-activa`; el runtime, sin `VFRAME_APP`, sirve esa. El `.env` de cada app se lee aparte (no se mezclan direcciones ni claves; la caché de clientes incluye la huella de la clave) y una sesión no vale en otra app. `VFRAME_APP` sigue sirviendo para una app fija (agente, pruebas).
+- `npm run editor` ya no necesita `VFRAME_APP` (si está puesta, la ignora y lo avisa).
+- Probado en navegador con un Velneo simulado: clave mala (explicada), clave buena, nombre, crear, editor abierto con la vista previa de la app nueva, vuelta a la lista; sin errores en consola.
+- Tests: 53 conector + 90 modelo + 26 runtime + 32 editor.
+
+**Deuda**
+- Certificado propio: hoy se desactiva la comprobación para todo el proceso (editor y runtime). Hacerlo por cliente (dispatcher de undici) antes del agente.
+- En la nube, la conexión y la clave las guardará el agente, no el editor.
+
+**Siguiente**
+- Tutorial con pasos que se comprueban solos, con menú, login y textos con datos editables; después, la pestaña «Componentes».
+
+---
+
 ## 2026-12-08 — Carpetas, páginas y «Nueva página»
 
 **Pedido por Frankie:** entender cómo se crean y organizan las páginas; en vDevelop hay carpetas del usuario para gestionar los objetos.
