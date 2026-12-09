@@ -249,4 +249,12 @@ describe("valores que pone el servidor (valoresAlta / valoresModificacion)", () 
     expect(m).toContain("$EMPRESA: variable de sesión no declarada en app.json › sesion › variables");
     expect(m.some((x) => x.includes("ALT_USR"))).toBe(false);
   });
+
+  it("una acción a medio rellenar (sin página o sin proceso) se puede guardar y sale como error con su explicación", () => {
+    const pag = { id: "inicio", ruta: "/inicio", raiz: { id: "principal", tipo: "seccion", hijos: [{ id: "b", tipo: "boton", props: { texto: "Ir" }, eventos: { alPulsar: [{ accion: "navegar", pagina: "" }, { accion: "ejecutarProceso", proceso: "" }] } }] } };
+    const r = validarEstructura({ modelo: "0.2", id: "x", nombre: "X", version: "0.1.0", inicio: "inicio", roles: [{ id: "admin", nombre: "A", apiKeyEnv: "K" }] }, [{ fichero: "paginas/inicio.json", datos: pag }]);
+    expect(r.cargada).toBeTruthy();
+    const errores = validarApp(r.cargada!, null).filter((p) => p.nivel === "error").map((p) => p.mensaje);
+    expect(errores).toEqual(expect.arrayContaining(["Elige a qué página lleva esta acción", "Elige el proceso que lanza esta acción"]));
+  });
 });

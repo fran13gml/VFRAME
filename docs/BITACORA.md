@@ -5,6 +5,14 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-09 — Primera prueba de Frankie desde cero: arreglos
+
+- **Fallo:** al añadir «Navegar» a un botón, la acción nacía con la página vacía; eso era «estructura rota» y el editor **no guardaba nada** (ni las páginas recién creadas: 404 en la vista previa). Ahora una página o un proceso sin elegir es un **borrador válido** que se guarda y sale en Problemas como «Elige a qué página lleva esta acción» / «Elige el proceso que lanza esta acción». Además, «Navegar» nace apuntando a otra página de la app.
+- **Nueva app:** si la dirección no empieza por https:// lo dice así (Frankie escribió «vatps://»), y avisa si falta el nombre de la ruta.
+- Tests: 91 modelo + 32 editor.
+
+---
+
 ## 2026-12-08 — Tus apps y «Nueva app» (empezar de cero)
 
 **Acordado con Frankie:** empezar desde un lienzo en blanco: entrar, elegir la instancia, crear la app y seguir un tutorial. Carpeta de trabajo separada del código (`C:\VFRAME-apps`). Componentes: entrega por lotes dentro de cada versión y pestaña «Componentes» a la izquierda (CATALOGO-COMPONENTES §8).

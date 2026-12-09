@@ -33,6 +33,7 @@ function resumen(a: Accion): string {
 export function EditorAcciones(p: { acciones: Accion[]; contexto: ContextoDatos; tabla: TablaEsquema | null; pagina: Pagina; alCambiar: (l: Accion[]) => void; nivel?: number }) {
   const [abierto, setAbierto] = useState<number | null>(p.acciones.length === 1 ? 0 : null);
   const [tipoNueva, setTipoNueva] = useState<string>("");
+  const { app } = useEditor();
   return (
     <div className={`acciones ${p.nivel ? "acciones-anidadas" : ""}`}>
       {p.acciones.map((a, i) => {
@@ -60,7 +61,13 @@ export function EditorAcciones(p: { acciones: Accion[]; contexto: ContextoDatos;
           vacio="+ Añadir acción…"
           alCambiar={(v) => {
             if (!v) return;
-            p.alCambiar([...p.acciones, NUEVA[v as Accion["accion"]]()]);
+            let nueva = NUEVA[v as Accion["accion"]]();
+            // «Navegar» nace apuntando a otra página (la primera que no sea esta): casi nunca se navega a la misma.
+            if (nueva.accion === "navegar") {
+              const otra = app.paginas.find((x) => x.id !== p.pagina.id) ?? app.paginas[0];
+              if (otra) nueva = { ...nueva, pagina: otra.id };
+            }
+            p.alCambiar([...p.acciones, nueva]);
             setAbierto(p.acciones.length);
             setTipoNueva("");
           }}

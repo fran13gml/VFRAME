@@ -53,7 +53,8 @@ describe("carpeta de trabajo y apps", () => {
     if (r.ok) expect(r.tablas).toBeGreaterThan(0);
     const mal = await probarConexion({ ...conexion, clave: "otra" }, velneo({ clave: "secreta" }));
     expect(mal).toMatchObject({ ok: false, mensaje: expect.stringContaining("rechaza la clave") });
-    expect(await probarConexion({ ...conexion, url: "servidor" }, velneo())).toMatchObject({ ok: false });
+    expect(await probarConexion({ ...conexion, url: "vatps://77.216.204.2/fwk_api" }, velneo())).toMatchObject({ ok: false, mensaje: expect.stringContaining("empezar por https://") });
+    expect(await probarConexion({ ...conexion, url: "https://77.216.204.2" }, velneo())).toMatchObject({ ok: false, mensaje: expect.stringContaining("nombre de la ruta") });
   });
 
   it("crear: carpeta con app.json, Inicio en blanco, esquema, .env y .gitignore; la app valida contra su esquema", async () => {

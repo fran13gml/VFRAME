@@ -346,6 +346,10 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         const d = `${donde} › ${i + 1}:${a.accion}`;
         switch (a.accion) {
           case "ejecutarProceso": {
+            if (!a.proceso) {
+              err(d, "Elige el proceso que lanza esta acción");
+              break;
+            }
             usos.procesos.add(a.proceso);
             const pr = procesos.get(a.proceso);
             if (esquema && !pr) err(d, `El proceso ${a.proceso} no existe, es privado o no tiene acceso web`);
@@ -368,7 +372,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
             for (const f of a.fuentes ?? []) if (!p.fuentes[f]) err(d, `La fuente "${f}" no existe en la página`);
             break;
           case "navegar":
-            if (!idsPagina.has(a.pagina)) err(d, `La página "${a.pagina}" no existe`);
+            if (!a.pagina) err(d, "Elige a qué página lleva esta acción");
+            else if (!idsPagina.has(a.pagina)) err(d, `La página "${a.pagina}" no existe`);
             else {
               const destino = c.paginas.find((x) => x.id === a.pagina)!;
               for (const seg of segmentosRuta(destino.ruta)) {

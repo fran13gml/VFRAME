@@ -147,7 +147,8 @@ export const Accion: z.ZodType<Accion> = z.lazy(() =>
   z.discriminatedUnion("accion", [
     z.object({
       accion: z.literal("ejecutarProceso"),
-      proceso: idVelneo,
+      // "" = todavía sin elegir: es un borrador válido (se guarda) y el validador lo señala como error.
+      proceso: z.union([idVelneo, z.literal("")]),
       argumentos: z.record(idVelneo, ValorExpresion).optional(),
       resultado: idNodo.optional(),
       siOk: z.array(Accion).optional(),
@@ -155,7 +156,7 @@ export const Accion: z.ZodType<Accion> = z.lazy(() =>
     }),
     z.object({ accion: z.literal("aviso"), tipo: z.enum(["exito", "info", "aviso", "error"]).optional(), texto: z.string() }),
     z.object({ accion: z.literal("refrescar"), fuentes: z.array(idNodo).optional() }),
-    z.object({ accion: z.literal("navegar"), pagina: idNodo, parametros: z.record(z.string(), ValorExpresion).optional() }),
+    z.object({ accion: z.literal("navegar"), pagina: z.union([idNodo, z.literal("")]), parametros: z.record(z.string(), ValorExpresion).optional() }),
   ]),
 ) as z.ZodType<Accion>;
 

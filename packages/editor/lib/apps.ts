@@ -152,7 +152,9 @@ export function explicarFallo(e: unknown, certificadoPropio: boolean): { mensaje
 
 /** Prueba rápida: lista de tablas y openapi.json (dos peticiones). No guarda nada. */
 export async function probarConexion(d: DatosConexion, f?: typeof fetch): Promise<ResultadoConexion> {
-  if (!/^https?:\/\/[^/]+\/.+/.test(normalizarUrl(d.url))) return { ok: false, mensaje: "Escribe la dirección completa de la ruta, p. ej. https://servidor:puerto/fwk_api" };
+  const url = normalizarUrl(d.url);
+  if (!/^https?:\/\//i.test(url)) return { ok: false, mensaje: `La dirección tiene que empezar por https:// (o http://). Ahora empieza por «${url.split("/")[0] || url}».` };
+  if (!/^https?:\/\/[^/]+\/.+/i.test(url)) return { ok: false, mensaje: "Falta el nombre de la ruta al final, p. ej. https://servidor:puerto/fwk_api" };
   if (!d.clave.trim()) return { ok: false, mensaje: "Pega la clave (API Key) del perfil de seguridad" };
   try {
     const c = cliente(d, f);
