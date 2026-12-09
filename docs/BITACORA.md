@@ -5,6 +5,27 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-09 — Rejilla, tanda 1: búsqueda rápida, filtros del usuario y orden
+
+**Hecho**
+- Sondeo 5 analizado: ver `claude/HALLAZGOS-API-V38-FILTROS.md` en el proyecto.
+- `modelo/src/rejilla/filtros.ts`: de la URL a filtros de Velneo. Es una función pura con 8 tests y solo acepta los campos declarados.
+- Props de la rejilla `busquedaRapida`, `filtrosUsuario` y `ordenUsuario`, y validación (3 tests).
+- Runtime:
+  - `BarraRejilla`: búsqueda con espera, panel de filtros, chips y «Limpiar»;
+  - cabeceras que se ordenan (asc → desc → sin orden);
+  - `ObjetoCelda`: arreglo del `DSC`, que salía como imagen rota.
+- Editor: control «campos».
+- e2e con el simulador: búsqueda, rango con coma decimal, sí/no, orden y limpiar.
+
+**Decisiones**
+- Los filtros del usuario se suman a los fijos de la fuente y nunca los sustituyen.
+- La búsqueda rápida busca en un solo campo, que el usuario elige, porque la API no tiene OR.
+
+**Siguiente**
+- Sondeo 5b (Frankie).
+- Tanda 2: vistas, selección de varias filas y filtro de puntero por el maestro.
+
 ## 2026-12-09 (noche) — Variables con tipo, listas y JSON
 
 **Decisiones de Frankie**
