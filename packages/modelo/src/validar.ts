@@ -5,7 +5,11 @@
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import type { z } from "zod";
 import { declaracion } from "./componentes.js";
-import { App, Pagina, type Accion, type Fuente, type Nodo } from "./esquemas.js";
+import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
+import { buscarComando, subramasDe } from "./eventos/catalogo.js";
+import { SENALES_PAGINA, type DeclaracionSenal } from "./eventos/senales.js";
+import type { Instruccion } from "./eventos/tipos.js";
+import { propiedadesDe } from "./props.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
 import { segmentosRuta } from "./rutas.js";
 import { formula, RAICES_CONTEXTO } from "./valores.js";
@@ -168,6 +172,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
 
     // Nodos
     const idsNodo = new Set<string>();
+    /** Lo que necesitan las conexiones de cada control: sus señales, el registro de su contexto y sus acciones de fila. */
+    const infoNodo = new Map<string, { tipo: string; senales: readonly DeclaracionSenal[]; tabla: TablaEsquema | null; subcontroles: Set<string>; permitirEliminar?: boolean; donde: string }>();
     /** Contexto del recorrido: formulario abierto (su tabla) y roles heredados (para los permisos de escritura). */
     interface Contexto {
       formulario: { id: string; tabla: TablaEsquema | null } | null;
@@ -187,20 +193,23 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       const tablaCtx = ctx.formulario?.tabla ?? null;
       validarComunes(n, donde, decl.editable === true, tablaCtx);
       let hijo: Contexto = { ...ctx, roles };
+      const info = { tipo: n.tipo, senales: decl.senales ?? [], tabla: tablaCtx, subcontroles: new Set<string>(), donde } as NonNullable<ReturnType<typeof infoNodo.get>>;
+      infoNodo.set(n.id, info);
       const props = decl.propiedades.safeParse(n.props ?? {});
       if (!props.success) {
         for (const i of props.error.issues) err([donde, "props", ...i.path.map(String)].join(" › "), i.message);
       } else if (n.tipo === "rejilla") {
-        validarRejilla(props.data as RejillaProps, donde);
+        const pr = props.data as RejillaProps;
+        info.tabla = validarRejilla(pr, donde);
+        for (const a of pr.accionesFila) info.subcontroles.add(a.id);
       } else if (n.tipo === "formulario") {
         hijo = { ...hijo, formulario: validarFormulario(props.data as FormularioProps, donde, ctx, roles, n.id) };
+        info.tabla = hijo.formulario?.tabla ?? null;
+        info.permitirEliminar = (props.data as FormularioProps).permitirEliminar;
       } else if (n.tipo === "campo") {
         validarCampo(props.data as { campo: string }, donde, ctx);
-      } else if (n.tipo === "boton" && !n.eventos?.alPulsar?.length) {
-        aviso(donde, "El botón no hace nada: añade acciones en eventos › alPulsar");
       }
       if (n.hijos?.length && !decl.hijos) err(donde, `"${n.tipo}" no admite hijos`);
-      for (const [ev, acciones] of Object.entries(n.eventos ?? {})) validarAcciones(acciones, `${donde} › eventos › ${ev}`, tablaCtx, new Set());
       for (const h of n.hijos ?? []) visitar(h, donde, hijo);
     };
 
@@ -209,8 +218,6 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       valoresAlta: Record<string, unknown>;
       valoresModificacion: Record<string, unknown>;
       permitirEliminar: boolean;
-      alGuardar: Accion[];
-      alEliminar: Accion[];
     }
     function validarFormulario(pr: FormularioProps, donde: string, ctx: Contexto, roles: string[] | undefined, id: string): Contexto["formulario"] {
       if (ctx.formulario) err(donde, `Un formulario no puede ir dentro de otro ("${ctx.formulario.id}")`);
@@ -225,9 +232,6 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       }
       const t = tablaDeFuente.get(pr.fuente) ?? null;
       escrituras.push({ tabla: f.tabla, eliminar: pr.permitirEliminar, roles, donde });
-      validarAcciones(pr.alGuardar, `${donde} › alGuardar`, t, new Set());
-      validarAcciones(pr.alEliminar, `${donde} › alEliminar`, t, new Set());
-      if (pr.alEliminar.length > 0 && !pr.permitirEliminar) aviso(`${donde} › alEliminar`, "No se usa: permitirEliminar está desactivado");
       for (const prop of ["valoresAlta", "valoresModificacion"] as const) {
         for (const [campo, v] of Object.entries(pr[prop])) {
           const d = `${donde} › ${prop} › ${campo}`;
@@ -258,13 +262,13 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     interface RejillaProps {
       fuente: string;
       columnas: (string | { campo: string })[];
-      accionesFila: { id: string; alPulsar: Accion[]; roles?: string[]; visibleSi?: string; activoSi?: string }[];
+      accionesFila: { id: string; roles?: string[]; visibleSi?: string; activoSi?: string }[];
     }
-    function validarRejilla(pr: RejillaProps, donde: string) {
+    function validarRejilla(pr: RejillaProps, donde: string): TablaEsquema | null {
       const f = p.fuentes[pr.fuente];
       if (!f) {
         err(`${donde} › props › fuente`, `La fuente "${pr.fuente}" no existe en la página`);
-        return;
+        return null;
       }
       if (f.tipo === "registro") err(`${donde} › props › fuente`, `Una rejilla necesita una fuente de lista o búsqueda, no "${f.tipo}"`);
       const t = tablaDeFuente.get(pr.fuente);
@@ -277,8 +281,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         comprobarRoles(a.roles, `${da} › roles`);
         if (a.visibleSi) validarCondicion(a.visibleSi, `${da} › visibleSi`, t ?? null);
         if (a.activoSi) validarCondicion(a.activoSi, `${da} › activoSi`, t ?? null);
-        validarAcciones(a.alPulsar, da, t ?? null, new Set());
       }
+      return t ?? null;
     }
 
     /** Propiedades comunes de un nodo (CATALOGO-COMPONENTES §2). */
@@ -306,7 +310,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       }
     }
 
-    function validarValor(v: unknown, donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>) {
+    function validarValor(v: unknown, donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>, locales: ReadonlySet<string> = new Set()) {
       if (typeof v !== "string") return;
       const f = formula(v);
       if (!f.ok) {
@@ -317,7 +321,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       for (const c of f.dependencias.campos) {
         const [campo, ...resto] = c.split(".");
         if (!tablaFila) {
-          if (esquema) err(donde, `#${c}: los campos solo existen dentro de una rejilla con fuente de tabla`);
+          if (esquema) err(donde, `#${c}: aquí no hay registro (los campos existen en una ficha, en una fila de rejilla o en la señal que los trae)`);
         } else if (!campoExiste(tablaFila, campo!)) err(donde, `#${c}: ${tablaFila.id}.${campo} no existe`);
         else if (resto.length) aviso(donde, `#${c}: leer campos de un maestro aún no está disponible (la API no navega punteros)`);
       }
@@ -326,11 +330,14 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       }
       for (const c of f.dependencias.contexto) {
         const [raiz, primero, segundo] = c.split(".");
-        if (raiz === "usuario") {
+        if (locales.has(raiz!)) {
+          // variable local o de página
+        } else if (raiz === "usuario") {
           if (!["usuario.rol", "usuario.id", "usuario.nombre"].includes(c)) err(donde, `${c}: el usuario tiene rol, id y nombre`);
         } else if (!(RAICES_CONTEXTO as readonly string[]).includes(raiz!) || raiz === "estado") {
           const pista = tablaFila && !c.includes(".") && campoExiste(tablaFila, c) ? ` ¿Querías decir #${c}?` : "";
-          err(donde, `"${c}" no es nada conocido: usa #CAMPO, $VARIABLE, param.x, resultado.x o error.x.${pista}`);
+          const local = /^[A-Z][A-Z0-9_]*$/.test(raiz!) ? ` Si es una variable, dale valor antes con «Set» o declárala en la página.` : "";
+          err(donde, `"${c}" no es nada conocido: usa #CAMPO, $VARIABLE, una VARIABLE local, param.x, resultado.x o error.x.${pista}${local}`);
         } else if (raiz === "resultado") {
           if (!primero || !resultados.has(primero)) err(donde, `No hay ningún proceso anterior con resultado "${primero ?? ""}"`);
           else if (segundo !== "variables" && segundo !== "valor") err(donde, `Usa resultado.${primero}.variables.X o resultado.${primero}.valor`);
@@ -341,54 +348,184 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       }
     }
 
-    function validarAcciones(acciones: Accion[], donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>) {
-      acciones.forEach((a, i) => {
-        const d = `${donde} › ${i + 1}:${a.accion}`;
-        switch (a.accion) {
-          case "ejecutarProceso": {
-            if (!a.proceso) {
-              err(d, "Elige el proceso que lanza esta acción");
+    function validarManejadores() {
+      const dm = (id: string) => `${base} › manejadores › ${id}`;
+      const variablesPagina = new Set(Object.keys(p.variables));
+      for (const [v, def] of Object.entries(p.variables)) if (def.inicial !== undefined) validarValor(def.inicial, `${base} › variables › ${v}`, null, new Set());
+
+      // Conexiones: control y señal existen, una por control + señal, el manejador existe.
+      interface Origen { tabla: TablaEsquema | null; cancelable: boolean; texto: string }
+      const origenes = new Map<string, Origen[]>();
+      const vistas = new Set<string>();
+      p.conexiones.forEach((cx, i) => {
+        const d = `${base} › conexiones › ${i + 1}`;
+        const clave = `${cx.control}|${cx.subcontrol ?? ""}|${cx.senal}`;
+        if (vistas.has(clave)) err(d, `Ya hay otra conexión para ${cx.control || "la página"}${cx.subcontrol ? ` (${cx.subcontrol})` : ""} › ${cx.senal}: une los dos manejadores en uno o llama a uno desde el otro con «Ejecutar manejador»`);
+        vistas.add(clave);
+        let senal: DeclaracionSenal | undefined;
+        let tabla: TablaEsquema | null = null;
+        if (cx.control === "") senal = SENALES_PAGINA.find((x) => x.id === cx.senal);
+        else {
+          const n = infoNodo.get(cx.control);
+          if (!n) return err(d, `El control "${cx.control}" no existe en la página`);
+          senal = n.senales.find((x) => x.id === cx.senal);
+          tabla = senal?.registro === "ninguno" ? null : n.tabla;
+          if (senal?.subcontrol) {
+            if (!cx.subcontrol) err(d, `Indica qué ${senal.subcontrol === "accionesFila" ? "acción de fila" : senal.subcontrol} dispara la señal`);
+            else if (!n.subcontroles.has(cx.subcontrol)) err(d, `"${cx.control}" no tiene la acción de fila "${cx.subcontrol}"`);
+          } else if (cx.subcontrol) err(d, `La señal ${cx.senal} no es de un subobjeto: quita "${cx.subcontrol}"`);
+          if (senal && (cx.senal === "alEliminar" || cx.senal === "antesDeEliminar") && n.permitirEliminar === false) aviso(d, "No se usa: la ficha no permite eliminar");
+        }
+        if (!senal) return err(d, `"${cx.control || "La página"}" no tiene la señal "${cx.senal}"`);
+        if (!p.manejadores[cx.manejador]) return err(d, `El manejador ${cx.manejador} no existe en la página`);
+        const lista = origenes.get(cx.manejador) ?? [];
+        lista.push({ tabla, cancelable: senal.cancelable === true, texto: `${cx.control || "página"} › ${senal.nombre}` });
+        origenes.set(cx.manejador, lista);
+      });
+
+      // Controles que no hacen nada: botones y acciones de fila sin conectar.
+      for (const [id, n] of infoNodo) {
+        if (n.tipo === "boton" && !p.conexiones.some((x) => x.control === id && x.senal === "alPulsar")) aviso(n.donde, "El botón no hace nada: conéctale un manejador a «Al pulsar»");
+        for (const sub of n.subcontroles) {
+          if (!p.conexiones.some((x) => x.control === id && x.subcontrol === sub)) aviso(`${n.donde} › accionesFila › ${sub}`, "La acción de fila no hace nada: conéctale un manejador");
+        }
+      }
+
+      // Manejadores que llaman a otros con «Ejecutar manejador»: heredan el contexto de quien los llama.
+      const llamadas = new Map<string, Set<string>>();
+      for (const [id, m] of Object.entries(p.manejadores)) {
+        const a = new Set<string>();
+        const ver = (l: readonly Instruccion[]) => l.forEach((i) => {
+          if (i.cmd === "ejecutarManejador" && typeof i.manejador === "string" && !i.desactivada) a.add(i.manejador);
+          subramasDe(i).forEach((sr) => ver(sr.lista));
+        });
+        ver(m.instrucciones);
+        llamadas.set(id, a);
+      }
+      for (let cambio = true; cambio; ) {
+        cambio = false;
+        for (const [id, destinos] of llamadas) {
+          const mios = origenes.get(id);
+          if (!mios) continue;
+          for (const dst of destinos) {
+            const suyos = origenes.get(dst) ?? [];
+            for (const o of mios) if (!suyos.some((x) => x.texto === o.texto)) { suyos.push(o); cambio = true; }
+            origenes.set(dst, suyos);
+          }
+        }
+      }
+
+      for (const [id, m] of Object.entries(p.manejadores)) {
+        const os = origenes.get(id) ?? [];
+        if (os.length === 0) aviso(dm(id), "No está conectado a ninguna señal ni lo llama otro manejador: no se ejecuta nunca");
+        const tablasDistintas = new Set(os.map((o) => o.tabla?.id ?? ""));
+        const tabla = tablasDistintas.size === 1 ? (os[0]!.tabla ?? null) : null;
+        if (tablasDistintas.size > 1) aviso(dm(id), `Lo disparan señales con registros distintos (${os.map((o) => o.texto).join(", ")}): #CAMPO no se comprueba`);
+        const cancelable = os.length > 0 && os.every((o) => o.cancelable);
+        if (m.lenguaje === "typescript") continue; // TypeScript: lo comprueba su compilador
+        const locales = new Set([...variablesPagina]);
+        // Variables que se crean en el manejador (en cualquier sitio: como en Velneo, existen en todo él).
+        const crear = (l: readonly Instruccion[]) => l.forEach((i) => {
+          for (const k of buscarComando(i.cmd)?.creaVariables ?? []) if (typeof i[k] === "string") locales.add(i[k] as string);
+          subramasDe(i).forEach((sr) => crear(sr.lista));
+        });
+        crear(m.instrucciones);
+        validarLista(m.instrucciones, dm(id), { tabla: tabla ?? null, cancelable, enBucle: false, locales, resultados: new Set(), errorDisponible: false, id: id });
+      }
+    }
+
+    interface Estado { tabla: TablaEsquema | null; cancelable: boolean; enBucle: boolean; locales: Set<string>; resultados: Set<string>; errorDisponible: boolean; id: string }
+    function validarLista(lista: readonly Instruccion[], donde: string, e: Estado) {
+      let anterior: string | null = null;
+      lista.forEach((i, n) => {
+        const d = `${donde} › ${n + 1}:${i.cmd}`;
+        const decl = buscarComando(i.cmd);
+        const previa = anterior;
+        anterior = i.desactivada ? anterior : i.cmd;
+        if (!decl) return err(d, `Comando desconocido "${i.cmd}"`);
+        if (i.desactivada) return;
+        if (decl.sigueA && (!previa || !decl.sigueA.includes(previa))) err(d, `«${decl.nombre}» tiene que ir justo después de ${decl.sigueA.map((x) => `«${buscarComando(x)?.nombre ?? x}»`).join(" o ")}`);
+        if (decl.enBucle && !e.enBucle) err(d, `«${decl.nombre}» solo tiene sentido dentro de un bucle (Para, Para cada, Mientras)`);
+        if (decl.soloCancelable && !e.cancelable) err(d, `«${decl.nombre}» solo funciona en señales «Antes de…» (p. ej. antes de guardar)`);
+        const params = decl.parametros.safeParse(i);
+        if (!params.success) for (const is of params.error.issues) err([d, ...is.path.map(String)].join(" › "), is.message);
+        for (const [k, , meta] of propiedadesDe(decl.parametros)) {
+          const v = i[k];
+          const dk = `${d} › ${k}`;
+          switch (meta.editor.control) {
+            case "formula":
+              if (v !== undefined) validarValor(v, dk, e.tabla, e.resultados, e.locales);
+              break;
+            case "control":
+              if (typeof v === "string" && v && !infoNodo.has(v)) err(dk, `El control "${v}" no existe en la página`);
+              break;
+            case "variable":
+              if (meta.editor.ambito === "sesion" && typeof v === "string" && v && !c.app.sesion?.variables[v]) err(dk, `$${v}: variable de sesión no declarada en app.json › sesion › variables`);
+              break;
+            case "manejador":
+              if (typeof v === "string" && v) {
+                if (!p.manejadores[v]) err(dk, `El manejador ${v} no existe en la página`);
+                else if (v === e.id) aviso(dk, "El manejador se llama a sí mismo: cuidado con no repetirse sin fin");
+              }
+              break;
+            case "fuentesPagina":
+              for (const f of Array.isArray(v) ? (v as string[]) : []) if (!p.fuentes[f]) err(dk, `La fuente "${f}" no existe en la página`);
+              break;
+            case "proceso":
+              if (!v) err(dk, "Elige el proceso");
+              else if (typeof v === "string") {
+                usos.procesos.add(v);
+                if (esquema && !procesos.has(v)) err(dk, `El proceso ${v} no existe, es privado o no tiene acceso web`);
+              }
+              break;
+            case "argumentos": {
+              const pr = procesos.get(String(i[meta.editor.propProceso] ?? ""));
+              for (const [a, x] of Object.entries((v as Record<string, unknown>) ?? {})) {
+                if (a === VARIABLE_USUARIO) err(`${dk} › ${a}`, `${VARIABLE_USUARIO} lo rellena VFRAME con el usuario de la sesión: quítalo`);
+                else if (pr && !pr.variables.some((y) => y.id === a)) err(`${dk} › ${a}`, `${pr.id} no tiene la variable ${a}`);
+                validarValor(x, `${dk} › ${a}`, e.tabla, e.resultados, e.locales);
+              }
               break;
             }
-            usos.procesos.add(a.proceso);
-            const pr = procesos.get(a.proceso);
-            if (esquema && !pr) err(d, `El proceso ${a.proceso} no existe, es privado o no tiene acceso web`);
-            if (a.argumentos && VARIABLE_USUARIO in a.argumentos) err(`${d} › argumentos › ${VARIABLE_USUARIO}`, `${VARIABLE_USUARIO} lo rellena VFRAME con el usuario de la sesión: quítalo de los argumentos`);
-            for (const [k, v] of Object.entries(a.argumentos ?? {})) {
-              if (pr && !pr.variables.some((x) => x.id === k)) err(`${d} › argumentos › ${k}`, `${a.proceso} no tiene la variable ${k}`);
-              validarValor(v, `${d} › argumentos › ${k}`, tablaFila, resultados);
-            }
-            const despues = new Set(resultados);
-            if (a.resultado) despues.add(a.resultado);
-            if (a.siOk) validarAcciones(a.siOk, `${d} › siOk`, tablaFila, despues);
-            if (a.siError) validarAcciones(a.siError, `${d} › siError`, tablaFila, resultados);
-            if (a.resultado) resultados.add(a.resultado);
-            break;
-          }
-          case "aviso":
-            validarValor(a.texto, `${d} › texto`, tablaFila, resultados);
-            break;
-          case "refrescar":
-            for (const f of a.fuentes ?? []) if (!p.fuentes[f]) err(d, `La fuente "${f}" no existe en la página`);
-            break;
-          case "navegar":
-            if (!a.pagina) err(d, "Elige a qué página lleva esta acción");
-            else if (!idsPagina.has(a.pagina)) err(d, `La página "${a.pagina}" no existe`);
-            else {
-              const destino = c.paginas.find((x) => x.id === a.pagina)!;
-              for (const seg of segmentosRuta(destino.ruta)) {
-                if (seg.parametro && !seg.opcional && !(a.parametros && seg.parametro in a.parametros)) {
-                  err(d, `La página "${a.pagina}" (${destino.ruta}) necesita el parámetro "${seg.parametro}"`);
+            case "pagina":
+              if (!v) err(dk, "Elige la página");
+              else if (!idsPagina.has(String(v))) err(dk, `La página "${String(v)}" no existe`);
+              break;
+            case "parametrosRuta": {
+              const idDestino = i[meta.editor.propPagina];
+              const destino = c.paginas.find((x) => x.id === idDestino);
+              const dados = (v as Record<string, unknown>) ?? {};
+              if (destino) {
+                for (const seg of segmentosRuta(destino.ruta)) {
+                  if (seg.parametro && !seg.opcional && !(seg.parametro in dados)) err(dk, `La página "${destino.id}" (${destino.ruta}) necesita el parámetro "${seg.parametro}"`);
                 }
               }
+              for (const [a, x] of Object.entries(dados)) validarValor(x, `${dk} › ${a}`, e.tabla, e.resultados, e.locales);
+              break;
             }
-            for (const [k, v] of Object.entries(a.parametros ?? {})) validarValor(v, `${d} › parametros › ${k}`, tablaFila, resultados);
-            break;
+          }
         }
+        // Subramas
+        const despues = new Set(e.resultados);
+        if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) {
+          if (!/^[a-z][a-zA-Z0-9_]*$/.test(i.resultado)) err(`${d} › resultado`, "El nombre del resultado va en minúsculas (p. ej. alta)");
+          despues.add(i.resultado);
+        }
+        for (const sr of subramasDe(i)) {
+          const enError = sr.clave === "siError" || i.cmd === "siFalla";
+          validarLista(sr.lista, `${d} › ${sr.etiqueta ?? sr.clave}`, {
+            ...e,
+            enBucle: e.enBucle || decl.bucle === true,
+            resultados: sr.clave === "siError" ? new Set(e.resultados) : new Set(despues),
+            errorDisponible: e.errorDisponible || enError,
+          });
+        }
+        if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) e.resultados.add(i.resultado);
       });
     }
 
     visitar(p.raiz, base, { formulario: null, roles: p.roles });
+    validarManejadores();
   }
 
   // Permisos por rol

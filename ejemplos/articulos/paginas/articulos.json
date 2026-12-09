@@ -32,14 +32,6 @@
         "tipo": "boton",
         "props": {
           "texto": "+ Nuevo artículo"
-        },
-        "eventos": {
-          "alPulsar": [
-            {
-              "accion": "navegar",
-              "pagina": "ficha_articulo"
-            }
-          ]
         }
       },
       {
@@ -67,49 +59,82 @@
           "accionesFila": [
             {
               "id": "editar",
-              "texto": "Editar",
-              "alPulsar": [
-                {
-                  "accion": "navegar",
-                  "pagina": "ficha_articulo",
-                  "parametros": {
-                    "clave": "#ID"
-                  }
-                }
-              ]
+              "texto": "Editar"
             },
             {
               "id": "probar",
-              "texto": "Probar proceso",
-              "alPulsar": [
-                {
-                  "accion": "ejecutarProceso",
-                  "proceso": "FWK_PRUEBA",
-                  "argumentos": {
-                    "TXT": "#NAME",
-                    "NUM": "#PVP"
-                  },
-                  "resultado": "prueba",
-                  "siOk": [
-                    {
-                      "accion": "aviso",
-                      "tipo": "exito",
-                      "texto": "'Velneo devolvió TXT = ' + resultado.prueba.variables.TXT + ' y NUM = ' + resultado.prueba.variables.NUM"
-                    }
-                  ],
-                  "siError": [
-                    {
-                      "accion": "aviso",
-                      "tipo": "error",
-                      "texto": "error.mensaje"
-                    }
-                  ]
-                }
-              ]
+              "texto": "Probar proceso"
             }
           ]
         }
       }
     ]
-  }
+  },
+  "manejadores": {
+    "NUEVO_AL_PULSAR": {
+      "instrucciones": [
+        {
+          "cmd": "navegar",
+          "pagina": "ficha_articulo"
+        }
+      ]
+    },
+    "REJILLA_EDITAR": {
+      "instrucciones": [
+        {
+          "cmd": "navegar",
+          "pagina": "ficha_articulo",
+          "parametros": {
+            "clave": "#ID"
+          }
+        }
+      ]
+    },
+    "REJILLA_PROBAR": {
+      "instrucciones": [
+        {
+          "cmd": "ejecutarProceso",
+          "proceso": "FWK_PRUEBA",
+          "argumentos": {
+            "TXT": "#NAME",
+            "NUM": "#PVP"
+          },
+          "resultado": "prueba",
+          "siOk": [
+            {
+              "cmd": "notificar",
+              "texto": "'Velneo devolvió TXT = ' + resultado.prueba.variables.TXT + ' y NUM = ' + resultado.prueba.variables.NUM",
+              "tipo": "exito"
+            }
+          ],
+          "siError": [
+            {
+              "cmd": "notificar",
+              "texto": "error.mensaje",
+              "tipo": "error"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "nuevo",
+      "senal": "alPulsar",
+      "manejador": "NUEVO_AL_PULSAR"
+    },
+    {
+      "control": "rejilla",
+      "subcontrol": "editar",
+      "senal": "alPulsar",
+      "manejador": "REJILLA_EDITAR"
+    },
+    {
+      "control": "rejilla",
+      "subcontrol": "probar",
+      "senal": "alPulsar",
+      "manejador": "REJILLA_PROBAR"
+    }
+  ]
 }

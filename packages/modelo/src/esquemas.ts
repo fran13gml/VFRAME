@@ -6,6 +6,7 @@
  * sin cambiar lo existente.
  */
 import { z } from "zod";
+import { Conexion, idMayusculas, Manejador, VariablePagina } from "./eventos/tipos.js";
 import { VERSION_MODELO } from "./migraciones.js";
 
 const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, "id: minúscula inicial, letras, números y _");
@@ -201,7 +202,6 @@ export interface Nodo extends PropiedadesComunes {
   tipo: string;
   props?: Record<string, unknown>;
   hijos?: Nodo[];
-  eventos?: Record<string, Accion[]>;
 }
 
 export const Nodo: z.ZodType<Nodo> = z.lazy(() =>
@@ -210,7 +210,6 @@ export const Nodo: z.ZodType<Nodo> = z.lazy(() =>
     tipo: z.string().min(1),
     props: z.record(z.string(), z.unknown()).optional(),
     hijos: z.array(Nodo).optional(),
-    eventos: z.record(z.string(), z.array(Accion)).optional(),
     ...propiedadesComunes,
   }),
 ) as z.ZodType<Nodo>;
@@ -226,5 +225,11 @@ export const Pagina = z.object({
   roles: z.array(idNodo).optional(),
   fuentes: z.record(idNodo, Fuente).default({}),
   raiz: Nodo,
+  /** Manejadores de evento de la página (como los subobjetos de un formulario de vDevelop). */
+  manejadores: z.record(idMayusculas, Manejador).default({}),
+  /** Conexiones de evento: control + señal → manejador. */
+  conexiones: z.array(Conexion).default([]),
+  /** Variables de página: duran mientras la página está abierta. */
+  variables: z.record(idMayusculas, VariablePagina).default({}),
 });
 export type Pagina = z.infer<typeof Pagina>;

@@ -7,7 +7,8 @@
  * (de serie o de un tercero) aparece en el editor sin tocar el editor. También lo usarán los conceptos y la IA.
  */
 import { z } from "zod";
-import { Accion, ValorExpresion } from "./esquemas.js";
+import { ValorExpresion } from "./esquemas.js";
+import { idMayusculas } from "./eventos/tipos.js";
 
 const idVelneo = z.string().regex(/^[A-Za-z0-9_]+$/);
 const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/);
@@ -15,9 +16,10 @@ const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/);
 /**
  * Dónde se evalúa una fórmula o de qué tabla son los campos:
  *   pagina → sin registro (#CAMPO no existe) · fila → el registro de la fila de la rejilla ·
- *   ficha → el registro del formulario que contiene el nodo.
+ *   ficha → el registro del formulario que contiene el nodo ·
+ *   evento → el registro de la señal que dispara el manejador (ficha o fila, según la conexión).
  */
-export type ContextoDatos = "pagina" | "fila" | "ficha";
+export type ContextoDatos = "pagina" | "fila" | "ficha" | "evento";
 
 export type Control =
   | { control: "texto"; multilinea?: boolean; placeholder?: string }
@@ -30,7 +32,16 @@ export type Control =
   | { control: "fuente"; tipos?: readonly ("lista" | "registro" | "busqueda")[] }
   | { control: "pagina" }
   | { control: "roles" }
-  | { control: "acciones"; contexto: ContextoDatos }
+  /** Parámetros de comandos (manejadores de evento). */
+  | { control: "control" }
+  | { control: "variable"; ambito: "local" | "sesion" }
+  | { control: "proceso" }
+  /** Variables del proceso de la prop hermana → fórmula. */
+  | { control: "argumentos"; propProceso: string }
+  /** Parámetros de la ruta de la página de la prop hermana → fórmula. */
+  | { control: "parametrosRuta"; propPagina: string }
+  | { control: "fuentesPagina" }
+  | { control: "manejador" }
   /** Columnas de una rejilla: campos de la fuente de la prop hermana, con título y ancho. */
   | { control: "columnas"; propFuente: string }
   /** Mapa campo → fórmula (p. ej. valoresAlta): claves = campos de la tabla del formulario. */
@@ -116,7 +127,7 @@ export const prop = {
     const opciones = o.opciones.map((v) => ({ valor: v, etiqueta: o.etiquetas?.[v as T[number]] ?? v }));
     return cerrar(z.enum(o.opciones), o, { control: "opciones", opciones });
   },
-  formula(o: Base & { contexto: ContextoDatos; requerida?: boolean }) {
+  formula(o: Base & { contexto: ContextoDatos; requerida?: boolean; defecto?: string }) {
     return cerrar(z.string().min(1), o, { control: "formula", contexto: o.contexto });
   },
   /** Constante (número / sí-no / nulo) o fórmula (texto): los valores de argumentos, filtros, parámetros. */
@@ -132,15 +143,34 @@ export const prop = {
     return cerrar(z.string(), o, ed);
   },
   pagina(o: Base & { requerida?: boolean }) {
-    return cerrar(idNodo, o, { control: "pagina" });
+    // "" = todavía sin elegir: borrador válido; el validador lo señala.
+    return cerrar(z.union([idNodo, z.literal("")]), o, { control: "pagina" });
   },
   roles(o: Base) {
     return cerrar(z.array(idNodo), o, { control: "roles" });
   },
-  acciones(o: Base & { contexto: ContextoDatos; min?: number; defecto?: Accion[] }) {
-    let s = z.array(Accion);
-    if (o.min) s = s.min(o.min);
-    return cerrar(s, { ...o, defecto: o.defecto ?? (o.min ? undefined : []), requerida: !!o.min }, { control: "acciones", contexto: o.contexto });
+  /** Id de un componente de la página (Mostrar, Ocultar, Foco…). */
+  control(o: Base & { requerida?: boolean }) {
+    return cerrar(idNodo, o, { control: "control" });
+  },
+  /** Nombre de una variable: local (MAYÚSCULAS, se crea al usarla) o de sesión (declarada en la app). */
+  variable(o: Base & { requerida?: boolean; ambito: "local" | "sesion" }) {
+    return cerrar(o.ambito === "local" ? idMayusculas : idVelneo, o, { control: "variable", ambito: o.ambito });
+  },
+  proceso(o: Base & { requerida?: boolean }) {
+    return cerrar(z.union([idVelneo, z.literal("")]), o, { control: "proceso" });
+  },
+  argumentos(o: Base & { propProceso: string }) {
+    return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "argumentos", propProceso: o.propProceso });
+  },
+  parametrosRuta(o: Base & { propPagina: string }) {
+    return cerrar(z.record(z.string(), ValorExpresion), { ...o, defecto: {} }, { control: "parametrosRuta", propPagina: o.propPagina });
+  },
+  fuentesPagina(o: Base) {
+    return cerrar(z.array(idNodo), o, { control: "fuentesPagina" });
+  },
+  manejador(o: Base & { requerida?: boolean }) {
+    return cerrar(idMayusculas, o, { control: "manejador" });
   },
   columnas(o: Base & { propFuente: string }) {
     const Columna = z.union([idVelneo, z.object({ campo: idVelneo, titulo: z.string().optional(), ancho: z.number().optional() })]);
@@ -166,11 +196,3 @@ export const EDITOR_COMUNES: Record<"roles" | "rolesEdicion" | "visibleSi" | "ac
   obligatorioSi: { etiqueta: "Obligatorio si", grupo: "Condiciones", editor: { control: "formula", contexto: "pagina" }, soloEditables: true },
   estiloSi: { etiqueta: "Estilo si", ayuda: "Gana la primera condición que se cumple, como en Velneo.", grupo: "Condiciones", editor: { control: "texto" } },
 };
-
-/** Acciones disponibles en el editor de acciones, con su descripción. */
-export const EDITOR_ACCIONES = [
-  { accion: "ejecutarProceso", nombre: "Ejecutar proceso", ayuda: "Lanza un proceso de Velneo con sus argumentos; siOk / siError según el resultado." },
-  { accion: "aviso", nombre: "Mostrar aviso", ayuda: "Mensaje para el usuario. El texto es una fórmula." },
-  { accion: "navegar", nombre: "Ir a una página", ayuda: "Con los parámetros de su ruta." },
-  { accion: "refrescar", nombre: "Refrescar datos", ayuda: "Vuelve a pedir las fuentes a Velneo." },
-] as const;

@@ -23,14 +23,6 @@
         "props": {
           "texto": "‹ Volver a la lista",
           "variante": "secundario"
-        },
-        "eventos": {
-          "alPulsar": [
-            {
-              "accion": "navegar",
-              "pagina": "articulos"
-            }
-          ]
         }
       },
       {
@@ -40,31 +32,6 @@
           "fuente": "articulo",
           "permitirEliminar": true,
           "confirmarEliminar": "¿Eliminar este artículo? No se puede deshacer.",
-          "alGuardar": [
-            {
-              "accion": "aviso",
-              "tipo": "exito",
-              "texto": "'Guardado el artículo ' + #ID + ': ' + #NAME"
-            },
-            {
-              "accion": "navegar",
-              "pagina": "ficha_articulo",
-              "parametros": {
-                "clave": "#ID"
-              }
-            }
-          ],
-          "alEliminar": [
-            {
-              "accion": "aviso",
-              "tipo": "exito",
-              "texto": "'Eliminado el artículo ' + #ID"
-            },
-            {
-              "accion": "navegar",
-              "pagina": "articulos"
-            }
-          ],
           "valoresAlta": {
             "ALT_USR": "usuario.id",
             "MOD_USR": "usuario.id"
@@ -162,5 +129,61 @@
         ]
       }
     ]
-  }
+  },
+  "manejadores": {
+    "VOLVER_AL_PULSAR": {
+      "instrucciones": [
+        {
+          "cmd": "navegar",
+          "pagina": "articulos"
+        }
+      ]
+    },
+    "FICHA_AL_GUARDAR": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Guardado el artículo ' + #ID + ': ' + #NAME",
+          "tipo": "exito"
+        },
+        {
+          "cmd": "navegar",
+          "pagina": "ficha_articulo",
+          "parametros": {
+            "clave": "#ID"
+          }
+        }
+      ]
+    },
+    "FICHA_AL_ELIMINAR": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Eliminado el artículo ' + #ID",
+          "tipo": "exito"
+        },
+        {
+          "cmd": "navegar",
+          "pagina": "articulos"
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "volver",
+      "senal": "alPulsar",
+      "manejador": "VOLVER_AL_PULSAR"
+    },
+    {
+      "control": "ficha",
+      "senal": "alGuardar",
+      "manejador": "FICHA_AL_GUARDAR"
+    },
+    {
+      "control": "ficha",
+      "senal": "alEliminar",
+      "manejador": "FICHA_AL_ELIMINAR"
+    }
+  ]
 }

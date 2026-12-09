@@ -28,7 +28,7 @@ describe("prop.*: cada propiedad valida y dice cómo editarse", () => {
     expect(texto.parse({ texto: "Hola" })).toEqual({ texto: "Hola", estilo: "normal" });
     expect(texto.safeParse({ texto: "Hola", estilo: "gigante" }).success).toBe(false);
     const f = declaracion("formulario")!.propiedades.parse({ fuente: "art" }) as Record<string, unknown>;
-    expect(f).toMatchObject({ textoGuardar: "Guardar", permitirEliminar: false, alGuardar: [], valoresAlta: {} });
+    expect(f).toMatchObject({ textoGuardar: "Guardar", permitirEliminar: false, valoresAlta: {} });
   });
 
   it("las plantillas del catálogo son válidas", () => {

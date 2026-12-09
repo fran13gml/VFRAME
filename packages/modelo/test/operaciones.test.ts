@@ -77,7 +77,7 @@ describe("operaciones de edición", () => {
 
   it("páginas y app", () => {
     const a = app();
-    const r = idaYVuelta(a, { op: "crearPagina", pagina: { id: "otra", ruta: "/otra", titulo: "Otra", fuentes: {}, raiz: { id: "principal", tipo: "seccion" } } });
+    const r = idaYVuelta(a, { op: "crearPagina", pagina: { id: "otra", ruta: "/otra", titulo: "Otra", fuentes: {}, manejadores: {}, conexiones: [], variables: {}, raiz: { id: "principal", tipo: "seccion" } } });
     expect(r.app.paginas.map((p) => p.id)).toEqual(["articulos", "ficha_articulo", "otra"]);
     idaYVuelta(a, { op: "borrarPagina", pagina: "articulos" });
     idaYVuelta(a, { op: "cambiarPagina", pagina: "articulos", ruta: ["titulo"], valor: "Catálogo" });

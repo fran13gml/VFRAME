@@ -10,24 +10,7 @@ const EJEMPLO = "../../../ejemplos/articulos/";
 const PAGINAS = ["articulos.json", "ficha_articulo.json"];
 const schemaArt = leer("../../conector/test/fixtures/schema-art-m.json") as EsquemaTablaVelneo;
 
-/** Esquema con la ART_M REAL (sondeo 1) y el proceso de prueba. */
-function esquema(): EsquemaLock {
-  return {
-    formato: "1.0",
-    generado: "2026-12-06T22:00:00.000Z",
-    huella: "sha256:x",
-    origen: { url: "https://77.216.204.2/fwk_api/", titulo: null, version: "38.0" },
-    tablas: [traducirTabla(schemaArt, "Artículos")],
-    tablasEstaticas: [],
-    procesos: [{ id: "FWK_PRUEBA", variables: [{ id: "NUM", tipo: "integer" }, { id: "TXT", tipo: "string" }] }],
-    busquedas: [],
-    roles: {
-      diseno: { etag: null, tablas: { ART_M: ["GET", "HEAD", "POST", "PATCH", "DELETE"] }, procesos: ["FWK_PRUEBA"], busquedas: [], tablasEstaticas: [] },
-      admin: { etag: null, tablas: { ART_M: ["GET", "HEAD", "POST", "PATCH", "DELETE"] }, procesos: ["FWK_PRUEBA"], busquedas: [], tablasEstaticas: [] },
-    },
-    avisos: [],
-  };
-}
+import { esquema } from "./apoyo.js";
 
 function ejemplo(): AppCargada {
   const r = validarEstructura(leer(`${EJEMPLO}app.json`), PAGINAS.map((f) => ({ fichero: `paginas/${f}`, datos: leer(`${EJEMPLO}paginas/${f}`) })));
@@ -66,7 +49,7 @@ describe("errores que detecta el validador", () => {
 
   it("proceso inexistente, variable desconocida y campo mal escrito", () => {
     const c = ejemplo();
-    const accion = (rejillaDe(c).props!.accionesFila as { id: string; alPulsar: Record<string, unknown>[] }[]).find((a) => a.id === "probar")!.alPulsar[0]!;
+    const accion = c.paginas[0]!.manejadores.REJILLA_PROBAR!.instrucciones[0]! as Record<string, unknown>;
     accion.argumentos = { TXT: "#NOMBRE", OTRA: 1 };
     const e = esquema();
     e.procesos = [];
@@ -78,8 +61,7 @@ describe("errores que detecta el validador", () => {
 
   it("resultado sin proceso anterior", () => {
     const c = ejemplo();
-    const rejilla = rejillaDe(c);
-    (rejilla.props!.accionesFila as { alPulsar: unknown[] }[])[0]!.alPulsar = [{ accion: "aviso", texto: "'X = ' + resultado.otro.variables.X" }];
+    c.paginas[0]!.manejadores.REJILLA_EDITAR!.instrucciones = [{ cmd: "notificar", texto: "'X = ' + resultado.otro.variables.X" }];
     expect(validarApp(c, esquema())[0]!.mensaje).toBe('No hay ningún proceso anterior con resultado "otro"');
   });
 
@@ -125,10 +107,10 @@ describe("fórmulas en la definición", () => {
 
   it("señala fórmulas mal escritas, olvidos de # y $ sin declarar", () => {
     const c = ejemplo();
-    const accion = (rejillaDe(c).props!.accionesFila as { id: string; alPulsar: Record<string, unknown>[] }[]).find((a) => a.id === "probar")!.alPulsar[0]!;
+    const accion = c.paginas[0]!.manejadores.REJILLA_PROBAR!.instrucciones[0]! as Record<string, unknown>;
     accion.argumentos = { TXT: "NAME", NUM: "#PVP + 1 * 2", OTRA: "$EMPRESA" };
     const m = validarApp(c, esquema()).map((p) => p.mensaje);
-    expect(m).toContain('"NAME" no es nada conocido: usa #CAMPO, $VARIABLE, param.x, resultado.x o error.x. ¿Querías decir #NAME?');
+    expect(m).toContain('"NAME" no es nada conocido: usa #CAMPO, $VARIABLE, una VARIABLE local, param.x, resultado.x o error.x. ¿Querías decir #NAME? Si es una variable, dale valor antes con «Set» o declárala en la página.');
     expect(m.some((x) => x.includes("Velneo la calcularía como: (#PVP + 1) * 2"))).toBe(true);
     expect(m).toContain("$EMPRESA: variable de sesión no declarada en app.json › sesion › variables");
   });
@@ -151,7 +133,7 @@ describe("propiedades comunes en el validador", () => {
     const m = r.map((p) => `${p.nivel}: ${p.mensaje}`);
     expect(m).toContain('error: El rol "comercial" no existe en app.json');
     expect(m).toContain('error: El rol "almacen" no existe en app.json');
-    expect(m).toContain("error: #PVP: los campos solo existen dentro de una rejilla con fuente de tabla");
+    expect(m).toContain("error: #PVP: aquí no hay registro (los campos existen en una ficha, en una fila de rejilla o en la señal que los trae)");
     expect(m).toContain("aviso: La condición solo depende del rol: si es por seguridad, usa la propiedad roles (se aplica en el servidor)");
     expect(m.some((x) => x.includes("Velneo la calcularía como: (1 + 2) * 3"))).toBe(true);
     expect(m).toContain('aviso: "rejilla" no edita datos: obligatorioSi no tiene efecto');
@@ -172,14 +154,14 @@ describe("login y sesión en el validador", () => {
     const c = ejemplo();
     c.app.login = { apiKeyEnv: "VELNEO_KEY_LOGIN", validarCadaMinutos: 5, caducidadHoras: 8 };
     c.app.sesion = { variables: { EMPRESA: { tipo: "texto", opcional: false } }, inicio: "FWK_SESION_INICIO" };
-    const accion = (rejillaDe(c).props!.accionesFila as { id: string; alPulsar: Record<string, unknown>[] }[]).find((a) => a.id === "probar")!.alPulsar[0]!;
+    const accion = c.paginas[0]!.manejadores.REJILLA_PROBAR!.instrucciones[0]! as Record<string, unknown>;
     accion.argumentos = { TXT: "$EMPRESA + ' ' + usuario.nombre", FWK_USUARIO: "'yo'" };
     c.paginas[0]!.ruta = "/entrar";
     const e = esquema();
     e.procesos.push({ id: "FWK_SESION_INICIO", variables: [{ id: "ID_USUARIO", tipo: "string" }, { id: "EMPRESA", tipo: "string" }] });
     const m = validarApp(c, e).map((p) => `${p.nivel}: ${p.mensaje}`);
     expect(m.some((x) => x.includes("$EMPRESA"))).toBe(false);
-    expect(m).toContain("error: FWK_USUARIO lo rellena VFRAME con el usuario de la sesión: quítalo de los argumentos");
+    expect(m).toContain("error: FWK_USUARIO lo rellena VFRAME con el usuario de la sesión: quítalo");
     expect(m.some((x) => x.startsWith("error: La ruta /entrar la usa VFRAME"))).toBe(true);
     expect(m).toContain("aviso: El proceso FWK_LOGIN no está en el esquema (créalo en Velneo con acceso web y vuelve a generar el esquema)");
   });
@@ -251,10 +233,16 @@ describe("valores que pone el servidor (valoresAlta / valoresModificacion)", () 
   });
 
   it("una acción a medio rellenar (sin página o sin proceso) se puede guardar y sale como error con su explicación", () => {
-    const pag = { id: "inicio", ruta: "/inicio", raiz: { id: "principal", tipo: "seccion", hijos: [{ id: "b", tipo: "boton", props: { texto: "Ir" }, eventos: { alPulsar: [{ accion: "navegar", pagina: "" }, { accion: "ejecutarProceso", proceso: "" }] } }] } };
-    const r = validarEstructura({ modelo: "0.2", id: "x", nombre: "X", version: "0.1.0", inicio: "inicio", roles: [{ id: "admin", nombre: "A", apiKeyEnv: "K" }] }, [{ fichero: "paginas/inicio.json", datos: pag }]);
+    const pag = {
+      id: "inicio",
+      ruta: "/inicio",
+      raiz: { id: "principal", tipo: "seccion", hijos: [{ id: "b", tipo: "boton", props: { texto: "Ir" } }] },
+      manejadores: { B_AL_PULSAR: { instrucciones: [{ cmd: "navegar", pagina: "" }, { cmd: "ejecutarProceso", proceso: "" }] } },
+      conexiones: [{ control: "b", senal: "alPulsar", manejador: "B_AL_PULSAR" }],
+    };
+    const r = validarEstructura({ modelo: "0.3", id: "x", nombre: "X", version: "0.1.0", inicio: "inicio", roles: [{ id: "admin", nombre: "A", apiKeyEnv: "K" }] }, [{ fichero: "paginas/inicio.json", datos: pag }]);
     expect(r.cargada).toBeTruthy();
     const errores = validarApp(r.cargada!, null).filter((p) => p.nivel === "error").map((p) => p.mensaje);
-    expect(errores).toEqual(expect.arrayContaining(["Elige a qué página lleva esta acción", "Elige el proceso que lanza esta acción"]));
+    expect(errores).toEqual(expect.arrayContaining(["Elige la página", "Elige el proceso"]));
   });
 });

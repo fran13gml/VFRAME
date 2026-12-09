@@ -1,0 +1,591 @@
+/**
+ * Comandos de serie, tanda 1 (CATALOGO-COMANDOS.md §6). Orden y carpetas como el selector de vDevelop.
+ * Cada uno: parámetros (prop.*), subramas, dónde corre, texto Velneo y TypeScript.
+ */
+import { z } from "zod";
+import { prop } from "../props.js";
+import { definirComando } from "./catalogo.js";
+import type { Instruccion } from "./tipos.js";
+
+const sinParametros = z.object({});
+const s = (i: Instruccion, k: string) => (typeof i[k] === "string" ? (i[k] as string) : "");
+const FLUJO = ["Básicos", "Controles de flujo"] as const;
+const VARIABLES = ["Básicos", "Variables"] as const;
+const EJECUCION = ["Básicos", "Ejecución"] as const;
+const DEPURACION = ["Básicos", "Depuración"] as const;
+const CONTROL = ["Interfaz", "Controles"] as const;
+const DIALOGOS = ["Interfaz", "Diálogos"] as const;
+const NAVEGACION = ["Interfaz", "Navegación"] as const;
+const VELNEO = ["Velneo", "Procesos"] as const;
+const SISTEMA = ["Sistema"] as const;
+
+const cuerpo = [{ clave: "cuerpo" }] as const;
+const TIPOS_MENSAJE = ["info", "exito", "aviso", "error"] as const;
+const ETIQ_MENSAJE = { info: "Información", exito: "Correcto", aviso: "Aviso", error: "Error" };
+
+// ---------------------------------------------------------------- flujo
+
+definirComando({
+  id: "si",
+  nombre: "Si",
+  velneo: "If",
+  carpeta: FLUJO,
+  descripcion: "Ejecuta su subrama si la condición se cumple. Puede seguirle «Si no si» y «Si no».",
+  parametros: z.object({ condicion: prop.formula({ etiqueta: "Condición", contexto: "evento", requerida: true }) }),
+  subramas: cuerpo,
+  corre: "navegador",
+  implementacion: "if",
+  texto: (i, e) => `Si ( ${e.f(i.condicion)} )`,
+  ts: (i, e) => `if (${e.f(i.condicion)}) {{cuerpo}}`,
+  ejemplo: "Si ( #STOCK < 1 )",
+});
+
+definirComando({
+  id: "sinoSi",
+  nombre: "Si no si",
+  velneo: "Else if",
+  carpeta: FLUJO,
+  descripcion: "Si no se cumplió el «Si» (ni los «Si no si») anterior y se cumple esta condición, ejecuta su subrama.",
+  parametros: z.object({ condicion: prop.formula({ etiqueta: "Condición", contexto: "evento", requerida: true }) }),
+  subramas: cuerpo,
+  sigueA: ["si", "sinoSi"],
+  corre: "navegador",
+  implementacion: "else if",
+  texto: (i, e) => `Si no si ( ${e.f(i.condicion)} )`,
+  ts: (i, e) => `else if (${e.f(i.condicion)}) {{cuerpo}}`,
+});
+
+definirComando({
+  id: "sino",
+  nombre: "Si no",
+  velneo: "Else",
+  carpeta: FLUJO,
+  descripcion: "Si no se cumplió el «Si» (ni los «Si no si») anterior, ejecuta su subrama.",
+  parametros: sinParametros,
+  subramas: cuerpo,
+  sigueA: ["si", "sinoSi"],
+  corre: "navegador",
+  implementacion: "else",
+  texto: () => "Si no",
+  ts: () => "else {{cuerpo}}",
+});
+
+definirComando({
+  id: "para",
+  nombre: "Para",
+  velneo: "For",
+  carpeta: FLUJO,
+  descripcion: "Repite su subrama con la variable desde un valor hasta otro (incluido), con el paso indicado (1 si se deja vacío).",
+  parametros: z.object({
+    variable: prop.variable({ etiqueta: "Variable", ambito: "local", requerida: true }),
+    desde: prop.formula({ etiqueta: "Desde", contexto: "evento", requerida: true }),
+    hasta: prop.formula({ etiqueta: "Hasta", contexto: "evento", requerida: true }),
+    paso: prop.formula({ etiqueta: "Paso", contexto: "evento" }),
+  }),
+  subramas: cuerpo,
+  bucle: true,
+  creaVariables: ["variable"],
+  corre: "navegador",
+  implementacion: "for",
+  texto: (i, e) => `Para ${s(i, "variable")} = ${e.f(i.desde)} hasta ${e.f(i.hasta)}${i.paso ? ` paso ${e.f(i.paso)}` : ""}`,
+  ts: (i, e) => {
+    const v = e.v(s(i, "variable"));
+    if (!i.paso) return `for (${v} = ${e.f(i.desde)}; ${v} <= ${e.f(i.hasta)}; ${v}++) {{cuerpo}}`;
+    const paso = e.f(i.paso);
+    return `for (${v} = ${e.f(i.desde)}; ${paso} >= 0 ? ${v} <= ${e.f(i.hasta)} : ${v} >= ${e.f(i.hasta)}; ${v} += ${paso}) {{cuerpo}}`;
+  },
+});
+
+definirComando({
+  id: "paraCada",
+  nombre: "Para cada",
+  velneo: null,
+  carpeta: FLUJO,
+  descripcion: "Repite su subrama una vez por cada elemento de una lista (p. ej. el resultado de un proceso).",
+  parametros: z.object({
+    variable: prop.variable({ etiqueta: "Variable", ambito: "local", requerida: true }),
+    lista: prop.formula({ etiqueta: "Lista", contexto: "evento", requerida: true }),
+  }),
+  subramas: cuerpo,
+  bucle: true,
+  creaVariables: ["variable"],
+  corre: "navegador",
+  implementacion: "for…of",
+  texto: (i, e) => `Para cada ${s(i, "variable")} en ( ${e.f(i.lista)} )`,
+  ts: (i, e) => `for (${e.v(s(i, "variable"))} of vf.lista(${e.f(i.lista)})) {{cuerpo}}`,
+});
+
+definirComando({
+  id: "mientras",
+  nombre: "Mientras",
+  velneo: null,
+  carpeta: FLUJO,
+  descripcion: "Repite su subrama mientras se cumpla la condición. Se corta tras 10.000 vueltas para no colgar la página.",
+  parametros: z.object({ condicion: prop.formula({ etiqueta: "Condición", contexto: "evento", requerida: true }) }),
+  subramas: cuerpo,
+  bucle: true,
+  corre: "navegador",
+  implementacion: "while",
+  texto: (i, e) => `Mientras ( ${e.f(i.condicion)} )`,
+  ts: (i, e) => `while (${e.f(i.condicion)}) {{cuerpo}}`,
+});
+
+definirComando({
+  id: "salirBucle",
+  nombre: "Salir del bucle",
+  velneo: "Romper bucle",
+  carpeta: FLUJO,
+  descripcion: "Termina el bucle (Para, Para cada, Mientras) en el que está.",
+  parametros: sinParametros,
+  enBucle: true,
+  corre: "navegador",
+  implementacion: "break",
+  texto: () => "Salir del bucle",
+  ts: () => "break;",
+});
+
+definirComando({
+  id: "siguienteVuelta",
+  nombre: "Siguiente vuelta",
+  velneo: null,
+  carpeta: FLUJO,
+  descripcion: "Salta al principio de la siguiente vuelta del bucle.",
+  parametros: sinParametros,
+  enBucle: true,
+  corre: "navegador",
+  implementacion: "continue",
+  texto: () => "Siguiente vuelta",
+  ts: () => "continue;",
+});
+
+definirComando({
+  id: "intentar",
+  nombre: "Intentar",
+  velneo: null,
+  carpeta: FLUJO,
+  descripcion: "Ejecuta su subrama; si algo falla (un proceso, «Lanzar error»…), en vez de parar salta al «Si falla» que le sigue.",
+  parametros: sinParametros,
+  subramas: cuerpo,
+  corre: "navegador",
+  implementacion: "try",
+  texto: () => "Intentar",
+  ts: () => "try {{cuerpo}}",
+});
+
+definirComando({
+  id: "siFalla",
+  nombre: "Si falla",
+  velneo: null,
+  carpeta: FLUJO,
+  descripcion: "Se ejecuta si falló el «Intentar» anterior. error.mensaje y error.codigo dicen qué pasó.",
+  parametros: sinParametros,
+  subramas: cuerpo,
+  sigueA: ["intentar"],
+  corre: "navegador",
+  implementacion: "catch",
+  texto: () => "Si falla",
+  ts: () => "catch (error) {{cuerpo}}",
+});
+
+definirComando({
+  id: "alFinal",
+  nombre: "Al final",
+  velneo: null,
+  carpeta: FLUJO,
+  descripcion: "Se ejecuta siempre al terminar el «Intentar» (haya fallado o no).",
+  parametros: sinParametros,
+  subramas: cuerpo,
+  sigueA: ["intentar", "siFalla"],
+  corre: "navegador",
+  implementacion: "finally",
+  texto: () => "Al final",
+  ts: () => "finally {{cuerpo}}",
+});
+
+definirComando({
+  id: "lanzarError",
+  nombre: "Lanzar error",
+  velneo: null,
+  carpeta: FLUJO,
+  descripcion: "Provoca un error con ese mensaje: lo recoge el «Si falla» más cercano o, si no hay, se muestra al usuario.",
+  parametros: z.object({ mensaje: prop.formula({ etiqueta: "Mensaje", contexto: "evento", requerida: true }) }),
+  corre: "navegador",
+  implementacion: "vf.error",
+  texto: (i, e) => `Lanzar error ( ${e.f(i.mensaje)} )`,
+  ts: (i, e) => `throw vf.error(${e.f(i.mensaje)});`,
+});
+
+definirComando({
+  id: "finalizar",
+  nombre: "Finalizar manejador",
+  velneo: "Finalizar proceso",
+  carpeta: FLUJO,
+  descripcion: "Termina el manejador aquí.",
+  parametros: sinParametros,
+  corre: "navegador",
+  implementacion: "return",
+  texto: () => "Finalizar manejador",
+  ts: () => "return;",
+});
+
+definirComando({
+  id: "cancelar",
+  nombre: "Cancelar (Set retorno = NO)",
+  velneo: "Set retorno proceso = NO",
+  carpeta: FLUJO,
+  descripcion: "En una señal «antes de…» (p. ej. antes de guardar), cancela lo que iba a pasar y termina el manejador.",
+  parametros: sinParametros,
+  soloCancelable: true,
+  corre: "navegador",
+  implementacion: "vf.cancelar",
+  texto: () => "Set retorno proceso = NO",
+  ts: () => "return vf.cancelar();",
+});
+
+definirComando({
+  id: "esperar",
+  nombre: "Esperar",
+  velneo: "Esperar",
+  carpeta: FLUJO,
+  descripcion: "Espera los milisegundos indicados antes de seguir.",
+  parametros: z.object({ milisegundos: prop.formula({ etiqueta: "Milisegundos", contexto: "evento", requerida: true }) }),
+  corre: "navegador",
+  espera: true,
+  implementacion: "vf.esperar",
+  texto: (i, e) => `Esperar ( ${e.f(i.milisegundos)} ms )`,
+  ts: (i, e) => `await vf.esperar(${e.f(i.milisegundos)});`,
+});
+
+definirComando({
+  id: "rem",
+  nombre: "Rem",
+  velneo: "Rem",
+  carpeta: FLUJO,
+  descripcion: "Comentario: no se ejecuta.",
+  parametros: z.object({ texto: prop.texto({ etiqueta: "Comentario", multilinea: true }) }),
+  corre: "navegador",
+  implementacion: "//",
+  texto: (i) => `// ${s(i, "texto")}`,
+  ts: (i) => `// ${s(i, "texto").replace(/\n/g, "\n// ")}`,
+});
+
+// ---------------------------------------------------------------- ejecución y variables
+
+definirComando({
+  id: "ejecutarManejador",
+  nombre: "Ejecutar manejador",
+  velneo: "Interfaz: ejecutar manejador de evento",
+  carpeta: EJECUCION,
+  descripcion: "Ejecuta otro manejador de la página (con el mismo registro y las mismas variables de página) y sigue después.",
+  parametros: z.object({ manejador: prop.manejador({ etiqueta: "Manejador", requerida: true }) }),
+  corre: "navegador",
+  espera: true,
+  implementacion: "vf.ejecutarManejador",
+  texto: (i) => `Interfaz: ejecutar manejador ( ${s(i, "manejador")} )`,
+  ts: (i, e) => `await vf.ejecutarManejador(${e.cadena(s(i, "manejador"))});`,
+});
+
+definirComando({
+  id: "set",
+  nombre: "Set",
+  velneo: "Set",
+  carpeta: VARIABLES,
+  descripcion: "Da valor a una variable local (se crea al usarla) o de página. Sin prefijo, en MAYÚSCULAS, como en Velneo.",
+  parametros: z.object({
+    variable: prop.variable({ etiqueta: "Variable", ambito: "local", requerida: true }),
+    valor: prop.formula({ etiqueta: "Valor", contexto: "evento", requerida: true }),
+  }),
+  creaVariables: ["variable"],
+  corre: "navegador",
+  implementacion: "=",
+  texto: (i, e) => `Set ( ${s(i, "variable")}, ${e.f(i.valor)} )`,
+  ts: (i, e) => `${e.v(s(i, "variable"))} = ${e.f(i.valor)};`,
+});
+
+definirComando({
+  id: "setSesion",
+  nombre: "Modificar variable de sesión",
+  velneo: "Modificar variable global",
+  carpeta: VARIABLES,
+  descripcion: "Cambia una variable de sesión ($EMPRESA…) para el resto de la sesión. Tiene que estar declarada en la app.",
+  parametros: z.object({
+    variable: prop.variable({ etiqueta: "Variable de sesión", ambito: "sesion", requerida: true }),
+    valor: prop.formula({ etiqueta: "Valor", contexto: "evento", requerida: true }),
+  }),
+  corre: "servidor",
+  espera: true,
+  implementacion: "vf.sesion.set",
+  texto: (i, e) => `Modificar variable de sesión ( $${s(i, "variable")}, ${e.f(i.valor)} )`,
+  ts: (i, e) => `await vf.sesion.set(${e.cadena(s(i, "variable"))}, ${e.f(i.valor)});`,
+});
+
+// ---------------------------------------------------------------- Velneo
+
+definirComando({
+  id: "ejecutarProceso",
+  nombre: "Ejecutar proceso",
+  velneo: "Ejecutar proceso",
+  carpeta: VELNEO,
+  descripcion:
+    "Lanza un proceso de Velneo (con acceso web) con sus variables. Con «Guardar resultado como X», después se lee resultado.X.variables.VAR. Si falla y no hay «Si falla», el manejador termina.",
+  parametros: z.object({
+    proceso: prop.proceso({ etiqueta: "Proceso", requerida: true }),
+    argumentos: prop.argumentos({ etiqueta: "Variables del proceso", propProceso: "proceso" }),
+    resultado: prop.texto({ etiqueta: "Guardar resultado como", ayuda: "Nombre (minúsculas) para leerlo después: resultado.<nombre>.variables.VAR" }),
+  }),
+  subramas: [
+    { clave: "siOk", etiqueta: "Si va bien" },
+    { clave: "siError", etiqueta: "Si falla" },
+  ],
+  corre: "velneo",
+  espera: true,
+  implementacion: "vf.velneo.ejecutarProceso",
+  texto: (i, e) => {
+    const args = Object.entries((i.argumentos as Record<string, unknown>) ?? {}).map(([k, v]) => `${k} = ${e.f(v)}`);
+    return `Ejecutar proceso ( ${s(i, "proceso") || "…"}${args.length ? `, ${args.join(", ")}` : ""} )${i.resultado ? ` → ${s(i, "resultado")}` : ""}`;
+  },
+  ts: (i, e) => {
+    const args = Object.entries((i.argumentos as Record<string, unknown>) ?? {}).map(([k, v]) => `${k}: ${e.f(v)}`);
+    const llamada = `await vf.velneo.ejecutarProceso(${e.cadena(s(i, "proceso"))}, { ${args.join(", ")} })`;
+    return `${i.resultado ? `resultado.${s(i, "resultado")} = ` : ""}${llamada};`;
+  },
+});
+
+// ---------------------------------------------------------------- interfaz: controles
+
+const comandoControl = (id: string, nombre: string, velneo: string, descripcion: string, metodo: string) =>
+  definirComando({
+    id,
+    nombre,
+    velneo,
+    carpeta: CONTROL,
+    descripcion,
+    parametros: z.object({ control: prop.control({ etiqueta: "Control", requerida: true }) }),
+    corre: "navegador",
+    implementacion: `vf.ui.${metodo}`,
+    texto: (i) => `${velneo} ( ${s(i, "control")} )`,
+    ts: (i, e) => `vf.ui.${metodo}(${e.cadena(s(i, "control"))});`,
+  });
+
+comandoControl("mostrar", "Mostrar", "Interfaz: mostrar", "Muestra un control que se había ocultado con «Ocultar». No salta su «Visible si».", "mostrar");
+comandoControl("ocultar", "Ocultar", "Interfaz: ocultar", "Oculta un control hasta que se muestre otra vez o se cambie de página.", "ocultar");
+comandoControl("habilitar", "Habilitar", "Interfaz: habilitar", "Vuelve a activar un control deshabilitado con «Deshabilitar».", "habilitar");
+comandoControl("deshabilitar", "Deshabilitar", "Interfaz: deshabilitar", "Deja un control en gris: se ve pero no responde.", "deshabilitar");
+comandoControl("foco", "Establecer foco", "Interfaz: establecer foco", "Pone el cursor en el control.", "foco");
+
+definirComando({
+  id: "soloLectura",
+  nombre: "Solo lectura",
+  velneo: null,
+  carpeta: CONTROL,
+  descripcion: "Pone un control en solo lectura (o lo quita, si la condición es falsa).",
+  parametros: z.object({
+    control: prop.control({ etiqueta: "Control", requerida: true }),
+    valor: prop.formula({ etiqueta: "Solo lectura", contexto: "evento", defecto: "true" }),
+  }),
+  corre: "navegador",
+  implementacion: "vf.ui.soloLectura",
+  texto: (i, e) => `Solo lectura ( ${s(i, "control")}, ${e.f(i.valor ?? "true")} )`,
+  ts: (i, e) => `vf.ui.soloLectura(${e.cadena(s(i, "control"))}, ${e.f(i.valor ?? "true")});`,
+});
+
+definirComando({
+  id: "refrescar",
+  nombre: "Refrescar",
+  velneo: "Interfaz: refrescar",
+  carpeta: CONTROL,
+  descripcion: "Vuelve a pedir a Velneo los datos de la página (todas las fuentes, o las indicadas).",
+  parametros: z.object({ fuentes: prop.fuentesPagina({ etiqueta: "Fuentes", ayuda: "Vacío = todas" }) }),
+  corre: "servidor",
+  espera: true,
+  implementacion: "vf.ui.refrescar",
+  texto: (i) => `Interfaz: refrescar${Array.isArray(i.fuentes) && i.fuentes.length ? ` ( ${(i.fuentes as string[]).join(", ")} )` : ""}`,
+  ts: (i, e) => `await vf.ui.refrescar(${Array.isArray(i.fuentes) && i.fuentes.length ? `[${(i.fuentes as string[]).map(e.cadena).join(", ")}]` : ""});`,
+});
+
+// ---------------------------------------------------------------- interfaz: diálogos
+
+definirComando({
+  id: "mensaje",
+  nombre: "Mensaje",
+  velneo: "Mensaje",
+  carpeta: DIALOGOS,
+  descripcion: "Ventana con un mensaje; espera a que el usuario pulse Aceptar.",
+  parametros: z.object({
+    texto: prop.formula({ etiqueta: "Texto", contexto: "evento", requerida: true }),
+    tipo: prop.opciones({ etiqueta: "Tipo", opciones: TIPOS_MENSAJE, etiquetas: ETIQ_MENSAJE, defecto: "info" }),
+    titulo: prop.formula({ etiqueta: "Título", contexto: "evento" }),
+  }),
+  corre: "navegador",
+  espera: true,
+  implementacion: "vf.ui.mensaje",
+  texto: (i, e) => `Mensaje ( ${e.f(i.texto)}, ${ETIQ_MENSAJE[(i.tipo as keyof typeof ETIQ_MENSAJE) ?? "info"] ?? "Información"} )`,
+  ts: (i, e) => `await vf.ui.mensaje(${e.f(i.texto)}, ${e.cadena(s(i, "tipo") || "info")}${i.titulo ? `, ${e.f(i.titulo)}` : ""});`,
+});
+
+definirComando({
+  id: "notificar",
+  nombre: "Notificación",
+  velneo: null,
+  carpeta: DIALOGOS,
+  descripcion: "Aviso breve en una esquina que desaparece solo; no detiene el manejador. Sigue visible aunque se cambie de página.",
+  parametros: z.object({
+    texto: prop.formula({ etiqueta: "Texto", contexto: "evento", requerida: true }),
+    tipo: prop.opciones({ etiqueta: "Tipo", opciones: TIPOS_MENSAJE, etiquetas: ETIQ_MENSAJE, defecto: "exito" }),
+  }),
+  corre: "navegador",
+  implementacion: "vf.ui.notificar",
+  texto: (i, e) => `Notificación ( ${e.f(i.texto)}, ${ETIQ_MENSAJE[(i.tipo as keyof typeof ETIQ_MENSAJE) ?? "exito"] ?? "Correcto"} )`,
+  ts: (i, e) => `vf.ui.notificar(${e.f(i.texto)}, ${e.cadena(s(i, "tipo") || "exito")});`,
+});
+
+definirComando({
+  id: "pregunta",
+  nombre: "Pregunta",
+  velneo: "Pregunta",
+  carpeta: DIALOGOS,
+  descripcion: "Pregunta con dos botones y espera la respuesta: sigue por la subrama «Si responde sí» o «Si responde no».",
+  parametros: z.object({
+    texto: prop.formula({ etiqueta: "Pregunta", contexto: "evento", requerida: true }),
+    textoSi: prop.texto({ etiqueta: "Botón sí", defecto: "Sí" }),
+    textoNo: prop.texto({ etiqueta: "Botón no", defecto: "No" }),
+  }),
+  subramas: [
+    { clave: "si", etiqueta: "Si responde sí" },
+    { clave: "no", etiqueta: "Si responde no" },
+  ],
+  corre: "navegador",
+  espera: true,
+  implementacion: "vf.ui.preguntar",
+  texto: (i, e) => `Pregunta ( ${e.f(i.texto)} )`,
+  ts: (i, e) => `if (await vf.ui.preguntar(${e.f(i.texto)}, ${e.cadena(s(i, "textoSi") || "Sí")}, ${e.cadena(s(i, "textoNo") || "No")})) {{si}} else {{no}}`,
+});
+
+definirComando({
+  id: "cargando",
+  nombre: "Indicador de carga",
+  velneo: "Interfaz: configurar overlay",
+  carpeta: DIALOGOS,
+  descripcion: "Muestra «Procesando…» bloqueando la pantalla mientras se ejecuta su subrama.",
+  parametros: z.object({ texto: prop.formula({ etiqueta: "Texto", contexto: "evento", defecto: "'Procesando…'" }) }),
+  subramas: cuerpo,
+  corre: "navegador",
+  espera: true,
+  implementacion: "vf.ui.cargando",
+  texto: (i, e) => `Indicador de carga ( ${e.f(i.texto ?? "'Procesando…'")} )`,
+  ts: (i, e) => `await vf.ui.cargando(${e.f(i.texto ?? "'Procesando…'")}, async () => {{cuerpo}});`,
+});
+
+// ---------------------------------------------------------------- navegación
+
+definirComando({
+  id: "navegar",
+  nombre: "Navegar",
+  velneo: "Disparar objeto",
+  carpeta: NAVEGACION,
+  descripcion: "Va a otra página de la app, con los parámetros de su ruta.",
+  parametros: z.object({
+    pagina: prop.pagina({ etiqueta: "Página", requerida: true }),
+    parametros: prop.parametrosRuta({ etiqueta: "Parámetros", propPagina: "pagina" }),
+    reemplazar: prop.booleano({ etiqueta: "Sin dejar rastro en «atrás»", defecto: false, avanzada: true }),
+  }),
+  corre: "navegador",
+  implementacion: "vf.nav.ir",
+  texto: (i, e) => {
+    const ps = Object.entries((i.parametros as Record<string, unknown>) ?? {}).map(([k, v]) => `${k} = ${e.f(v)}`);
+    return `Navegar ( ${s(i, "pagina") || "…"}${ps.length ? `, ${ps.join(", ")}` : ""} )`;
+  },
+  ts: (i, e) => {
+    const ps = Object.entries((i.parametros as Record<string, unknown>) ?? {}).map(([k, v]) => `${k}: ${e.f(v)}`);
+    return `vf.nav.ir(${e.cadena(s(i, "pagina"))}${ps.length ? `, { ${ps.join(", ")} }` : ""}${i.reemplazar ? ", { reemplazar: true }" : ""});`;
+  },
+});
+
+definirComando({
+  id: "volver",
+  nombre: "Volver",
+  velneo: null,
+  carpeta: NAVEGACION,
+  descripcion: "Vuelve a la página anterior (como el botón «atrás» del navegador).",
+  parametros: sinParametros,
+  corre: "navegador",
+  implementacion: "vf.nav.volver",
+  texto: () => "Volver",
+  ts: () => "vf.nav.volver();",
+});
+
+definirComando({
+  id: "abrirUrl",
+  nombre: "Abrir dirección",
+  velneo: "Ejecutar documento",
+  carpeta: NAVEGACION,
+  descripcion: "Abre una dirección web (en esta pestaña o en otra).",
+  parametros: z.object({
+    url: prop.formula({ etiqueta: "Dirección", contexto: "evento", requerida: true }),
+    nuevaPestana: prop.booleano({ etiqueta: "En otra pestaña", defecto: true }),
+  }),
+  corre: "navegador",
+  implementacion: "vf.nav.abrirUrl",
+  texto: (i, e) => `Abrir dirección ( ${e.f(i.url)} )`,
+  ts: (i, e) => `vf.nav.abrirUrl(${e.f(i.url)}, ${i.nuevaPestana === false ? "false" : "true"});`,
+});
+
+// ---------------------------------------------------------------- sistema
+
+definirComando({
+  id: "copiar",
+  nombre: "Copiar al portapapeles",
+  velneo: "Portapapeles: set texto",
+  carpeta: SISTEMA,
+  descripcion: "Copia un texto al portapapeles del usuario.",
+  parametros: z.object({ texto: prop.formula({ etiqueta: "Texto", contexto: "evento", requerida: true }) }),
+  corre: "navegador",
+  espera: true,
+  implementacion: "vf.disp.copiar",
+  texto: (i, e) => `Portapapeles: set texto ( ${e.f(i.texto)} )`,
+  ts: (i, e) => `await vf.disp.copiar(${e.f(i.texto)});`,
+});
+
+definirComando({
+  id: "cerrarSesion",
+  nombre: "Cerrar sesión",
+  velneo: "Salir de la aplicación",
+  carpeta: SISTEMA,
+  descripcion: "Cierra la sesión del usuario y vuelve a la pantalla de entrada.",
+  parametros: sinParametros,
+  corre: "servidor",
+  implementacion: "vf.sesion.cerrar",
+  texto: () => "Cerrar sesión",
+  ts: () => "await vf.sesion.cerrar();",
+});
+
+// ---------------------------------------------------------------- depuración
+
+definirComando({
+  id: "debugMensaje",
+  nombre: "Debug mensaje",
+  velneo: "Debug Mensaje",
+  carpeta: DEPURACION,
+  descripcion: "Escribe en la consola de la vista previa del editor. En producción no hace nada.",
+  parametros: z.object({ texto: prop.formula({ etiqueta: "Texto", contexto: "evento", requerida: true }) }),
+  corre: "navegador",
+  implementacion: "vf.debug.mensaje",
+  texto: (i, e) => `Debug mensaje ( ${e.f(i.texto)} )`,
+  ts: (i, e) => `vf.debug.mensaje(${e.f(i.texto)});`,
+});
+
+definirComando({
+  id: "debugComprobar",
+  nombre: "Debug comprobar",
+  velneo: "Debug Assert",
+  carpeta: DEPURACION,
+  descripcion: "Si la condición no se cumple, lo apunta en la consola de la vista previa con el mensaje.",
+  parametros: z.object({
+    condicion: prop.formula({ etiqueta: "Condición", contexto: "evento", requerida: true }),
+    mensaje: prop.formula({ etiqueta: "Mensaje", contexto: "evento" }),
+  }),
+  corre: "navegador",
+  implementacion: "vf.debug.comprobar",
+  texto: (i, e) => `Debug comprobar ( ${e.f(i.condicion)} )`,
+  ts: (i, e) => `vf.debug.comprobar(${e.f(i.condicion)}${i.mensaje ? `, ${e.f(i.mensaje)}` : ""});`,
+});

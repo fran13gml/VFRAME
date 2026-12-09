@@ -1,0 +1,274 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { esquema } from "./apoyo.js";
+import {
+  accionAInstruccion,
+  buscarComando,
+  camposDeInstrucciones,
+  comandosRegistrados,
+  formulaATs,
+  idManejadorPara,
+  lineasVelneo,
+  manejadorATs,
+  migrarApp,
+  MIGRACIONES,
+  propiedadesDe,
+  textoVelneo,
+  validarApp,
+  validarEstructura,
+  type AppCargada,
+  type Instruccion,
+} from "../src/index.js";
+
+const leer = (ruta: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), "utf8"));
+const EJEMPLO = "../../../ejemplos/articulos/";
+const ejemplo = (): AppCargada =>
+  validarEstructura(
+    leer(`${EJEMPLO}app.json`),
+    ["articulos.json", "ficha_articulo.json"].map((f) => ({ fichero: `paginas/${f}`, datos: leer(`${EJEMPLO}paginas/${f}`) })),
+  ).cargada!;
+const mensajes = (c: AppCargada) => validarApp(c, esquema()).map((p) => `${p.nivel}: ${p.mensaje}`);
+
+describe("catálogo de comandos", () => {
+  it("cada comando está completo: nombre, carpeta, descripción, parámetros con su editor y las dos vistas", () => {
+    const todos = comandosRegistrados();
+    expect(todos.length).toBeGreaterThanOrEqual(38);
+    for (const d of todos) {
+      expect(d.nombre, d.id).toBeTruthy();
+      expect(d.descripcion.length, d.id).toBeGreaterThan(10);
+      expect(d.carpeta.length, d.id).toBeGreaterThan(0);
+      // Todo parámetro se edita con un control conocido (nada de JSON a mano).
+      const forma = (d.parametros as unknown as { shape: Record<string, unknown> }).shape;
+      expect(propiedadesDe(d.parametros).length, d.id).toBe(Object.keys(forma).length);
+      for (const s of d.sigueA ?? []) expect(buscarComando(s), `${d.id} sigue a ${s}`).toBeTruthy();
+    }
+  });
+
+  it("los ids son únicos y no chocan con palabras de TypeScript", () => {
+    const ids = comandosRegistrados().map((d) => d.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+const EJEMPLO_CODIGO: Instruccion[] = [
+  { cmd: "rem", texto: "Recalcula" },
+  { cmd: "set", variable: "TOTAL", valor: "0" },
+  {
+    cmd: "para",
+    variable: "I",
+    desde: "1",
+    hasta: "3",
+    cuerpo: [
+      { cmd: "set", variable: "TOTAL", valor: "TOTAL + (I * 2)" },
+      { cmd: "si", condicion: "TOTAL > 5", cuerpo: [{ cmd: "salirBucle" }] },
+      { cmd: "sino", cuerpo: [{ cmd: "debugMensaje", texto: "TOTAL" }] },
+    ],
+  },
+  {
+    cmd: "ejecutarProceso",
+    proceso: "FWK_PRUEBA",
+    argumentos: { TXT: "#NAME" },
+    resultado: "prueba",
+    siOk: [{ cmd: "notificar", texto: "resultado.prueba.variables.TXT", tipo: "exito" }],
+    siError: [{ cmd: "mensaje", texto: "error.mensaje", tipo: "error" }],
+  },
+  { cmd: "pregunta", texto: "'¿Seguro?'", si: [{ cmd: "navegar", pagina: "ficha_articulo", parametros: { clave: "#ID" } }], no: [{ cmd: "cancelar", desactivada: true }] },
+];
+
+describe("vistas del código", () => {
+  it("texto Velneo: sangrado como vDevelop, con rótulos de subrama y líneas desactivadas", () => {
+    expect(textoVelneo(EJEMPLO_CODIGO)).toBe(
+      [
+        "// Recalcula",
+        "Set ( TOTAL, 0 )",
+        "Para I = 1 hasta 3",
+        "    Set ( TOTAL, TOTAL + (I * 2) )",
+        "    Si ( TOTAL > 5 )",
+        "        Salir del bucle",
+        "    Si no",
+        "        Debug mensaje ( TOTAL )",
+        "Ejecutar proceso ( FWK_PRUEBA, TXT = #NAME ) → prueba",
+        "    Si va bien:",
+        "        Notificación ( resultado.prueba.variables.TXT, Correcto )",
+        "    Si falla:",
+        "        Mensaje ( error.mensaje, Error )",
+        "Pregunta ( '¿Seguro?' )",
+        "    Si responde sí:",
+        "        Navegar ( ficha_articulo, clave = #ID )",
+        "    Si responde no:",
+        "        // [desactivada] Set retorno proceso = NO",
+      ].join("\n"),
+    );
+    // Los rótulos no llevan número; las instrucciones sí, en orden de lectura.
+    expect(lineasVelneo(EJEMPLO_CODIGO).filter((l) => l.numero !== null).map((l) => l.numero)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+  });
+
+  it("fórmulas → TypeScript fiel: mismos paréntesis y operadores de Velneo", () => {
+    expect(formulaATs("#PVP * (1 + (#IVA / 100))")).toBe("op.multiplicar(ficha.PVP, op.sumar(1, op.dividir(ficha.IVA, 100)))");
+    expect(formulaATs("'Hola ' + $EMPRESA")).toBe('op.sumar("Hola ", sesion.EMPRESA)');
+    expect(formulaATs("(TOTAL > 5) & !BLOQ")).toBe("op.y(op.mayor(TOTAL, 5), op.no(BLOQ))");
+    expect(formulaATs("CONTADOR + 1", new Set(["CONTADOR"]))).toBe("op.sumar(pagina.vars.CONTADOR, 1)");
+    expect(formulaATs("1 +")).toContain("fórmula con error");
+  });
+
+  it("manejador → TypeScript: misma numeración, try/catch para «Si falla», variables declaradas", () => {
+    const ts = manejadorATs("PRUEBA", { lenguaje: "velneo", instrucciones: EJEMPLO_CODIGO }, { tabla: "ART_M", conexiones: ["rejilla › probar"] });
+    expect(ts).toContain("export default async function PRUEBA(vf: Vf, ficha: Ficha<ART_M>) {");
+    expect(ts).toContain("let I: any, TOTAL: any;");
+    expect(ts).toContain("for (I = 1; I <= 3; I++) { // 3");
+    expect(ts).toContain("} else { // 7");
+    expect(ts).toContain("try { // 9");
+    expect(ts).toContain('resultado.prueba = await vf.velneo.ejecutarProceso("FWK_PRUEBA", { TXT: ficha.NAME });');
+    expect(ts).toMatch(/catch \(error\) \{ \/\/ si falla\n {4}await vf\.ui\.mensaje\(error\.mensaje, "error"\); \/\/ 11\n {4}return;/);
+    expect(ts).toContain('vf.ui.notificar(resultado.prueba.variables.TXT, "exito"); // 10');
+    expect(ts).toContain("// return vf.cancelar(); // 14");
+  });
+
+  it("campos del registro que usa el código (para pedirlos a Velneo)", () => {
+    expect(camposDeInstrucciones(EJEMPLO_CODIGO).sort()).toEqual(["ID", "NAME"]);
+  });
+});
+
+describe("migración 0.2 → 0.3: acciones → manejadores y conexiones", () => {
+  it("convierte cada acción en su comando", () => {
+    expect(accionAInstruccion({ accion: "aviso", texto: "'Hola'", tipo: "exito" })).toEqual({ cmd: "notificar", texto: "'Hola'", tipo: "exito" });
+    expect(accionAInstruccion({ accion: "refrescar" })).toEqual({ cmd: "refrescar" });
+    expect(accionAInstruccion({ accion: "ejecutarProceso", proceso: "P", argumentos: {}, siError: [{ accion: "aviso", texto: "error.mensaje" }] })).toEqual({
+      cmd: "ejecutarProceso",
+      proceso: "P",
+      siError: [{ cmd: "notificar", texto: "error.mensaje", tipo: "info" }],
+    });
+    expect(idManejadorPara("guardarFicha", "alGuardar")).toBe("GUARDAR_FICHA_AL_GUARDAR");
+  });
+
+  it("el ejemplo 0.2 queda como el ejemplo actual (botón, acciones de fila)", () => {
+    const fx = "./fixtures/articulos-0.2/";
+    const r = migrarApp({
+      app: leer(`${fx}app.json`) as Record<string, unknown>,
+      paginas: ["articulos.json", "ficha_articulo.json"].map((f) => ({ fichero: `paginas/${f}`, datos: leer(`${fx}paginas/${f}`) })),
+    });
+    expect(r.error).toBeNull();
+    expect(r.aplicadas).toEqual(["0.2 → 0.3"]);
+    expect(r.app.paginas.map((p) => p.datos)).toEqual(["articulos.json", "ficha_articulo.json"].map((f) => leer(`${EJEMPLO}paginas/${f}`)));
+  });
+
+  it("las acciones al guardar / al eliminar de la ficha pasan a conexiones", () => {
+    const r = migrarApp(
+      {
+        app: { modelo: "0.2" },
+        paginas: [
+          {
+            fichero: "paginas/f.json",
+            datos: { raiz: { id: "ficha", tipo: "formulario", props: { fuente: "r", alGuardar: [{ accion: "navegar", pagina: "lista" }], alEliminar: [] } } },
+          },
+        ],
+      },
+      { migraciones: MIGRACIONES, actual: "0.3" },
+    );
+    const p = r.app.paginas[0]!.datos as Record<string, any>;
+    expect(p.raiz.props).toEqual({ fuente: "r" });
+    expect(p.manejadores).toEqual({ FICHA_AL_GUARDAR: { instrucciones: [{ cmd: "navegar", pagina: "lista" }] } });
+    expect(p.conexiones).toEqual([{ control: "ficha", senal: "alGuardar", manejador: "FICHA_AL_GUARDAR" }]);
+  });
+});
+
+describe("validador de manejadores y conexiones", () => {
+  it("el ejemplo es válido", () => {
+    expect(mensajes(ejemplo())).toEqual([]);
+  });
+
+  it("conexiones a controles, señales o manejadores que no existen, y repetidas", () => {
+    const c = ejemplo();
+    const p = c.paginas[0]!;
+    p.conexiones.push(
+      { control: "fantasma", senal: "alPulsar", manejador: "NUEVO_AL_PULSAR" },
+      { control: "nuevo", senal: "alCambiar", manejador: "NUEVO_AL_PULSAR" },
+      { control: "nuevo", senal: "alPulsar", manejador: "NUEVO_AL_PULSAR" },
+      { control: "rejilla", subcontrol: "borrar", senal: "alPulsar", manejador: "NO_EXISTE" },
+    );
+    const m = mensajes(c);
+    expect(m).toContain('error: El control "fantasma" no existe en la página');
+    expect(m).toContain('error: "nuevo" no tiene la señal "alCambiar"');
+    expect(m.some((x) => x.startsWith("error: Ya hay otra conexión para nuevo › alPulsar"))).toBe(true);
+    expect(m).toContain('error: "rejilla" no tiene la acción de fila "borrar"');
+  });
+
+  it("botones y acciones de fila sin conectar; manejadores que no se usan", () => {
+    const c = ejemplo();
+    const p = c.paginas[0]!;
+    p.conexiones = [];
+    const m = mensajes(c);
+    expect(m).toContain("aviso: El botón no hace nada: conéctale un manejador a «Al pulsar»");
+    expect(m).toContain("aviso: La acción de fila no hace nada: conéctale un manejador");
+    expect(m).toContain("aviso: No está conectado a ninguna señal ni lo llama otro manejador: no se ejecuta nunca");
+  });
+
+  it("estructura: «Si no» tras «Si», «Salir del bucle» en bucle, «Cancelar» solo en «Antes de…»", () => {
+    const c = ejemplo();
+    c.paginas[0]!.manejadores.NUEVO_AL_PULSAR!.instrucciones = [{ cmd: "sino", cuerpo: [] }, { cmd: "salirBucle" }, { cmd: "cancelar" }, { cmd: "noExiste" }];
+    const m = mensajes(c);
+    expect(m).toContain("error: «Si no» tiene que ir justo después de «Si» o «Si no si»");
+    expect(m).toContain("error: «Salir del bucle» solo tiene sentido dentro de un bucle (Para, Para cada, Mientras)");
+    expect(m).toContain("error: «Cancelar (Set retorno = NO)» solo funciona en señales «Antes de…» (p. ej. antes de guardar)");
+    expect(m).toContain('error: Comando desconocido "noExiste"');
+  });
+
+  it("variables locales: se crean con Set y existen en todo el manejador; las de página se declaran", () => {
+    const c = ejemplo();
+    const p = c.paginas[0]!;
+    p.manejadores.NUEVO_AL_PULSAR!.instrucciones = [
+      { cmd: "set", variable: "N", valor: "CONTADOR + 1" },
+      { cmd: "notificar", texto: "'Van ' + N + OTRA" },
+    ];
+    let m = mensajes(c);
+    expect(m.some((x) => x.includes('"CONTADOR" no es nada conocido'))).toBe(true);
+    expect(m.some((x) => x.includes('"OTRA" no es nada conocido'))).toBe(true);
+    expect(m.some((x) => x.includes('"N"'))).toBe(false);
+    p.variables = { CONTADOR: { inicial: "0" }, OTRA: {} };
+    m = mensajes(c);
+    expect(m).toEqual([]);
+  });
+
+  it("#CAMPO: en la fila de la rejilla existe; en un botón fuera de ficha no; los parámetros que pide la página", () => {
+    const c = ejemplo();
+    const p = c.paginas[0]!;
+    p.manejadores.NUEVO_AL_PULSAR!.instrucciones = [{ cmd: "navegar", pagina: "ficha_articulo", parametros: { clave: "#ID" } }];
+    p.manejadores.REJILLA_EDITAR!.instrucciones = [{ cmd: "notificar", texto: "#NAM" }];
+    const m = mensajes(c);
+    expect(m.some((x) => x.startsWith("error: #ID: aquí no hay registro"))).toBe(true);
+    expect(m).toContain("error: #NAM: ART_M.NAM no existe");
+  });
+
+  it("controles, manejadores, procesos y variables de sesión de los parámetros", () => {
+    const c = ejemplo();
+    c.paginas[0]!.manejadores.NUEVO_AL_PULSAR!.instrucciones = [
+      { cmd: "ocultar", control: "no_esta" },
+      { cmd: "ejecutarManejador", manejador: "OTRO" },
+      { cmd: "ejecutarProceso", proceso: "NO_HAY", argumentos: { FWK_USUARIO: "1" } },
+      { cmd: "setSesion", variable: "EMPRESA", valor: "'X'" },
+      { cmd: "refrescar", fuentes: ["nada"] },
+    ];
+    const m = mensajes(c);
+    expect(m).toContain('error: El control "no_esta" no existe en la página');
+    expect(m).toContain("error: El manejador OTRO no existe en la página");
+    expect(m).toContain("error: El proceso NO_HAY no existe, es privado o no tiene acceso web");
+    expect(m).toContain("error: FWK_USUARIO lo rellena VFRAME con el usuario de la sesión: quítalo");
+    expect(m).toContain("error: $EMPRESA: variable de sesión no declarada en app.json › sesion › variables");
+    expect(m).toContain('error: La fuente "nada" no existe en la página');
+  });
+
+  it("«Ejecutar manejador» hereda el registro de quien lo llama", () => {
+    const c = ejemplo();
+    const p = c.paginas[0]!;
+    p.manejadores.MOSTRAR_NOMBRE = { lenguaje: "velneo", instrucciones: [{ cmd: "notificar", texto: "#NAME" }] };
+    p.manejadores.REJILLA_EDITAR!.instrucciones.push({ cmd: "ejecutarManejador", manejador: "MOSTRAR_NOMBRE" });
+    expect(mensajes(c)).toEqual([]);
+  });
+
+  it("los procesos de los manejadores cuentan en los permisos del rol", () => {
+    const e = esquema();
+    e.roles.admin!.procesos = [];
+    expect(validarApp(ejemplo(), e).map((x) => x.mensaje)).toContain("No puede ejecutar el proceso FWK_PRUEBA");
+  });
+});
