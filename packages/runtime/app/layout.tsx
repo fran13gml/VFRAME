@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Notificaciones } from "@/componentes/eventos/Notificaciones";
 
 export const metadata: Metadata = {
   title: "VFRAME",
@@ -9,7 +10,9 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es">
-      <body>{children}</body>
+      <body>
+        <Notificaciones>{children}</Notificaciones>
+      </body>
     </html>
   );
 }

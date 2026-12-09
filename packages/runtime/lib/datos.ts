@@ -1,7 +1,7 @@
 /** Carga de las fuentes de datos de una página. */
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { camposDeAcciones, evaluarValor, formula, fuentesPermitidas, type Accion, type ContextoValores, type Fuente, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { camposDeInstrucciones, evaluarValor, formula, fuentesPermitidas, subramasDe, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
 
@@ -31,26 +31,54 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
     for (const t of [n.visibleSi, n.activoSi, n.soloLecturaSi, n.obligatorioSi, ...(n.estiloSi ?? []).map((e) => e.condicion)]) camposFormula(fuente, t);
     for (const h of n.hijos ?? []) recogerFormulario(fuente, h);
   };
-  const visitar = (n: Nodo) => {
+  /** Fuente cuyo registro ve cada control en sus señales (#CAMPO): la de la ficha que lo contiene o la de la rejilla. */
+  const fuenteDeControl = new Map<string, string>();
+  const visitar = (n: Nodo, ficha: string | null = null) => {
+    if (ficha) fuenteDeControl.set(n.id, ficha);
     if (n.tipo === "formulario" && n.props) {
       const fuente = String(n.props.fuente);
+      fuenteDeControl.set(n.id, fuente);
       recogerFormulario(fuente, n);
-      for (const lista of [n.props.alGuardar, n.props.alEliminar]) for (const c of camposDeAcciones((lista as Accion[] | undefined) ?? [])) anadir(fuente, c);
+      ficha = fuente;
     }
     if (n.tipo === "rejilla" && n.props) {
       const fuente = String(n.props.fuente);
+      fuenteDeControl.set(n.id, fuente);
       for (const c of (n.props.columnas as (string | { campo: string })[]) ?? []) anadir(fuente, typeof c === "string" ? c : c.campo);
-      for (const af of (n.props.accionesFila as { alPulsar: Accion[]; visibleSi?: string; activoSi?: string }[] | undefined) ?? []) {
-        for (const c of camposDeAcciones(af.alPulsar)) anadir(fuente, c);
+      for (const af of (n.props.accionesFila as { visibleSi?: string; activoSi?: string }[] | undefined) ?? []) {
         for (const cond of [af.visibleSi, af.activoSi]) {
           const f = cond ? formula(cond) : null;
           if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c.split(".")[0]!);
         }
       }
     }
-    for (const h of n.hijos ?? []) visitar(h);
+    for (const h of n.hijos ?? []) visitar(h, ficha);
   };
   visitar(pagina.raiz);
+
+  // Manejadores: los #CAMPO que usan se piden a la fuente del control que los dispara (y a la de quien los llama).
+  const fuentesDe = new Map<string, Set<string>>();
+  const pendientes: [string, string][] = pagina.conexiones.flatMap((cx) => {
+    const f = fuenteDeControl.get(cx.control);
+    return f ? [[cx.manejador, f] as [string, string]] : [];
+  });
+  while (pendientes.length) {
+    const [id, fuente] = pendientes.pop()!;
+    const vistas = fuentesDe.get(id) ?? new Set();
+    if (vistas.has(fuente) || !pagina.manejadores[id]) continue;
+    vistas.add(fuente);
+    fuentesDe.set(id, vistas);
+    const llamar = (l: readonly Instruccion[]) =>
+      l.forEach((i) => {
+        if (i.cmd === "ejecutarManejador" && typeof i.manejador === "string") pendientes.push([i.manejador, fuente]);
+        subramasDe(i).forEach((s) => llamar(s.lista));
+      });
+    llamar(pagina.manejadores[id]!.instrucciones);
+  }
+  for (const [id, fuentes] of fuentesDe) {
+    const campos = camposDeInstrucciones(pagina.manejadores[id]!.instrucciones);
+    for (const f of fuentes) for (const c of campos) anadir(f, c);
+  }
   return usados;
 }
 

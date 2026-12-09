@@ -1,16 +1,22 @@
 "use client";
 /**
  * Parte de navegador de la ficha: el <form> con Guardar y Eliminar. Los campos los pinta el servidor dentro.
- * Solo envía identificadores (página, nodo, camino) y los valores de los controles.
+ * Señales: antesDeGuardar (se puede cancelar) → graba en el servidor → alGuardar; igual con eliminar.
  */
-import { useActionState, type ReactNode } from "react";
-import { eliminarFormulario, guardarFormulario, type EstadoAccion } from "@/app/acciones";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { eliminarFormulario, guardarFormulario, type Aviso } from "@/app/acciones";
+import { useEventos } from "./eventos/Anfitrion";
+import { FichaCtx, leerFicha } from "./eventos/Ficha";
+import { useNotificar } from "./eventos/Notificaciones";
 
 interface Props {
   pagina: string;
   nodo: string;
   camino: string;
   alta: boolean;
+  registro: Record<string, unknown> | null;
+  tipos: Record<string, string>;
   textoGuardar: string;
   eliminar: { texto: string; confirmar: string } | null;
   soloLectura: boolean;
@@ -18,49 +24,83 @@ interface Props {
 }
 
 export function FormularioCliente(p: Props) {
-  const [estadoG, guardar, guardando] = useActionState<EstadoAccion, FormData>(guardarFormulario, null);
-  const [estadoE, eliminar, eliminando] = useActionState<EstadoAccion, FormData>(eliminarFormulario, null);
-  const ocupado = guardando || eliminando;
-  const avisos = [...(estadoG?.avisos ?? []), ...(estadoE?.avisos ?? [])];
-  const ocultos = (
-    <>
-      <input type="hidden" name="pagina" value={p.pagina} />
-      <input type="hidden" name="nodo" value={p.nodo} />
-      <input type="hidden" name="camino" value={p.camino} />
-    </>
-  );
+  const ev = useEventos();
+  const notificar = useNotificar();
+  const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const [ocupado, setOcupado] = useState<"guardar" | "eliminar" | null>(null);
+  const senal = (s: string) => ({ control: p.nodo, senal: s });
+  const ficha = useMemo(() => ({ leer: () => (form.current ? leerFicha(form.current, p.registro, p.tipos) : { ...(p.registro ?? {}) }) }), [p.registro, p.tipos]);
+
+  const datos = () => {
+    const d = new FormData(form.current!);
+    d.set("pagina", p.pagina);
+    d.set("nodo", p.nodo);
+    d.set("camino", p.camino);
+    return d;
+  };
+
+  /** Antes → servidor → después. `defecto` es el aviso si no hay manejador «después». */
+  async function correr(tipo: "guardar" | "eliminar") {
+    const [antes, despues, defecto] = tipo === "guardar" ? ["antesDeGuardar", "alGuardar", "Guardado"] : ["antesDeEliminar", "alEliminar", "Eliminado"];
+    setOcupado(tipo);
+    try {
+      if (ev?.tiene(senal(antes!))) {
+        const r = await ev.disparar(senal(antes!), ficha.leer());
+        if (!r || r.cancelado || r.error) return;
+      }
+      const r = await (tipo === "guardar" ? guardarFormulario : eliminarFormulario)(datos());
+      if (!r.ok) return setAvisos(r.avisos);
+      setAvisos([]);
+      if (r.sinCambios) return notificar("No hay cambios que guardar", "info");
+      router.refresh();
+      if (ev?.tiene(senal(despues!))) await ev.disparar(senal(despues!), r.registro);
+      else notificar(defecto!, "exito");
+    } catch (e) {
+      setAvisos([{ tipo: "error", texto: e instanceof Error ? e.message : String(e) }]);
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  const enviar = (e: FormEvent) => {
+    e.preventDefault();
+    void correr("guardar");
+  };
+
   return (
-    <div className="ficha" data-nodo={p.nodo}>
-      <form action={guardar} className="ficha-form" aria-busy={ocupado || undefined}>
-        {ocultos}
-        <div className="ficha-campos">{p.children}</div>
-        {avisos.map((a, i) => (
-          <div key={i} className={`aviso aviso-${a.tipo}`} role={a.tipo === "error" ? "alert" : "status"}>
-            {a.texto}
+    <FichaCtx.Provider value={ficha}>
+      <div className="ficha" data-nodo={p.nodo}>
+        <form ref={form} onSubmit={enviar} className="ficha-form" aria-busy={ocupado !== null || undefined}>
+          <div className="ficha-campos">{p.children}</div>
+          {avisos.map((a, i) => (
+            <div key={i} className={`aviso aviso-${a.tipo}`} role={a.tipo === "error" ? "alert" : "status"}>
+              {a.texto}
+            </div>
+          ))}
+          <div className="ficha-botones">
+            {!p.soloLectura && (
+              <button type="submit" className="boton" disabled={ocupado !== null}>
+                {ocupado === "guardar" ? "Guardando…" : p.alta ? `${p.textoGuardar} (alta)` : p.textoGuardar}
+              </button>
+            )}
+            {p.eliminar && !p.alta && !p.soloLectura && (
+              <button
+                type="button"
+                className="boton boton-peligro"
+                disabled={ocupado !== null}
+                onClick={async () => {
+                  const seguro = ev ? await ev.preguntar(p.eliminar!.confirmar, p.eliminar!.texto, "Cancelar") : window.confirm(p.eliminar!.confirmar);
+                  if (seguro) void correr("eliminar");
+                }}
+              >
+                {ocupado === "eliminar" ? "Eliminando…" : p.eliminar.texto}
+              </button>
+            )}
           </div>
-        ))}
-        <div className="ficha-botones">
-          {!p.soloLectura && (
-            <button type="submit" className="boton" disabled={ocupado}>
-              {guardando ? "Guardando…" : p.alta ? `${p.textoGuardar} (alta)` : p.textoGuardar}
-            </button>
-          )}
-        </div>
-      </form>
-      {p.eliminar && !p.alta && !p.soloLectura && (
-        <form
-          action={eliminar}
-          className="ficha-eliminar"
-          onSubmit={(e) => {
-            if (!window.confirm(p.eliminar!.confirmar)) e.preventDefault();
-          }}
-        >
-          {ocultos}
-          <button type="submit" className="boton boton-peligro" disabled={ocupado}>
-            {eliminando ? "Eliminando…" : p.eliminar.texto}
-          </button>
         </form>
-      )}
-    </div>
+      </div>
+    </FichaCtx.Provider>
   );
 }

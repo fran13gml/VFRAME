@@ -1,30 +1,28 @@
 "use client";
-/** Botón de página: ejecuta sus acciones en el servidor (que vuelve a comprobar permisos). */
-import { useActionState } from "react";
-import { ejecutarBoton, type EstadoAccion } from "@/app/acciones";
+/** Botón: dispara la señal «Al pulsar»; lo que hace es el manejador conectado. Dentro de una ficha, #CAMPO es lo escrito. */
+import { useState } from "react";
+import { useEventos } from "./eventos/Anfitrion";
+import { useFicha } from "./eventos/Ficha";
 
-export function BotonPagina(p: { pagina: string; nodo: string; camino: string; texto: string; variante: string; confirmar?: string; activo: boolean; clases: string }) {
-  const [estado, enviar, pendiente] = useActionState<EstadoAccion, FormData>(ejecutarBoton, null);
+export function BotonPagina(p: { nodo: string; texto: string; variante: string; confirmar?: string; activo: boolean; clases: string }) {
+  const ev = useEventos();
+  const ficha = useFicha();
+  const [ocupado, setOcupado] = useState(false);
+  const pulsar = async () => {
+    if (!ev || ocupado) return;
+    if (p.confirmar && !(await ev.preguntar(p.confirmar))) return;
+    setOcupado(true);
+    try {
+      await ev.disparar({ control: p.nodo, senal: "alPulsar" }, ficha?.leer() ?? null);
+    } finally {
+      setOcupado(false);
+    }
+  };
   return (
-    <form
-      action={enviar}
-      className={`boton-pagina ${p.clases}`}
-      data-nodo={p.nodo}
-      onSubmit={(e) => {
-        if (p.confirmar && !window.confirm(p.confirmar)) e.preventDefault();
-      }}
-    >
-      <input type="hidden" name="pagina" value={p.pagina} />
-      <input type="hidden" name="nodo" value={p.nodo} />
-      <input type="hidden" name="camino" value={p.camino} />
-      <button type="submit" className={`boton boton-${p.variante}`} disabled={pendiente || !p.activo}>
-        {pendiente ? "…" : p.texto}
+    <div className={`boton-pagina ${p.clases}`} data-nodo={p.nodo}>
+      <button type="button" className={`boton boton-${p.variante}`} disabled={ocupado || !p.activo} aria-busy={ocupado || undefined} onClick={pulsar}>
+        {ocupado ? "…" : p.texto}
       </button>
-      {estado?.avisos.map((a, i) => (
-        <div key={i} className={`aviso aviso-${a.tipo}`} role={a.tipo === "error" ? "alert" : "status"}>
-          {a.texto}
-        </div>
-      ))}
-    </form>
+    </div>
   );
 }

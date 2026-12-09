@@ -1,7 +1,7 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
 import { notFound, redirect } from "next/navigation";
-import { construirRuta, RAIZ, rolPermitido, type Problema } from "@velneo-builder/modelo";
-import { tomarAvisos } from "@/lib/navegar";
+import { construirRuta, manejadoresParaRol, RAIZ, rolPermitido, type Problema } from "@velneo-builder/modelo";
+import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
 import { cargarFuentes } from "@/lib/datos";
@@ -63,8 +63,9 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   const datos = await cargarFuentes(app, pagina, valores, (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1));
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");
-  // Avisos de la acción anterior (p. ej. "Guardado" tras navegar).
-  const avisosAccion = tomarAvisos(sp._avisos);
+  // Al navegador solo van los manejadores que este rol puede disparar.
+  const eventos = manejadoresParaRol(pagina, rol.id);
+  const rutas = Object.fromEntries(app.paginas.map((p) => [p.id, p.ruta]));
   return (
     <Marco {...marco}>
       {avisos.length > 0 && process.env.NODE_ENV !== "production" && (
@@ -79,12 +80,18 @@ export default async function PaginaApp({ params, searchParams }: Props) {
           </ul>
         </details>
       )}
-      {avisosAccion.map((a, i) => (
-        <div key={i} className={`aviso aviso-${a.tipo} aviso-pagina`} role={a.tipo === "error" ? "alert" : "status"}>
-          {a.texto}
-        </div>
-      ))}
-      <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino }} />
+      <AnfitrionEventos
+        key={camino}
+        pagina={pagina.id}
+        manejadores={eventos.manejadores}
+        conexiones={eventos.conexiones}
+        variables={pagina.variables}
+        rutas={rutas}
+        valores={valores}
+        origenEditor={process.env.NODE_ENV !== "production" ? (process.env.VFRAME_EDITOR_ORIGIN ?? null) : null}
+      >
+        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino }} />
+      </AnfitrionEventos>
     </Marco>
   );
 }

@@ -1,0 +1,251 @@
+"use client";
+/**
+ * Anfitrión de eventos de una página: ejecuta en el navegador los manejadores conectados a las señales
+ * (intérprete de @velneo-builder/modelo) y les da lo que piden: diálogos, indicador de carga, controles
+ * (mostrar, ocultar, habilitar…), navegación y los comandos de servidor (lista blanca en app/eventos.ts).
+ */
+import { useRouter } from "next/navigation";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  construirRuta,
+  ejecutarManejador,
+  ErrorManejador,
+  evaluarValor,
+  type Anfitrion,
+  type Conexion,
+  type ContextoValores,
+  type Manejador,
+  type ResultadoManejador,
+  type Traza,
+  type VariablePagina,
+} from "@velneo-builder/modelo";
+import { comandoServidor } from "@/app/eventos";
+import { salir } from "@/app/entrar/acciones";
+import { useNotificar, type TipoAviso } from "./Notificaciones";
+
+export interface Senal {
+  control: string;
+  subcontrol?: string;
+  senal: string;
+}
+
+interface EstadoControles {
+  ocultos: Set<string>;
+  deshabilitados: Set<string>;
+  soloLectura: Map<string, boolean>;
+  foco: { id: string; n: number } | null;
+}
+
+interface ApiEventos {
+  /** ¿Hay un manejador conectado a esta señal? */
+  tiene(s: Senal): boolean;
+  /** Dispara la señal: ejecuta su manejador (null si no hay). */
+  disparar(s: Senal, registro: Record<string, unknown> | null): Promise<ResultadoManejador | null>;
+  preguntar(texto: string, si?: string, no?: string): Promise<boolean>;
+  controles: EstadoControles;
+}
+
+const Ctx = createContext<ApiEventos | null>(null);
+export const useEventos = () => useContext(Ctx);
+
+type Dialogo =
+  | { tipo: "mensaje"; texto: string; aviso: TipoAviso; titulo?: string; resolver: () => void }
+  | { tipo: "pregunta"; texto: string; si: string; no: string; resolver: (r: boolean) => void };
+
+interface Props {
+  pagina: string;
+  manejadores: Record<string, Manejador>;
+  conexiones: Conexion[];
+  variables: Record<string, VariablePagina>;
+  /** id de página → ruta, para «Navegar». */
+  rutas: Record<string, string>;
+  valores: ContextoValores;
+  /** Origen del editor (vista previa): ahí se envía la traza para su consola. */
+  origenEditor: string | null;
+  children: ReactNode;
+}
+
+const mismaSenal = (c: Conexion, s: Senal) => c.control === s.control && (c.subcontrol ?? "") === (s.subcontrol ?? "") && c.senal === s.senal;
+
+export function AnfitrionEventos(p: Props) {
+  const router = useRouter();
+  const notificar = useNotificar();
+  const [dialogos, setDialogos] = useState<Dialogo[]>([]);
+  const [cargando, setCargando] = useState<string[]>([]);
+  const [controles, setControles] = useState<EstadoControles>({ ocultos: new Set(), deshabilitados: new Set(), soloLectura: new Map(), foco: null });
+
+  // Variables de página: viven mientras la página esté abierta (no repintan: no hay controles ligados todavía).
+  const variables = useRef<Record<string, unknown> | null>(null);
+  if (variables.current === null) {
+    variables.current = Object.fromEntries(Object.entries(p.variables).map(([k, v]) => [k, v.inicial === undefined ? null : evaluarValor(v.inicial, p.valores)]));
+  }
+  const valores = useRef<ContextoValores>({ ...p.valores });
+
+  const traza = useCallback(
+    (t: Traza) => {
+      if (!p.origenEditor || window.parent === window) return;
+      try {
+        window.parent.postMessage({ vframe: "traza", pagina: p.pagina, ...t, t: Date.now() }, p.origenEditor);
+      } catch {
+        /* sin editor */
+      }
+    },
+    [p.origenEditor, p.pagina],
+  );
+
+  const preguntar = useCallback(
+    (texto: string, si = "Sí", no = "No") => new Promise<boolean>((resolver) => setDialogos((d) => [...d, { tipo: "pregunta", texto, si, no, resolver }])),
+    [],
+  );
+
+  const disparar = useCallback(
+    async (s: Senal, registro: Record<string, unknown> | null): Promise<ResultadoManejador | null> => {
+      const cx = p.conexiones.find((c) => mismaSenal(c, s));
+      if (!cx) return null;
+      const servidor = async (cadena: string[], ruta: (number | string)[], extra: { argumentos?: Record<string, unknown>; valor?: unknown }) => {
+        const r = await comandoServidor({ pagina: p.pagina, conexion: s, cadena, ruta, ...extra });
+        if (!r.ok) {
+          if (r.codigo === "sesion") window.location.href = `/entrar?volver=${encodeURIComponent(window.location.pathname)}`;
+          throw new ErrorManejador(r.mensaje, r.codigo);
+        }
+        return r;
+      };
+      const ctl = (f: (c: EstadoControles) => EstadoControles) => setControles((c) => f({ ...c, ocultos: new Set(c.ocultos), deshabilitados: new Set(c.deshabilitados), soloLectura: new Map(c.soloLectura) }));
+      const anfitrion: Anfitrion = {
+        mensaje: (texto, aviso, titulo) => new Promise<void>((resolver) => setDialogos((d) => [...d, { tipo: "mensaje", texto, aviso, ...(titulo ? { titulo } : {}), resolver }])),
+        notificar,
+        preguntar,
+        cargando: async (texto, f) => {
+          setCargando((l) => [...l, texto]);
+          try {
+            return await f();
+          } finally {
+            setCargando((l) => l.slice(0, -1));
+          }
+        },
+        control: (accion, id) =>
+          ctl((c) => {
+            if (accion === "mostrar") c.ocultos.delete(id);
+            else if (accion === "ocultar") c.ocultos.add(id);
+            else if (accion === "habilitar") c.deshabilitados.delete(id);
+            else if (accion === "deshabilitar") c.deshabilitados.add(id);
+            else c.foco = { id, n: (c.foco?.n ?? 0) + 1 };
+            return c;
+          }),
+        soloLectura: (id, v) =>
+          ctl((c) => {
+            c.soloLectura.set(id, v);
+            return c;
+          }),
+        refrescar: () =>
+          new Promise<void>((resolver) =>
+            startTransition(() => {
+              router.refresh();
+              resolver();
+            }),
+          ),
+        navegar: (pagina, parametros, reemplazar) => {
+          const ruta = p.rutas[pagina];
+          if (!ruta) throw new ErrorManejador(`La página "${pagina}" no existe`);
+          const url = construirRuta(ruta, parametros);
+          if (reemplazar) router.replace(url);
+          else router.push(url);
+        },
+        volver: () => router.back(),
+        abrirUrl: (url, nueva) => {
+          if (!/^(https?:|mailto:|tel:|\/)/i.test(url)) throw new ErrorManejador(`Dirección no permitida: ${url}`);
+          if (nueva) window.open(url, "_blank", "noopener,noreferrer");
+          else window.location.href = url;
+        },
+        copiar: async (texto) => {
+          await navigator.clipboard.writeText(texto);
+        },
+        esperar: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 600_000))),
+        ejecutarProceso: async (q, argumentos) => {
+          const r = await servidor(q.cadena, q.ruta, { argumentos });
+          return { valor: r.valor, variables: r.variables };
+        },
+        setSesion: async (q, valor) => {
+          await servidor(q.cadena, q.ruta, { valor });
+        },
+        cerrarSesion: () => salir(),
+        traza,
+      };
+      return ejecutarManejador(cx.manejador, registro, { manejadores: p.manejadores, variablesPagina: variables.current!, valores: valores.current, anfitrion });
+    },
+    [p.conexiones, p.manejadores, p.pagina, p.rutas, notificar, preguntar, router, traza],
+  );
+
+  // Señal de la página: «Al cargar».
+  const cargada = useRef(false);
+  useEffect(() => {
+    if (cargada.current) return;
+    cargada.current = true;
+    void disparar({ control: "", senal: "alCargar" }, null);
+  }, [disparar]);
+
+  const api = useMemo<ApiEventos>(() => ({ tiene: (s) => p.conexiones.some((c) => mismaSenal(c, s)), disparar, preguntar, controles }), [p.conexiones, disparar, preguntar, controles]);
+  const dialogo = dialogos[0];
+  const cerrar = () => setDialogos((d) => d.slice(1));
+
+  return (
+    <Ctx.Provider value={api}>
+      {p.children}
+      {dialogo && (
+        <div className="dialogo-fondo">
+          <div className={`dialogo dialogo-${dialogo.tipo === "mensaje" ? dialogo.aviso : "pregunta"}`} role="alertdialog" aria-modal="true" aria-labelledby="dialogo-texto">
+            {dialogo.tipo === "mensaje" && dialogo.titulo && <h3>{dialogo.titulo}</h3>}
+            <p id="dialogo-texto">{dialogo.texto}</p>
+            <div className="dialogo-botones">
+              {dialogo.tipo === "mensaje" ? (
+                <button
+                  type="button"
+                  className="boton"
+                  autoFocus
+                  onClick={() => {
+                    cerrar();
+                    dialogo.resolver();
+                  }}
+                >
+                  Aceptar
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="boton boton-secundario"
+                    onClick={() => {
+                      cerrar();
+                      dialogo.resolver(false);
+                    }}
+                  >
+                    {dialogo.no}
+                  </button>
+                  <button
+                    type="button"
+                    className="boton"
+                    autoFocus
+                    onClick={() => {
+                      cerrar();
+                      dialogo.resolver(true);
+                    }}
+                  >
+                    {dialogo.si}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {cargando.length > 0 && (
+        <div className="cargando-fondo" role="status" aria-live="polite">
+          <div className="cargando">
+            <span className="cargando-rueda" aria-hidden="true" />
+            {cargando.at(-1)}
+          </div>
+        </div>
+      )}
+    </Ctx.Provider>
+  );
+}

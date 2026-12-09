@@ -12,6 +12,7 @@ import { TIPOS_EDITABLES, valorControl } from "@/lib/fichas";
 import { BotonAccion } from "./BotonAccion";
 import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
+import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
 
 export interface ContextoRender {
@@ -56,7 +57,11 @@ export function Renderizar({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
   const C = componentes[nodo.tipo];
   if (!C) return <div className="aviso aviso-error">Componente sin implementar en el runtime: {nodo.tipo}</div>;
   const hijo: ContextoRender = { ...ctx, padre: { roles: estado.roles, activo: estado.activo, soloLectura: estado.soloLectura } };
-  return <C nodo={nodo} ctx={hijo} estado={estado} />;
+  return (
+    <Controlado id={nodo.id}>
+      <C nodo={nodo} ctx={hijo} estado={estado} />
+    </Controlado>
+  );
 }
 
 function Hijos({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
@@ -179,16 +184,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
                       const ea = estadoAccionFila(a, estado.roles, { ...ctx.valores, fila });
                       if (!ea.visible) return null;
                       return (
-                        <BotonAccion
-                          key={a.id}
-                          pagina={ctx.pagina.id}
-                          nodo={nodo.id}
-                          accion={a.id}
-                          clave={clave}
-                          texto={a.texto}
-                          activo={estado.activo && ea.activo}
-                          camino={ctx.camino}
-                        />
+                        <BotonAccion key={a.id} nodo={nodo.id} accion={a.id} fila={fila} texto={a.texto} activo={estado.activo && ea.activo} />
                       );
                     })}
                   </td>
@@ -230,6 +226,8 @@ function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; es
       nodo={nodo.id}
       camino={ctx.camino}
       alta={registro === null}
+      registro={registro}
+      tipos={Object.fromEntries((tabla?.campos ?? []).map((c) => [c.id, c.tipo]))}
       textoGuardar={p.textoGuardar ?? "Guardar"}
       eliminar={p.permitirEliminar ? { texto: p.textoEliminar ?? "Eliminar", confirmar: p.confirmarEliminar ?? "¿Seguro?" } : null}
       soloLectura={estado.soloLectura || !estado.activo}
@@ -300,9 +298,7 @@ function Boton({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado:
   const p = nodo.props as { texto: string; variante?: string; confirmar?: string };
   return (
     <BotonPagina
-      pagina={ctx.pagina.id}
       nodo={nodo.id}
-      camino={ctx.camino}
       texto={p.texto}
       variante={p.variante ?? "principal"}
       {...(p.confirmar ? { confirmar: p.confirmar } : {})}

@@ -96,3 +96,66 @@ main { flex: 1; padding: 24px; max-width: 1200px; width: 100%; margin: 0 auto; }
 .boton-pagina { margin: 8px 0; }
 .aviso-pagina { margin-bottom: 12px; max-width: none; }
 .campo input.numero { text-align: right; }
+
+/* ---------------------------------------------------------------- eventos: controles, diálogos, notificaciones */
+.controlado { display: contents; }
+fieldset.controlado { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.controlado:disabled { opacity: 0.55; }
+input[data-solo-lectura] { pointer-events: none; }
+
+.dialogo-fondo, .cargando-fondo {
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; place-items: center;
+  background: rgb(15 23 42 / 0.35);
+  animation: aparecer 120ms ease-out;
+}
+/* Un Mensaje o una Pregunta dentro de «Indicador de carga» tiene que verse y poder pulsarse. */
+.dialogo-fondo { z-index: 55; }
+.dialogo {
+  width: min(92vw, 26rem);
+  background: #fff; border-radius: 10px; padding: 1.25rem 1.25rem 1rem;
+  box-shadow: 0 18px 40px rgb(15 23 42 / 0.25);
+  border-top: 4px solid var(--principal, #185fa5);
+}
+.dialogo h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.dialogo p { margin: 0 0 1rem; white-space: pre-wrap; line-height: 1.45; }
+.dialogo-error { border-top-color: #b42318; }
+.dialogo-aviso { border-top-color: #b54708; }
+.dialogo-exito { border-top-color: #067647; }
+.dialogo-botones { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.boton-secundario { background: #fff; color: #1f2937; border: 1px solid #d0d5dd; }
+
+.cargando {
+  display: flex; align-items: center; gap: 0.75rem;
+  background: #fff; padding: 0.9rem 1.2rem; border-radius: 10px;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 0.2);
+}
+.cargando-rueda {
+  width: 1.1rem; height: 1.1rem; border-radius: 50%;
+  border: 2px solid #d0d5dd; border-top-color: var(--principal, #185fa5);
+  animation: girar 0.8s linear infinite;
+}
+
+.notificaciones {
+  position: fixed; right: 1rem; bottom: 1rem; z-index: 60;
+  display: flex; flex-direction: column; gap: 0.5rem; max-width: min(92vw, 24rem);
+}
+.notificacion {
+  display: flex; align-items: flex-start; gap: 0.75rem; justify-content: space-between;
+  padding: 0.65rem 0.8rem; border-radius: 8px; background: #fff;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 0.18); border-left: 4px solid #667085;
+  animation: entrar 160ms ease-out;
+}
+.notificacion.aviso-exito { border-left-color: #067647; }
+.notificacion.aviso-error { border-left-color: #b42318; }
+.notificacion.aviso-aviso { border-left-color: #b54708; }
+.notificacion.aviso-info { border-left-color: var(--principal, #185fa5); }
+.notificacion button { font-size: 1.1rem; line-height: 1; border: 0; background: none; cursor: pointer; color: inherit; padding: 0 0.15rem; }
+
+@keyframes aparecer { from { opacity: 0; } }
+@keyframes entrar { from { opacity: 0; transform: translateY(6px); } }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .dialogo-fondo, .cargando-fondo, .notificacion { animation: none; }
+  .cargando-rueda { animation-duration: 2.5s; }
+}

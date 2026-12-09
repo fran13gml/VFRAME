@@ -1,0 +1,66 @@
+"use server";
+/**
+ * Comandos de servidor de los manejadores de evento (CODIGO-HIBRIDO.md §4).
+ * El navegador ejecuta el manejador y, cuando llega a «Ejecutar proceso» o «Modificar variable de sesión»,
+ * pide aquí esa instrucción concreta (conexión + cadena de manejadores + ruta). Solo se ejecuta si existe en la
+ * definición y el rol puede ver el control (autorizarComando). Proceso y variable salen de la definición;
+ * del navegador solo llegan los valores ya calculados de los argumentos.
+ */
+import { VelneoError } from "@velneo-builder/conector";
+import { autorizarComando, VARIABLE_USUARIO, type PeticionComando } from "@velneo-builder/modelo";
+import { cargarApp } from "@/lib/app";
+import { cambiarVariableSesion, sesionActual } from "@/lib/sesion";
+import { clienteVelneo } from "@/lib/velneo";
+
+type Primitivo = string | number | boolean | null;
+export type RespuestaComando = { ok: true; valor: unknown; variables: Record<string, unknown> } | { ok: false; mensaje: string; codigo: string | number };
+
+const esPrimitivo = (v: unknown): v is Primitivo => v === null || ["string", "number", "boolean"].includes(typeof v);
+
+export async function comandoServidor(entrada: PeticionComando & { pagina: string; argumentos?: Record<string, unknown>; valor?: unknown }): Promise<RespuestaComando> {
+  const no = (mensaje: string, codigo: string | number = "permiso"): RespuestaComando => ({ ok: false, mensaje, codigo });
+  const carga = cargarApp();
+  if (!carga.ok) return no("La app tiene errores de definición", "definicion");
+  const app = carga.app;
+  const pagina = app.paginas.find((p) => p.id === entrada.pagina);
+  if (!pagina) return no("La acción no existe en la página");
+  const sesion = await sesionActual(app);
+  if (!sesion) return no("Tu sesión ha caducado. Vuelve a entrar", "sesion");
+  const rol = sesion.usuario.rol;
+
+  const peticion: PeticionComando = {
+    conexion: { control: String(entrada.conexion?.control ?? ""), senal: String(entrada.conexion?.senal ?? ""), ...(entrada.conexion?.subcontrol ? { subcontrol: String(entrada.conexion.subcontrol) } : {}) },
+    cadena: Array.isArray(entrada.cadena) ? entrada.cadena.map(String) : [],
+    ruta: Array.isArray(entrada.ruta) ? entrada.ruta.map((x) => (typeof x === "number" ? x : String(x))) : [],
+  };
+  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion"]);
+  if (!a.ok) return no(a.motivo);
+  const i = a.instruccion;
+
+  if (i.cmd === "setSesion") {
+    const v = entrada.valor;
+    if (!esPrimitivo(v)) return no("Valor no válido", "valor");
+    return (await cambiarVariableSesion(app, String(i.variable), v)) ? { ok: true, valor: v, variables: {} } : no(`La variable de sesión ${String(i.variable)} no está declarada`, "valor");
+  }
+
+  // ejecutarProceso: solo las variables que declara la instrucción; FWK_USUARIO lo pone el servidor.
+  const declarados = Object.keys((i.argumentos as Record<string, unknown> | undefined) ?? {});
+  const args: Record<string, Primitivo> = {};
+  for (const k of declarados) {
+    const v = entrada.argumentos?.[k];
+    if (k !== VARIABLE_USUARIO) args[k] = esPrimitivo(v) ? v : v === undefined ? null : JSON.stringify(v);
+  }
+  const proceso = String(i.proceso);
+  const conUsuario = app.esquema?.procesos.find((p) => p.id === proceso)?.variables.some((v) => v.id === VARIABLE_USUARIO);
+  if (sesion.conLogin && conUsuario) args[VARIABLE_USUARIO] = sesion.usuario.id;
+  try {
+    const r = await clienteVelneo(app, rol).procesos.ejecutar(proceso, args);
+    return { ok: true, valor: r.valorRetorno ?? null, variables: r.variables ?? {} };
+  } catch (e) {
+    if (e instanceof VelneoError) {
+      if (e.procesoEnCurso) return { ok: false, mensaje: "El proceso sigue ejecutándose en Velneo; revisa el resultado más tarde", codigo: e.status };
+      return { ok: false, mensaje: e.status === 503 ? `Velneo no está disponible: ${e.mensaje}` : e.mensaje, codigo: e.status };
+    }
+    return { ok: false, mensaje: e instanceof Error ? e.message : "No se pudo ejecutar el proceso", codigo: "error" };
+  }
+}

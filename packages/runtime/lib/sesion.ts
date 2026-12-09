@@ -16,8 +16,10 @@ export const COOKIE_SESION = "vframe_sesion";
 export const COOKIE_PENDIENTE = "vframe_pendiente";
 
 // Un único almacén por proceso del servidor (globalThis: sobrevive a las recargas de `next dev`).
-const g = globalThis as unknown as { __vframeSesiones?: AlmacenSesiones };
+const g = globalThis as unknown as { __vframeSesiones?: AlmacenSesiones; __vframeVariablesDev?: Map<string, Record<string, unknown>> };
 export const almacen: AlmacenSesiones = (g.__vframeSesiones ??= new AlmacenSesiones());
+/** Sin login (modo desarrollo) las variables de sesión viven por app mientras dure el servidor. */
+const variablesDev = (g.__vframeVariablesDev ??= new Map());
 
 export interface SesionActual {
   usuario: { id: string; nombre: string; rol: string; roles: string[] };
@@ -41,7 +43,7 @@ export async function sesionActual(app: AppEnEjecucion): Promise<SesionActual | 
   const login = app.app.login;
   if (!login) {
     const rol = app.app.roles[0]!;
-    return { usuario: { id: "", nombre: "", rol: rol.id, roles: [rol.id] }, variables: {}, conLogin: false };
+    return { usuario: { id: "", nombre: "", rol: rol.id, roles: [rol.id] }, variables: { ...(variablesDev.get(app.dir) ?? {}) }, conLogin: false };
   }
   const id = (await cookies()).get(COOKIE_SESION)?.value;
   const s = almacen.obtener(id, login.caducidadHoras);
@@ -62,4 +64,18 @@ export async function sesionActual(app: AppEnEjecucion): Promise<SesionActual | 
 
 function aActual(s: Sesion): SesionActual {
   return { usuario: { ...s.usuario }, variables: { ...s.variables }, conLogin: true };
+}
+
+/** «Modificar variable de sesión»: cambia una variable declarada para el resto de la sesión. */
+export async function cambiarVariableSesion(app: AppEnEjecucion, nombre: string, valor: unknown): Promise<boolean> {
+  if (!app.app.sesion?.variables[nombre]) return false;
+  if (!app.app.login) {
+    const clave = app.dir;
+    variablesDev.set(clave, { ...(variablesDev.get(clave) ?? {}), [nombre]: valor });
+    return true;
+  }
+  const s = almacen.obtener((await cookies()).get(COOKIE_SESION)?.value, app.app.login.caducidadHoras);
+  if (!s || (s.app && s.app !== app.dir)) return false;
+  s.variables = { ...s.variables, [nombre]: valor };
+  return true;
 }
