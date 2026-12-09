@@ -105,7 +105,7 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
       );
     }
     case "fuente": {
-      const nombres = Object.entries(entorno.pagina.fuentes)
+      const nombres = Object.entries(entorno.pagina.fuentes ?? {})
         .filter(([, f]) => !ed.tipos || ed.tipos.includes(f.tipo))
         .map(([k, f]) => ({ valor: k, etiqueta: `${k} · ${f.tipo === "busqueda" ? `búsqueda ${f.busqueda}` : `${f.tipo} de ${f.tabla}`}` }));
       return (

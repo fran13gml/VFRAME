@@ -170,7 +170,7 @@ function CuerpoAccion(p: { accion: Accion; contexto: ContextoDatos; tabla: Tabla
         <div className="tarjeta-cuerpo">
           <Fila etiqueta="Fuentes" ayuda="Vacío = todas las de la página.">
             <div className="chips">
-              {Object.keys(p.pagina.fuentes).map((f) => {
+              {Object.keys(p.pagina.fuentes ?? {}).map((f) => {
                 const sel = a.fuentes?.includes(f) ?? false;
                 return (
                   <button

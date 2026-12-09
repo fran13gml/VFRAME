@@ -5,13 +5,14 @@
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Loader2, Plus, Redo2, RotateCw, Save, Undo2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Eye, Loader2, Network, Plus, Redo2, RotateCw, Save, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
 import { Arbol } from "./arbol";
 import { ProveedorEditor, useEditor } from "./estado";
 import { Icono } from "./iconos";
+import { MapaApp } from "./mapa";
 import { Panel } from "./panel";
 
 export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[] }) {
@@ -23,6 +24,7 @@ export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock
 }
 
 function Marco(p: { origen: string; avisos: string[] }) {
+  const [centro, setCentro] = useState<"vista" | "mapa">("vista");
   return (
     <div className="editor">
       <Barra origen={p.origen} />
@@ -32,7 +34,15 @@ function Marco(p: { origen: string; avisos: string[] }) {
           <Arbol />
         </aside>
         <main className="centro">
-          <VistaPrevia />
+          <div className="pestanas pestanas-centro" role="tablist">
+            <button type="button" role="tab" aria-selected={centro === "vista"} className={centro === "vista" ? "activa" : ""} onClick={() => setCentro("vista")}>
+              <Eye size={14} /> Vista previa
+            </button>
+            <button type="button" role="tab" aria-selected={centro === "mapa"} className={centro === "mapa" ? "activa" : ""} onClick={() => setCentro("mapa")}>
+              <Network size={14} /> Mapa
+            </button>
+          </div>
+          {centro === "vista" ? <VistaPrevia /> : <MapaApp alAbrirVistaPrevia={() => setCentro("vista")} />}
           <Problemas />
         </main>
         <aside className="lado lado-der">

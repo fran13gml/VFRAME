@@ -25,7 +25,7 @@ export function tabla(esquema: EsquemaLock | null, id: string | null | undefined
 
 /** Tabla de una fuente de la página (lista o registro; una búsqueda no tiene tabla conocida). */
 export function tablaDeFuente(pagina: Pagina, fuente: unknown, esquema: EsquemaLock | null): TablaEsquema | null {
-  const f = typeof fuente === "string" ? pagina.fuentes[fuente] : undefined;
+  const f = typeof fuente === "string" ? pagina.fuentes?.[fuente] : undefined;
   return f && "tabla" in f ? tabla(esquema, f.tabla) : null;
 }
 

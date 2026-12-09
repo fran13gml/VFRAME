@@ -334,7 +334,7 @@ function PanelPagina(p: { pagina: Pagina }) {
           <SelectorRoles valor={pagina.roles} alCambiar={(r) => cambiar(["roles"], r.length ? r : undefined, "Roles")} />
         </Fila>
       </Grupo>
-      <Grupo titulo="Fuentes de datos" contador={Object.keys(pagina.fuentes).length}>
+      <Grupo titulo="Fuentes de datos" contador={Object.keys(pagina.fuentes ?? {}).length}>
         <EditorFuentes pagina={pagina} problemas={mios.filter((x) => x.ruta[0] === "fuentes")} cambiar={cambiar} />
       </Grupo>
       <ProblemasGenerales problemas={mios.filter((x) => !["titulo", "ruta", "roles", "fuentes"].includes(x.ruta[0] ?? ""))} />
@@ -349,7 +349,7 @@ function EditorFuentes(p: { pagina: Pagina; problemas: ProblemaUbicado[]; cambia
   const [abierta, setAbierta] = useState<string | null>(null);
   const [nueva, setNueva] = useState("");
   const tablas = (esquema?.tablas ?? []).map((t) => ({ valor: t.id, etiqueta: `${t.id} · ${t.nombre}` }));
-  const fuentes = Object.entries(p.pagina.fuentes);
+  const fuentes = Object.entries(p.pagina.fuentes ?? {});
   const poner = (nombre: string, f: Fuente | undefined, etiqueta: string) => p.cambiar(["fuentes", nombre], f, etiqueta);
 
   return (

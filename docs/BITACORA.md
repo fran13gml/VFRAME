@@ -5,6 +5,19 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-09 — Mapa de la app
+
+**Decisiones (Frankie):** eventos al estilo Velneo (manejadores + conexiones), código híbrido comandos Velneo + TypeScript (`CODIGO-HIBRIDO.md`), variables locales **sin prefijo** en las fórmulas, orden mapa → eventos. Requisito: "que un ERP no encuentre límites en lenguajes ni acciones".
+
+**Hecho**
+- **Pestaña «Mapa»** en el centro, junto a «Vista previa»: una tarjeta por página con su esquema (botones, rejilla, campos de la ficha), ruta, carpeta, tablas, roles y errores; flechas de todas las navegaciones (botones, acciones de fila, al guardar, al eliminar, siOk/siError, menú) agrupadas por pareja y con etiqueta; lazo para «a sí misma»; tarjeta fantasma para destinos que no existen.
+- **Análisis**: páginas huérfanas, flechas rotas, parámetros obligatorios que no se pasan y roles que ven el botón pero no pueden entrar en el destino. Panel «Lo que el mapa ha encontrado»: un clic lleva a la página o al botón.
+- Colocación automática por distancia desde Inicio (y el menú); arrastrar para moverse, Ctrl+rueda para zoom (mínimo legible 65 %), ajustar; al pasar por una tarjeta se atenúa lo no relacionado; clic abre la página, doble clic su vista previa; clic en una flecha selecciona el botón.
+- Lógica pura en `editor/lib/mapa.ts` (4 tests).
+- **Arreglo**: una página sin `fuentes` en su JSON (escrita a mano) tumbaba el editor al abrirla.
+
+---
+
 ## 2026-12-09 — Primera prueba de Frankie desde cero: arreglos
 
 - **Fallo:** al añadir «Navegar» a un botón, la acción nacía con la página vacía; eso era «estructura rota» y el editor **no guardaba nada** (ni las páginas recién creadas: 404 en la vista previa). Ahora una página o un proceso sin elegir es un **borrador válido** que se guarda y sale en Problemas como «Elige a qué página lleva esta acción» / «Elige el proceso que lanza esta acción». Además, «Navegar» nace apuntando a otra página de la app.
