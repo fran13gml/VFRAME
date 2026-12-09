@@ -588,3 +588,10 @@ select.entrada { padding-right: 26px; }
 .ev-pre-linea { display: block; }
 .ev-pre-linea .ev-num { display: inline-block; }
 .selector-comando-carpeta { color: var(--texto-3); }
+.ambito-variable { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.ambito-variable .chip { height: 20px; font-size: 11px; cursor: default; }
+.chip-pagina { background: var(--acento-suave); border-color: var(--acento-borde); color: var(--acento); }
+.ambito-variable .enlace { font-size: 12px; }
+.ev-lista-variables { margin-top: 14px; border-top: 1px solid var(--borde); padding-top: 12px; }
+.ev-lista .variables-pagina .argumento { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.ev-lista .variables-pagina .argumento:last-child { grid-template-columns: minmax(0, 1fr) auto; }

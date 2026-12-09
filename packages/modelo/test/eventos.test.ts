@@ -13,6 +13,7 @@ import {
   manejadorATs,
   migrarApp,
   MIGRACIONES,
+  nuevaInstruccion,
   propiedadesDe,
   textoVelneo,
   validarApp,
@@ -212,6 +213,12 @@ describe("validador de manejadores y conexiones", () => {
     expect(m).toContain("error: «Salir del bucle» solo tiene sentido dentro de un bucle (Para, Para cada, Mientras)");
     expect(m).toContain("error: «Cancelar (Set retorno = NO)» solo funciona en señales «Antes de…» (p. ej. antes de guardar)");
     expect(m).toContain('error: Comando desconocido "noExiste"');
+  });
+
+  it("parámetros sin rellenar: un mensaje claro por parámetro, sin textos de Zod", () => {
+    const c = ejemplo();
+    c.paginas[0]!.manejadores.NUEVO_AL_PULSAR!.instrucciones = [nuevaInstruccion("set"), nuevaInstruccion("ejecutarProceso")];
+    expect(mensajes(c)).toEqual(["error: Falta «Variable»", "error: Falta «Valor»: escribe la fórmula", "error: Elige el proceso"]);
   });
 
   it("variables locales: se crean con Set y existen en todo el manejador; las de página se declaran", () => {

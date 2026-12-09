@@ -106,6 +106,8 @@ function ListaManejadores(p: { pagina: Pagina; abierto: string | null; alAbrir: 
           </button>
         );
       })}
+      <div className="ev-lista-titulo ev-lista-variables">Variables de la página</div>
+      <VariablesPagina pagina={p.pagina} />
     </aside>
   );
 }

@@ -448,13 +448,31 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         if (decl.enBucle && !e.enBucle) err(d, `«${decl.nombre}» solo tiene sentido dentro de un bucle (Para, Para cada, Mientras)`);
         if (decl.soloCancelable && !e.cancelable) err(d, `«${decl.nombre}» solo funciona en señales «Antes de…» (p. ej. antes de guardar)`);
         const params = decl.parametros.safeParse(i);
-        if (!params.success) for (const is of params.error.issues) err([d, ...is.path.map(String)].join(" › "), is.message);
+        // Los vacíos de fórmulas, procesos y páginas los explica abajo cada control con su mensaje («Elige el proceso»…).
+        const propios = new Set(propiedadesDe(decl.parametros).filter(([, , m]) => ["formula", "proceso", "pagina"].includes(m.editor.control)).map(([k]) => k));
+        if (!params.success) {
+          const metas = new Map(propiedadesDe(decl.parametros).map(([k, , m]) => [k, m]));
+          const faltan = new Set<string>();
+          for (const is of params.error.issues) {
+            const k = String(is.path[0] ?? "");
+            const vacio = i[k] === undefined || i[k] === "";
+            if (vacio && propios.has(k)) continue; // lo explica su control
+            if (vacio && metas.has(k)) {
+              // Parámetro obligatorio sin rellenar: un mensaje claro, no el de Zod.
+              if (!faltan.has(k)) err(`${d} › ${k}`, `Falta «${metas.get(k)!.etiqueta}»`);
+              faltan.add(k);
+              continue;
+            }
+            err([d, ...is.path.map(String)].join(" › "), is.message);
+          }
+        }
         for (const [k, , meta] of propiedadesDe(decl.parametros)) {
           const v = i[k];
           const dk = `${d} › ${k}`;
           switch (meta.editor.control) {
             case "formula":
-              if (v !== undefined) validarValor(v, dk, e.tabla, e.resultados, e.locales);
+              if (v === "" && meta.requerida) err(dk, `Falta «${meta.etiqueta}»: escribe la fórmula`);
+              else if (v !== undefined) validarValor(v, dk, e.tabla, e.resultados, e.locales);
               break;
             case "control":
               if (typeof v === "string" && v && !infoNodo.has(v)) err(dk, `El control "${v}" no existe en la página`);

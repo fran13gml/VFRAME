@@ -50,7 +50,7 @@ export function Fila(props: { etiqueta: string; ayuda?: string | undefined; requ
 /** Pinta la propiedad `nombre` según su meta. `alCambiar(undefined)` la quita (vuelve al valor por defecto). */
 export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: unknown; alCambiar: (v: unknown) => void; entorno: EntornoProp }) {
   const { meta, valor, alCambiar, entorno } = props;
-  const { app, esquema } = useEditor();
+  const { app, esquema, hacer } = useEditor();
   const ed = meta.editor;
   const problemas = entorno.problemas;
   const comun = { etiqueta: meta.etiqueta, ayuda: meta.ayuda, requerida: meta.requerida, problemas };
@@ -160,8 +160,11 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
         );
       }
       const lista = `vars-${props.nombre}`;
+      const nombre = typeof valor === "string" ? valor : "";
+      const dePagina = nombre in (entorno.pagina.variables ?? {});
+      const valido = /^[A-Z][A-Z0-9_]*$/.test(nombre);
       return (
-        <Fila {...comun} ayuda={meta.ayuda ?? "MAYÚSCULAS, sin prefijo. Si está declarada en la página es de la página; si no, local del manejador."}>
+        <Fila {...comun} ayuda={meta.ayuda ?? "MAYÚSCULAS, sin prefijo, como en Velneo."}>
           <input
             className="entrada entrada-mono"
             list={lista}
@@ -176,6 +179,29 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
               </option>
             ))}
           </datalist>
+          {valido && (
+            <div className="ambito-variable">
+              {dePagina ? (
+                <span className="chip chip-pagina" title="La comparten todos los manejadores de la página mientras está abierta">
+                  Variable de la página
+                </span>
+              ) : (
+                <>
+                  <span className="chip" title="Solo existe mientras se ejecuta este manejador">
+                    Local de este manejador
+                  </span>
+                  <button
+                    type="button"
+                    className="enlace"
+                    title="Como las variables locales de un objeto en vDevelop: la ven todos los manejadores de la página"
+                    onClick={() => hacer({ op: "cambiarPagina", pagina: entorno.pagina.id, ruta: ["variables", nombre], valor: {} }, `Variable de la página ${nombre}`)}
+                  >
+                    Hacerla de la página
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </Fila>
       );
     }
