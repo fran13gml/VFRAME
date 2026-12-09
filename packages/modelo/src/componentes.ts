@@ -134,6 +134,20 @@ export const Rejilla = definirComponente({
       titulo: "texto",
       nuevo: () => ({ id: "accion", texto: "Acción", alPulsar: [{ accion: "aviso", texto: "'Pulsado ' + #ID" }] }),
     }),
+    busquedaRapida: prop.campos({
+      etiqueta: "Búsqueda rápida en",
+      ayuda: "Caja de búsqueda sobre la rejilla: «contiene», sin distinguir mayúsculas ni tildes. Con varios campos, el usuario elige en cuál (la API de Velneo no tiene OR). Para buscar por palabras en varios campos a la vez, usa una búsqueda de Velneo.",
+      propFuente: "fuente",
+      solo: "texto",
+      grupo: "Filtros",
+    }),
+    filtrosUsuario: prop.filtrosCampos({
+      etiqueta: "Filtros del usuario",
+      ayuda: "Campos que el usuario puede filtrar. El control sale del tipo: texto, rango, fechas (con atajos) o sí/no. Se suman a los filtros fijos de la fuente.",
+      propFuente: "fuente",
+      grupo: "Filtros",
+    }),
+    ordenUsuario: prop.campos({ etiqueta: "Ordenar por la cabecera", ayuda: "Columnas que el usuario puede ordenar con un clic.", propFuente: "fuente", solo: "filtrables", grupo: "Filtros" }),
     miniaturas: prop.booleano({ etiqueta: "Miniaturas de imágenes", ayuda: "Muestra los campos imagen como miniatura.", defecto: true, grupo: "Aspecto" }),
   }),
 });

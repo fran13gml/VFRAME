@@ -4,7 +4,7 @@
  * el editor no conoce ningún componente concreto.
  */
 import type { TablaEsquema } from "@velneo-builder/conector";
-import { describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
+import { controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
@@ -267,6 +267,22 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
           <EditorColumnas valor={(valor as Columna[] | undefined) ?? []} tabla={tablaDeFuente(entorno.pagina, entorno.hermanas[ed.propFuente], esquema)} alCambiar={alCambiar} />
         </Fila>
       );
+    case "campos": {
+      const tabla = tablaDeFuente(entorno.pagina, entorno.hermanas[ed.propFuente], esquema);
+      const fuente = entorno.pagina.fuentes?.[entorno.hermanas[ed.propFuente] as string];
+      if (fuente?.tipo === "busqueda") {
+        return (
+          <Fila {...comun}>
+            <div className="prop-ayuda">Una búsqueda de Velneo no admite filtros ni orden del usuario: se filtra con sus variables.</div>
+          </Fila>
+        );
+      }
+      return (
+        <Fila {...comun} ancho>
+          <EditorCampos valor={(valor as string[] | undefined) ?? []} tabla={tabla} solo={ed.solo} alCambiar={(l) => alCambiar(l.length ? l : undefined)} />
+        </Fila>
+      );
+    }
     case "valoresCampos":
       return (
         <Fila {...comun} ancho>
@@ -413,6 +429,38 @@ function EditorColumnas(p: { valor: Columna[]; tabla: TablaEsquema | null; alCam
         tabla={p.tabla ? { ...p.tabla, campos: p.tabla.campos.filter((c) => !usados.has(c.id)) } : null}
         valor={undefined}
         vacio="+ Añadir columna…"
+        alCambiar={(v) => v && p.alCambiar([...p.valor, v])}
+      />
+    </div>
+  );
+}
+
+/** Lista de campos (búsqueda rápida, orden): chips que se quitan con ✕ y un selector para añadir. */
+function EditorCampos(p: { valor: string[]; tabla: TablaEsquema | null; solo: "texto" | "filtrables" | undefined; alCambiar: (v: string[]) => void }) {
+  const admite = (tipo: Parameters<typeof controlPorTipo>[0]) => {
+    const c = controlPorTipo(tipo);
+    return p.solo === "texto" ? c === "texto" : p.solo === "filtrables" ? c !== null : true;
+  };
+  const nombre = (id: string) => p.tabla?.campos.find((c) => c.id === id)?.nombre || id;
+  return (
+    <div className="lista-editable">
+      {p.valor.length > 0 && (
+        <div className="chips">
+          {p.valor.map((c, i) => (
+            <span className="chip activo" key={c}>
+              {nombre(c)}
+              {i === 0 && p.solo === "texto" && p.valor.length > 1 && <small> · por defecto</small>}
+              <button type="button" className="boton-icono" title="Quitar" onClick={() => p.alCambiar(p.valor.filter((x) => x !== c))}>
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <SelectorCampo
+        tabla={p.tabla ? { ...p.tabla, campos: p.tabla.campos.filter((c) => !p.valor.includes(c.id) && admite(c.tipo)) } : null}
+        valor={undefined}
+        vacio="+ Añadir campo…"
         alCambiar={(v) => v && p.alCambiar([...p.valor, v])}
       />
     </div>

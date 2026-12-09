@@ -42,6 +42,8 @@ export type Control =
   | { control: "parametrosRuta"; propPagina: string }
   | { control: "fuentesPagina" }
   | { control: "manejador" }
+  /** Lista de campos de la fuente de la prop hermana (búsqueda rápida, orden). `solo` limita los tipos que se ofrecen. */
+  | { control: "campos"; propFuente: string; solo?: "texto" | "filtrables" }
   /** Columnas de una rejilla: campos de la fuente de la prop hermana, con título y ancho. */
   | { control: "columnas"; propFuente: string }
   /** Mapa campo → fórmula (p. ej. valoresAlta): claves = campos de la tabla del formulario. */
@@ -175,6 +177,16 @@ export const prop = {
   columnas(o: Base & { propFuente: string }) {
     const Columna = z.union([idVelneo, z.object({ campo: idVelneo, titulo: z.string().optional(), ancho: z.number().optional() })]);
     return cerrar(z.array(Columna).min(1), { ...o, requerida: true }, { control: "columnas", propFuente: o.propFuente });
+  },
+  campos(o: Base & { propFuente: string; solo?: "texto" | "filtrables" }) {
+    const ed: Control = { control: "campos", propFuente: o.propFuente };
+    if (o.solo) ed.solo = o.solo;
+    return cerrar(z.array(idVelneo), o, ed);
+  },
+  /** Como `columnas` (campo o {campo, titulo}), sin mínimo: los filtros que el usuario puede usar. */
+  filtrosCampos(o: Base & { propFuente: string }) {
+    const F = z.union([idVelneo, z.object({ campo: idVelneo, titulo: z.string().optional(), control: z.enum(["texto", "rango", "fechas", "sino"]).optional() })]);
+    return cerrar(z.array(F), o, { control: "columnas", propFuente: o.propFuente });
   },
   valoresCampos(o: Base) {
     return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "valoresCampos", de: "ficha" });

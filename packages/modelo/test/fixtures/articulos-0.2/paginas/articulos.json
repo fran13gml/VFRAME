@@ -107,6 +107,25 @@
                 }
               ]
             }
+          ],
+          "busquedaRapida": [
+            "NAME",
+            "COD_BAR"
+          ],
+          "filtrosUsuario": [
+            "PVP",
+            {
+              "campo": "ALT_TIM",
+              "titulo": "Alta"
+            },
+            "FAM",
+            "WEB_VIS"
+          ],
+          "ordenUsuario": [
+            "ID",
+            "NAME",
+            "PVP",
+            "ALT_TIM"
           ]
         }
       }

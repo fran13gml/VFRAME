@@ -2,14 +2,16 @@
  * Renderizado de nodos (Server Components). Cada `tipo` del modelo se asocia a un componente React.
  * Para añadir un componente: declararlo en @velneo-builder/modelo y registrarlo aquí (extensibilidad uniforme).
  */
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { estadoAccionFila, estadoNodo, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { controlPorTipo, estadoAccionFila, estadoNodo, paramRejilla, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
 import { TIPOS_EDITABLES, valorControl } from "@/lib/fichas";
+import { BarraRejilla, type FiltroBarra } from "./BarraRejilla";
 import { BotonAccion } from "./BotonAccion";
+import { ObjetoCelda } from "./ObjetoCelda";
 import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
@@ -101,6 +103,9 @@ interface PropsRejilla {
   columnas: (string | { campo: string; titulo?: string; ancho?: number })[];
   accionesFila?: AccionFila[];
   miniaturas?: boolean;
+  busquedaRapida?: ConfigFiltrosRejilla["busquedaRapida"];
+  filtrosUsuario?: ConfigFiltrosRejilla["filtrosUsuario"];
+  ordenUsuario?: string[];
 }
 
 function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
@@ -128,16 +133,56 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
     return `?${q.toString()}`;
   };
 
+  // Filtros del usuario: solo en fuentes de lista (una búsqueda de Velneo solo filtra con sus variables).
+  const esLista = ctx.pagina.fuentes[p.fuente]?.tipo === "lista";
+  const nombreCampo = (c: string) => tabla?.campos.find((x) => x.id === c)?.nombre ?? c;
+  const busqueda = esLista ? (p.busquedaRapida ?? []).filter((c) => tabla?.campos.some((x) => x.id === c)).map((c) => ({ campo: c, titulo: nombreCampo(c) })) : [];
+  const filtros: FiltroBarra[] = esLista
+    ? (p.filtrosUsuario ?? []).flatMap((fu) => {
+        const f = typeof fu === "string" ? { campo: fu } : fu;
+        const def = tabla?.campos.find((x) => x.id === f.campo);
+        const control = f.control ?? (def ? controlPorTipo(def.tipo) : null);
+        return def && control ? [{ campo: f.campo, titulo: f.titulo || def.nombre || f.campo, control, tipo: def.tipo }] : [];
+      })
+    : [];
+  const ordenables = new Set(esLista ? (p.ordenUsuario ?? []) : []);
+  const ordenActual = ctx.query[paramRejilla.orden(p.fuente)] ?? "";
+  /** Clic en la cabecera: ascendente → descendente → sin orden (el de la fuente). */
+  const enlaceOrden = (campo: string) => {
+    const q = new URLSearchParams(ctx.query);
+    const sig = ordenActual === campo ? `-${campo}` : ordenActual === `-${campo}` ? null : campo;
+    if (sig) q.set(paramRejilla.orden(p.fuente), sig);
+    else q.delete(paramRejilla.orden(p.fuente));
+    q.delete(paramRejilla.pagina(p.fuente));
+    const s = q.toString();
+    return s ? `?${s}` : ctx.camino;
+  };
+  const usuario = datos.usuario;
+
   return (
     <div className={clases("rejilla", estado)} data-nodo={nodo.id}>
+      {(busqueda.length > 0 || filtros.length > 0) && (
+        <Suspense>
+          <BarraRejilla fuente={p.fuente} busqueda={busqueda} filtros={filtros} activos={usuario?.activos ?? []} avisos={usuario?.avisos ?? []} />
+        </Suspense>
+      )}
       <table>
         <thead>
           <tr>
-            {cols.map((c) => (
-              <th key={c.campo} style={{ textAlign: alineacion(c.def) }}>
-                {c.titulo}
-              </th>
-            ))}
+            {cols.map((c) => {
+              const dir = ordenActual === c.campo ? "ascending" : ordenActual === `-${c.campo}` ? "descending" : undefined;
+              return (
+                <th key={c.campo} style={{ textAlign: alineacion(c.def) }} aria-sort={dir}>
+                  {ordenables.has(c.campo) ? (
+                    <a className="orden" href={enlaceOrden(c.campo)} title="Ordenar">
+                      {c.titulo} <span aria-hidden>{dir === "ascending" ? "▲" : dir === "descending" ? "▼" : "↕"}</span>
+                    </a>
+                  ) : (
+                    c.titulo
+                  )}
+                </th>
+              );
+            })}
             {acciones.length > 0 && <th />}
           </tr>
         </thead>
@@ -145,7 +190,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
           {pagina.registros.length === 0 && (
             <tr>
               <td colSpan={cols.length + 1} className="vacio">
-                Sin registros
+                {usuario?.activos.length ? "Ningún registro cumple los filtros" : "Sin registros"}
               </td>
             </tr>
           )}
@@ -159,13 +204,11 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
                   return (
                     <td key={c.campo} style={{ textAlign: alineacion(c.def) }}>
                       {esObjeto ? (
-                        v && p.miniaturas !== false && datos.campoClave ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            className="miniatura"
-                            loading="lazy"
-                            alt={c.titulo}
+                        v && datos.campoClave ? (
+                          <ObjetoCelda
                             src={`/api/objeto/${datos.tabla}/${encodeURIComponent(clave)}/${c.campo}`}
+                            titulo={c.titulo}
+                            imagen={c.def?.tipo === "imagen" || (c.def?.tipo === "objeto" && p.miniaturas !== false)}
                           />
                         ) : v ? (
                           "●"

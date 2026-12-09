@@ -47,6 +47,27 @@ describe("errores que detecta el validador", () => {
     ]);
   });
 
+  it("filtros del usuario de la rejilla: campos que no se pueden filtrar, búsqueda rápida que no es texto, campo calculado", () => {
+    const c = ejemplo();
+    Object.assign(rejillaDe(c).props!, { busquedaRapida: ["NAME", "PVP"], filtrosUsuario: ["IMG", "EXS_DIS", "ALT_TIM"], ordenUsuario: ["NOPE"] });
+    const r = validarApp(c, esquema()).map((p) => `${p.nivel}: ${p.mensaje}`);
+    expect(r).toEqual([
+      "error: ART_M.PVP no es de texto: la búsqueda rápida es «contiene»",
+      "error: ART_M.IMG es de tipo objeto: no se puede filtrar ni ordenar",
+      "aviso: ART_M.EXS_DIS es calculado: Velneo lo evalúa registro a registro y puede ir lento en tablas grandes",
+      "error: ART_M.NOPE no existe",
+    ]);
+  });
+
+  it("una rejilla sobre una búsqueda de Velneo no admite filtros ni orden del usuario", () => {
+    const c = ejemplo();
+    c.paginas[0]!.fuentes.articulos = { tipo: "busqueda", busqueda: "EXS_ALT", variables: {}, pagina: 20 } as never;
+    Object.assign(rejillaDe(c).props!, { ordenUsuario: ["NAME"] });
+    const e = esquema();
+    e.busquedas = [{ id: "EXS_ALT", tabla: "ART_M", variables: [] } as never];
+    expect(validarApp(c, e).map((p) => p.mensaje).some((m) => m.includes("no admite filtros ni orden del usuario"))).toBe(true);
+  });
+
   it("proceso inexistente, variable desconocida y campo mal escrito", () => {
     const c = ejemplo();
     const accion = c.paginas[0]!.manejadores.REJILLA_PROBAR!.instrucciones[0]! as Record<string, unknown>;

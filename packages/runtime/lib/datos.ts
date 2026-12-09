@@ -1,7 +1,7 @@
 /** Carga de las fuentes de datos de una página. */
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { camposDeInstrucciones, evaluarValor, formula, fuentesPermitidas, subramasDe, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { camposDeInstrucciones, evaluarValor, filtrosDeRejilla, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
 
@@ -11,6 +11,35 @@ export interface DatosFuente {
   pagina?: PaginaDatos<Registro>;
   registro?: Registro | null;
   error?: string;
+  /** Filtros, búsqueda y orden que ha puesto el usuario en la rejilla (para los chips). */
+  usuario?: ResultadoFiltrosRejilla;
+}
+
+/**
+ * Filtros del usuario de cada fuente de lista, a partir de la URL y de lo DECLARADO en sus rejillas (FILTROS-REJILLA §4).
+ * Si dos rejillas comparten fuente, se unen sus declaraciones.
+ */
+export function filtrosUsuarioDePagina(app: AppEnEjecucion, pagina: Pagina, query: Record<string, string>): Map<string, ResultadoFiltrosRejilla> {
+  const cfgs = new Map<string, Required<ConfigFiltrosRejilla>>();
+  const visitar = (n: Nodo) => {
+    if (n.tipo === "rejilla" && n.props) {
+      const p = n.props as unknown as ConfigFiltrosRejilla & { fuente: string };
+      const c = cfgs.get(p.fuente) ?? { busquedaRapida: [], filtrosUsuario: [], ordenUsuario: [] };
+      c.busquedaRapida.push(...(p.busquedaRapida ?? []));
+      c.filtrosUsuario.push(...(p.filtrosUsuario ?? []));
+      c.ordenUsuario.push(...(p.ordenUsuario ?? []));
+      cfgs.set(p.fuente, c);
+    }
+    for (const h of n.hijos ?? []) visitar(h);
+  };
+  visitar(pagina.raiz);
+  const res = new Map<string, ResultadoFiltrosRejilla>();
+  for (const [fuente, cfg] of cfgs) {
+    const f = pagina.fuentes[fuente];
+    if (f?.tipo !== "lista") continue; // las búsquedas solo filtran con sus variables (sondeo 5)
+    res.set(fuente, filtrosDeRejilla(cfg, tablaEsquema(app, f.tabla), query, fuente, { zonaHoraria: app.app.zonaHoraria, ahora: new Date() }));
+  }
+  return res;
 }
 
 /** Campos que la página usa de cada fuente (para `campos: "auto"`). */
@@ -101,6 +130,7 @@ export async function cargarFuentes(
   pagina: Pagina,
   ctx: ContextoValores,
   numeroPagina: (fuente: string) => number,
+  usuario: Map<string, ResultadoFiltrosRejilla> = new Map(),
 ): Promise<Record<string, DatosFuente>> {
   const velneo = clienteVelneo(app, ctx.usuario?.rol ?? app.app.roles[0]!.id);
   const usados = camposUsados(pagina);
@@ -116,10 +146,13 @@ export async function cargarFuentes(
       try {
         if (f.tipo === "lista") {
           const n = numeroPagina(nombre);
+          const u = usuario.get(nombre);
+          if (u) datos.usuario = u;
           datos.pagina = await velneo.tablas.listar(f.tabla, {
             campos: [...campos],
-            orden: f.orden,
-            filtros: f.filtros.map((x) => filtroDe(x, ctx)).filter((x): x is Filtro => x !== null),
+            orden: u?.orden ?? f.orden,
+            // Los del usuario se SUMAN a los fijos: un filtro fijo puede ser seguridad (EMP = $EMPRESA).
+            filtros: [...f.filtros.map((x) => filtroDe(x, ctx)).filter((x): x is Filtro => x !== null), ...((u?.filtros ?? []) as Filtro[])],
             limite: f.pagina,
             offset: (n - 1) * f.pagina,
           });

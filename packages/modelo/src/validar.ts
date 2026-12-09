@@ -3,6 +3,7 @@
  * Devuelve problemas para mostrar en el editor (o en el runtime en desarrollo); no lanza.
  */
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
+import { controlPorTipo } from "./rejilla/filtros.js";
 import type { z } from "zod";
 import { declaracion } from "./componentes.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
@@ -265,6 +266,9 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       fuente: string;
       columnas: (string | { campo: string })[];
       accionesFila: { id: string; roles?: string[]; visibleSi?: string; activoSi?: string }[];
+      busquedaRapida?: string[];
+      filtrosUsuario?: (string | { campo: string; control?: string })[];
+      ordenUsuario?: string[];
     }
     function validarRejilla(pr: RejillaProps, donde: string): TablaEsquema | null {
       const f = p.fuentes[pr.fuente];
@@ -277,6 +281,24 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       for (const col of pr.columnas) {
         const campo = typeof col === "string" ? col : col.campo;
         if (t && !campoExiste(t, campo)) err(`${donde} › columnas`, `${t.id}.${campo} no existe`);
+      }
+      // Filtros del usuario (FILTROS-REJILLA §4): una búsqueda de Velneo solo admite sus variables (sondeo 5).
+      const conFiltros = (pr.busquedaRapida?.length ?? 0) + (pr.filtrosUsuario?.length ?? 0) + (pr.ordenUsuario?.length ?? 0) > 0;
+      if (f.tipo === "busqueda" && conFiltros) {
+        err(`${donde} › Filtros`, `La fuente "${pr.fuente}" es una búsqueda de Velneo: no admite filtros ni orden del usuario (el resultado lo define la búsqueda). Filtra con sus variables.`);
+      } else if (t) {
+        const revisar = (grupo: string, campo: string, que: "texto" | "filtrable" | "orden") => {
+          const c = t.campos.find((x) => x.id === campo);
+          if (!c) return err(`${donde} › ${grupo}`, `${t.id}.${campo} no existe`);
+          const control = controlPorTipo(c.tipo);
+          if (!control) return err(`${donde} › ${grupo}`, `${t.id}.${campo} es de tipo ${c.tipo}: no se puede filtrar ni ordenar`);
+          if (que === "texto" && control !== "texto") err(`${donde} › ${grupo}`, `${t.id}.${campo} no es de texto: la búsqueda rápida es «contiene»`);
+          if (c.tipo === "formula" || c.calculado)
+            aviso(`${donde} › ${grupo}`, `${t.id}.${campo} es calculado: Velneo lo evalúa registro a registro y puede ir lento en tablas grandes`);
+        };
+        for (const c of pr.busquedaRapida ?? []) revisar("busquedaRapida", c, "texto");
+        for (const fu of pr.filtrosUsuario ?? []) revisar("filtrosUsuario", typeof fu === "string" ? fu : fu.campo, "filtrable");
+        for (const c of pr.ordenUsuario ?? []) revisar("ordenUsuario", c, "orden");
       }
       for (const a of pr.accionesFila) {
         const da = `${donde} › accionesFila › ${a.id}`;

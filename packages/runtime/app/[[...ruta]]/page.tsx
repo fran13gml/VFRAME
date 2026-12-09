@@ -4,7 +4,7 @@ import { construirRuta, manejadoresParaRol, RAIZ, rolPermitido, type Problema } 
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
-import { cargarFuentes } from "@/lib/datos";
+import { cargarFuentes, filtrosUsuarioDePagina } from "@/lib/datos";
 import { salir } from "@/app/entrar/acciones";
 import { sesionActual } from "@/lib/sesion";
 
@@ -60,7 +60,13 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     sesion: sesion.variables,
     zonaHoraria: app.app.zonaHoraria,
   };
-  const datos = await cargarFuentes(app, pagina, valores, (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1));
+  const datos = await cargarFuentes(
+    app,
+    pagina,
+    valores,
+    (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1),
+    filtrosUsuarioDePagina(app, pagina, query),
+  );
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");
   // Al navegador solo van los manejadores que este rol puede disparar.
