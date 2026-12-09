@@ -65,7 +65,7 @@ describe("plantillas de «Nueva página»", () => {
   it("ficha sola: sin botón de volver; tras guardar se queda en el registro guardado", () => {
     const [p] = paginasDePlantilla({ tipo: "ficha", titulo: "Cliente", id: "cliente", ruta: "/cliente/:clave?", tabla: CLI }, []);
     expect(JSON.stringify(p)).not.toContain('"volver"');
-    expect(JSON.stringify(p)).toContain('{"accion":"navegar","pagina":"cliente","parametros":{"clave":"#ID"}}');
+    expect(JSON.stringify(p)).toContain('{"cmd":"navegar","pagina":"cliente","parametros":{"clave":"#ID"},"reemplazar":true}');
     expect(appCon([p]).errores).toEqual([]);
   });
 

@@ -93,8 +93,13 @@ function valoresUsuario(t: TablaEsquema) {
   };
 }
 
-function base(d: { id: string; ruta: string; titulo: string; carpeta?: string | undefined; roles?: string[] | undefined }, fuentes: Pagina["fuentes"], hijos: Nodo[]): Pagina {
+type Eventos = Pick<Pagina, "manejadores" | "conexiones">;
+const sinEventos = (): Eventos => ({ manejadores: {}, conexiones: [] });
+
+function base(d: { id: string; ruta: string; titulo: string; carpeta?: string | undefined; roles?: string[] | undefined }, fuentes: Pagina["fuentes"], hijos: Nodo[], ev: Eventos = sinEventos()): Pagina {
   return {
+    ...ev,
+    variables: {},
     id: d.id,
     ruta: d.ruta,
     titulo: d.titulo,
@@ -108,24 +113,48 @@ function base(d: { id: string; ruta: string; titulo: string; carpeta?: string | 
 function paginaLista(d: DatosNuevaPagina, t: TablaEsquema, ficha: { id: string } | null): Pagina {
   const clave = campoClave(t);
   const hijos: Nodo[] = [];
-  if (ficha) hijos.push({ id: "nuevo", tipo: "boton", props: { texto: "+ Nuevo" }, eventos: { alPulsar: [{ accion: "navegar", pagina: ficha.id }] } } as Nodo);
+  const ev = sinEventos();
+  if (ficha) {
+    hijos.push({ id: "nuevo", tipo: "boton", props: { texto: "+ Nuevo" } } as Nodo);
+    ev.manejadores.NUEVO_AL_PULSAR = { lenguaje: "velneo", instrucciones: [{ cmd: "navegar", pagina: ficha.id }] };
+    ev.manejadores.EDITAR = { lenguaje: "velneo", instrucciones: [{ cmd: "navegar", pagina: ficha.id, parametros: { clave: `#${clave}` } }] };
+    ev.conexiones.push({ control: "nuevo", senal: "alPulsar", manejador: "NUEVO_AL_PULSAR" }, { control: "rejilla", subcontrol: "editar", senal: "alPulsar", manejador: "EDITAR" });
+  }
   hijos.push({
     id: "rejilla",
     tipo: "rejilla",
     props: {
       fuente: "lista",
       columnas: columnasPrincipales(t),
-      ...(ficha ? { accionesFila: [{ id: "editar", texto: "Editar", alPulsar: [{ accion: "navegar", pagina: ficha.id, parametros: { clave: `#${clave}` } }] }] } : {}),
+      ...(ficha ? { accionesFila: [{ id: "editar", texto: "Editar" }] } : {}),
     },
   } as Nodo);
   const orden = t.campos.some((c) => c.id === "NAME") ? { orden: ["NAME"] } : {};
-  return base(d, { lista: { tipo: "lista", tabla: t.id, ...orden, pagina: 20 } } as unknown as Pagina["fuentes"], hijos);
+  return base(d, { lista: { tipo: "lista", tabla: t.id, ...orden, pagina: 20 } } as unknown as Pagina["fuentes"], hijos, ev);
 }
 
 function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: string }, t: TablaEsquema, lista: { id: string } | null): Pagina {
   const clave = campoClave(t);
   const hijos: Nodo[] = [];
-  if (lista) hijos.push({ id: "volver", tipo: "boton", props: { texto: "‹ Volver a la lista", variante: "secundario" }, eventos: { alPulsar: [{ accion: "navegar", pagina: lista.id }] } } as Nodo);
+  const ev = sinEventos();
+  if (lista) {
+    hijos.push({ id: "volver", tipo: "boton", props: { texto: "‹ Volver a la lista", variante: "secundario" } } as Nodo);
+    ev.manejadores.VOLVER_AL_PULSAR = { lenguaje: "velneo", instrucciones: [{ cmd: "navegar", pagina: lista.id }] };
+    ev.conexiones.push({ control: "volver", senal: "alPulsar", manejador: "VOLVER_AL_PULSAR" });
+  }
+  // Tras guardar: aviso y, en un alta, quedarse en la ficha del registro nuevo (con su clave en la dirección).
+  ev.manejadores.FICHA_AL_GUARDAR = {
+    lenguaje: "velneo",
+    instrucciones: [
+      { cmd: "notificar", texto: "'Guardado'", tipo: "exito" },
+      { cmd: "navegar", pagina: d.id, parametros: { clave: `#${clave}` }, reemplazar: true },
+    ],
+  };
+  ev.manejadores.FICHA_AL_ELIMINAR = {
+    lenguaje: "velneo",
+    instrucciones: [{ cmd: "notificar", texto: "'Eliminado'", tipo: "exito" }, ...(lista ? [{ cmd: "navegar", pagina: lista.id, reemplazar: true }] : [])],
+  };
+  ev.conexiones.push({ control: "ficha", senal: "alGuardar", manejador: "FICHA_AL_GUARDAR" }, { control: "ficha", senal: "alEliminar", manejador: "FICHA_AL_ELIMINAR" });
   const campos: Nodo[] = camposFicha(t).map((c) =>
     c === clave
       ? ({ id: `campo_${c.toLowerCase()}`, tipo: "campo", visibleSi: `!isEmpty(#${c})`, soloLecturaSi: "true", props: { campo: c } } as Nodo)
@@ -138,16 +167,11 @@ function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: s
       fuente: "registro",
       permitirEliminar: true,
       confirmarEliminar: "¿Eliminar este registro? No se puede deshacer.",
-      alGuardar: [
-        { accion: "aviso", tipo: "exito", texto: "'Guardado'" },
-        { accion: "navegar", pagina: d.id, parametros: { clave: `#${clave}` } },
-      ],
-      alEliminar: [{ accion: "aviso", tipo: "exito", texto: "'Eliminado'" }, ...(lista ? [{ accion: "navegar", pagina: lista.id }] : [])],
       ...valoresUsuario(t),
     },
     hijos: campos,
   } as Nodo);
-  return base(d, { registro: { tipo: "registro", tabla: t.id, clave: "param.clave", campoClave: clave } } as unknown as Pagina["fuentes"], hijos);
+  return base(d, { registro: { tipo: "registro", tabla: t.id, clave: "param.clave", campoClave: clave } } as unknown as Pagina["fuentes"], hijos, ev);
 }
 
 /**

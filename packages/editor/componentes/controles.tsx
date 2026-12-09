@@ -4,11 +4,10 @@
  * el editor no conoce ningún componente concreto.
  */
 import type { TablaEsquema } from "@velneo-builder/conector";
-import { metaDe, type MetaProp, type Pagina } from "@velneo-builder/modelo";
+import { metaDe, parametrosRuta, VARIABLE_USUARIO, type MetaProp, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
-import { EditorAcciones } from "./acciones";
 import { useEditor } from "./estado";
 import { EntradaFormula } from "./formula";
 
@@ -21,6 +20,8 @@ export interface EntornoProp {
   /** Valores de las propiedades hermanas (para `propFuente`). */
   hermanas: Record<string, unknown>;
   problemas: ProblemaUbicado[];
+  /** Más cosas para el autocompletado de fórmulas (variables locales, resultado.x…). */
+  extra?: { texto: string; detalle: string }[];
 }
 
 // ---------------------------------------------------------------- envoltorio de una propiedad
@@ -93,7 +94,14 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
     case "formula":
       return (
         <Fila {...comun} ancho>
-          <EntradaFormula titulo={meta.etiqueta} valor={typeof valor === "string" ? valor : valor === undefined || valor === null ? "" : String(valor)} tabla={entorno.tabla} pagina={entorno.pagina} alCambiar={(t) => alCambiar(t === "" ? undefined : t)} />
+          <EntradaFormula
+            titulo={meta.etiqueta}
+            valor={typeof valor === "string" ? valor : valor === undefined || valor === null ? "" : String(valor)}
+            tabla={entorno.tabla}
+            pagina={entorno.pagina}
+            {...(entorno.extra ? { extra: entorno.extra } : {})}
+            alCambiar={(t) => alCambiar(t === "" ? (meta.requerida ? "" : undefined) : t)}
+          />
         </Fila>
       );
     case "campo": {
@@ -128,10 +136,145 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
           <SelectorRoles valor={valor as string[] | undefined} alCambiar={(r) => alCambiar(r.length ? r : undefined)} />
         </Fila>
       );
-    case "acciones":
+    case "control": {
+      const nodos: Nodo[] = [];
+      const ver = (n: Nodo) => {
+        nodos.push(n);
+        (n.hijos ?? []).forEach(ver);
+      };
+      ver(entorno.pagina.raiz);
+      return (
+        <Fila {...comun}>
+          <Selector opciones={nodos.map((n) => ({ valor: n.id, etiqueta: `${n.id} · ${n.tipo}` }))} valor={valor as string | undefined} vacio="Elige un control…" alCambiar={alCambiar} />
+        </Fila>
+      );
+    }
+    case "variable": {
+      if (ed.ambito === "sesion") {
+        const vars = Object.keys(app.app.sesion?.variables ?? {});
+        return (
+          <Fila {...comun}>
+            <Selector opciones={vars.map((v) => ({ valor: v, etiqueta: `$${v}` }))} valor={valor as string | undefined} vacio="Elige una variable de sesión…" alCambiar={alCambiar} />
+            {vars.length === 0 && <div className="prop-ayuda">La app no declara variables de sesión (app › sesión).</div>}
+          </Fila>
+        );
+      }
+      const lista = `vars-${props.nombre}`;
+      return (
+        <Fila {...comun} ayuda={meta.ayuda ?? "MAYÚSCULAS, sin prefijo. Si está declarada en la página es de la página; si no, local del manejador."}>
+          <input
+            className="entrada entrada-mono"
+            list={lista}
+            value={typeof valor === "string" ? valor : ""}
+            placeholder="TOTAL"
+            onChange={(e) => alCambiar(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
+          />
+          <datalist id={lista}>
+            {(entorno.extra ?? []).filter((x) => /^[A-Z][A-Z0-9_]*$/.test(x.texto)).map((x) => (
+              <option key={x.texto} value={x.texto}>
+                {x.detalle}
+              </option>
+            ))}
+          </datalist>
+        </Fila>
+      );
+    }
+    case "proceso":
+      return (
+        <Fila {...comun}>
+          <Selector opciones={(esquema?.procesos ?? []).map((x) => ({ valor: x.id, etiqueta: x.id }))} valor={(valor as string | undefined) || undefined} vacio="Elige un proceso…" alCambiar={(v) => alCambiar(v ?? "")} />
+          {!esquema && <div className="prop-ayuda">Sin esquema no se pueden listar los procesos.</div>}
+        </Fila>
+      );
+    case "argumentos": {
+      const proc = esquema?.procesos.find((x) => x.id === entorno.hermanas[ed.propProceso]);
+      const vars = (proc?.variables ?? []).filter((v) => v.id !== VARIABLE_USUARIO);
+      const actual = (valor as Record<string, unknown> | undefined) ?? {};
+      if (!proc) return null;
       return (
         <Fila {...comun} ancho>
-          <EditorAcciones acciones={(valor as never[] | undefined) ?? []} contexto={ed.contexto} tabla={entorno.tabla} pagina={entorno.pagina} alCambiar={(l) => alCambiar(l.length || meta.requerida ? l : undefined)} />
+          {proc.variables.some((v) => v.id === VARIABLE_USUARIO) && <div className="prop-ayuda">{VARIABLE_USUARIO} se rellena sola con el usuario de la sesión.</div>}
+          {vars.length === 0 && <div className="prop-ayuda">El proceso no tiene variables de entrada.</div>}
+          {vars.map((v) => (
+            <div key={v.id} className="argumento">
+              <span className="argumento-nombre" title={v.tipo}>
+                {v.id}
+              </span>
+              <EntradaFormula
+                titulo={`${proc.id} · ${v.id}`}
+                valor={typeof actual[v.id] === "string" ? (actual[v.id] as string) : actual[v.id] === undefined ? "" : String(actual[v.id])}
+                tabla={entorno.tabla}
+                pagina={entorno.pagina}
+                {...(entorno.extra ? { extra: entorno.extra } : {})}
+                alCambiar={(t) => {
+                  const n = { ...actual };
+                  if (t === "") delete n[v.id];
+                  else n[v.id] = t;
+                  alCambiar(n);
+                }}
+              />
+            </div>
+          ))}
+        </Fila>
+      );
+    }
+    case "parametrosRuta": {
+      const destino = app.paginas.find((x) => x.id === entorno.hermanas[ed.propPagina]);
+      const nombres = destino ? parametrosRuta(destino.ruta) : [];
+      const actual = (valor as Record<string, unknown> | undefined) ?? {};
+      if (!nombres.length) return null;
+      return (
+        <Fila {...comun} ancho>
+          {nombres.map((k) => (
+            <div key={k} className="argumento">
+              <span className="argumento-nombre" title={destino!.ruta.includes(`:${k}?`) ? "Opcional" : "Obligatorio"}>
+                {k}
+                {!destino!.ruta.includes(`:${k}?`) && <span className="prop-requerida">*</span>}
+              </span>
+              <EntradaFormula
+                titulo={`Parámetro ${k}`}
+                valor={typeof actual[k] === "string" ? (actual[k] as string) : actual[k] === undefined ? "" : String(actual[k])}
+                tabla={entorno.tabla}
+                pagina={entorno.pagina}
+                {...(entorno.extra ? { extra: entorno.extra } : {})}
+                alCambiar={(t) => {
+                  const n = { ...actual };
+                  if (t === "") delete n[k];
+                  else n[k] = t;
+                  alCambiar(n);
+                }}
+              />
+            </div>
+          ))}
+        </Fila>
+      );
+    }
+    case "fuentesPagina": {
+      const sel = (valor as string[] | undefined) ?? [];
+      return (
+        <Fila {...comun}>
+          <div className="chips">
+            {Object.keys(entorno.pagina.fuentes ?? {}).map((f) => (
+              <button
+                key={f}
+                type="button"
+                className={`chip ${sel.includes(f) ? "activo" : ""}`}
+                onClick={() => {
+                  const l = sel.includes(f) ? sel.filter((x) => x !== f) : [...sel, f];
+                  alCambiar(l.length ? l : undefined);
+                }}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        </Fila>
+      );
+    }
+    case "manejador":
+      return (
+        <Fila {...comun}>
+          <Selector opciones={Object.keys(entorno.pagina.manejadores ?? {}).map((m) => ({ valor: m, etiqueta: m }))} valor={valor as string | undefined} vacio="Elige un manejador…" alCambiar={alCambiar} />
         </Fila>
       );
     case "columnas":

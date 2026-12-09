@@ -5,6 +5,54 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-09 — Eventos tanda 1: manejadores, conexiones y código híbrido
+
+**Pedido (Frankie):** "arranca con los eventos sin miedo": señales abajo a la derecha del panel y el código en el centro, con libertad para hacerlo lo más usable posible.
+
+**Hecho**
+- **Formato 0.3** con migración automática desde 0.2 (ver `CAMBIOS-MODELO.md`). El ejemplo de artículos ya está migrado.
+- **Modelo (`modelo/src/eventos/`):**
+  - catálogo de comandos (`definirComando`) con 38 comandos de la tanda 1, cada uno con su texto Velneo y su TypeScript fiel; las fórmulas se traducen por su árbol a `op.sumar`, `op.igual`…;
+  - señales por componente;
+  - validador de conexiones, de estructura (Si no tras Si, Salir del bucle en un bucle, Cancelar solo en «Antes de…») y de parámetros (procesos, controles, variables, páginas y sus parámetros);
+  - intérprete y lista blanca del servidor (`autorizarComando`, `manejadoresParaRol`);
+  - ayudantes de edición.
+- **Runtime:**
+  - los manejadores se ejecutan en el navegador, con diálogos (Mensaje, Pregunta), notificaciones que siguen visibles al navegar, indicador de carga, Mostrar/Ocultar/Habilitar/Deshabilitar/Foco/Solo lectura, Navegar, Volver y Refrescar;
+  - «Al cargar» de la página;
+  - fichas con antesDeGuardar → grabar → alGuardar;
+  - procesos y variables de sesión por la lista blanca (`app/eventos.ts`);
+  - fuera `motor.ts` y los avisos por URL.
+- **Editor:**
+  - grupo **Eventos** abajo del panel de propiedades: cada señal con su manejador (Abrir) o **Conectar**, que lo crea y lo abre, o «usar uno existente»;
+  - pestaña central **Eventos**: lista de manejadores con sus conexiones y editor de líneas numeradas, con sangría y subramas;
+  - **selector de comandos** (Insert, Ctrl+Intro o Mayús+F4) agrupado por carpetas como en vDevelop, con búsqueda por relevancia;
+  - teclas de vDevelop: Supr, Alt+↑↓, Ctrl+/ desactivar, Ctrl+C/V;
+  - parámetros de la línea a la derecha, con fórmulas que autocompletan variables locales, de página y `resultado.x`;
+  - vistas **Líneas / Texto Velneo / TypeScript / Líneas + TS**, con los mismos números de línea;
+  - **Dividir**: el código junto a la vista previa;
+  - **consola**: la vista previa manda la traza (inicio, Debug mensaje, errores, tiempo) solo al origen del editor (`VFRAME_EDITOR_ORIGIN`), y las líneas ejecutadas se marcan;
+  - variables de página y «Al cargar» en el panel de la página;
+  - mapa y plantillas al nuevo formato.
+- **Pruebas:** 125 modelo, 22 runtime, 36 editor y 53 conector, más pruebas de extremo a extremo con Playwright (botón con bucle, pregunta, indicador de carga, proceso y ocultar; acción de fila; navegar; guardar; editar en el editor y ver la traza en la consola).
+
+**Hallazgos**
+- `scrollIntoView` devuelve una promesa en los Chrome recientes: no puede ir como retorno de un `useEffect`.
+- Un Mensaje dentro de «Indicador de carga» quedaba tapado: los diálogos van siempre por encima.
+
+**Seguridad**
+- Las claves siguen sin salir del servidor.
+- Del navegador al servidor solo viajan los valores ya calculados de los argumentos; qué proceso se ejecuta sale de la definición. Los procesos deben validar sus entradas, como con cualquier formulario.
+- Las variables de sesión ($EMPRESA…) llegan ahora al navegador para que las fórmulas de los manejadores las vean. Son del propio usuario.
+
+**Queda (tanda 2):**
+- manejadores en TypeScript (escribirlos y ejecutarlos), «Para cada» con listas de procesos y comandos de lista/registro;
+- señales de campo (al cambiar);
+- filtros de rejilla (sondeo 5);
+- tutorial y pestaña Componentes.
+
+---
+
 ## 2026-12-09 — Mapa de la app
 
 **Decisiones (Frankie):** eventos al estilo Velneo (manejadores + conexiones), código híbrido comandos Velneo + TypeScript (`CODIGO-HIBRIDO.md`), variables locales **sin prefijo** en las fórmulas, orden mapa → eventos. Requisito: "que un ERP no encuentre límites en lenguajes ni acciones".

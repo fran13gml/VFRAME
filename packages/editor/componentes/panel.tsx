@@ -20,7 +20,7 @@ import {
 import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { datosDeNodo, operacionesAnadirCampos, tabla, tablaDeFuente, tablaFicha, type ProblemaUbicado } from "@/lib/contexto";
-import { EditorAcciones } from "./acciones";
+import { GrupoEventos, VariablesPagina } from "./eventos";
 import { BotonesFila, EditorPropiedad, EntradaFormula, Fila, mover, Selector, SelectorCampo, SelectorRoles } from "./controles";
 import { useEditor } from "./estado";
 import { Icono } from "./iconos";
@@ -84,7 +84,7 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
   }
   const tablaDe = (m: MetaProp) => {
     const ed = m.editor;
-    if ((ed.control === "formula" || ed.control === "acciones") && ed.contexto === "fila") return tablaDeFuente(pagina, props.fuente, esquema);
+    if (ed.control === "formula" && ed.contexto === "fila") return tablaDeFuente(pagina, props.fuente, esquema);
     if (ed.control === "lista") return tablaDeFuente(pagina, props.fuente, esquema) ?? ficha;
     return ficha;
   };
@@ -133,23 +133,6 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
         );
       })}
 
-      {(decl.eventos ?? []).map((ev) => {
-        const pr = deProp("eventos").filter((x) => x.ruta[1] === ev);
-        pr.forEach((x) => usados.add(x));
-        return (
-          <Grupo key={ev} titulo={ev === "alPulsar" ? "Al pulsar" : ev} contador={nodo.eventos?.[ev]?.length}>
-            <EditorAcciones
-              acciones={nodo.eventos?.[ev] ?? []}
-              contexto={ficha ? "ficha" : "pagina"}
-              tabla={ficha}
-              pagina={pagina}
-              alCambiar={(l) => cambiar(["eventos", ev], l.length ? l : undefined, "Acciones")}
-            />
-            <ProblemasGenerales problemas={pr} />
-          </Grupo>
-        );
-      })}
-
       <Grupo titulo="Seguridad y condiciones" plegado={!(nodo.roles || nodo.visibleSi || nodo.activoSi || nodo.soloLecturaSi || nodo.obligatorioSi || nodo.estiloSi)}>
         {(Object.keys(EDITOR_COMUNES) as (keyof typeof EDITOR_COMUNES)[])
           .filter((k) => k !== "estiloSi" && (!EDITOR_COMUNES[k].soloEditables || decl.editable))
@@ -170,6 +153,12 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
           })}
         <EditorEstilos nodo={nodo} pagina={pagina} tablaFicha={ficha} alCambiar={(v) => cambiar(["estiloSi"], v, "Estilo si")} />
       </Grupo>
+
+      {(decl.senales?.length ?? 0) > 0 && (
+        <Grupo titulo="Eventos" contador={p.pagina.conexiones.filter((c) => c.control === nodo.id).length}>
+          <GrupoEventos pagina={pagina} control={nodo.id} />
+        </Grupo>
+      )}
 
       <ProblemasGenerales problemas={mios.filter((x) => !usados.has(x) && !deProp("estiloSi").includes(x))} />
     </div>
@@ -337,7 +326,14 @@ function PanelPagina(p: { pagina: Pagina }) {
       <Grupo titulo="Fuentes de datos" contador={Object.keys(pagina.fuentes ?? {}).length}>
         <EditorFuentes pagina={pagina} problemas={mios.filter((x) => x.ruta[0] === "fuentes")} cambiar={cambiar} />
       </Grupo>
-      <ProblemasGenerales problemas={mios.filter((x) => !["titulo", "ruta", "roles", "fuentes"].includes(x.ruta[0] ?? ""))} />
+      <Grupo titulo="Variables de la página" contador={Object.keys(pagina.variables ?? {}).length} plegado={!Object.keys(pagina.variables ?? {}).length}>
+        <div className="prop-ayuda">Las comparten todos los manejadores de la página y duran mientras está abierta. En MAYÚSCULAS, sin prefijo.</div>
+        <VariablesPagina pagina={pagina} />
+      </Grupo>
+      <Grupo titulo="Eventos" contador={pagina.conexiones.filter((c) => c.control === "").length}>
+        <GrupoEventos pagina={pagina} control="" />
+      </Grupo>
+      <ProblemasGenerales problemas={mios.filter((x) => !["titulo", "ruta", "roles", "fuentes", "manejadores", "variables"].includes(x.ruta[0] ?? ""))} />
     </div>
   );
 }

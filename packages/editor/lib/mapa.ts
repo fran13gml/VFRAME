@@ -8,7 +8,7 @@
  *   · el análisis: páginas huérfanas, flechas rotas, parámetros que faltan y choques de roles;
  *   · la colocación automática: columnas según la distancia desde Inicio (y el menú).
  */
-import { caminoA, rolesDelCamino, segmentosRuta, type AppCargada, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { caminoA, rolesDelCamino, segmentosRuta, subramasDe, type AppCargada, type Conexion, type Instruccion, type Nodo, type Pagina } from "@velneo-builder/modelo";
 
 export interface Flecha {
   id: string;
@@ -52,18 +52,25 @@ const SEÑALES: Record<string, string> = {
   alPulsar: "Al pulsar",
   alGuardar: "Al guardar",
   alEliminar: "Al eliminar",
-  siOk: "si va bien",
-  siError: "si falla",
+  antesDeGuardar: "Antes de guardar",
+  antesDeEliminar: "Antes de eliminar",
+  alCargar: "Al cargar la página",
 };
 
-/** Recorre cualquier valor buscando acciones `navegar` y anota la ruta por la que se llegó. */
-function navegaciones(valor: unknown, ruta: string[], out: { pagina: string; parametros?: Record<string, unknown>; ruta: string[] }[]) {
-  if (Array.isArray(valor)) valor.forEach((v, i) => navegaciones(v, [...ruta, String(i)], out));
-  else if (valor && typeof valor === "object") {
-    const o = valor as Record<string, unknown>;
-    if (o.accion === "navegar" && typeof o.pagina === "string") out.push({ pagina: o.pagina, ...(o.parametros ? { parametros: o.parametros as Record<string, unknown> } : {}), ruta });
-    for (const [k, v] of Object.entries(o)) if (k !== "hijos") navegaciones(v, [...ruta, k], out);
-  }
+/** «Navegar» de un manejador (y de los que llama con «Ejecutar manejador»), sin las líneas desactivadas. */
+function navegaciones(p: Pagina, id: string, vistos = new Set<string>()): { pagina: string; parametros?: Record<string, unknown> }[] {
+  if (vistos.has(id) || !p.manejadores?.[id]) return [];
+  vistos.add(id);
+  const out: { pagina: string; parametros?: Record<string, unknown> }[] = [];
+  const ver = (l: readonly Instruccion[]) =>
+    l.forEach((i) => {
+      if (i.desactivada) return;
+      if (i.cmd === "navegar" && typeof i.pagina === "string") out.push({ pagina: i.pagina, ...(i.parametros ? { parametros: i.parametros as Record<string, unknown> } : {}) });
+      if (i.cmd === "ejecutarManejador" && typeof i.manejador === "string") out.push(...navegaciones(p, i.manejador, vistos));
+      subramasDe(i).forEach((s) => ver(s.lista));
+    });
+  ver(p.manejadores[id]!.instrucciones);
+  return out;
 }
 
 function texto(n: Nodo): string | undefined {
@@ -74,17 +81,15 @@ function texto(n: Nodo): string | undefined {
 
 const NOMBRE_TIPO: Record<string, string> = { boton: "Botón", rejilla: "Rejilla", formulario: "Ficha", texto: "Texto", seccion: "Sección", campo: "Campo" };
 
-function etiquetaDe(n: Nodo, ruta: string[]): string {
-  // ruta: ["props","accionesFila","0","alPulsar","0"] o ["eventos","alPulsar","0","siOk","0"]…
-  const fila = ruta.indexOf("accionesFila");
-  if (fila >= 0) {
-    const accion = ((n.props as Record<string, unknown>).accionesFila as { texto?: string }[] | undefined)?.[Number(ruta[fila + 1])];
-    return `Fila: ${accion?.texto ?? "acción"}`;
+function etiquetaDe(n: Nodo | null, c: Conexion): string {
+  if (!n) return SEÑALES[c.senal] ?? c.senal;
+  if (c.subcontrol) {
+    const accion = ((n.props as Record<string, unknown>).accionesFila as { id: string; texto?: string }[] | undefined)?.find((a) => a.id === c.subcontrol);
+    return `Fila: ${accion?.texto ?? c.subcontrol}`;
   }
-  const señales = ruta.filter((r) => SEÑALES[r]).map((r) => SEÑALES[r]);
+  if (n.tipo === "boton" && c.senal === "alPulsar") return `Botón ${texto(n) ?? n.id}`;
   const quien = `${NOMBRE_TIPO[n.tipo] ?? n.tipo}${texto(n) ? ` ${texto(n)}` : ""}`;
-  const cuando = señales.length ? ` · ${señales.join(" › ").toLowerCase()}` : "";
-  return n.tipo === "boton" && señales[0] === "Al pulsar" && señales.length === 1 ? `Botón ${texto(n) ?? n.id}` : `${quien}${cuando}`;
+  return `${quien} · ${(SEÑALES[c.senal] ?? c.senal).toLowerCase()}`;
 }
 
 function recorrer(n: Nodo, f: (n: Nodo) => void) {
@@ -115,13 +120,12 @@ export function calcularMapa(app: AppCargada): Mapa {
   };
 
   for (const p of app.paginas) {
-    recorrer(p.raiz, (n) => {
-      const encontradas: { pagina: string; parametros?: Record<string, unknown>; ruta: string[] }[] = [];
-      navegaciones({ props: n.props, eventos: (n as { eventos?: unknown }).eventos }, [], encontradas);
-      if (!encontradas.length) return;
-      const rolesOrigen = rolesDelCamino(p, caminoA(p.raiz, n.id) ?? [n]);
-      for (const e of encontradas) nuevaFlecha(p.id, e.pagina, etiquetaDe(n, e.ruta), rolesOrigen, n.id, e.parametros);
-    });
+    for (const c of p.conexiones ?? []) {
+      const camino = c.control ? caminoA(p.raiz, c.control) : null;
+      const n = camino?.at(-1) ?? null;
+      const rolesOrigen = camino ? rolesDelCamino(p, camino) : p.roles;
+      for (const e of navegaciones(p, c.manejador)) nuevaFlecha(p.id, e.pagina, etiquetaDe(n, c), rolesOrigen, n?.id, e.parametros);
+    }
   }
   const menu = app.app.navegacion?.menu ?? [];
   for (const m of menu) nuevaFlecha("menu", m.pagina, `Menú: ${m.texto}`, m.roles);

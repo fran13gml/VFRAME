@@ -513,7 +513,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         }
         for (const sr of subramasDe(i)) {
           const enError = sr.clave === "siError" || i.cmd === "siFalla";
-          validarLista(sr.lista, `${d} › ${sr.etiqueta ?? sr.clave}`, {
+          validarLista(sr.lista, `${d} › ${sr.clave}`, {
             ...e,
             enBucle: e.enBucle || decl.bucle === true,
             resultados: sr.clave === "siError" ? new Set(e.resultados) : new Set(despues),

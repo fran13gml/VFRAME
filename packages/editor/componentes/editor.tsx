@@ -5,11 +5,12 @@
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Eye, Loader2, Network, Plus, Redo2, RotateCw, Save, Undo2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Columns2, ExternalLink, Eye, Loader2, Network, Plus, Redo2, RotateCw, Save, Undo2, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
 import { Arbol } from "./arbol";
+import { CentroEventos } from "./eventos";
 import { ProveedorEditor, useEditor } from "./estado";
 import { Icono } from "./iconos";
 import { MapaApp } from "./mapa";
@@ -24,7 +25,8 @@ export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock
 }
 
 function Marco(p: { origen: string; avisos: string[] }) {
-  const [centro, setCentro] = useState<"vista" | "mapa">("vista");
+  const { centro, setCentro, dividir, setDividir, pagina } = useEditor();
+  const nManejadores = Object.keys(pagina?.manejadores ?? {}).length;
   return (
     <div className="editor">
       <Barra origen={p.origen} />
@@ -38,11 +40,29 @@ function Marco(p: { origen: string; avisos: string[] }) {
             <button type="button" role="tab" aria-selected={centro === "vista"} className={centro === "vista" ? "activa" : ""} onClick={() => setCentro("vista")}>
               <Eye size={14} /> Vista previa
             </button>
+            <button type="button" role="tab" aria-selected={centro === "eventos"} className={centro === "eventos" ? "activa" : ""} onClick={() => setCentro("eventos")}>
+              <Zap size={14} /> Eventos {nManejadores > 0 && <span className="contador">{nManejadores}</span>}
+            </button>
             <button type="button" role="tab" aria-selected={centro === "mapa"} className={centro === "mapa" ? "activa" : ""} onClick={() => setCentro("mapa")}>
               <Network size={14} /> Mapa
             </button>
+            {centro === "eventos" && (
+              <button type="button" className={`pestana-accion ${dividir ? "activa" : ""}`} aria-pressed={dividir} title="Ver el código y la vista previa a la vez (para probar)" onClick={() => setDividir(!dividir)}>
+                <Columns2 size={14} /> Dividir
+              </button>
+            )}
           </div>
-          {centro === "vista" ? <VistaPrevia /> : <MapaApp alAbrirVistaPrevia={() => setCentro("vista")} />}
+          {centro === "vista" && <VistaPrevia />}
+          {centro === "mapa" && <MapaApp alAbrirVistaPrevia={() => setCentro("vista")} />}
+          {centro === "eventos" &&
+            (dividir ? (
+              <div className="centro-dividido">
+                <CentroEventos />
+                <VistaPrevia />
+              </div>
+            ) : (
+              <CentroEventos />
+            ))}
           <Problemas />
         </main>
         <aside className="lado lado-der">

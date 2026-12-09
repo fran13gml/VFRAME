@@ -15,7 +15,7 @@ Primera versión numerada. Corresponde a lo implementado en la v0 del modelo y e
 - **Cambio de numeración:** el ejemplo decía `"modelo": "1.0"`; pasa a `"0.1"` porque el formato aún no es estable (VERSIONADO.md §9).
 - **Migración:** ninguna (punto de partida). El mecanismo existe (`migrarApp`, `prepararApp`) y se prueba con migraciones de prueba.
 
-## 0.2 — 2026-12-07 (versión actual)
+## 0.2 — 2026-12-07
 
 - **Cambiado:** los valores de la definición son **fórmulas con sintaxis Velneo** (`claude/FORMULAS.md`). Un texto en un sitio de valor (argumentos de proceso, parámetros de `navegar`, valor de filtros, variables de búsqueda, clave de registro, texto de `aviso`) es una fórmula; números, booleanos y null siguen siendo constantes. Los textos fijos van entre comillas (`'Guardado'`) y se unen con `+`, como en Velneo.
 - **Referencias:** `#CAMPO` (registro en curso), `$VARIABLE` (sesión, llega con el login), `param.x`, `resultado.p.valor`, `resultado.p.variables.X`, `error.mensaje`, `error.codigo`.
@@ -56,3 +56,36 @@ Cambio menor (solo añade), dentro de 0.2.
 
 Mapa `componentes` con versión por componente.
 - **Añadido (2026-12-08, cambio menor, sin migración):** carpetas del editor, como las de vDevelop. `app.json` → `carpetas: ["Ventas", "Ventas/Clientes"]` (también las vacías); cada página → `carpeta: "Ventas/Clientes"`. Solo organizan el editor: no cambian rutas, menú ni permisos, y el runtime las ignora. Mover una página solo toca su fichero (una página, un documento).
+
+## 0.3 — 2026-12-09 (versión actual) — eventos al estilo Velneo
+
+Cambio mayor con **migración automática**. Diseño: `claude/EVENTOS-Y-CODIGO.md`, `claude/CODIGO-HIBRIDO.md`, `claude/CATALOGO-COMANDOS.md`.
+
+- **Añadido en cada página:**
+  - `manejadores`: `{ ID: { nombre?, lenguaje: "velneo", instrucciones: [...] } }`. El ID va en MAYÚSCULAS, como en Velneo.
+  - `conexiones`: `[{ control, subcontrol?, senal, manejador }]`. `control: ""` es la página. Hay una conexión por control + señal.
+  - `variables`: `{ NOMBRE: { inicial? } }`. Son variables de página que comparten sus manejadores.
+- **Instrucción:** `{ cmd, desactivada?, ...parámetros }`, con las subramas (`cuerpo`, `siOk`/`siError`, `si`/`no`) dentro.
+  - Las líneas hermanas siguen el orden de Velneo: «Si / Si no si / Si no» e «Intentar / Si falla / Al final».
+  - Hay 38 comandos de la tanda 1 (`modelo/src/eventos/serie.ts`). Cada uno trae su texto Velneo y su vista TypeScript.
+- **Señales:**
+  - Página: `alCargar`.
+  - Botón: `alPulsar`.
+  - Ficha: `antesDeGuardar` (cancelable), `alGuardar`, `antesDeEliminar` (cancelable) y `alEliminar`.
+  - Rejilla: `alPulsar` con `subcontrol` = id de la acción de fila.
+- **Fórmulas:** se pueden usar variables locales y de página **sin prefijo** (MAYÚSCULAS).
+- **Retirado:**
+  - `nodo.eventos`.
+  - Las props `alGuardar` y `alEliminar` del formulario.
+  - `alPulsar` de cada acción de fila.
+  - Las acciones en línea (`{ accion: … }`).
+- **Migración:** las acciones pasan a manejadores y conexiones, y no se pierde nada.
+  - `nodo.eventos.alPulsar` → manejador `<NODO>_AL_PULSAR` + conexión.
+  - `alGuardar`/`alEliminar` del formulario → `<FICHA>_AL_GUARDAR`/`…_AL_ELIMINAR`.
+  - Acción de fila `editar` de `rejilla` → `REJILLA_EDITAR`.
+  - Cada acción pasa a su comando: `aviso` → `notificar`, y `ejecutarProceso` conserva `siOk`/`siError`.
+- **Cambio de comportamiento:**
+  - Los manejadores se ejecutan **en el navegador**.
+  - Lo que toca el servidor (procesos, variables de sesión) pasa por una lista blanca. Solo se ejecuta una instrucción que existe en la definición, en un manejador alcanzable desde una conexión que el rol puede ver.
+  - Al navegador solo llegan los manejadores que el rol puede disparar.
+

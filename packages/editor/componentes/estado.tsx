@@ -14,7 +14,7 @@ import {
   type Pagina,
   type Problema,
 } from "@velneo-builder/modelo";
-import { createContext, useCallback, useContext, useMemo, useReducer, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { ubicarProblemas, type ProblemaUbicado, type Seleccion } from "@/lib/contexto";
 
 interface Estado {
@@ -94,6 +94,33 @@ export interface ContextoEditor {
   seleccionar(s: Seleccion): void;
   marcarGuardado(): void;
   avisar(m: Estado["mensaje"]): void;
+  /** Pestaña central y si se ve dividida (eventos + vista previa). */
+  centro: Centro;
+  dividir: boolean;
+  setCentro(c: Centro): void;
+  setDividir(d: boolean): void;
+  /** Manejador abierto en la pestaña Eventos (de la página seleccionada). */
+  manejador: string | null;
+  abrirManejador(id: string | null): void;
+  /** Consola: lo que cuentan los manejadores al ejecutarse en la vista previa. */
+  trazas: LineaConsola[];
+  limpiarConsola(): void;
+}
+
+export type Centro = "vista" | "mapa" | "eventos";
+
+export interface LineaConsola {
+  n: number;
+  t: number;
+  pagina: string;
+  tipo: "inicio" | "linea" | "debug" | "error" | "fin";
+  manejador: string;
+  ruta?: (string | number)[] | null;
+  texto?: string;
+  nivel?: "info" | "aviso";
+  ms?: number;
+  cancelado?: boolean;
+  cmd?: string;
 }
 
 const Ctx = createContext<ContextoEditor | null>(null);
@@ -124,6 +151,28 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
   const problemas = useMemo(() => ubicarProblemas(s.app, validar(s.app, props.esquema)), [s.app, props.esquema]);
   const pagina = s.seleccion.tipo === "app" ? null : (s.app.paginas.find((p) => p.id === (s.seleccion as { pagina: string }).pagina) ?? null);
 
+  const [centro, setCentro] = useState<Centro>("vista");
+  const [dividir, setDividir] = useState(false);
+  const [manejador, abrirManejador] = useState<string | null>(null);
+  const [trazas, setTrazas] = useState<LineaConsola[]>([]);
+  // Traza de los manejadores: solo se aceptan mensajes del runtime de la vista previa.
+  useEffect(() => {
+    let origen = "";
+    try {
+      origen = new URL(props.runtimeUrl).origin;
+    } catch {
+      return;
+    }
+    let n = 0;
+    const h = (ev: MessageEvent) => {
+      if (ev.origin !== origen || !ev.data || ev.data.vframe !== "traza") return;
+      const d = ev.data as Omit<LineaConsola, "n">;
+      setTrazas((l) => [...l.slice(-499), { ...d, n: ++n }]);
+    };
+    window.addEventListener("message", h);
+    return () => window.removeEventListener("message", h);
+  }, [props.runtimeUrl]);
+
   const hacer = useCallback((ops: Operacion | Operacion[], etiqueta: string, seleccionar?: Seleccion) => {
     despachar({ tipo: "hacer", ops: Array.isArray(ops) ? ops : [ops], etiqueta, ...(seleccionar ? { seleccionar } : {}) });
   }, []);
@@ -145,6 +194,14 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     seleccionar: (seleccion) => despachar({ tipo: "seleccionar", seleccion }),
     marcarGuardado: () => despachar({ tipo: "guardado" }),
     avisar: (mensaje) => despachar({ tipo: "mensaje", mensaje }),
+    centro,
+    dividir,
+    setCentro,
+    setDividir,
+    manejador: manejador && pagina?.manejadores?.[manejador] ? manejador : null,
+    abrirManejador,
+    trazas,
+    limpiarConsola: () => setTrazas([]),
   };
   return <Ctx.Provider value={valor}>{props.children}</Ctx.Provider>;
 }

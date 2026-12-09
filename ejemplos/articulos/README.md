@@ -2,6 +2,7 @@
 
 Caso de prueba del framework (no es una app de negocio): una página con la rejilla de `ART_M`,
 miniaturas de `IMG`, un botón "Nuevo artículo", y por fila "Editar" y "Probar proceso" (`FWK_PRUEBA`).
+Lo que hace cada botón está en los manejadores de evento de la página (`manejadores` + `conexiones`, formato 0.3).
 La ficha (`/articulo` para alta, `/articulo/5` para editar) permite crear, modificar y eliminar.
 
 El perfil del rol `admin` necesita en `ART_M` permiso de lectura, alta, modificación y baja

@@ -16,7 +16,8 @@ if (process.env.VFRAME_APP) {
 }
 // Sin VFRAME_APP: si quedara puesta, la vista previa serviría siempre esa app en vez de la abierta en el editor.
 const { VFRAME_APP: _ignorada, ...resto } = process.env;
-const env = { ...resto, VFRAME_APPS: apps, VFRAME_RUNTIME_URL: process.env.VFRAME_RUNTIME_URL ?? "http://localhost:3000" };
+// VFRAME_EDITOR_ORIGIN: la vista previa envía la traza de los manejadores (consola del editor) solo a este origen.
+const env = { ...resto, VFRAME_APPS: apps, VFRAME_RUNTIME_URL: process.env.VFRAME_RUNTIME_URL ?? "http://localhost:3000", VFRAME_EDITOR_ORIGIN: process.env.VFRAME_EDITOR_ORIGIN ?? "http://127.0.0.1:3100" };
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const procesos = [
   spawn(npm, ["run", "dev", "-w", "@velneo-builder/runtime"], { env, stdio: "inherit", shell: process.platform === "win32" }),

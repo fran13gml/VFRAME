@@ -13,7 +13,12 @@ const ART = {
   campos: ["ID", "NAME", "PVP"].map((id) => ({ id, nombre: id, tipo: "texto", velneo: { tipo: 0, longitud: 0, decimales: 0 }, calculado: false, punteroCompuesto: null, enlace: null })),
 } as unknown as TablaEsquema;
 
-const boton = (id: string, texto: string, pagina: string, extra: Record<string, unknown> = {}) => ({ id, tipo: "boton", props: { texto }, eventos: { alPulsar: [{ accion: "navegar", pagina, ...extra }] } });
+const boton = (id: string, texto: string) => ({ id, tipo: "boton", props: { texto } });
+/** Botón que navega: su manejador y su conexión (formato 0.3). */
+const navega = (control: string, pagina: string) => ({
+  manejador: [control.toUpperCase(), { instrucciones: [{ cmd: "navegar", pagina }] }] as const,
+  conexion: { control, senal: "alPulsar", manejador: control.toUpperCase() },
+});
 
 function construir(opciones: { menu?: boolean } = {}): AppCargada {
   const [lista, ficha] = paginasDePlantilla({ tipo: "listaFicha", titulo: "Artículos", id: "articulos", ruta: "/articulos", tabla: ART }, ["inicio"]);
@@ -25,18 +30,22 @@ function construir(opciones: { menu?: boolean } = {}): AppCargada {
       id: "principal",
       tipo: "seccion",
       hijos: [
-        boton("ver", "Ver artículos", "articulos"),
+        boton("ver", "Ver artículos"),
         // Lleva a la ficha sin la clave: la ficha la tiene opcional, así que no falta nada.
-        boton("alta", "Nuevo artículo", "ficha_articulos"),
-        boton("roto", "Informes", "informes"),
-        { ...boton("admin", "Detalle", "detalle"), roles: ["admin", "comercial"] },
+        boton("alta", "Nuevo artículo"),
+        boton("roto", "Informes"),
+        { ...boton("admin", "Detalle"), roles: ["admin", "comercial"] },
       ],
     },
+    ...(() => {
+      const n = [navega("ver", "articulos"), navega("alta", "ficha_articulos"), navega("roto", "informes"), navega("admin", "detalle")];
+      return { manejadores: Object.fromEntries(n.map((x) => x.manejador)), conexiones: n.map((x) => x.conexion) };
+    })(),
   };
   const detalle = { id: "detalle", ruta: "/detalle/:id", titulo: "Detalle", roles: ["admin"], raiz: { id: "principal", tipo: "seccion" } };
   const huerfana = { id: "proveedores", ruta: "/proveedores", titulo: "Proveedores", raiz: { id: "principal", tipo: "seccion" } };
   const app = {
-    modelo: "0.2",
+    modelo: "0.3",
     id: "x",
     nombre: "X",
     version: "0.1.0",

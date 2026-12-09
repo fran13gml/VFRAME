@@ -212,7 +212,7 @@ export const Boton = definirComponente({
   tipo: "boton",
   nombre: "Botón",
   categoria: "acciones",
-  descripcion: "Lanza acciones: ir a otra página, ejecutar un proceso, avisar…",
+  descripcion: "Botón: al pulsarlo dispara «Al pulsar»; lo que hace es el manejador conectado.",
   icono: "boton",
   hijos: false,
   senales: [{ id: "alPulsar", nombre: "Al pulsar", velneo: "Botón pulsado", descripcion: "Al pulsar el botón. Dentro de una ficha, #CAMPO es lo que hay escrito en ella.", registro: "ficha" }],
