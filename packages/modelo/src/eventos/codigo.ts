@@ -9,6 +9,7 @@
 import { compilarFormula, type NodoFormula } from "../formulas/index.js";
 import { buscarComando, subramasDe, type EntornoTs } from "./catalogo.js";
 import type { Instruccion, Manejador } from "./tipos.js";
+import { describirTipo, tipoTs, valorPorDefecto } from "./variables.js";
 
 export interface LineaTexto {
   /** Número de línea (1, 2, 3…), el mismo en las tres vistas. Las cabeceras de subrama no llevan número. */
@@ -109,6 +110,7 @@ export function variablesLocales(instrucciones: readonly Instruccion[]): string[
   const ver = (lista: readonly Instruccion[]) => {
     for (const i of lista) {
       for (const p of buscarComando(i.cmd)?.creaVariables ?? []) if (typeof i[p] === "string" && i[p]) out.add(i[p] as string);
+      for (const p of ["variable", "elemento"]) if (i.cmd !== "setSesion" && typeof i[p] === "string" && i[p]) out.add(i[p] as string);
       for (const s of subramasDe(i)) ver(s.lista);
     }
   };
@@ -127,7 +129,9 @@ export interface OpcionesTs {
 
 export function manejadorATs(id: string, m: Manejador, o: OpcionesTs = {}): string {
   const dePagina = new Set(o.variablesPagina ?? []);
-  const propias = variablesLocales(m.instrucciones).filter((v) => !dePagina.has(v));
+  const declaradas = Object.entries(m.variables ?? {});
+  // Las que se usan sin declarar (el validador las señala) salen como `any` para que el código se lea igual.
+  const sinDeclarar = variablesLocales(m.instrucciones).filter((v) => !dePagina.has(v) && !(m.variables ?? {})[v]);
   const e: EntornoTs = { f: (v) => formulaATs(v, dePagina), cadena: (s) => JSON.stringify(s), v: (x) => (dePagina.has(x) ? `pagina.vars.${x}` : x) };
   // Mismos números que la vista de líneas, por ruta (el try/catch escribe «Si falla» antes que «Si va bien»).
   const numeros = new Map(lineasVelneo(m.instrucciones).filter((l) => l.numero !== null).map((l) => [l.ruta.join("/"), l.numero!]));
@@ -175,7 +179,8 @@ export function manejadorATs(id: string, m: Manejador, o: OpcionesTs = {}): stri
     ...cabecera,
     `export default async function ${id}(vf: Vf, ficha: ${tipoFicha}) {`,
     "  const { op, fn, sesion, usuario, param, resultado, pagina } = vf;",
-    ...(propias.length ? [`  let ${propias.map((v) => `${v}: any`).join(", ")};`] : []),
+    ...declaradas.map(([v, d]) => `  let ${v}: ${tipoTs(d)} = ${JSON.stringify(valorPorDefecto(d))}; // ${describirTipo(d)}${d.nombre ? ` · ${d.nombre}` : ""}`),
+    ...(sinDeclarar.length ? [`  let ${sinDeclarar.map((v) => `${v}: any`).join(", ")}; // sin declarar`] : []),
     ...(dePagina.size ? [`  // Variables de página: ${[...dePagina].join(", ")} (pagina.vars)`] : []),
     cuerpo,
     "}",

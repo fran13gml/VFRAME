@@ -5,6 +5,30 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-09 (noche) — Variables con tipo, listas y JSON
+
+**Decisiones de Frankie**
+- Las variables locales siempre se declaran, como en Velneo.
+- Dentro de una lista o un JSON se lee solo con funciones.
+- Las funciones nuevas llevan nombres en inglés, como las de Velneo.
+
+**Hecho**
+- **Tipos de variable**, con su valor vacío, su conversión al asignar y su tipo en TypeScript.
+- **25 funciones de listas y JSON**, más 5 comandos de listas y JSON.
+- **Validador de tipos.**
+- **Intérprete:** las locales nacen vacías de su tipo.
+- **Editor:**
+  - franja «Variables del manejador» encima del código;
+  - el parámetro de variable de cada comando es un selector de las variables declaradas, con «＋ Declarar nueva…», «Pasarla a la página» y «Declararla aquí» si falta;
+  - variables de la página con tipo;
+  - categorías Listas y JSON en la ventana de fórmulas.
+- **Ya estaba antes:**
+  - las variables de un Set podían pasar a la página;
+  - los mensajes claros para parámetros sin rellenar.
+- **Pruebas:** 137 modelo, 22 runtime, 36 editor, y extremo a extremo en el editor.
+
+---
+
 ## 2026-12-09 — Eventos tanda 1: manejadores, conexiones y código híbrido
 
 **Pedido (Frankie):** "arranca con los eventos sin miedo": señales abajo a la derecha del panel y el código en el centro, con libertad para hacerlo lo más usable posible.

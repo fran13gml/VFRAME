@@ -4,7 +4,7 @@
  * el editor no conoce ningún componente concreto.
  */
 import type { TablaEsquema } from "@velneo-builder/conector";
-import { metaDe, parametrosRuta, VARIABLE_USUARIO, type MetaProp, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
@@ -22,6 +22,8 @@ export interface EntornoProp {
   problemas: ProblemaUbicado[];
   /** Más cosas para el autocompletado de fórmulas (variables locales, resultado.x…). */
   extra?: { texto: string; detalle: string }[];
+  /** Manejador al que pertenece la instrucción (para sus variables locales). */
+  manejador?: string;
 }
 
 // ---------------------------------------------------------------- envoltorio de una propiedad
@@ -159,51 +161,7 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
           </Fila>
         );
       }
-      const lista = `vars-${props.nombre}`;
-      const nombre = typeof valor === "string" ? valor : "";
-      const dePagina = nombre in (entorno.pagina.variables ?? {});
-      const valido = /^[A-Z][A-Z0-9_]*$/.test(nombre);
-      return (
-        <Fila {...comun} ayuda={meta.ayuda ?? "MAYÚSCULAS, sin prefijo, como en Velneo."}>
-          <input
-            className="entrada entrada-mono"
-            list={lista}
-            value={typeof valor === "string" ? valor : ""}
-            placeholder="TOTAL"
-            onChange={(e) => alCambiar(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
-          />
-          <datalist id={lista}>
-            {(entorno.extra ?? []).filter((x) => /^[A-Z][A-Z0-9_]*$/.test(x.texto)).map((x) => (
-              <option key={x.texto} value={x.texto}>
-                {x.detalle}
-              </option>
-            ))}
-          </datalist>
-          {valido && (
-            <div className="ambito-variable">
-              {dePagina ? (
-                <span className="chip chip-pagina" title="La comparten todos los manejadores de la página mientras está abierta">
-                  Variable de la página
-                </span>
-              ) : (
-                <>
-                  <span className="chip" title="Solo existe mientras se ejecuta este manejador">
-                    Local de este manejador
-                  </span>
-                  <button
-                    type="button"
-                    className="enlace"
-                    title="Como las variables locales de un objeto en vDevelop: la ven todos los manejadores de la página"
-                    onClick={() => hacer({ op: "cambiarPagina", pagina: entorno.pagina.id, ruta: ["variables", nombre], valor: {} }, `Variable de la página ${nombre}`)}
-                  >
-                    Hacerla de la página
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </Fila>
-      );
+      return <ElegirVariable nombre={typeof valor === "string" ? valor : ""} entorno={entorno} comun={comun} alCambiar={alCambiar} />;
     }
     case "proceso":
       return (
@@ -541,3 +499,120 @@ function ElementoLista(p: { elemento: Record<string, unknown>; control: Extract<
   );
 }
 
+
+/**
+ * Variable de un comando (Set, Para, listas…): se elige entre las DECLARADAS (locales del manejador y de la
+ * página), como en Velneo. «Declarar nueva» la crea aquí mismo con su tipo, y una local puede pasar a la página.
+ */
+function ElegirVariable(p: {
+  nombre: string;
+  entorno: EntornoProp;
+  comun: { etiqueta: string; ayuda?: string | undefined; requerida?: boolean | undefined; problemas: ProblemaUbicado[] };
+  alCambiar: (v: unknown) => void;
+}) {
+  const { hacer, avisar } = useEditor();
+  const pagina = p.entorno.pagina;
+  const idM = p.entorno.manejador;
+  const locales = (idM && pagina.manejadores?.[idM]?.variables) || {};
+  const dePagina = pagina.variables ?? {};
+  const [nueva, setNueva] = useState<string | null>(null);
+  const [tipo, setTipo] = useState<TipoVariable>("texto");
+  const declarar = () => {
+    if (!nueva || !/^[A-Z][A-Z0-9_]*$/.test(nueva) || !idM) return;
+    if (nueva in locales || nueva in dePagina) return avisar({ tipo: "error", texto: `Ya existe ${nueva}` });
+    hacer({ op: "cambiarPagina", pagina: pagina.id, ruta: ["manejadores", idM, "variables", nueva], valor: { tipo } }, `Declarar ${nueva}`);
+    p.alCambiar(nueva);
+    setNueva(null);
+  };
+  const decl = locales[p.nombre] ?? dePagina[p.nombre];
+  const esLocal = p.nombre in locales;
+  return (
+    <Fila {...p.comun} ayuda={p.comun.ayuda ?? "Las variables se declaran con su tipo, como en Velneo."}>
+      <select className="entrada entrada-mono" value={p.nombre} onChange={(e) => (e.target.value === "__nueva" ? setNueva("") : p.alCambiar(e.target.value))}>
+        <option value="">Elige una variable…</option>
+        {Object.keys(locales).length > 0 && (
+          <optgroup label="Del manejador">
+            {Object.entries(locales).map(([k, d]) => (
+              <option key={k} value={k}>
+                {k} · {describirTipo(d)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {Object.keys(dePagina).length > 0 && (
+          <optgroup label="De la página">
+            {Object.entries(dePagina).map(([k, d]) => (
+              <option key={k} value={k}>
+                {k} · {describirTipo(d)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {p.nombre && !decl && <option value={p.nombre}>{p.nombre} · sin declarar</option>}
+        {idM && <option value="__nueva">＋ Declarar nueva…</option>}
+      </select>
+      {nueva !== null && (
+        <div className="variable-nueva">
+          <input
+            className="entrada entrada-mono"
+            autoFocus
+            placeholder="NOMBRE"
+            value={nueva}
+            onChange={(e) => setNueva(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") declarar();
+              if (e.key === "Escape") setNueva(null);
+            }}
+          />
+          <select className="entrada" value={tipo} onChange={(e) => setTipo(e.target.value as TipoVariable)} aria-label="Tipo">
+            {TIPOS_VARIABLE.map((t) => (
+              <option key={t} value={t}>
+                {ETIQUETAS_TIPO[t]}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="boton boton-pequeno" disabled={!/^[A-Z][A-Z0-9_]*$/.test(nueva)} onClick={declarar}>
+            Declarar
+          </button>
+        </div>
+      )}
+      {p.nombre && !decl && idM && /^[A-Z][A-Z0-9_]*$/.test(p.nombre) && (
+        <div className="ambito-variable">
+          <span className="chip chip-error">Sin declarar</span>
+          <button
+            type="button"
+            className="enlace"
+            onClick={() => hacer({ op: "cambiarPagina", pagina: pagina.id, ruta: ["manejadores", idM, "variables", p.nombre], valor: { tipo: "texto" } }, `Declarar ${p.nombre}`)}
+          >
+            Declararla aquí (Texto)
+          </button>
+        </div>
+      )}
+      {decl && (
+        <div className="ambito-variable">
+          <span className={`chip ${esLocal ? "" : "chip-pagina"}`}>
+            {esLocal ? "Local de este manejador" : "Variable de la página"} · {describirTipo(decl)}
+          </span>
+          {esLocal && idM && (
+            <button
+              type="button"
+              className="enlace"
+              title="Como las variables locales de un objeto en vDevelop: la ven todos los manejadores de la página"
+              onClick={() =>
+                hacer(
+                  [
+                    { op: "cambiarPagina", pagina: pagina.id, ruta: ["variables", p.nombre], valor: decl },
+                    { op: "cambiarPagina", pagina: pagina.id, ruta: ["manejadores", idM, "variables", p.nombre], valor: undefined },
+                  ],
+                  `${p.nombre} pasa a la página`,
+                )
+              }
+            >
+              Pasarla a la página
+            </button>
+          )}
+        </div>
+      )}
+    </Fila>
+  );
+}

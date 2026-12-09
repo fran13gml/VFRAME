@@ -9,6 +9,7 @@
 import { aNumero, aTexto, buscarFuncion, esVerdadero, type ContextoFunciones, type ValorFormula } from "./funciones.js";
 import { ErrorFormula } from "./lexico.js";
 import { analizarSintaxis, type NodoFormula } from "./sintaxis.js";
+import "./colecciones.js";
 
 export { ErrorFormula } from "./lexico.js";
 export type { NodoFormula, OperadorBinario } from "./sintaxis.js";
@@ -17,6 +18,8 @@ export {
   aTexto,
   buscarFuncion,
   definirFuncion,
+  esLista,
+  esObjeto,
   esVerdadero,
   funcionesRegistradas,
   type ContextoFunciones,
@@ -44,7 +47,7 @@ export function compilarFormula(texto: string): FormulaCompilada {
       const f = buscarFuncion(nombre);
       if (!f) return undefined;
       const minimo = f.parametros.filter((x) => !x.opcional).length;
-      return { nombre: f.nombre, firma: { minimo, maximo: f.parametros.length } };
+      return { nombre: f.nombre, firma: { minimo, maximo: f.variadica ? Infinity : f.parametros.length } };
     });
     return { ok: true, texto, arbol, dependencias: dependencias(arbol) };
   } catch (e) {
@@ -97,10 +100,13 @@ export interface ContextoFormula {
   zonaHoraria?: string | undefined;
 }
 
-function comoValor(v: unknown): ValorFormula {
+/** Cualquier dato (JSON de la API, variables) → valor de fórmula; listas y objetos se conservan. */
+export function comoValor(v: unknown): ValorFormula {
   if (v === undefined || v === null) return null;
   if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return v;
-  return JSON.stringify(v);
+  if (Array.isArray(v)) return v.map(comoValor);
+  if (typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, comoValor(x)]));
+  return String(v);
 }
 
 function leerRuta(origen: Record<string, unknown> | undefined, ruta: string[]): ValorFormula {
@@ -115,7 +121,13 @@ function leerRuta(origen: Record<string, unknown> | undefined, ruta: string[]): 
   return comoValor(actual);
 }
 
-function comparar(a: ValorFormula, b: ValorFormula): number {
+export function comparar(a: ValorFormula, b: ValorFormula): number {
+  if (typeof a === "object" || typeof b === "object") {
+    // Listas y objetos: iguales si su JSON es igual.
+    const x = aTexto(a);
+    const y = aTexto(b);
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
   if (typeof a === "number" || typeof b === "number" || typeof a === "boolean" || typeof b === "boolean") {
     return aNumero(a) - aNumero(b);
   }

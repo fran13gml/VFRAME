@@ -114,9 +114,10 @@ describe("vistas del código", () => {
   });
 
   it("manejador → TypeScript: misma numeración, try/catch para «Si falla», variables declaradas", () => {
-    const ts = manejadorATs("PRUEBA", { lenguaje: "velneo", instrucciones: EJEMPLO_CODIGO }, { tabla: "ART_M", conexiones: ["rejilla › probar"] });
+    const ts = manejadorATs("PRUEBA", { lenguaje: "velneo", variables: { TOTAL: { tipo: "numero" }, I: { tipo: "numero", nombre: "vuelta" } }, instrucciones: EJEMPLO_CODIGO }, { tabla: "ART_M", conexiones: ["rejilla › probar"] });
     expect(ts).toContain("export default async function PRUEBA(vf: Vf, ficha: Ficha<ART_M>) {");
-    expect(ts).toContain("let I: any, TOTAL: any;");
+    expect(ts).toContain("let TOTAL: number = 0; // Número");
+    expect(ts).toContain("let I: number = 0; // Número · vuelta");
     expect(ts).toContain("for (I = 1; I <= 3; I++) { // 3");
     expect(ts).toContain("} else { // 7");
     expect(ts).toContain("try { // 9");
@@ -221,20 +222,60 @@ describe("validador de manejadores y conexiones", () => {
     expect(mensajes(c)).toEqual(["error: Falta «Variable»", "error: Falta «Valor»: escribe la fórmula", "error: Elige el proceso"]);
   });
 
-  it("variables locales: se crean con Set y existen en todo el manejador; las de página se declaran", () => {
+  it("variables: como en Velneo, todas declaradas con su tipo (locales en el manejador o de la página)", () => {
     const c = ejemplo();
     const p = c.paginas[0]!;
-    p.manejadores.NUEVO_AL_PULSAR!.instrucciones = [
+    const m = p.manejadores.NUEVO_AL_PULSAR!;
+    m.instrucciones = [
       { cmd: "set", variable: "N", valor: "CONTADOR + 1" },
-      { cmd: "notificar", texto: "'Van ' + N + OTRA" },
+      { cmd: "notificar", texto: "'Van ' + N" },
     ];
-    let m = mensajes(c);
-    expect(m.some((x) => x.includes('"CONTADOR" no es nada conocido'))).toBe(true);
-    expect(m.some((x) => x.includes('"OTRA" no es nada conocido'))).toBe(true);
-    expect(m.some((x) => x.includes('"N"'))).toBe(false);
-    p.variables = { CONTADOR: { inicial: "0" }, OTRA: {} };
-    m = mensajes(c);
-    expect(m).toEqual([]);
+    let r = mensajes(c);
+    expect(r).toContain("error: N no está declarada: declárala con su tipo en el manejador (Variables) o en la página");
+    expect(r.some((x) => x.includes('"CONTADOR" no es nada conocido') && x.includes("declárala con su tipo"))).toBe(true);
+    m.variables = { N: { tipo: "numero" } };
+    p.variables = { CONTADOR: { tipo: "numero", inicial: "0" } };
+    expect(mensajes(c)).toEqual([]);
+    // Una local no puede llamarse como una de la página.
+    m.variables.CONTADOR = { tipo: "numero" };
+    expect(mensajes(c)).toContain("error: CONTADOR ya es una variable de la página: cambia el nombre de la local");
+  });
+
+  it("tipos: listas y objetos no se mezclan con valores simples; dentro se lee con funciones", () => {
+    const c = ejemplo();
+    const m = c.paginas[0]!.manejadores.NUEVO_AL_PULSAR!;
+    m.variables = { TXT: { tipo: "texto" }, CODIGOS: { tipo: "lista", elemento: "numero" }, PEDIDO: { tipo: "objeto" }, I: { tipo: "texto" } };
+    m.instrucciones = [
+      { cmd: "set", variable: "TXT", valor: "listNew(1, 2)" },
+      { cmd: "set", variable: "CODIGOS", valor: "5" },
+      { cmd: "set", variable: "TXT", valor: "listCount(CODIGOS) + 1" },
+      { cmd: "set", variable: "CODIGOS", valor: "listAppend(CODIGOS, 3)" },
+      { cmd: "set", variable: "TXT", valor: "jsonGet(PEDIDO, 'cliente.nombre')" },
+      { cmd: "notificar", texto: "PEDIDO.cliente" },
+      { cmd: "para", variable: "I", desde: "1", hasta: "3", cuerpo: [] },
+      { cmd: "paraCada", variable: "TXT", lista: "'abc'", cuerpo: [] },
+      { cmd: "anadirALista", variable: "TXT", valor: "1" },
+      { cmd: "ponerPropiedad", variable: "CODIGOS", ruta: "'a'", valor: "1" },
+    ];
+    expect(mensajes(c)).toEqual([
+      "error: TXT es Texto y aquí va un valor de tipo Lista",
+      "error: CODIGOS es Lista de Número y aquí va un valor de tipo Número",
+      "error: Para leer dentro de PEDIDO usa jsonGet(PEDIDO, 'cliente')",
+      "error: La variable de un «Para» tiene que ser Número (I es Texto)",
+      "error: «Para cada» recorre una lista y aquí va Texto",
+      "error: TXT es Texto: este comando trabaja con listas",
+    ]);
+  });
+
+  it("variables de la página: tipo, tabla de los registros y valor inicial", () => {
+    const c = ejemplo();
+    c.paginas[0]!.variables = {
+      A: { tipo: "registro" },
+      B: { tipo: "listaRegistros", tabla: "NO_EXISTE" },
+      C: { tipo: "lista", inicial: "'hola'" },
+      D: { tipo: "objeto", inicial: "objNew('x', 1)" },
+    };
+    expect(mensajes(c)).toEqual(["error: Elige la tabla de los registros", "error: La tabla NO_EXISTE no existe en el esquema", "error: El valor inicial es Texto y C es Lista"]);
   });
 
   it("#CAMPO: en la fila de la rejilla existe; en un botón fuera de ficha no; los parámetros que pide la página", () => {
@@ -268,7 +309,7 @@ describe("validador de manejadores y conexiones", () => {
   it("«Ejecutar manejador» hereda el registro de quien lo llama", () => {
     const c = ejemplo();
     const p = c.paginas[0]!;
-    p.manejadores.MOSTRAR_NOMBRE = { lenguaje: "velneo", instrucciones: [{ cmd: "notificar", texto: "#NAME" }] };
+    p.manejadores.MOSTRAR_NOMBRE = { lenguaje: "velneo", variables: {}, instrucciones: [{ cmd: "notificar", texto: "#NAME" }] };
     p.manejadores.REJILLA_EDITAR!.instrucciones.push({ cmd: "ejecutarManejador", manejador: "MOSTRAR_NOMBRE" });
     expect(mensajes(c)).toEqual([]);
   });

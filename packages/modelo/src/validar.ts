@@ -9,6 +9,8 @@ import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
 import { buscarComando, subramasDe } from "./eventos/catalogo.js";
 import { SENALES_PAGINA, type DeclaracionSenal } from "./eventos/senales.js";
 import type { Instruccion } from "./eventos/tipos.js";
+import { compatibles, inferirTipo } from "./eventos/inferir.js";
+import { describirTipo, ETIQUETAS_TIPO, type DeclaracionVariable } from "./eventos/variables.js";
 import { propiedadesDe } from "./props.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
 import { segmentosRuta } from "./rutas.js";
@@ -331,12 +333,13 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       for (const c of f.dependencias.contexto) {
         const [raiz, primero, segundo] = c.split(".");
         if (locales.has(raiz!)) {
-          // variable local o de página
+          // Decisión: dentro de una lista o un JSON se lee con funciones, no con punto.
+          if (primero !== undefined) err(donde, `Para leer dentro de ${raiz} usa jsonGet(${raiz}, '${c.slice(raiz!.length + 1)}')`);
         } else if (raiz === "usuario") {
           if (!["usuario.rol", "usuario.id", "usuario.nombre"].includes(c)) err(donde, `${c}: el usuario tiene rol, id y nombre`);
         } else if (!(RAICES_CONTEXTO as readonly string[]).includes(raiz!) || raiz === "estado") {
           const pista = tablaFila && !c.includes(".") && campoExiste(tablaFila, c) ? ` ¿Querías decir #${c}?` : "";
-          const local = /^[A-Z][A-Z0-9_]*$/.test(raiz!) ? ` Si es una variable, dale valor antes con «Set» o declárala en la página.` : "";
+          const local = /^[A-Z][A-Z0-9_]*$/.test(raiz!) ? ` Si es una variable, declárala con su tipo en el manejador o en la página.` : "";
           err(donde, `"${c}" no es nada conocido: usa #CAMPO, $VARIABLE, una VARIABLE local, param.x, resultado.x o error.x.${pista}${local}`);
         } else if (raiz === "resultado") {
           if (!primero || !resultados.has(primero)) err(donde, `No hay ningún proceso anterior con resultado "${primero ?? ""}"`);
@@ -351,7 +354,14 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     function validarManejadores() {
       const dm = (id: string) => `${base} › manejadores › ${id}`;
       const variablesPagina = new Set(Object.keys(p.variables));
-      for (const [v, def] of Object.entries(p.variables)) if (def.inicial !== undefined) validarValor(def.inicial, `${base} › variables › ${v}`, null, new Set());
+      for (const [v, def] of Object.entries(p.variables)) {
+        validarDeclaracion(def, `${base} › variables › ${v}`);
+        if (def.inicial !== undefined) {
+          validarValor(def.inicial, `${base} › variables › ${v}`, null, new Set());
+          const t = inferirTipo(def.inicial, {}, null);
+          if (!compatibles(def.tipo, t)) err(`${base} › variables › ${v}`, `El valor inicial es ${ETIQUETAS_TIPO[t as keyof typeof ETIQUETAS_TIPO] ?? t} y ${v} es ${describirTipo(def)}`);
+        }
+      }
 
       // Conexiones: control y señal existen, una por control + señal, el manejador existe.
       interface Origen { tabla: TablaEsquema | null; cancelable: boolean; texto: string }
@@ -423,18 +433,45 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         if (tablasDistintas.size > 1) aviso(dm(id), `Lo disparan señales con registros distintos (${os.map((o) => o.texto).join(", ")}): #CAMPO no se comprueba`);
         const cancelable = os.length > 0 && os.every((o) => o.cancelable);
         if (m.lenguaje === "typescript") continue; // TypeScript: lo comprueba su compilador
-        const locales = new Set([...variablesPagina]);
-        // Variables que se crean en el manejador (en cualquier sitio: como en Velneo, existen en todo él).
-        const crear = (l: readonly Instruccion[]) => l.forEach((i) => {
-          for (const k of buscarComando(i.cmd)?.creaVariables ?? []) if (typeof i[k] === "string") locales.add(i[k] as string);
-          subramasDe(i).forEach((sr) => crear(sr.lista));
-        });
-        crear(m.instrucciones);
-        validarLista(m.instrucciones, dm(id), { tabla: tabla ?? null, cancelable, enBucle: false, locales, resultados: new Set(), errorDisponible: false, id: id });
+        // Variables: como en Velneo, todas declaradas (las locales en el manejador, o las de la página).
+        const decls: Record<string, DeclaracionVariable> = { ...p.variables };
+        for (const [v, d] of Object.entries(m.variables ?? {})) {
+          validarDeclaracion(d, `${dm(id)} › variables › ${v}`);
+          if (v in p.variables) err(`${dm(id)} › variables › ${v}`, `${v} ya es una variable de la página: cambia el nombre de la local`);
+          decls[v] = d;
+        }
+        const locales = new Set([...variablesPagina, ...Object.keys(m.variables ?? {})]);
+        validarLista(m.instrucciones, dm(id), { tabla: tabla ?? null, cancelable, enBucle: false, locales, decls, resultados: new Set(), errorDisponible: false, id: id });
       }
     }
 
-    interface Estado { tabla: TablaEsquema | null; cancelable: boolean; enBucle: boolean; locales: Set<string>; resultados: Set<string>; errorDisponible: boolean; id: string }
+    interface Estado { tabla: TablaEsquema | null; cancelable: boolean; enBucle: boolean; locales: Set<string>; decls: Record<string, DeclaracionVariable>; resultados: Set<string>; errorDisponible: boolean; id: string }
+
+    /** Asignaciones que no encajan: lista en una variable simple, número en una lista… */
+    function comprobarTipos(i: Instruccion, d: string, e: Estado) {
+      const decl = typeof i.variable === "string" ? e.decls[i.variable] : undefined;
+      if (!decl) return;
+      const no = (k: string, tipo: string) => err(`${d} › ${k}`, `${i.variable as string} es ${describirTipo(decl)} y aquí va ${tipo}`);
+      const nombre = (t: string) => ETIQUETAS_TIPO[t as keyof typeof ETIQUETAS_TIPO] ?? t;
+      if (i.cmd === "set") {
+        const t = inferirTipo(i.valor, e.decls, e.tabla);
+        if (!compatibles(decl.tipo, t)) no("valor", `un valor de tipo ${nombre(t)}`);
+      } else if (i.cmd === "para" && decl.tipo !== "numero") {
+        err(`${d} › variable`, `La variable de un «Para» tiene que ser Número (${i.variable as string} es ${describirTipo(decl)})`);
+      } else if (i.cmd === "paraCada") {
+        const t = inferirTipo(i.lista, e.decls, e.tabla);
+        if (!compatibles("lista", t)) err(`${d} › lista`, `«Para cada» recorre una lista y aquí va ${nombre(t)}`);
+      } else if (["anadirALista", "quitarDeLista", "ordenarLista", "filtrarLista"].includes(i.cmd) && decl.tipo !== "lista" && decl.tipo !== "listaRegistros") {
+        err(`${d} › variable`, `${i.variable as string} es ${describirTipo(decl)}: este comando trabaja con listas`);
+      } else if (i.cmd === "ponerPropiedad" && !["objeto", "registro", "lista"].includes(decl.tipo)) {
+        err(`${d} › variable`, `${i.variable as string} es ${describirTipo(decl)}: «Poner propiedad» trabaja con objetos (JSON)`);
+      }
+    }
+
+    function validarDeclaracion(d: DeclaracionVariable, donde: string) {
+      if ((d.tipo === "registro" || d.tipo === "listaRegistros") && !d.tabla) err(donde, "Elige la tabla de los registros");
+      else if (d.tabla && esquema && !esquema.tablas.some((t) => t.id === d.tabla)) err(donde, `La tabla ${d.tabla} no existe en el esquema`);
+    }
     function validarLista(lista: readonly Instruccion[], donde: string, e: Estado) {
       let anterior: string | null = null;
       lista.forEach((i, n) => {
@@ -478,7 +515,11 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
               if (typeof v === "string" && v && !infoNodo.has(v)) err(dk, `El control "${v}" no existe en la página`);
               break;
             case "variable":
-              if (meta.editor.ambito === "sesion" && typeof v === "string" && v && !c.app.sesion?.variables[v]) err(dk, `$${v}: variable de sesión no declarada en app.json › sesion › variables`);
+              if (meta.editor.ambito === "sesion") {
+                if (typeof v === "string" && v && !c.app.sesion?.variables[v]) err(dk, `$${v}: variable de sesión no declarada en app.json › sesion › variables`);
+              } else if (typeof v === "string" && v && !e.decls[v]) {
+                err(dk, `${v} no está declarada: declárala con su tipo en el manejador (Variables) o en la página`);
+              }
               break;
             case "manejador":
               if (typeof v === "string" && v) {
@@ -523,6 +564,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
             }
           }
         }
+        comprobarTipos(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);
         if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) {

@@ -595,3 +595,23 @@ select.entrada { padding-right: 26px; }
 .ev-lista-variables { margin-top: 14px; border-top: 1px solid var(--borde); padding-top: 12px; }
 .ev-lista .variables-pagina .argumento { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
 .ev-lista .variables-pagina .argumento:last-child { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* Variables con tipo */
+.variable-decl { display: grid; gap: 4px; padding: 6px 0; border-bottom: 1px dashed var(--borde); }
+.variable-fila { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.selector-tipo { display: flex; gap: 4px; min-width: 0; }
+.selector-tipo .entrada { height: 28px; font-size: 12px; padding: 0 6px; min-width: 0; }
+.variable-nueva { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 6px; }
+.variable-nueva .entrada { height: 28px; font-size: 12px; }
+.chip-error { background: #fef3f2; border-color: #fecdca; color: var(--error); }
+.ev-variables { border-bottom: 1px solid var(--borde); background: var(--panel); }
+.ev-variables-cabecera { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px; border: 0; background: none; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--texto-2); text-align: left; }
+.ev-variables-resumen { font-family: var(--mono); font-weight: 400; color: var(--texto-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.ev-variables-cuerpo { padding: 0 12px 10px; max-height: 240px; overflow: auto; }
+.ev-variables-cuerpo .variables-pagina { max-width: 640px; }
+.ev-lista .variable-fila { grid-template-columns: minmax(0, 1fr) auto; }
+.ev-lista .variable-fila .selector-tipo { grid-column: 1 / -1; order: 3; }
+.ev-lista .variable-nueva { grid-template-columns: minmax(0, 1fr) auto; }
+.ev-lista .variable-nueva .boton { grid-column: 1 / -1; }
+.principal .ev-principal { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.ev-principal { grid-template-rows: auto auto minmax(0, 1fr) auto; }

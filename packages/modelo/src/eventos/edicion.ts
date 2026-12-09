@@ -144,7 +144,7 @@ export function idManejadorLibre(pagina: Pagina, base: string): string {
 export function operacionesConectar(pagina: Pagina, c: { control: string; subcontrol?: string; senal: string }): { ops: Operacion[]; manejador: string } {
   const base = c.control === "" ? idManejadorPara("pagina", c.senal) : idManejadorPara(c.control, c.subcontrol ?? c.senal);
   const id = idManejadorLibre(pagina, base);
-  const m: Manejador = { lenguaje: "velneo", instrucciones: [] };
+  const m: Manejador = { lenguaje: "velneo", variables: {}, instrucciones: [] };
   const conexion: Conexion = { control: c.control, senal: c.senal, manejador: id, ...(c.subcontrol ? { subcontrol: c.subcontrol } : {}) };
   return {
     manejador: id,

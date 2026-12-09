@@ -3,7 +3,7 @@
  * fórmulas y qué problemas del validador caen en cada línea.
  */
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
-import { buscarNodo, buscarComando, conexionesDe, subramasDe, variablesLocales, type Instruccion, type Pagina, type RutaInstruccion } from "@velneo-builder/modelo";
+import { buscarNodo, buscarComando, conexionesDe, describirTipo, subramasDe, type Instruccion, type Pagina, type RutaInstruccion } from "@velneo-builder/modelo";
 import { tablaDeFuente, tablaFicha, type ProblemaUbicado } from "./contexto";
 
 /** Tabla del registro que trae la señal (ficha o fila de rejilla); también para los llamados con «Ejecutar manejador». */
@@ -45,8 +45,8 @@ export function extraDeManejador(pagina: Pagina, id: string): { texto: string; d
     });
   ver(m.instrucciones);
   return [
-    ...variablesLocales(m.instrucciones).filter((v) => !(v in (pagina.variables ?? {}))).map((v) => ({ texto: v, detalle: "Variable local del manejador" })),
-    ...Object.keys(pagina.variables ?? {}).map((v) => ({ texto: v, detalle: "Variable de la página" })),
+    ...Object.entries(m.variables ?? {}).map(([v, d]) => ({ texto: v, detalle: `Local · ${describirTipo(d)}${d.nombre ? ` · ${d.nombre}` : ""}` })),
+    ...Object.entries(pagina.variables ?? {}).map(([v, d]) => ({ texto: v, detalle: `De la página · ${describirTipo(d)}${d.nombre ? ` · ${d.nombre}` : ""}` })),
     ...[...resultados].flatMap((r) => [
       { texto: `resultado.${r}.variables.`, detalle: `Variables que devolvió el proceso guardado como «${r}»` },
       { texto: `resultado.${r}.valor`, detalle: `Valor de retorno del proceso «${r}»` },

@@ -5,7 +5,11 @@
  * desarrollador se registran igual con `definirFuncion` (extensibilidad uniforme).
  */
 
-export type ValorFormula = string | number | boolean | null;
+/** Valor de una fórmula: los simples de Velneo y, para la web, listas y objetos (JSON). */
+export type ValorFormula = string | number | boolean | null | ValorFormula[] | { [clave: string]: ValorFormula };
+
+export const esLista = (v: ValorFormula | undefined): v is ValorFormula[] => Array.isArray(v);
+export const esObjeto = (v: ValorFormula | undefined): v is { [clave: string]: ValorFormula } => v !== null && typeof v === "object" && !Array.isArray(v);
 
 export interface ContextoFunciones {
   /** Momento actual (se puede fijar en pruebas). */
@@ -14,12 +18,14 @@ export interface ContextoFunciones {
   zonaHoraria: string;
 }
 
-export type TipoParametro = "texto" | "numero" | "fecha" | "booleano" | "cualquiera";
+export type TipoParametro = "texto" | "numero" | "fecha" | "booleano" | "lista" | "objeto" | "cualquiera";
 
 export interface DeclaracionFuncion {
   nombre: string;
-  categoria: "basicas" | "numericas" | "cadenas" | "fechas" | "propias";
+  categoria: "basicas" | "numericas" | "cadenas" | "fechas" | "listas" | "json" | "propias";
   parametros: { nombre: string; tipo: TipoParametro; opcional?: boolean }[];
+  /** Admite cualquier número de argumentos a partir de los declarados (listNew, objNew). */
+  variadica?: boolean;
   resultado: TipoParametro;
   descripcion: string;
   ejemplo?: string;
@@ -30,6 +36,7 @@ export interface DeclaracionFuncion {
 
 export function aNumero(v: ValorFormula): number {
   if (v === null || v === "") return 0;
+  if (typeof v === "object") return 0;
   if (typeof v === "boolean") return v ? 1 : 0;
   if (typeof v === "number") return v;
   const n = Number(v);
@@ -38,12 +45,15 @@ export function aNumero(v: ValorFormula): number {
 
 export function aTexto(v: ValorFormula): string {
   if (v === null) return "";
+  if (typeof v === "object") return JSON.stringify(v);
   if (typeof v === "boolean") return v ? "1" : "0";
   return String(v);
 }
 
 export function esVerdadero(v: ValorFormula): boolean {
   if (typeof v === "boolean") return v;
+  if (Array.isArray(v)) return v.length > 0;
+  if (v !== null && typeof v === "object") return Object.keys(v).length > 0;
   if (typeof v === "number") return v !== 0;
   if (v === null) return false;
   return v !== "" && v !== "0";

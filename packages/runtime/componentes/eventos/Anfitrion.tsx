@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   construirRuta,
+  convertirA,
   ejecutarManejador,
   ErrorManejador,
   evaluarValor,
@@ -17,7 +18,9 @@ import {
   type Manejador,
   type ResultadoManejador,
   type Traza,
+  type ValorFormula,
   type VariablePagina,
+  valorPorDefecto,
 } from "@velneo-builder/modelo";
 import { comandoServidor } from "@/app/eventos";
 import { salir } from "@/app/entrar/acciones";
@@ -77,7 +80,10 @@ export function AnfitrionEventos(p: Props) {
   // Variables de página: viven mientras la página esté abierta (no repintan: no hay controles ligados todavía).
   const variables = useRef<Record<string, unknown> | null>(null);
   if (variables.current === null) {
-    variables.current = Object.fromEntries(Object.entries(p.variables).map(([k, v]) => [k, v.inicial === undefined ? null : evaluarValor(v.inicial, p.valores)]));
+    // Con su tipo: el valor inicial (fórmula) convertido al tipo, o el vacío del tipo.
+    variables.current = Object.fromEntries(
+      Object.entries(p.variables).map(([k, v]) => [k, v.inicial === undefined ? valorPorDefecto(v) : convertirA(v, evaluarValor(v.inicial, p.valores) as ValorFormula)]),
+    );
   }
   const valores = useRef<ContextoValores>({ ...p.valores });
 
@@ -171,7 +177,13 @@ export function AnfitrionEventos(p: Props) {
         cerrarSesion: () => salir(),
         traza,
       };
-      return ejecutarManejador(cx.manejador, registro, { manejadores: p.manejadores, variablesPagina: variables.current!, valores: valores.current, anfitrion });
+      return ejecutarManejador(cx.manejador, registro, {
+        manejadores: p.manejadores,
+        variablesPagina: variables.current!,
+        declaracionesPagina: p.variables,
+        valores: valores.current,
+        anfitrion,
+      });
     },
     [p.conexiones, p.manejadores, p.pagina, p.rutas, notificar, preguntar, router, traza],
   );

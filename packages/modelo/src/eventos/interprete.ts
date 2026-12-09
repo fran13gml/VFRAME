@@ -10,10 +10,10 @@
  *     «Intentar» más cercano o, si no hay, se muestra al usuario y el manejador termina.
  *   · Variables locales sin prefijo (MAYÚSCULAS); las declaradas en la página son de la página.
  */
-import { aTexto } from "../formulas/funciones.js";
-import type { ValorFormula } from "../formulas/index.js";
+import { aTexto, buscarFuncion, type ValorFormula } from "../formulas/index.js";
 import { evaluarValor, type ContextoValores } from "../valores.js";
 import { buscarComando, type RutaInstruccion } from "./catalogo.js";
+import { convertirA, valorPorDefecto, type DeclaracionVariable } from "./variables.js";
 import type { Instruccion, Manejador } from "./tipos.js";
 
 export type TipoAviso = "info" | "exito" | "aviso" | "error";
@@ -57,6 +57,8 @@ export interface EntornoEjecucion {
   manejadores: Record<string, Manejador>;
   /** Variables de la página: se comparten entre manejadores y se mantienen mientras la página esté abierta. */
   variablesPagina: Record<string, unknown>;
+  /** Declaraciones de las variables de la página (para convertir al tipo al asignar). */
+  declaracionesPagina?: Record<string, DeclaracionVariable>;
   /** Contexto base de las fórmulas: param, usuario, sesión, zona horaria. */
   valores: ContextoValores;
   anfitrion: Anfitrion;
@@ -89,6 +91,8 @@ const MAX_PROFUNDIDAD = 20;
 
 interface Marco {
   cadena: string[];
+  /** Declaraciones de las variables locales del manejador en curso. */
+  decls: Record<string, DeclaracionVariable>;
   registro: Record<string, unknown> | null;
   locales: Record<string, unknown>;
   resultado: Record<string, { valor: unknown; variables: Record<string, unknown> }>;
@@ -102,7 +106,7 @@ export async function ejecutarManejador(id: string, registro: Record<string, unk
   let cancelado = false;
   let error: ResultadoManejador["error"] = null;
   try {
-    await correrManejador(id, { cadena: [id], registro, locales: {}, resultado: {}, error: undefined }, e, pasos);
+    await correrManejador(id, { cadena: [id], decls: {}, registro, locales: {}, resultado: {}, error: undefined }, e, pasos);
   } catch (x) {
     if (x instanceof Cancelar) cancelado = true;
     else if (x instanceof Fin || x instanceof Romper || x instanceof Continuar) {
@@ -123,6 +127,9 @@ async function correrManejador(id: string, m: Marco, e: EntornoEjecucion, pasos:
   if (!man) throw new ErrorManejador(`El manejador ${id} no existe`);
   if (man.lenguaje === "typescript") throw new ErrorManejador(`El manejador ${id} es TypeScript: aún no se puede ejecutar`);
   if (m.cadena.length > MAX_PROFUNDIDAD) throw new ErrorManejador("Demasiados manejadores llamándose unos a otros");
+  // Como Velneo: las variables locales declaradas empiezan con el valor vacío de su tipo.
+  m.decls = man.variables ?? {};
+  for (const [k, d] of Object.entries(m.decls)) m.locales[k] = valorPorDefecto(d);
   await lista(man.instrucciones, [], m, e, pasos, false);
 }
 
@@ -139,10 +146,24 @@ const verdadero = (v: unknown, m: Marco, e: EntornoEjecucion) => {
   const x = valor(v, m, e);
   return x !== null && x !== false && x !== 0 && x !== "";
 };
+/** Asignar convierte al tipo declarado (Set de 5 en una variable de texto guarda "5", como Velneo). */
 function asignar(nombre: string, v: unknown, m: Marco, e: EntornoEjecucion) {
-  if (nombre in e.variablesPagina) e.variablesPagina[nombre] = v;
-  else m.locales[nombre] = v;
+  const local = m.decls[nombre];
+  const dePagina = e.declaracionesPagina?.[nombre];
+  const valor = (v ?? null) as ValorFormula;
+  if (local) m.locales[nombre] = convertirA(local, valor);
+  else if (nombre in e.variablesPagina) e.variablesPagina[nombre] = dePagina ? convertirA(dePagina, valor) : valor;
+  else m.locales[nombre] = valor; // sin declarar (el validador ya lo señala)
 }
+function leerVariable(nombre: string, m: Marco, e: EntornoEjecucion): unknown {
+  return nombre in m.locales ? m.locales[nombre] : e.variablesPagina[nombre];
+}
+function fnColeccion(nombre: string, args: ValorFormula[]): ValorFormula {
+  const f = buscarFuncion(nombre);
+  if (!f) throw new ErrorManejador(`Función ${nombre} no disponible`);
+  return f.implementar(args, { ahora: () => new Date(), zonaHoraria: "Europe/Madrid" });
+}
+
 function primitivo(v: unknown): Primitivo {
   if (v === undefined || v === null) return null;
   if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return v;
@@ -267,7 +288,7 @@ async function uno(
       return;
     case "ejecutarManejador": {
       const id = s("manejador");
-      await correrManejador(id, { ...m, cadena: [...m.cadena, id], locales: {}, resultado: {} }, e, pasos).catch((x) => {
+      await correrManejador(id, { ...m, cadena: [...m.cadena, id], decls: {}, locales: {}, resultado: {} }, e, pasos).catch((x) => {
         if (x instanceof Fin) return; // «Finalizar» termina solo el llamado
         throw x;
       });
@@ -276,6 +297,45 @@ async function uno(
     case "set":
       asignar(s("variable"), valor(i.valor, m, e), m, e);
       return;
+    case "anadirALista": {
+      const actual = leerVariable(s("variable"), m, e);
+      const l = Array.isArray(actual) ? [...actual] : [];
+      const x = valor(i.valor, m, e);
+      if (i.posicion === undefined || i.posicion === "") l.push(x);
+      else l.splice(Math.max(0, Math.trunc(Number(valor(i.posicion, m, e)) || 0)), 0, x);
+      asignar(s("variable"), l, m, e);
+      return;
+    }
+    case "quitarDeLista": {
+      const actual = leerVariable(s("variable"), m, e);
+      const l = Array.isArray(actual) ? [...actual] : [];
+      const n = Math.trunc(Number(valor(i.posicion, m, e)) || 0);
+      l.splice(n < 0 ? l.length + n : n, 1);
+      asignar(s("variable"), l, m, e);
+      return;
+    }
+    case "ponerPropiedad":
+      asignar(s("variable"), fnColeccion("jsonSet", [(leerVariable(s("variable"), m, e) ?? null) as ValorFormula, valor(i.ruta, m, e), valor(i.valor, m, e)]), m, e);
+      return;
+    case "ordenarLista":
+      asignar(
+        s("variable"),
+        fnColeccion("listSort", [(leerVariable(s("variable"), m, e) ?? []) as ValorFormula, i.ruta ? valor(i.ruta, m, e) : null, i.descendente === true]),
+        m,
+        e,
+      );
+      return;
+    case "filtrarLista": {
+      const actual = leerVariable(s("variable"), m, e);
+      const l = Array.isArray(actual) ? actual : [];
+      const quedan = l.filter((x) => {
+        if (++pasos.n > pasos.max) throw new ErrorManejador("El manejador ha dado demasiados pasos (¿un bucle sin fin?)");
+        asignar(s("elemento"), x, m, e);
+        return verdadero(i.condicion, m, e);
+      });
+      asignar(s("variable"), quedan, m, e);
+      return;
+    }
     case "setSesion":
       await a.setSesion({ cadena: m.cadena, ruta }, primitivo(valor(i.valor, m, e)));
       e.valores.sesion = { ...(e.valores.sesion ?? {}), [s("variable")]: valor(i.valor, m, e) };

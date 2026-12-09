@@ -28,7 +28,14 @@ import {
   rutaEnPagina,
   senalesDe,
   textoVelneo,
+  describirTipo,
+  ETIQUETAS_TIPO,
+  TIPO_VELNEO,
+  TIPOS_ELEMENTO,
+  TIPOS_VARIABLE,
   type DeclaracionComando,
+  type DeclaracionVariable,
+  type TipoVariable,
   type Instruccion,
   type LineaTexto,
   type Pagina,
@@ -286,6 +293,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
         </button>
       </div>
 
+      <FranjaVariables pagina={pagina} id={id} errores={problemas.some((x) => x.pagina === pagina.id && x.ruta[1] === id && x.mensaje.includes("no está declarada"))} />
       <div className={`ev-cuerpo vista-${vista}`}>
         {(vista === "lineas" || vista === "lado") && (
           <div className="ev-codigo">
@@ -432,6 +440,37 @@ function Texto(p: { titulo: string; texto: string; numerado?: boolean; ts?: bool
   );
 }
 
+/** Variables locales del manejador, encima del código (como las variables de un proceso en vDevelop). */
+function FranjaVariables(p: { pagina: Pagina; id: string; errores: boolean }) {
+  const vars = p.pagina.manejadores[p.id]?.variables ?? {};
+  const n = Object.keys(vars).length;
+  const [abierta, setAbierta] = useState(n > 0 || p.errores);
+  useEffect(() => {
+    if (p.errores) setAbierta(true);
+  }, [p.errores]);
+  return (
+    <section className={`ev-variables ${abierta ? "abierta" : ""}`}>
+      <button type="button" className="ev-variables-cabecera" onClick={() => setAbierta(!abierta)} aria-expanded={abierta}>
+        <span>{abierta ? "▾" : "▸"}</span> Variables del manejador {n > 0 && <span className="contador">{n}</span>}
+        {!abierta && n > 0 && (
+          <span className="ev-variables-resumen">
+            {Object.entries(vars)
+              .map(([k, d]) => `${k}: ${describirTipo(d)}`)
+              .join(" · ")}
+          </span>
+        )}
+        {p.errores && <span className="marca marca-error">sin declarar</span>}
+      </button>
+      {abierta && (
+        <div className="ev-variables-cuerpo">
+          <p className="prop-ayuda">Como en Velneo, se declaran con su tipo y empiezan vacías (texto «», número 0, lista vacía…). Las de la página las ven todos los manejadores.</p>
+          <VariablesManejador pagina={p.pagina} id={p.id} />
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- parámetros de la línea elegida
 
 function Parametros(p: {
@@ -467,7 +506,7 @@ function Parametros(p: {
           nombre={k}
           meta={meta}
           valor={i[k]}
-          entorno={{ pagina: p.pagina, tabla: p.tabla, hermanas: i, problemas: p.problemas.filter((x) => x.param === k) as never, extra: p.extra }}
+          entorno={{ pagina: p.pagina, tabla: p.tabla, hermanas: i, problemas: p.problemas.filter((x) => x.param === k) as never, extra: p.extra, manejador: p.id }}
           alCambiar={(v) => hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: [...rutaEnPagina(p.id, ruta), k], valor: v }, `${d.nombre}: ${meta.etiqueta} (${p.id})`)}
         />
       ))}
@@ -706,55 +745,156 @@ export function GrupoEventos(p: { pagina: Pagina; control: string }) {
   );
 }
 
-/** Variables de la página: se comparten entre manejadores mientras la página está abierta. */
+/** Variables de la página: se comparten entre manejadores mientras la página está abierta. Con tipo, como en Velneo. */
 export function VariablesPagina(p: { pagina: Pagina }) {
-  const { hacer, avisar } = useEditor();
+  const { hacer } = useEditor();
+  return (
+    <EditorVariables
+      variables={p.pagina.variables ?? {}}
+      pagina={p.pagina}
+      conInicial
+      alCambiar={(v, etiqueta) => hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: ["variables"], valor: v }, etiqueta)}
+    />
+  );
+}
+
+/** Variables locales de un manejador: declaradas con su tipo; empiezan vacías de su tipo. */
+export function VariablesManejador(p: { pagina: Pagina; id: string }) {
+  const { hacer } = useEditor();
+  const vars = p.pagina.manejadores[p.id]?.variables ?? {};
+  return (
+    <EditorVariables
+      variables={vars}
+      pagina={p.pagina}
+      ocupados={Object.keys(p.pagina.variables ?? {})}
+      alCambiar={(v, etiqueta) => hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: ["manejadores", p.id, "variables"], valor: v }, `${etiqueta} (${p.id})`)}
+    />
+  );
+}
+
+/** Lista de variables con su tipo (y lo que el tipo necesita: elemento de la lista, tabla de los registros). */
+function EditorVariables(p: {
+  variables: Record<string, DeclaracionVariable>;
+  pagina: Pagina;
+  conInicial?: boolean;
+  /** Nombres que no se pueden usar (p. ej. las de la página, para una local). */
+  ocupados?: string[];
+  alCambiar: (v: Record<string, DeclaracionVariable>, etiqueta: string) => void;
+}) {
+  const { avisar } = useEditor();
   const [nueva, setNueva] = useState("");
-  const vars = p.pagina.variables ?? {};
-  const poner = (v: Record<string, unknown>, etiqueta: string) => hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: ["variables"], valor: v }, etiqueta);
+  const [tipo, setTipo] = useState<TipoVariable>("texto");
+  const poner = (k: string, d: DeclaracionVariable, etiqueta: string) => p.alCambiar({ ...p.variables, [k]: d }, etiqueta);
+  const crear = () => {
+    if (!/^[A-Z][A-Z0-9_]*$/.test(nueva)) return;
+    if (nueva in p.variables || p.ocupados?.includes(nueva)) return avisar({ tipo: "error", texto: `Ya existe ${nueva}` });
+    poner(nueva, { tipo }, `Variable ${nueva}`);
+    setNueva("");
+  };
   return (
     <div className="variables-pagina">
-      {Object.entries(vars).map(([k, v]) => (
-        <div key={k} className="argumento">
-          <span className="argumento-nombre">{k}</span>
-          <EntradaFormulaCorta
-            valor={v.inicial ?? ""}
-            pagina={p.pagina}
-            alCambiar={(t) => hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: ["variables", k, "inicial"], valor: t || undefined }, `Valor inicial de ${k}`)}
-          />
-          <button
-            type="button"
-            className="boton-icono"
-            title="Quitar"
-            onClick={() => {
-              const n = { ...vars };
-              delete n[k];
-              poner(n, `Quitar variable ${k}`);
-            }}
-          >
-            <Trash2 size={13} />
-          </button>
+      {Object.entries(p.variables).map(([k, d]) => (
+        <div key={k} className="variable-decl">
+          <div className="variable-fila">
+            <span className="argumento-nombre" title={d.nombre}>
+              {k}
+            </span>
+            <SelectorTipo declaracion={d} alCambiar={(n) => poner(k, n, `Tipo de ${k}`)} />
+            <button
+              type="button"
+              className="boton-icono"
+              title="Quitar"
+              onClick={() => {
+                const n = { ...p.variables };
+                delete n[k];
+                p.alCambiar(n, `Quitar variable ${k}`);
+              }}
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+          {p.conInicial && (
+            <EntradaFormula
+              valor={d.inicial ?? ""}
+              tabla={null}
+              pagina={p.pagina}
+              placeholder="valor inicial (fórmula, opcional)"
+              alCambiar={(t) => {
+                const n: DeclaracionVariable = { ...d };
+                if (t) n.inicial = t;
+                else delete n.inicial;
+                poner(k, n, `Valor inicial de ${k}`);
+              }}
+            />
+          )}
         </div>
       ))}
-      <div className="argumento">
-        <input className="entrada entrada-mono" placeholder="NUEVA_VARIABLE" value={nueva} onChange={(e) => setNueva(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))} />
-        <button
-          type="button"
-          className="boton boton-secundario boton-pequeno"
-          disabled={!/^[A-Z][A-Z0-9_]*$/.test(nueva)}
-          onClick={() => {
-            if (nueva in vars) return avisar({ tipo: "error", texto: `Ya existe ${nueva}` });
-            poner({ ...vars, [nueva]: {} }, `Variable ${nueva}`);
-            setNueva("");
-          }}
-        >
-          <Plus size={12} /> Añadir
+      <div className="variable-nueva">
+        <input
+          className="entrada entrada-mono"
+          placeholder="NUEVA_VARIABLE"
+          value={nueva}
+          onChange={(e) => setNueva(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
+          onKeyDown={(e) => e.key === "Enter" && crear()}
+        />
+        <select className="entrada" value={tipo} onChange={(e) => setTipo(e.target.value as TipoVariable)} aria-label="Tipo">
+          {TIPOS_VARIABLE.map((t) => (
+            <option key={t} value={t}>
+              {ETIQUETAS_TIPO[t]}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="boton boton-secundario boton-pequeno" disabled={!/^[A-Z][A-Z0-9_]*$/.test(nueva)} onClick={crear}>
+          <Plus size={12} /> Declarar
         </button>
       </div>
     </div>
   );
 }
 
-function EntradaFormulaCorta(p: { valor: string; pagina: Pagina; alCambiar: (t: string) => void }) {
-  return <EntradaFormula valor={p.valor} tabla={null} pagina={p.pagina} placeholder="valor inicial (fórmula)" alCambiar={p.alCambiar} />;
+/** Tipo de una variable y lo que necesita: tipo de elemento (lista) o tabla (registros). */
+export function SelectorTipo(p: { declaracion: DeclaracionVariable; alCambiar: (d: DeclaracionVariable) => void }) {
+  const { esquema } = useEditor();
+  const d = p.declaracion;
+  return (
+    <span className="selector-tipo">
+      <select
+        className="entrada"
+        value={d.tipo}
+        aria-label="Tipo"
+        title={TIPO_VELNEO[d.tipo] ? `En Velneo: ${TIPO_VELNEO[d.tipo]}` : undefined}
+        onChange={(e) => {
+          const n: DeclaracionVariable = { ...d, tipo: e.target.value as TipoVariable };
+          if (n.tipo !== "lista") delete n.elemento;
+          if (n.tipo !== "registro" && n.tipo !== "listaRegistros") delete n.tabla;
+          p.alCambiar(n);
+        }}
+      >
+        {TIPOS_VARIABLE.map((t) => (
+          <option key={t} value={t}>
+            {ETIQUETAS_TIPO[t]}
+          </option>
+        ))}
+      </select>
+      {d.tipo === "lista" && (
+        <select className="entrada" value={d.elemento ?? "cualquiera"} aria-label="Tipo de los elementos" onChange={(e) => p.alCambiar({ ...d, elemento: e.target.value as DeclaracionVariable["elemento"] })}>
+          {TIPOS_ELEMENTO.map((t) => (
+            <option key={t} value={t}>
+              de {t === "cualquiera" ? "cualquier cosa" : t === "objeto" ? "Objeto" : ETIQUETAS_TIPO[t as TipoVariable]}
+            </option>
+          ))}
+        </select>
+      )}
+      {(d.tipo === "registro" || d.tipo === "listaRegistros") && (
+        <select className="entrada" value={d.tabla ?? ""} aria-label="Tabla" onChange={(e) => p.alCambiar({ ...d, ...(e.target.value ? { tabla: e.target.value } : {}) })}>
+          <option value="">tabla…</option>
+          {(esquema?.tablas ?? []).map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.id}
+            </option>
+          ))}
+        </select>
+      )}
+    </span>
+  );
 }

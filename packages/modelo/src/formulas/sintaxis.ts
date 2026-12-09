@@ -200,7 +200,7 @@ export function analizarSintaxis(formula: string, buscarFuncion: BuscarFuncion):
     if (c.tipo !== "cierra") throw new ErrorFormula(`Falta cerrar el paréntesis de ${f.nombre}(`, p.columna, p.longitud + 1);
     const { minimo, maximo } = f.firma;
     if (args.length < minimo || args.length > maximo) {
-      const esperado = minimo === maximo ? `${minimo}` : `entre ${minimo} y ${maximo}`;
+      const esperado = minimo === maximo ? `${minimo}` : maximo === Infinity ? `al menos ${minimo}` : `entre ${minimo} y ${maximo}`;
       throw new ErrorFormula(`${f.nombre} necesita ${esperado} parámetros y tiene ${args.length}`, p.columna, c.columna + 1 - p.columna);
     }
     return { tipo: "llamada", nombre: f.nombre, args, columna: p.columna, longitud: c.columna + 1 - p.columna };

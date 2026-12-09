@@ -75,7 +75,7 @@ definirComando({
   nombre: "Para",
   velneo: "For",
   carpeta: FLUJO,
-  descripcion: "Repite su subrama con la variable desde un valor hasta otro (incluido), con el paso indicado (1 si se deja vacío).",
+  descripcion: "Repite su subrama con la variable (Número, declarada) desde un valor hasta otro (incluido), con el paso indicado (1 si se deja vacío).",
   parametros: z.object({
     variable: prop.variable({ etiqueta: "Variable", ambito: "local", requerida: true }),
     desde: prop.formula({ etiqueta: "Desde", contexto: "evento", requerida: true }),
@@ -101,7 +101,7 @@ definirComando({
   nombre: "Para cada",
   velneo: null,
   carpeta: FLUJO,
-  descripcion: "Repite su subrama una vez por cada elemento de una lista (p. ej. el resultado de un proceso).",
+  descripcion: "Repite su subrama una vez por cada elemento de una lista, que queda en la variable (declarada del tipo de los elementos).",
   parametros: z.object({
     variable: prop.variable({ etiqueta: "Variable", ambito: "local", requerida: true }),
     lista: prop.formula({ etiqueta: "Lista", contexto: "evento", requerida: true }),
@@ -290,7 +290,7 @@ definirComando({
   nombre: "Set",
   velneo: "Set",
   carpeta: VARIABLES,
-  descripcion: "Da valor a una variable local (se crea al usarla) o de página. Sin prefijo, en MAYÚSCULAS, como en Velneo.",
+  descripcion: "Da valor a una variable declarada (local del manejador o de la página). El valor se convierte al tipo de la variable, como en Velneo.",
   parametros: z.object({
     variable: prop.variable({ etiqueta: "Variable", ambito: "local", requerida: true }),
     valor: prop.formula({ etiqueta: "Valor", contexto: "evento", requerida: true }),
@@ -588,4 +588,99 @@ definirComando({
   implementacion: "vf.debug.comprobar",
   texto: (i, e) => `Debug comprobar ( ${e.f(i.condicion)} )`,
   ts: (i, e) => `vf.debug.comprobar(${e.f(i.condicion)}${i.mensaje ? `, ${e.f(i.mensaje)}` : ""});`,
+});
+
+// ---------------------------------------------------------------- listas y JSON (tanda 1, ampliación 2026-12-09)
+
+const LISTAS = ["Básicos", "Listas y JSON"] as const;
+
+definirComando({
+  id: "anadirALista",
+  nombre: "Añadir a lista",
+  velneo: null,
+  carpeta: LISTAS,
+  descripcion: "Añade un elemento al final de una variable de tipo lista (o en la posición indicada).",
+  parametros: z.object({
+    variable: prop.variable({ etiqueta: "Lista", ambito: "local", requerida: true }),
+    valor: prop.formula({ etiqueta: "Elemento", contexto: "evento", requerida: true }),
+    posicion: prop.formula({ etiqueta: "Posición", contexto: "evento", ayuda: "Vacío = al final. La primera es 0." }),
+  }),
+  corre: "navegador",
+  implementacion: "push / splice",
+  texto: (i, e) => `Añadir a lista ( ${s(i, "variable")}, ${e.f(i.valor)}${i.posicion ? `, posición ${e.f(i.posicion)}` : ""} )`,
+  ts: (i, e) =>
+    i.posicion
+      ? `${e.v(s(i, "variable"))}.splice(${e.f(i.posicion)}, 0, ${e.f(i.valor)});`
+      : `${e.v(s(i, "variable"))}.push(${e.f(i.valor)});`,
+  ejemplo: "Añadir a lista ( CODIGOS, #ID )",
+});
+
+definirComando({
+  id: "quitarDeLista",
+  nombre: "Quitar de lista",
+  velneo: null,
+  carpeta: LISTAS,
+  descripcion: "Quita de una variable lista el elemento de esa posición (la primera es 0; -1 = el último).",
+  parametros: z.object({
+    variable: prop.variable({ etiqueta: "Lista", ambito: "local", requerida: true }),
+    posicion: prop.formula({ etiqueta: "Posición", contexto: "evento", requerida: true }),
+  }),
+  corre: "navegador",
+  implementacion: "splice",
+  texto: (i, e) => `Quitar de lista ( ${s(i, "variable")}, posición ${e.f(i.posicion)} )`,
+  ts: (i, e) => `${e.v(s(i, "variable"))}.splice(${e.f(i.posicion)}, 1);`,
+});
+
+definirComando({
+  id: "ponerPropiedad",
+  nombre: "Poner propiedad",
+  velneo: null,
+  carpeta: LISTAS,
+  descripcion: "Pone un valor dentro de una variable objeto (JSON), en la ruta indicada: 'cliente.nombre', 'lineas[0].cantidad'. Crea lo que falte.",
+  parametros: z.object({
+    variable: prop.variable({ etiqueta: "Objeto", ambito: "local", requerida: true }),
+    ruta: prop.formula({ etiqueta: "Ruta", contexto: "evento", requerida: true, ayuda: "Texto: 'cliente.nombre'" }),
+    valor: prop.formula({ etiqueta: "Valor", contexto: "evento", requerida: true }),
+  }),
+  corre: "navegador",
+  implementacion: "fn.jsonSet",
+  texto: (i, e) => `Poner propiedad ( ${s(i, "variable")}, ${e.f(i.ruta)}, ${e.f(i.valor)} )`,
+  ts: (i, e) => `${e.v(s(i, "variable"))} = fn.jsonSet(${e.v(s(i, "variable"))}, ${e.f(i.ruta)}, ${e.f(i.valor)});`,
+  ejemplo: "Poner propiedad ( PEDIDO, 'cliente.nombre', #NAME )",
+});
+
+definirComando({
+  id: "ordenarLista",
+  nombre: "Ordenar lista",
+  velneo: "Ordenar lista",
+  carpeta: LISTAS,
+  descripcion: "Ordena una variable lista por su valor o por una propiedad de cada objeto.",
+  parametros: z.object({
+    variable: prop.variable({ etiqueta: "Lista", ambito: "local", requerida: true }),
+    ruta: prop.formula({ etiqueta: "Por la propiedad", contexto: "evento", ayuda: "Vacío = por el propio valor" }),
+    descendente: prop.booleano({ etiqueta: "De mayor a menor", defecto: false }),
+  }),
+  corre: "navegador",
+  implementacion: "fn.listSort",
+  texto: (i, e) => `Ordenar lista ( ${s(i, "variable")}${i.ruta ? `, por ${e.f(i.ruta)}` : ""}${i.descendente ? ", descendente" : ""} )`,
+  ts: (i, e) => `${e.v(s(i, "variable"))} = fn.listSort(${e.v(s(i, "variable"))}${i.ruta || i.descendente ? `, ${i.ruta ? e.f(i.ruta) : "null"}` : ""}${i.descendente ? ", true" : ""});`,
+});
+
+definirComando({
+  id: "filtrarLista",
+  nombre: "Filtrar lista",
+  velneo: "Filtrar lista",
+  carpeta: LISTAS,
+  descripcion:
+    "Deja en la variable lista solo los elementos que cumplen la condición. En la condición, el elemento que se mira está en la variable «Elemento» (declárala del tipo de los elementos).",
+  parametros: z.object({
+    variable: prop.variable({ etiqueta: "Lista", ambito: "local", requerida: true }),
+    elemento: prop.variable({ etiqueta: "Elemento", ambito: "local", requerida: true }),
+    condicion: prop.formula({ etiqueta: "Condición", contexto: "evento", requerida: true }),
+  }),
+  corre: "navegador",
+  implementacion: "filter",
+  texto: (i, e) => `Filtrar lista ( ${s(i, "variable")}, ${s(i, "elemento")} cumple ${e.f(i.condicion)} )`,
+  ts: (i, e) => `${e.v(s(i, "variable"))} = ${e.v(s(i, "variable"))}.filter((x) => { ${e.v(s(i, "elemento"))} = x; return op.verdadero(${e.f(i.condicion)}); });`,
+  ejemplo: "Filtrar lista ( LINEAS, LINEA cumple jsonGet(LINEA, 'CANT') > 0 )",
 });

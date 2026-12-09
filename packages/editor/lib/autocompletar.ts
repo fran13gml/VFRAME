@@ -260,5 +260,7 @@ export const CATEGORIAS_FUNCIONES: Record<DeclaracionFuncion["categoria"], strin
   numericas: "Numéricas",
   cadenas: "Cadenas",
   fechas: "Fechas",
+  listas: "Listas",
+  json: "JSON (objetos)",
   propias: "Propias",
 };

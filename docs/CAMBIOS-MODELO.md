@@ -89,3 +89,30 @@ Cambio mayor con **migración automática**. Diseño: `claude/EVENTOS-Y-CODIGO.m
   - Lo que toca el servidor (procesos, variables de sesión) pasa por una lista blanca. Solo se ejecuta una instrucción que existe en la definición, en un manejador alcanzable desde una conexión que el rol puede ver.
   - Al navegador solo llegan los manejadores que el rol puede disparar.
 
+### 0.3 · añadido (2026-12-09) — variables con tipo, listas y JSON
+
+Cambio menor dentro de 0.3, que aún no ha salido. Decisiones de Frankie:
+- las variables locales se declaran siempre, como en Velneo;
+- dentro de listas y JSON se lee solo con funciones;
+- los nombres de las funciones van en inglés.
+
+- **Añadido:**
+  - **Manejador:** `variables: { NOMBRE: { tipo, elemento?, tabla?, nombre? } }`, sus variables locales declaradas. Empiezan vacías de su tipo.
+  - **Variables de la página:** llevan `tipo`, `elemento` y `tabla`. Si no tienen tipo, son texto.
+  - **Tipos:** `texto`, `numero`, `fecha`, `hora`, `fechaHora`, `booleano`, `lista` (con `elemento`), `objeto` (JSON), `registro` y `listaRegistros` (con `tabla`).
+  - **Fórmulas:** los valores pueden ser listas y objetos.
+  - **25 funciones nuevas:**
+    - listas: `listNew`, `listCount`, `listGet`, `listAppend`, `listInsert`, `listRemove`, `listIndexOf`, `listContains`, `listJoin`, `listSplit`, `listSlice`, `listField`, `listSum`, `listMax`, `listMin`, `listSort`, `listUnique`;
+    - JSON: `objNew`, `jsonParse`, `jsonStringify`, `jsonGet`, `jsonSet`, `jsonRemove`, `jsonHas`, `jsonKeys`, `typeOf`.
+  - **Comandos:** Añadir a lista, Quitar de lista, Poner propiedad, Ordenar lista y Filtrar lista.
+- **Validador:**
+  - Variable sin declarar → error.
+  - Asignar una lista u objeto a una variable simple, o al revés → error.
+  - La variable de «Para» tiene que ser Número, y «Para cada» tiene que recorrer una lista.
+  - `PEDIDO.cliente` → error que propone usar `jsonGet(PEDIDO, 'cliente')`.
+  - Una local con el mismo nombre que una de la página → error.
+- **Ejecución:**
+  - Al asignar, el valor se convierte al tipo declarado, como en Velneo.
+  - Las listas y los objetos llegan a los procesos como texto JSON.
+  - Límite de 1.000.000 de caracteres por lista u objeto.
+

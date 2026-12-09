@@ -116,8 +116,8 @@ function paginaLista(d: DatosNuevaPagina, t: TablaEsquema, ficha: { id: string }
   const ev = sinEventos();
   if (ficha) {
     hijos.push({ id: "nuevo", tipo: "boton", props: { texto: "+ Nuevo" } } as Nodo);
-    ev.manejadores.NUEVO_AL_PULSAR = { lenguaje: "velneo", instrucciones: [{ cmd: "navegar", pagina: ficha.id }] };
-    ev.manejadores.EDITAR = { lenguaje: "velneo", instrucciones: [{ cmd: "navegar", pagina: ficha.id, parametros: { clave: `#${clave}` } }] };
+    ev.manejadores.NUEVO_AL_PULSAR = { lenguaje: "velneo", variables: {}, instrucciones: [{ cmd: "navegar", pagina: ficha.id }] };
+    ev.manejadores.EDITAR = { lenguaje: "velneo", variables: {}, instrucciones: [{ cmd: "navegar", pagina: ficha.id, parametros: { clave: `#${clave}` } }] };
     ev.conexiones.push({ control: "nuevo", senal: "alPulsar", manejador: "NUEVO_AL_PULSAR" }, { control: "rejilla", subcontrol: "editar", senal: "alPulsar", manejador: "EDITAR" });
   }
   hijos.push({
@@ -139,12 +139,13 @@ function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: s
   const ev = sinEventos();
   if (lista) {
     hijos.push({ id: "volver", tipo: "boton", props: { texto: "‹ Volver a la lista", variante: "secundario" } } as Nodo);
-    ev.manejadores.VOLVER_AL_PULSAR = { lenguaje: "velneo", instrucciones: [{ cmd: "navegar", pagina: lista.id }] };
+    ev.manejadores.VOLVER_AL_PULSAR = { lenguaje: "velneo", variables: {}, instrucciones: [{ cmd: "navegar", pagina: lista.id }] };
     ev.conexiones.push({ control: "volver", senal: "alPulsar", manejador: "VOLVER_AL_PULSAR" });
   }
   // Tras guardar: aviso y, en un alta, quedarse en la ficha del registro nuevo (con su clave en la dirección).
   ev.manejadores.FICHA_AL_GUARDAR = {
     lenguaje: "velneo",
+    variables: {},
     instrucciones: [
       { cmd: "notificar", texto: "'Guardado'", tipo: "exito" },
       { cmd: "navegar", pagina: d.id, parametros: { clave: `#${clave}` }, reemplazar: true },
@@ -152,6 +153,7 @@ function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: s
   };
   ev.manejadores.FICHA_AL_ELIMINAR = {
     lenguaje: "velneo",
+    variables: {},
     instrucciones: [{ cmd: "notificar", texto: "'Eliminado'", tipo: "exito" }, ...(lista ? [{ cmd: "navegar", pagina: lista.id, reemplazar: true }] : [])],
   };
   ev.conexiones.push({ control: "ficha", senal: "alGuardar", manejador: "FICHA_AL_GUARDAR" }, { control: "ficha", senal: "alEliminar", manejador: "FICHA_AL_ELIMINAR" });

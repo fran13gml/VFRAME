@@ -48,10 +48,10 @@ function anfitrion(procesos: Record<string, (args: Record<string, unknown>) => R
   return { a, log };
 }
 
-async function correr(instrucciones: Instruccion[], o: { registro?: Record<string, unknown>; otros?: Record<string, Manejador>; vars?: Record<string, unknown>; a?: Anfitrion; log?: string[] } = {}) {
+async function correr(instrucciones: Instruccion[], o: { locales?: Manejador["variables"]; registro?: Record<string, unknown>; otros?: Record<string, Manejador>; vars?: Record<string, unknown>; a?: Anfitrion; log?: string[] } = {}) {
   const h = o.a ? { a: o.a, log: o.log! } : anfitrion();
   const e: EntornoEjecucion = {
-    manejadores: { M: { lenguaje: "velneo", instrucciones }, ...o.otros },
+    manejadores: { M: { lenguaje: "velneo", variables: o.locales ?? {}, instrucciones }, ...o.otros },
     variablesPagina: o.vars ?? {},
     valores: { param: { id: "7" }, usuario: { rol: "admin" } },
     anfitrion: h.a,
@@ -156,7 +156,7 @@ describe("intérprete de manejadores", () => {
       ],
       {
         registro: { NAME: "A" },
-        otros: { OTRO: { lenguaje: "velneo", instrucciones: [{ cmd: "set", variable: "X", valor: "2" }, { cmd: "ejecutarProceso", proceso: "P", argumentos: { T: "#NAME" } }, { cmd: "finalizar" }] } },
+        otros: { OTRO: { lenguaje: "velneo", variables: {}, instrucciones: [{ cmd: "set", variable: "X", valor: "2" }, { cmd: "ejecutarProceso", proceso: "P", argumentos: { T: "#NAME" } }, { cmd: "finalizar" }] } },
         a,
         log,
       },
@@ -169,6 +169,46 @@ describe("intérprete de manejadores", () => {
     expect(r.error?.mensaje).toContain("cortado tras 10000 vueltas");
     r = await correr([{ cmd: "ejecutarManejador", manejador: "M" }]);
     expect(r.error?.mensaje).toBe("Demasiados manejadores llamándose unos a otros");
+  });
+});
+
+describe("variables con tipo, listas y JSON", () => {
+  it("las locales nacen vacías de su tipo y al asignar se convierten (como Velneo)", async () => {
+    const r = await correr(
+      [
+        { cmd: "notificar", texto: "'[' + TXT + '] ' + N + ' ' + listCount(L) + ' ' + jsonStringify(O)" },
+        { cmd: "set", variable: "TXT", valor: "5 * 2" },
+        { cmd: "set", variable: "N", valor: "'7'" },
+        { cmd: "notificar", texto: "TXT + N" },
+      ],
+      { locales: { TXT: { tipo: "texto" }, N: { tipo: "numero" }, L: { tipo: "lista" }, O: { tipo: "objeto" } } },
+    );
+    expect(r.log).toEqual(["notificar exito: [] 0 0 {}", "notificar exito: 107"]);
+  });
+
+  it("comandos de listas y JSON, y funciones para leer dentro", async () => {
+    const r = await correr(
+      [
+        { cmd: "set", variable: "LINEAS", valor: "jsonParse('[{\"COD\":\"B\",\"CANT\":2},{\"COD\":\"A\",\"CANT\":0}]')" },
+        { cmd: "anadirALista", variable: "LINEAS", valor: "objNew('COD', 'C', 'CANT', 5)" },
+        { cmd: "filtrarLista", variable: "LINEAS", elemento: "LIN", condicion: "jsonGet(LIN, 'CANT') > 0" },
+        { cmd: "ordenarLista", variable: "LINEAS", ruta: "'CANT'", descendente: true },
+        { cmd: "notificar", texto: "listJoin(listField(LINEAS, 'COD'), '-') + ' suman ' + listSum(LINEAS, 'CANT')" },
+        { cmd: "ponerPropiedad", variable: "PED", ruta: "'cliente.nombre'", valor: "'ANA'" },
+        { cmd: "ponerPropiedad", variable: "PED", ruta: "'lineas'", valor: "LINEAS" },
+        { cmd: "quitarDeLista", variable: "LINEAS", posicion: "-1" },
+        { cmd: "notificar", texto: "jsonGet(PED, 'cliente.nombre') + ' ' + jsonGet(PED, 'lineas[1].COD') + ' ' + listCount(LINEAS)" },
+        { cmd: "paraCada", variable: "LIN", lista: "LINEAS", cuerpo: [{ cmd: "debugMensaje", texto: "jsonStringify(LIN)" }] },
+      ],
+      { locales: { LINEAS: { tipo: "lista", elemento: "objeto" }, LIN: { tipo: "objeto" }, PED: { tipo: "objeto" } } },
+    );
+    expect(r.log).toEqual(['notificar exito: C-B suman 7', "notificar exito: ANA B 1", 'debug: {"COD":"C","CANT":5}']);
+  });
+
+  it("listas y objetos viajan a los procesos como JSON", async () => {
+    const { a, log } = anfitrion({ "*": () => ({}) });
+    await correr([{ cmd: "ejecutarProceso", proceso: "P", argumentos: { JSON: "L" } }], { locales: { L: { tipo: "lista" } }, a, log });
+    expect(log).toEqual(['proceso M @0 {"JSON":"[]"}']);
   });
 });
 

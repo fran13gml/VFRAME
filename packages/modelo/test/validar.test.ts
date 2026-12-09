@@ -110,7 +110,7 @@ describe("fórmulas en la definición", () => {
     const accion = c.paginas[0]!.manejadores.REJILLA_PROBAR!.instrucciones[0]! as Record<string, unknown>;
     accion.argumentos = { TXT: "NAME", NUM: "#PVP + 1 * 2", OTRA: "$EMPRESA" };
     const m = validarApp(c, esquema()).map((p) => p.mensaje);
-    expect(m).toContain('"NAME" no es nada conocido: usa #CAMPO, $VARIABLE, una VARIABLE local, param.x, resultado.x o error.x. ¿Querías decir #NAME? Si es una variable, dale valor antes con «Set» o declárala en la página.');
+    expect(m).toContain('"NAME" no es nada conocido: usa #CAMPO, $VARIABLE, una VARIABLE local, param.x, resultado.x o error.x. ¿Querías decir #NAME? Si es una variable, declárala con su tipo en el manejador o en la página.');
     expect(m.some((x) => x.includes("Velneo la calcularía como: (#PVP + 1) * 2"))).toBe(true);
     expect(m).toContain("$EMPRESA: variable de sesión no declarada en app.json › sesion › variables");
   });

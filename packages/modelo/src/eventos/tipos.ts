@@ -8,6 +8,7 @@
  * instrucciones dentro de la propia instrucción. Si / Si no si / Si no son líneas hermanas, como en Velneo.
  */
 import { z } from "zod";
+import { DeclaracionVariable, TIPOS_VARIABLE } from "./variables.js";
 
 /** Identificador de manejador o de variable local: MAYÚSCULAS, números y _ (como en Velneo). */
 export const idMayusculas = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "identificador en MAYÚSCULAS (letras, números y _), como en Velneo");
@@ -33,6 +34,8 @@ export const Manejador = z.object({
   nombre: z.string().optional(),
   /** Lenguaje: comandos de Velneo o TypeScript (este último en la tanda 2). */
   lenguaje: z.enum(["velneo", "typescript"]).default("velneo"),
+  /** Variables locales declaradas con su tipo (como las de un proceso de Velneo). Empiezan vacías de su tipo. */
+  variables: z.record(idMayusculas, DeclaracionVariable).default({}),
   instrucciones: z.array(Instruccion).default([]),
   /** Fuente TypeScript (lenguaje typescript). */
   codigo: z.string().optional(),
@@ -49,9 +52,6 @@ export const Conexion = z.object({
 });
 export type Conexion = z.infer<typeof Conexion>;
 
-export const VariablePagina = z.object({
-  nombre: z.string().optional(),
-  /** Valor inicial: fórmula. */
-  inicial: z.string().optional(),
-});
+/** Variable de la página: declarada con su tipo y, opcional, una fórmula de valor inicial. Sin tipo = texto. */
+export const VariablePagina = DeclaracionVariable.extend({ tipo: z.enum(TIPOS_VARIABLE).default("texto") });
 export type VariablePagina = z.infer<typeof VariablePagina>;
