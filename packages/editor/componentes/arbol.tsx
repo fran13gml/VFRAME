@@ -10,7 +10,7 @@ import { ChevronDown, ChevronRight, Copy, Database, Search, Trash2, Workflow } f
 import { useMemo, useState } from "react";
 import { resumenNodo } from "@/lib/contexto";
 import { useEditor } from "./estado";
-import { arrastrarCampo } from "./lienzo";
+import { arrastrarCampos, finArrastre } from "./lienzo";
 import { Icono } from "./iconos";
 import { PaginasYCarpetas } from "./paginas";
 
@@ -141,6 +141,8 @@ function Velneo() {
   const { esquema } = useEditor();
   const [filtro, setFiltro] = useState("");
   const [abierta, setAbierta] = useState<string | null>(null);
+  // Campos marcados para arrastrarlos juntos (Ctrl/Cmd+clic suma o quita; Mayús+clic, un tramo). De una sola tabla.
+  const [marcados, setMarcados] = useState<{ tabla: string; campos: string[]; ultimo?: string }>({ tabla: "", campos: [] });
   const f = filtro.toLowerCase();
   const pasa = (...t: string[]) => !f || t.some((x) => x.toLowerCase().includes(f));
   const tablas = useMemo(
@@ -175,8 +177,31 @@ function Velneo() {
             {abiertaAhora &&
               t.campos
                 .filter((c) => abierta === t.id || pasa(c.id, c.nombre))
-                .map((c) => (
-                  <div key={c.id} className="arbol-campo" title={`${c.nombre}\nArrástralo a una ficha en la pestaña «Diseño»`} draggable onDragStart={(e) => arrastrarCampo(e, t.id, c.id)}>
+                .map((c, i, visibles) => (
+                  <div
+                    key={c.id}
+                    className={`arbol-campo ${marcados.tabla === t.id && marcados.campos.includes(c.id) ? "marcado" : ""}`}
+                    title={`${c.nombre}\nArrástralo en la pestaña «Diseño» a una ficha o a una rejilla (Ctrl o Mayús + clic para elegir varios)`}
+                    aria-selected={marcados.tabla === t.id && marcados.campos.includes(c.id)}
+                    draggable
+                    onClick={(e) => {
+                      const mismos = marcados.tabla === t.id ? marcados.campos : [];
+                      if (e.shiftKey && marcados.tabla === t.id && marcados.ultimo) {
+                        const a = visibles.findIndex((x) => x.id === marcados.ultimo);
+                        const [d, h] = a < i ? [a, i] : [i, a];
+                        const tramo = visibles.slice(d, h + 1).map((x) => x.id);
+                        setMarcados({ tabla: t.id, campos: [...new Set([...mismos, ...tramo])], ultimo: c.id });
+                      } else if (e.ctrlKey || e.metaKey) {
+                        setMarcados({ tabla: t.id, campos: mismos.includes(c.id) ? mismos.filter((x) => x !== c.id) : [...mismos, c.id], ultimo: c.id });
+                      } else setMarcados({ tabla: t.id, campos: [c.id], ultimo: c.id });
+                    }}
+                    onDragStart={(e) => {
+                      // Si se arrastra uno marcado, van todos los marcados (en el orden de la tabla); si no, solo él.
+                      const grupo = marcados.tabla === t.id && marcados.campos.includes(c.id) ? t.campos.filter((x) => marcados.campos.includes(x.id)).map((x) => x.id) : [c.id];
+                      arrastrarCampos(e, t.id, grupo);
+                    }}
+                    onDragEnd={finArrastre}
+                  >
                     <code>{c.id}</code>
                     <span className="arbol-detalle">{c.nombre}</span>
                     <span className="tipo">{c.calculado ? "calc." : c.tipo}</span>

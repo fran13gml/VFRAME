@@ -5,6 +5,30 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-13 — Lienzo de diseño, tanda 3: barra de maquetación, orden de tabulación, columnas y asistente de campos
+
+**Decisiones de Frankie**
+- Las columnas de la rejilla de datos se editan arrastrando en el lienzo, y el asistente de campos entra en esta tanda.
+- Los contenedores de formularios se llaman como en el catálogo: `pestanas`/`pestana`, `pila`, `acordeon` (la caja de formularios de Velneo) y `subvista` para incrustar uno.
+
+**Hecho**
+- **editor · `lib/lienzo.ts`** (9 tests nuevos, 50 en el editor):
+  - `operacionesAlinear` (con la referencia), `operacionesRepartir`, `operacionesIgualar` (en una rejilla, el ancho son columnas) y `ajustar` (cuadrícula);
+  - `operacionOrdenTab` y `operacionesOrdenarPorPosicion`;
+  - columnas de la rejilla de datos: `operacionAnadirColumnas` (sin repetir), `operacionMoverColumna`, `operacionQuitarColumna` y `operacionAnchoColumna`;
+  - `operacionesSoltarCampos` (asistente): varios campos fuera de una rejilla → layout rejilla de 2 columnas; los que ya están en la ficha no se repiten.
+- **editor · lienzo:**
+  - **selección múltiple** con Ctrl o Mayús + clic; la última es la **referencia**, y Ctrl+clic en una marcada la cambia;
+  - **barra de maquetación**: alinear (6), repartir (h y v), igualar ancho, alto y tamaño, cuadrícula de 10 px (al soltar, en las asas y dibujada en los libres) y mostrar dimensiones;
+  - **flechas** en un libre: 1 px; Mayús, 10 px. En un libre, arrastrar uno de los seleccionados mueve a todos. Supr borra todos;
+  - **orden de tabulación**: números en los controles; en un libre se pulsan en orden; en los demás layouts el orden es el visual (se avisa); «Ordenar por posición»;
+  - **rejilla de datos**: soltar campos de su tabla añade columnas con guía; arrastrar una cabecera la reordena; con la rejilla seleccionada, × quita y el asa fija el ancho por defecto;
+  - **árbol de Velneo**: Ctrl+clic y Mayús+clic marcan varios campos, que se arrastran juntos con un letrero «N campos».
+- **Decisión técnica:** sin propiedad nueva para el orden de tabulación. En web, tabulación = orden del documento = orden de apilado en el móvil, y `tabindex > 0` es un antipatrón de accesibilidad. Por eso el orden en un libre es el orden de sus hijos.
+- **e2e:** alinear, repartir, igualar, flechas, dimensiones, orden de tabulación, columnas (añadir, repetido, reordenar, quitar, ancho) y asistente con Mayús+clic, con un campo repetido. Sin errores de consola.
+
+**Siguiente:** tanda 4, retoques por pantalla.
+
 ## 2026-12-13 — Lienzo de diseño, tanda 2: arrastrar y soltar
 
 **Hecho**
