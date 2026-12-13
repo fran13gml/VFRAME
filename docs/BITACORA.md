@@ -5,6 +5,27 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-13 — Lienzo de diseño, tanda 2: arrastrar y soltar
+
+**Hecho**
+- **editor · `lib/lienzo.ts`** (lógica pura, 5 tests):
+  - `indiceDeCaida` y `lineaDeCaida`: dónde cae algo según el tipo de layout, y la guía que se pinta;
+  - `puedeCaer`: solo en contenedores, un campo solo dentro de una ficha, y nada dentro de sí mismo;
+  - `operacionMover`: corrige el índice si se mueve dentro del mismo padre;
+  - `operacionesEnvolver`, `operacionesQuitarLayout` y `operacionPegar` (renombra los ids que choquen).
+- **editor · lienzo:**
+  - mover y reordenar arrastrando, con una guía azul de dónde va a caer y el contenedor marcado (en rojo, con el motivo, si no se puede);
+  - en un layout libre, la caída es la posición X/Y, respetando dónde se agarró la caja;
+  - **paleta** de componentes por categoría: se arrastra al lienzo o, con un clic, se añade en lo seleccionado;
+  - **campos de Velneo** arrastrados desde la pestaña «Velneo» a una ficha: crea el control del campo; si el campo es de otra tabla, avisa y no lo pone;
+  - **asas** de ancho y alto en lo seleccionado: px fijos, o columnas que ocupa si está en una rejilla;
+  - **Envolver en…** (horizontal, vertical, rejilla, flujo) y **Quitar layout**: el tamaño y la posición pasan al layout, y al quitarlo se limpian;
+  - **copiar, pegar y duplicar** (Ctrl+C, Ctrl+V, Ctrl+D, y botones); si lo seleccionado es lo copiado, la copia va detrás;
+  - todo son operaciones normales, así que Ctrl+Z las deshace.
+- **e2e:** reordenar, soltar desde la paleta, rechazo de un campo fuera de la ficha, envolver y quitar, pegar, ancho con el asa, deshacer los 8 pasos, y PRV soltado en la rejilla de la ficha. Sin errores de consola.
+
+**Siguiente:** tanda 3: contenedor libre (alinear, distribuir, rejilla magnética) y orden de tabulación.
+
 ## 2026-12-13 — Lienzo de diseño, tanda 1: maquetación y pestaña «Diseño»
 
 **Decisiones de Frankie** (`claude/LIENZO.md` del proyecto)

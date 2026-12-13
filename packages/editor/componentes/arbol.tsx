@@ -10,6 +10,7 @@ import { ChevronDown, ChevronRight, Copy, Database, Search, Trash2, Workflow } f
 import { useMemo, useState } from "react";
 import { resumenNodo } from "@/lib/contexto";
 import { useEditor } from "./estado";
+import { arrastrarCampo } from "./lienzo";
 import { Icono } from "./iconos";
 import { PaginasYCarpetas } from "./paginas";
 
@@ -175,7 +176,7 @@ function Velneo() {
               t.campos
                 .filter((c) => abierta === t.id || pasa(c.id, c.nombre))
                 .map((c) => (
-                  <div key={c.id} className="arbol-campo" title={c.nombre}>
+                  <div key={c.id} className="arbol-campo" title={`${c.nombre}\nArrástralo a una ficha en la pestaña «Diseño»`} draggable onDragStart={(e) => arrastrarCampo(e, t.id, c.id)}>
                     <code>{c.id}</code>
                     <span className="arbol-detalle">{c.nombre}</span>
                     <span className="tipo">{c.calculado ? "calc." : c.tipo}</span>
