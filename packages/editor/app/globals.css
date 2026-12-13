@@ -615,3 +615,4 @@ select.entrada { padding-right: 26px; }
 .ev-lista .variable-nueva .boton { grid-column: 1 / -1; }
 .principal .ev-principal { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .ev-principal { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.variable-busqueda { border-top: 1px dashed var(--borde); padding-top: 6px; margin-top: 6px; }

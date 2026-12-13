@@ -5,6 +5,8 @@
  */
 import {
   buscarNodo,
+  controlDeducido,
+  etiquetaDeVariable,
   declaracion,
   ErrorCarpeta,
   operacionesMoverPagina,
@@ -435,28 +437,7 @@ function EditorFuentes(p: { pagina: Pagina; problemas: ProblemaUbicado[]; cambia
                   </Fila>
                 </>
               )}
-              {f.tipo === "busqueda" && (
-                <>
-                  <Fila etiqueta="Búsqueda" requerida>
-                    <Selector opciones={(esquema?.busquedas ?? []).map((b) => ({ valor: b.id, etiqueta: b.id }))} valor={f.busqueda} alCambiar={(b) => b && poner(nombre, { ...f, busqueda: b }, "Búsqueda")} />
-                  </Fila>
-                  {(esquema?.busquedas.find((b) => b.id === f.busqueda)?.variables ?? []).map((v) => (
-                    <Fila key={v.id} etiqueta={v.id} ayuda={v.tipo} ancho>
-                      <EntradaFormula
-                        valor={String(f.variables?.[v.id] ?? "")}
-                        tabla={null}
-                        pagina={p.pagina}
-                        alCambiar={(t) => {
-                          const vs = { ...(f.variables ?? {}) };
-                          if (t) vs[v.id] = t;
-                          else delete vs[v.id];
-                          poner(nombre, { ...f, variables: vs }, v.id);
-                        }}
-                      />
-                    </Fila>
-                  ))}
-                </>
-              )}
+              {f.tipo === "busqueda" && <EditorFuenteBusqueda f={f} pagina={p.pagina} alCambiar={(nf, que) => poner(nombre, nf, que)} />}
               {p.problemas.filter((x) => x.ruta[1] === nombre).map((x, i) => (
                 <div key={i} className={`prop-problema prop-problema-${x.nivel}`}>
                   <AlertCircle size={12} /> {x.mensaje}
@@ -523,5 +504,123 @@ function PanelApp() {
       </Grupo>
       <ProblemasGenerales problemas={mios} />
     </div>
+  );
+}
+
+type FBusqueda = Extract<Fuente, { tipo: "busqueda" }>;
+const CONTROLES_BUSQUEDA = { texto: "Texto", numero: "Número", fecha: "Fecha", fechaHora: "Fecha y hora", hora: "Hora", sino: "Sí / No", opciones: "Opciones" } as const;
+
+/**
+ * Fuente de búsqueda: cada variable es FIJA (fórmula, la pone el servidor), la pregunta el USUARIO (formulario de
+ * búsqueda, FILTROS-REJILLA §8) o va SIN VALOR (Velneo usa su contenido inicial). Sin `preguntar`, todas las no
+ * fijas se preguntan con el control deducido; al tocar la configuración de una se fija la lista.
+ */
+function EditorFuenteBusqueda({ f, pagina, alCambiar }: { f: FBusqueda; pagina: Pagina; alCambiar: (f: FBusqueda, que: string) => void }) {
+  const { esquema } = useEditor();
+  const b = esquema?.busquedas.find((x) => x.id === f.busqueda);
+  const vars = b?.variables ?? [];
+  const fijas = f.variables ?? {};
+  const preguntadas = f.preguntar ? Object.keys(f.preguntar) : vars.map((v) => v.id).filter((v) => !(v in fijas));
+  const modo = (v: string) => (v in fijas ? "fija" : preguntadas.includes(v) ? "usuario" : "nada");
+  const materializar = () => f.preguntar ?? Object.fromEntries(preguntadas.map((x) => [x, {}]));
+  const ponerModo = (v: string, m: string) => {
+    const vs = { ...fijas };
+    const pr = { ...materializar() };
+    delete vs[v];
+    delete pr[v];
+    if (m === "fija") vs[v] = "''";
+    if (m === "usuario") pr[v] = {};
+    alCambiar({ ...f, variables: vs, preguntar: pr }, `${v}: ${m}`);
+  };
+  const ponerPregunta = (v: string, cambio: Record<string, unknown>) => {
+    const pr = { ...materializar() };
+    const actual: Record<string, unknown> = { ...(pr[v] ?? {}), ...cambio };
+    for (const k of Object.keys(actual)) if (actual[k] === undefined || actual[k] === "" || actual[k] === false) delete actual[k];
+    pr[v] = actual as NonNullable<FBusqueda["preguntar"]>[string];
+    alCambiar({ ...f, preguntar: pr }, v);
+  };
+  return (
+    <>
+      <Fila etiqueta="Búsqueda" requerida>
+        <Selector opciones={(esquema?.busquedas ?? []).map((x) => ({ valor: x.id, etiqueta: x.id }))} valor={f.busqueda} alCambiar={(x) => x && alCambiar({ ...f, busqueda: x }, "Búsqueda")} />
+      </Fila>
+      <Fila etiqueta="Tabla de los resultados" ayuda="La API no la dice: elígela para que las columnas tengan su tipo (hasta que el inspector la dé sola).">
+        <Selector opciones={(esquema?.tablas ?? []).map((t) => ({ valor: t.id, etiqueta: `${t.id}${t.nombre ? ` · ${t.nombre}` : ""}` }))} valor={f.tabla} vacio="Sin indicar" alCambiar={(t) => alCambiar(t ? { ...f, tabla: t } : (({ tabla: _t, ...r }) => r as FBusqueda)(f), "Tabla")} />
+      </Fila>
+      <Fila etiqueta="Buscar al abrir" ayuda="Si no falta ninguna obligatoria, busca al abrir la página; si no, espera al primer Intro.">
+        <input type="checkbox" checked={f.buscarAlAbrir !== false} onChange={(e) => alCambiar({ ...f, buscarAlAbrir: e.target.checked }, "Buscar al abrir")} />
+      </Fila>
+      {vars.map((v) => {
+        const m = modo(v.id);
+        const pr = f.preguntar?.[v.id] ?? {};
+        return (
+          <div key={v.id} className="variable-busqueda">
+            <Fila etiqueta={v.id} ayuda={`Tipo en Velneo: ${v.tipo}`} ancho>
+              <div className="chips">
+                {(
+                  [
+                    ["fija", "Fija (fórmula)"],
+                    ["usuario", "La elige el usuario"],
+                    ["nada", "Sin valor"],
+                  ] as const
+                ).map(([k, t]) => (
+                  <button key={k} type="button" className={`chip ${m === k ? "activo" : ""}`} onClick={() => m !== k && ponerModo(v.id, k)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </Fila>
+            {m === "fija" && (
+              <Fila etiqueta="Valor" ancho>
+                <EntradaFormula valor={String(fijas[v.id] ?? "")} tabla={null} pagina={pagina} alCambiar={(t) => alCambiar({ ...f, variables: { ...fijas, [v.id]: t || "''" } }, v.id)} />
+              </Fila>
+            )}
+            {m === "usuario" && (
+              <>
+                <Fila etiqueta="Etiqueta">
+                  <input className="entrada" value={pr.etiqueta ?? ""} placeholder={etiquetaDeVariable(v.id)} onChange={(e) => ponerPregunta(v.id, { etiqueta: e.target.value })} />
+                </Fila>
+                <Fila etiqueta="Control">
+                  <Selector
+                    opciones={Object.entries(CONTROLES_BUSQUEDA).map(([valor, etiqueta]) => ({ valor, etiqueta }))}
+                    valor={pr.control}
+                    vacio={`Automático (${CONTROLES_BUSQUEDA[controlDeducido(v.id, v.tipo)].toLowerCase()})`}
+                    alCambiar={(c) => ponerPregunta(v.id, { control: c })}
+                  />
+                </Fila>
+                {pr.control === "opciones" && (
+                  <Fila etiqueta="Opciones" ayuda="Una por línea: valor=texto" ancho>
+                    <textarea
+                      className="entrada entrada-mono"
+                      rows={3}
+                      defaultValue={(pr.opciones ?? []).map((o) => `${o.valor}=${o.texto}`).join("\n")}
+                      onBlur={(e) =>
+                        ponerPregunta(v.id, {
+                          opciones: e.target.value
+                            .split("\n")
+                            .map((l) => l.trim())
+                            .filter(Boolean)
+                            .map((l) => {
+                              const [valor, ...t] = l.split("=");
+                              return { valor: valor!.trim(), texto: (t.join("=") || valor!).trim() };
+                            }),
+                        })
+                      }
+                    />
+                  </Fila>
+                )}
+                <Fila etiqueta="Obligatoria">
+                  <input type="checkbox" checked={!!pr.obligatoria} onChange={(e) => ponerPregunta(v.id, { obligatoria: e.target.checked })} />
+                </Fila>
+                <Fila etiqueta="Valor inicial" ancho>
+                  <EntradaFormula valor={pr.inicial ?? ""} tabla={null} pagina={pagina} alCambiar={(t) => ponerPregunta(v.id, { inicial: t || undefined })} />
+                </Fila>
+              </>
+            )}
+          </div>
+        );
+      })}
+      {vars.length > 0 && <div className="prop-ayuda">Las parejas desde-hasta (DESDE_X / HASTA_X, X_INI / X_FIN…) se juntan solas en un rango. Se busca con Intro.</div>}
+    </>
   );
 }

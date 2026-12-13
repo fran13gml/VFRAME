@@ -11,6 +11,7 @@ import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
 import { TIPOS_EDITABLES, valorControl } from "@/lib/fichas";
 import { BarraRejilla, type FiltroBarra } from "./BarraRejilla";
+import { FormularioBusqueda } from "./FormularioBusqueda";
 import { BotonAccion } from "./BotonAccion";
 import { ObjetoCelda } from "./ObjetoCelda";
 import { CasillaFila, CasillaTodas, SeleccionRejilla } from "./SeleccionRejilla";
@@ -148,7 +149,24 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
       </div>
     );
   const pagina = datos.pagina;
-  if (!pagina) return null;
+  // Formulario de búsqueda: las variables de la búsqueda de Velneo que se preguntan al usuario.
+  const formBusqueda =
+    datos.busqueda && datos.busqueda.elementos.length > 0 ? (
+      <Suspense>
+        <FormularioBusqueda fuente={p.fuente} elementos={datos.busqueda.elementos} valores={datos.busqueda.valores} avisos={datos.busqueda.avisos} />
+      </Suspense>
+    ) : null;
+  if (!pagina) {
+    if (!datos.busqueda) return null;
+    const faltan = datos.busqueda.faltan;
+    return (
+      <div className={clases("rejilla", estado)} data-nodo={nodo.id}>
+        {pestanas}
+        {formBusqueda}
+        <div className="rejilla-espera">{faltan.length ? `Rellena ${faltan.join(", ")} para buscar.` : "Escribe lo que buscas y pulsa Intro."}</div>
+      </div>
+    );
+  }
 
   const tabla = datos.tabla ? tablaEsquema(ctx.app, datos.tabla) : undefined;
   const cols = p.columnas.map((c) => {
@@ -198,6 +216,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
   return (
     <div className={clases("rejilla", estado)} data-nodo={nodo.id}>
       {pestanas}
+      {formBusqueda}
       {(busqueda.length > 0 || filtros.length > 0) && (
         <Suspense>
           <BarraRejilla fuente={p.fuente} busqueda={busqueda} filtros={filtros} activos={usuario?.activos ?? []} avisos={usuario?.avisos ?? []} />

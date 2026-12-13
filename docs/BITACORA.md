@@ -5,6 +5,37 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-13 — Formulario de búsqueda (variables de un objeto búsqueda de Velneo)
+
+**Decisiones de Frankie**
+- Se busca con **Intro**.
+- La configuración vive en la fuente.
+- La fuente de búsqueda lleva `tabla`.
+- Personalización por usuario «hasta la extenuación»: `claude/PERSONALIZACION-REJILLA.md` del proyecto. Las preferencias se guardan en el agente.
+
+**Hecho**
+- **modelo:**
+  - `FuenteBusqueda` gana `tabla`, `preguntar`, `rangos` y `buscarAlAbrir`;
+  - `busqueda/formulario.ts`: controles deducidos (tipo del openapi + nombre), parejas desde-hasta por el nombre, conversión de lo escrito, obligatorias, valor inicial por fórmula;
+  - validador: fija y preguntada a la vez, variable inexistente, opciones vacías, rango con variable no preguntada, tabla inexistente, y aviso si una variable con pinta de seguridad (EMP, EJE, USR…) la elige el usuario;
+  - 7 tests nuevos (158 en total).
+- **runtime:**
+  - el servidor solo acepta de la URL las variables preguntadas (`<fuente>.var.X`) y pone él las fijas, que mandan;
+  - las vacías no se envían;
+  - si falta una obligatoria, no llama a Velneo;
+  - `FormularioBusqueda` (Intro, Buscar, Limpiar, chips de aviso);
+  - mensaje «Rellena X para buscar».
+- **editor:** en la fuente de búsqueda, cada variable es «Fija (fórmula)», «La elige el usuario» (etiqueta, control, opciones, obligatoria, valor inicial) o «Sin valor». Más «Tabla de los resultados» y «Buscar al abrir».
+- **e2e** contra el simulador (`EXS_ALT` con las variables reales):
+  - `EMP` fija siempre;
+  - «25,5» → `PRE=25.5`;
+  - «abc» en un número no se envía y se avisa;
+  - sin la obligatoria no se llama a Velneo.
+
+**[VALIDAR]**
+- Si Velneo distingue una variable vacía de una no enviada.
+- Cómo espera Velneo las variables sí/no y fecha.
+
 ## 2026-12-13 — Rejilla, tanda 2: vistas y selección de varias filas
 
 **Hecho**

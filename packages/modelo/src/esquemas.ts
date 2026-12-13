@@ -125,10 +125,32 @@ export const FuenteRegistro = z.object({
   campos: z.union([z.literal("auto"), z.array(idVelneo)]).default("auto"),
 });
 
+/** Cómo se pregunta al usuario una variable de una búsqueda (FILTROS-REJILLA §8). */
+export const PreguntaBusqueda = z
+  .object({
+    etiqueta: z.string().optional(),
+    control: z.enum(["texto", "numero", "fecha", "fechaHora", "hora", "sino", "opciones"]).optional(),
+    obligatoria: z.boolean().optional(),
+    /** Fórmula con el valor inicial (p. ej. currentDate()). */
+    inicial: z.string().optional(),
+    opciones: z.array(z.object({ valor: z.union([z.string(), z.number()]), texto: z.string() }).strict()).optional(),
+  })
+  .strict();
+export type PreguntaBusqueda = z.infer<typeof PreguntaBusqueda>;
+
 export const FuenteBusqueda = z.object({
   tipo: z.literal("busqueda"),
   busqueda: idVelneo,
+  /** Tabla de los registros que devuelve (la API no la dice; hasta el inspector la elige el desarrollador). */
+  tabla: idVelneo.optional(),
+  /** Variables FIJAS (fórmulas): nunca vienen del navegador. */
   variables: z.record(z.string(), ValorExpresion).default({}),
+  /** Variables que se preguntan al usuario. Sin esto, se preguntan todas las no fijas con el control deducido. */
+  preguntar: z.record(z.string(), PreguntaBusqueda).optional(),
+  /** Parejas desde-hasta que se ven como un solo control. Sin esto, se deducen por el nombre. */
+  rangos: z.array(z.object({ desde: z.string(), hasta: z.string(), etiqueta: z.string().optional() }).strict()).optional(),
+  /** Buscar al abrir la página (si no falta ninguna obligatoria) o esperar al primer Intro. */
+  buscarAlAbrir: z.boolean().default(true),
   pagina: z.number().int().min(1).max(500).default(20),
 });
 

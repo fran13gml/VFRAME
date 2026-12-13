@@ -289,3 +289,31 @@ describe("validación de vistas y selección", () => {
     expect(m).toContain("La variable SEL es de tipo texto: la selección necesita una Lista");
   });
 });
+
+describe("validación del formulario de búsqueda", () => {
+  it("variable fija y preguntada, inexistente, opciones vacías, rango con no preguntada, aviso de seguridad, tabla", () => {
+    const c = ejemplo();
+    const e = esquema();
+    e.busquedas = [{ id: "BUS", variables: [{ id: "EMP", tipo: "string" }, { id: "DESDE", tipo: "string" }, { id: "HASTA", tipo: "string" }, { id: "EST", tipo: "string" }] }];
+    c.paginas[0]!.fuentes.bus = {
+      tipo: "busqueda",
+      busqueda: "BUS",
+      tabla: "NO_EXISTE",
+      variables: { DESDE: "'2026-01-01'" },
+      preguntar: { DESDE: {}, NOPE: {}, EST: { control: "opciones" }, EMP: {} },
+      rangos: [{ desde: "DESDE", hasta: "HASTA" }],
+      buscarAlAbrir: true,
+      pagina: 20,
+    } as never;
+    const m = validarApp(c, e).map((p) => `${p.nivel}: ${p.mensaje}`);
+    for (const esperado of [
+      "error: DESDE es fija (tiene valor en «variables») y a la vez se pregunta al usuario: elige una de las dos",
+      "error: La búsqueda BUS no tiene la variable NOPE",
+      "error: EST es de opciones pero no tiene ninguna",
+      "error: HASTA no se pregunta al usuario: no puede formar parte de un rango",
+      "error: La tabla NO_EXISTE no existe en Velneo o no es accesible",
+    ])
+      expect(m).toContain(esperado);
+    expect(m.some((x) => x.startsWith("aviso: EMP parece de seguridad"))).toBe(true);
+  });
+});

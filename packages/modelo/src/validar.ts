@@ -4,6 +4,7 @@
  */
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { controlPorTipo } from "./rejilla/filtros.js";
+import { camposDe, formularioBusqueda, PARECE_SEGURIDAD } from "./busqueda/formulario.js";
 import type { z } from "zod";
 import { declaracion } from "./componentes.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
@@ -151,6 +152,27 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         if (esquema && !b) err(donde, `La búsqueda ${f.busqueda} no existe o no tiene acceso`);
         for (const v of Object.keys(f.variables)) {
           if (b && !b.variables.some((x) => x.id === v)) err(`${donde} › variables › ${v}`, `La búsqueda ${f.busqueda} no tiene la variable ${v}`);
+        }
+        // Formulario de búsqueda (FILTROS-REJILLA §8).
+        for (const [v, pr] of Object.entries(f.preguntar ?? {})) {
+          const dv = `${donde} › preguntar › ${v}`;
+          if (b && !b.variables.some((x) => x.id === v)) err(dv, `La búsqueda ${f.busqueda} no tiene la variable ${v}`);
+          if (v in f.variables) err(dv, `${v} es fija (tiene valor en «variables») y a la vez se pregunta al usuario: elige una de las dos`);
+          if (pr.control === "opciones" && !pr.opciones?.length) err(dv, `${v} es de opciones pero no tiene ninguna`);
+          if (pr.inicial) validarValor(pr.inicial, `${dv} › inicial`, null, new Set());
+        }
+        const preguntadas = new Set(camposDe(formularioBusqueda(f, b)).map((x) => x.variable));
+        for (const [i, r] of (f.rangos ?? []).entries()) {
+          for (const v of [r.desde, r.hasta]) if (!preguntadas.has(v)) err(`${donde} › rangos[${i}]`, `${v} no se pregunta al usuario: no puede formar parte de un rango`);
+        }
+        for (const v of preguntadas) {
+          if (PARECE_SEGURIDAD.test(v)) aviso(`${donde} › preguntar › ${v}`, `${v} parece de seguridad (empresa, ejercicio, usuario…) y la elige el usuario: si debe ser fija, dale valor en «variables» (p. ej. $EMPRESA)`);
+        }
+        if (f.tabla) {
+          usos.tablas.add(f.tabla);
+          const t = tablas.get(f.tabla);
+          if (esquema && !t) err(`${donde} › tabla`, `La tabla ${f.tabla} no existe en Velneo o no es accesible`);
+          return t;
         }
         return undefined;
       }

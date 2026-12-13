@@ -67,6 +67,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1),
     filtrosUsuarioDePagina(app, pagina, query, rol.id),
     fuentesNoCargadas(pagina, query, rol.id),
+    query,
   );
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");

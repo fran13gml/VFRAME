@@ -1,7 +1,7 @@
 /** Carga de las fuentes de datos de una página. */
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { camposDeInstrucciones, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
+import { camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
 
@@ -13,6 +13,8 @@ export interface DatosFuente {
   error?: string;
   /** Filtros, búsqueda y orden que ha puesto el usuario en la rejilla (para los chips). */
   usuario?: ResultadoFiltrosRejilla;
+  /** Formulario de búsqueda: variables que se preguntan, lo escrito, las obligatorias que faltan. */
+  busqueda?: Pick<EstadoBusqueda, "elementos" | "valores" | "faltan" | "avisos" | "buscar">;
 }
 
 /**
@@ -144,6 +146,8 @@ export async function cargarFuentes(
   usuario: Map<string, ResultadoFiltrosRejilla> = new Map(),
   /** Fuentes que no se piden: vistas de rejilla no elegidas (o sin rol). */
   omitir: Set<string> = new Set(),
+  /** Parámetros de la URL (formulario de búsqueda). */
+  query: Record<string, string> = {},
 ): Promise<Record<string, DatosFuente>> {
   const velneo = clienteVelneo(app, ctx.usuario?.rol ?? app.app.roles[0]!.id);
   const usados = camposUsados(pagina);
@@ -151,7 +155,7 @@ export async function cargarFuentes(
   const permitidas = ctx.usuario ? fuentesPermitidas(pagina, ctx.usuario.rol) : new Set(Object.keys(pagina.fuentes));
   const entradas = await Promise.all(
     Object.entries(pagina.fuentes).filter(([nombre]) => permitidas.has(nombre) && !omitir.has(nombre)).map(async ([nombre, f]: [string, Fuente]): Promise<[string, DatosFuente]> => {
-      const tabla = f.tipo === "busqueda" ? null : f.tabla;
+      const tabla = f.tipo === "busqueda" ? (f.tabla ?? null) : f.tabla;
       const clave = campoClave(tabla ? tablaEsquema(app, tabla) : undefined);
       const campos = f.tipo !== "busqueda" && Array.isArray(f.campos) ? new Set(f.campos) : new Set(usados.get(nombre) ?? []);
       if (clave) campos.add(clave);
@@ -171,12 +175,17 @@ export async function cargarFuentes(
           });
         } else if (f.tipo === "busqueda") {
           const n = numeroPagina(nombre);
-          const vars = Object.fromEntries(
+          // Formulario de búsqueda (FILTROS-REJILLA §8): de la URL solo se aceptan las variables que se preguntan.
+          const esq = app.esquema?.busquedas.find((b) => b.id === f.busqueda);
+          const est = estadoBusqueda(f, esq, query, nombre, (formula) => evaluarValor(formula, ctx));
+          datos.busqueda = { elementos: est.elementos, valores: est.valores, faltan: est.faltan, avisos: est.avisos, buscar: est.buscar };
+          // Las fijas las pone el servidor y mandan sobre cualquier otra cosa.
+          const fijas = Object.fromEntries(
             Object.entries(f.variables)
               .map(([k, v]) => [k, evaluarValor(v, ctx)] as const)
               .filter((e): e is readonly [string, string | number | boolean] => e[1] !== undefined && e[1] !== null),
           );
-          datos.pagina = await velneo.busquedas.ejecutar(f.busqueda, vars, { limite: f.pagina, offset: (n - 1) * f.pagina });
+          if (est.buscar) datos.pagina = await velneo.busquedas.ejecutar(f.busqueda, { ...est.enviar, ...fijas }, { limite: f.pagina, offset: (n - 1) * f.pagina });
         } else {
           const valor = evaluarValor(f.clave, ctx);
           if (valor === undefined || valor === null || valor === "") datos.registro = null;

@@ -196,3 +196,15 @@ input[data-solo-lectura] { pointer-events: none; }
 .col-seleccion input { width: 16px; height: 16px; cursor: pointer; vertical-align: middle; }
 .rejilla tr:has(.casilla-fila:checked) td { background: #eff6ff; }
 .barra-seleccion { display: flex; gap: 10px; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 6px; padding: 6px 12px; margin-bottom: 8px; font-size: 13px; }
+
+/* ---- formulario de búsqueda (FILTROS-REJILLA §8) */
+.formulario-busqueda { border: 1px solid var(--borde); border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #fafbfc; display: flex; flex-direction: column; gap: 10px; }
+.formulario-busqueda[aria-busy] { opacity: .7; }
+.fb-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.fb-rango { grid-column: span 2; }
+.fb-campo label { display: block; font-size: 12px; font-weight: 600; color: var(--suave); margin-bottom: 4px; }
+.fb-campo > .entrada-filtro { width: 100%; box-sizing: border-box; }
+.fb-campo .obligatorio { color: #dc2626; }
+.fb-acciones { display: flex; gap: 8px; align-items: center; }
+.fb-acciones small { color: var(--suave); }
+.rejilla-espera { padding: 28px; text-align: center; color: var(--suave); border: 1px dashed var(--borde); border-radius: 8px; }
