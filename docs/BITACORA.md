@@ -5,6 +5,31 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-13 — Personalización de rejillas por usuario, tanda A (columnas)
+
+**Decisión de Frankie:** las preferencias se guardan en el agente (en desarrollo, un fichero) y el navegador hace de respaldo. Ver `claude/PERSONALIZACION-REJILLA.md`.
+
+**Hecho**
+- **modelo** (`rejilla/personalizacion.ts`):
+  - `PreferenciasRejilla` (estricto): orden, ocultas, añadidas, anchos. Solo cambios, nunca una copia;
+  - `columnasEfectivas` (las columnas nuevas del desarrollador llegan al final del orden del usuario; nunca se queda sin columnas), `camposAnadibles` (nivel `campos`, lectura de la tabla en el perfil del rol, sin excluidos), `limpiarPreferencias`, `nivelPara`;
+  - props de la rejilla `personalizacion` (`ninguna` / `columnas` / `campos`), `rolesPersonalizan` y `camposExcluidos`;
+  - 6 tests (164 en total).
+- **runtime:**
+  - `AlmacenPreferencias` con la versión de fichero en `~/.vframe/preferencias` (o `VFRAME_PREFERENCIAS`), fuera de la carpeta de la app y con escritura atómica;
+  - acción `guardarPreferenciasRejilla`: comprueba la rejilla, el rol y el nivel, y limpia contra los permisos;
+  - los campos añadidos se piden a Velneo **solo si el servidor los permite en ese momento**;
+  - panel «Columnas»: casillas, arrastrar, ↑↓, «Añadir campo de la tabla…», «Restablecer», con estado optimista;
+  - asa de ancho en la cabecera (doble clic = ancho por defecto);
+  - sin conexión, queda pendiente en el navegador y se reintenta.
+- **e2e:**
+  - ocultar Foto, añadir Nombre TPV (pedido a Velneo con `fields`), subir Precio y ensanchar Nombre;
+  - todo se mantiene al recargar;
+  - «Restablecer» vuelve a la definición;
+  - EMP excluido no se ofrece y, metido a mano en el fichero, ni se pide ni se pinta.
+
+**[VALIDAR]** Permisos por campo del perfil de la API en lectura. Hoy se usa el permiso de lectura de la tabla.
+
 ## 2026-12-13 — Formulario de búsqueda (variables de un objeto búsqueda de Velneo)
 
 **Decisiones de Frankie**

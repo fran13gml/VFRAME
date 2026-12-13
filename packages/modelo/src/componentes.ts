@@ -189,6 +189,20 @@ export const Rejilla = definirComponente({
       grupo: "Filtros",
     }),
     ordenUsuario: prop.campos({ etiqueta: "Ordenar por la cabecera", ayuda: "Columnas que el usuario puede ordenar con un clic.", propFuente: "fuente", solo: "filtrables", grupo: "Filtros" }),
+    personalizacion: prop.opciones({
+      etiqueta: "El usuario puede personalizar",
+      opciones: ["ninguna", "columnas", "campos"],
+      etiquetas: { ninguna: "Nada", columnas: "Columnas (ordenar, ocultar, ancho)", campos: "Columnas y añadir campos de la tabla" },
+      defecto: "columnas",
+      grupo: "Personalización",
+    }),
+    rolesPersonalizan: prop.roles({ etiqueta: "Roles que personalizan", ayuda: "Vacío = todos los que ven la rejilla.", grupo: "Personalización" }),
+    camposExcluidos: prop.campos({
+      etiqueta: "Campos que nunca se ofrecen",
+      ayuda: "Seguridad: aunque el rol pueda leerlos, no se pueden añadir como columna (costes, márgenes…).",
+      propFuente: "fuente",
+      grupo: "Personalización",
+    }),
     miniaturas: prop.booleano({ etiqueta: "Miniaturas de imágenes", ayuda: "Muestra los campos imagen como miniatura.", defecto: true, grupo: "Aspecto" }),
   }),
 });

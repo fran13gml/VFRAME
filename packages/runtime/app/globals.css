@@ -208,3 +208,22 @@ input[data-solo-lectura] { pointer-events: none; }
 .fb-acciones { display: flex; gap: 8px; align-items: center; }
 .fb-acciones small { color: var(--suave); }
 .rejilla-espera { padding: 28px; text-align: center; color: var(--suave); border: 1px dashed var(--borde); border-radius: 8px; }
+
+/* ---- personalización de rejillas (PERSONALIZACION-REJILLA) */
+.herramientas-rejilla { display: flex; gap: 8px; align-items: flex-start; }
+.herramientas-rejilla > .barra-rejilla { flex: 1; }
+.herramientas-rejilla > .personalizar { margin-left: auto; margin-bottom: 10px; }
+.personalizar { position: relative; }
+.panel-columnas { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 300px; max-height: 420px; overflow: auto; background: #fff; border: 1px solid var(--borde); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.1); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.panel-columnas ul { list-style: none; margin: 0; padding: 0; }
+.panel-columnas li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 6px; font-size: 13px; }
+.panel-columnas li:hover { background: #f5f7fa; }
+.panel-columnas li.arrastrando { opacity: .4; }
+.panel-columnas li.oculta { color: var(--suave); }
+.panel-columnas li label { flex: 1; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.panel-columnas .asa-arrastre { cursor: grab; color: #9ca3af; width: 12px; }
+.panel-columnas .mover button { border: 0; background: none; cursor: pointer; color: #6b7280; padding: 0 3px; }
+.panel-columnas .mover button:disabled { opacity: .3; cursor: default; }
+.rejilla th { position: relative; }
+.asa-ancho { position: absolute; right: -3px; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 2; }
+.asa-ancho:hover { background: rgba(37, 99, 235, .25); }

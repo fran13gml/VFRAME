@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { controlPorTipo, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { clavePreferencias, columnasEfectivas, controlPorTipo, PreferenciasRejilla, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
@@ -15,6 +15,8 @@ import { FormularioBusqueda } from "./FormularioBusqueda";
 import { BotonAccion } from "./BotonAccion";
 import { ObjetoCelda } from "./ObjetoCelda";
 import { CasillaFila, CasillaTodas, SeleccionRejilla } from "./SeleccionRejilla";
+import { AsaAncho, PanelColumnas, PersonalizacionRejilla } from "./PersonalizacionRejilla";
+import { contextoPersonalizacion } from "@/lib/personalizacion";
 import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
@@ -32,6 +34,8 @@ export interface ContextoRender {
   padre: EstadoPadre;
   /** Camino de la URL actual (lo reenvían botones y fichas para que el servidor recalcule los parámetros). */
   camino: string;
+  /** Preferencias del usuario (clave → valor): rejillas personalizadas. */
+  preferencias?: Record<string, unknown>;
   /** Dentro de un formulario: su tabla y el registro (null en un alta). */
   formulario?: { tabla: TablaEsquema | undefined; registro: Registro | null };
 }
@@ -169,11 +173,26 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
   }
 
   const tabla = datos.tabla ? tablaEsquema(ctx.app, datos.tabla) : undefined;
-  const cols = p.columnas.map((c) => {
-    const campo = typeof c === "string" ? c : c.campo;
-    const def: CampoEsquema | undefined = tabla?.campos.find((x) => x.id === campo);
-    return { campo, def, titulo: (typeof c === "object" && c.titulo) || def?.nombre || campo };
+  // Personalización del usuario (PERSONALIZACION-REJILLA): el servidor recalcula lo que puede ver.
+  const rol = ctx.valores.usuario.rol;
+  const cx = contextoPersonalizacion(ctx.app, ctx.pagina, nodo, rol, ctx.query);
+  const prefsLeidas = PreferenciasRejilla.safeParse(ctx.preferencias?.[clavePreferencias(ctx.pagina.id, nodo.id)] ?? null);
+  const prefs = prefsLeidas.success ? prefsLeidas.data : null;
+  const efectivas = columnasEfectivas(cx.declaradas, prefs, cx.anadibles, cx.nivel);
+  const tituloDe = (campo: string, titulo?: string) => titulo || tabla?.campos.find((x) => x.id === campo)?.nombre || campo;
+  const cols = efectivas.map((c) => {
+    const def: CampoEsquema | undefined = tabla?.campos.find((x) => x.id === c.campo);
+    return { campo: c.campo, def, titulo: tituloDe(c.campo, c.titulo), ancho: c.ancho, anadida: c.anadida };
   });
+  const personalizable = cx.nivel !== "ninguna";
+  const panelColumnas = personalizable ? (
+    <PanelColumnas
+      nivel={cx.nivel}
+      visibles={cols.map((c) => ({ campo: c.campo, titulo: c.titulo, declarada: !c.anadida }))}
+      ocultas={cx.declaradas.filter((d) => !cols.some((c) => c.campo === d.campo)).map((d) => ({ campo: d.campo, titulo: tituloDe(d.campo, d.titulo), declarada: true }))}
+      anadibles={cx.anadibles.filter((a) => !cols.some((c) => c.campo === a)).map((a) => ({ campo: a, titulo: `${tituloDe(a)} (${a})` }))}
+    />
+  ) : null;
   // Acciones de fila: las que el rol no puede usar no se envían (seguridad).
   const acciones = (p.accionesFila ?? []).filter((a) => estadoAccionFila(a, estado.roles, { ...ctx.valores, fila: {} }).permitido);
   const limite = pagina.limite || 1;
@@ -213,15 +232,18 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
   // Selección: hace falta la clave del registro (nunca el _dir).
   const conSeleccion = (p0.seleccion ?? "ninguna") !== "ninguna" && !!datos.campoClave;
 
-  return (
+  const rejilla = (
     <div className={clases("rejilla", estado)} data-nodo={nodo.id}>
       {pestanas}
       {formBusqueda}
-      {(busqueda.length > 0 || filtros.length > 0) && (
-        <Suspense>
-          <BarraRejilla fuente={p.fuente} busqueda={busqueda} filtros={filtros} activos={usuario?.activos ?? []} avisos={usuario?.avisos ?? []} />
-        </Suspense>
-      )}
+      <div className="herramientas-rejilla">
+        {(busqueda.length > 0 || filtros.length > 0) && (
+          <Suspense>
+            <BarraRejilla fuente={p.fuente} busqueda={busqueda} filtros={filtros} activos={usuario?.activos ?? []} avisos={usuario?.avisos ?? []} />
+          </Suspense>
+        )}
+        {panelColumnas}
+      </div>
       <SeleccionRejilla
         control={nodo.id}
         modo={p0.seleccion ?? "ninguna"}
@@ -239,7 +261,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
             {cols.map((c) => {
               const dir = ordenActual === c.campo ? "ascending" : ordenActual === `-${c.campo}` ? "descending" : undefined;
               return (
-                <th key={c.campo} style={{ textAlign: alineacion(c.def) }} aria-sort={dir}>
+                <th key={c.campo} style={{ textAlign: alineacion(c.def), ...(c.ancho ? { width: c.ancho, minWidth: c.ancho } : {}) }} aria-sort={dir}>
                   {ordenables.has(c.campo) ? (
                     <Link className="orden" href={enlaceOrden(c.campo)} title="Ordenar" scroll={false}>
                       {c.titulo} <span aria-hidden>{dir === "ascending" ? "▲" : dir === "descending" ? "▼" : "↕"}</span>
@@ -247,6 +269,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
                   ) : (
                     c.titulo
                   )}
+                  {personalizable && <AsaAncho campo={c.campo} />}
                 </th>
               );
             })}
@@ -318,6 +341,15 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
         {pagina.hayMas && <Link href={enlace(actual + 1)} scroll={false}>Siguiente ›</Link>}
       </nav>
     </div>
+  );
+  return personalizable ? (
+    <Suspense fallback={rejilla}>
+      <PersonalizacionRejilla pagina={ctx.pagina.id} nodo={nodo.id} prefs={prefs}>
+        {rejilla}
+      </PersonalizacionRejilla>
+    </Suspense>
+  ) : (
+    rejilla
   );
 }
 

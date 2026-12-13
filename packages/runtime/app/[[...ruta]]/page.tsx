@@ -7,6 +7,8 @@ import { buscarPagina, cargarApp } from "@/lib/app";
 import { cargarFuentes, filtrosUsuarioDePagina } from "@/lib/datos";
 import { salir } from "@/app/entrar/acciones";
 import { sesionActual } from "@/lib/sesion";
+import { camposExtraDePagina } from "@/lib/personalizacion";
+import { almacenPreferencias } from "@/lib/preferencias";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +62,8 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     sesion: sesion.variables,
     zonaHoraria: app.app.zonaHoraria,
   };
+  // Preferencias del usuario (rejillas personalizadas): una lectura por página.
+  const preferencias = almacenPreferencias().leerTodas(app.dir, sesion.usuario.id);
   const datos = await cargarFuentes(
     app,
     pagina,
@@ -68,6 +72,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     filtrosUsuarioDePagina(app, pagina, query, rol.id),
     fuentesNoCargadas(pagina, query, rol.id),
     query,
+    camposExtraDePagina(app, pagina, query, rol.id, preferencias),
   );
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");
@@ -98,7 +103,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
         valores={valores}
         origenEditor={process.env.NODE_ENV !== "production" ? (process.env.VFRAME_EDITOR_ORIGIN ?? null) : null}
       >
-        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino }} />
+        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias }} />
       </AnfitrionEventos>
     </Marco>
   );

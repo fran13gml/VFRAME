@@ -148,6 +148,8 @@ export async function cargarFuentes(
   omitir: Set<string> = new Set(),
   /** Parámetros de la URL (formulario de búsqueda). */
   query: Record<string, string> = {},
+  /** Campos añadidos por el usuario a sus rejillas (ya comprobados por el servidor). */
+  camposExtra: Map<string, Set<string>> = new Map(),
 ): Promise<Record<string, DatosFuente>> {
   const velneo = clienteVelneo(app, ctx.usuario?.rol ?? app.app.roles[0]!.id);
   const usados = camposUsados(pagina);
@@ -159,6 +161,7 @@ export async function cargarFuentes(
       const clave = campoClave(tabla ? tablaEsquema(app, tabla) : undefined);
       const campos = f.tipo !== "busqueda" && Array.isArray(f.campos) ? new Set(f.campos) : new Set(usados.get(nombre) ?? []);
       if (clave) campos.add(clave);
+      for (const c of camposExtra.get(nombre) ?? []) campos.add(c);
       const datos: DatosFuente = { tabla, campoClave: clave };
       try {
         if (f.tipo === "lista") {
