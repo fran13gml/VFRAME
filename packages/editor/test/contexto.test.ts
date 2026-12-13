@@ -52,7 +52,7 @@ describe("insertar, mover y nombrar", () => {
     const [lista, ficha] = app().paginas;
     expect(destinoInsercion(ficha!, "ficha")).toEqual({ padre: "ficha", posicion: 11 });
     expect(destinoInsercion(lista!, "nuevo")).toEqual({ padre: "principal", posicion: 2 });
-    expect(destinoInsercion(lista!, null)).toEqual({ padre: "principal", posicion: 3 });
+    expect(destinoInsercion(lista!, null)).toEqual({ padre: "principal", posicion: lista!.raiz.hijos!.length });
   });
 
   it("añadir con id libre y plantilla; el resultado sigue siendo válido", () => {
@@ -60,7 +60,7 @@ describe("insertar, mover y nombrar", () => {
     const { op, id } = operacionAnadir(a.paginas[0]!, "boton", "nuevo");
     expect(id).toBe("boton");
     const r = aplicarOperacion(a, op).app;
-    expect(r.paginas[0]!.raiz.hijos!.map((h) => h.id)).toEqual(["intro", "nuevo", "boton", "rejilla"]);
+    expect(r.paginas[0]!.raiz.hijos!.map((h) => h.id).slice(0, 3)).toEqual(["intro", "nuevo", "boton"]);
     const otro = operacionAnadir(r.paginas[0]!, "boton", null);
     expect(otro.id).toBe("boton_2");
   });

@@ -1,6 +1,6 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
 import { notFound, redirect } from "next/navigation";
-import { construirRuta, manejadoresParaRol, RAIZ, rolPermitido, type Problema } from "@velneo-builder/modelo";
+import { construirRuta, fuentesNoCargadas, manejadoresParaRol, RAIZ, rolPermitido, type Problema } from "@velneo-builder/modelo";
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
@@ -65,7 +65,8 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     pagina,
     valores,
     (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1),
-    filtrosUsuarioDePagina(app, pagina, query),
+    filtrosUsuarioDePagina(app, pagina, query, rol.id),
+    fuentesNoCargadas(pagina, query, rol.id),
   );
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");

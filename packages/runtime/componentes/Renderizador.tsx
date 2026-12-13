@@ -2,9 +2,10 @@
  * Renderizado de nodos (Server Components). Cada `tipo` del modelo se asocia a un componente React.
  * Para añadir un componente: declararlo en @velneo-builder/modelo y registrarlo aquí (extensibilidad uniforme).
  */
+import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { controlPorTipo, estadoAccionFila, estadoNodo, paramRejilla, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { controlPorTipo, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
@@ -12,6 +13,7 @@ import { TIPOS_EDITABLES, valorControl } from "@/lib/fichas";
 import { BarraRejilla, type FiltroBarra } from "./BarraRejilla";
 import { BotonAccion } from "./BotonAccion";
 import { ObjetoCelda } from "./ObjetoCelda";
+import { CasillaFila, CasillaTodas, SeleccionRejilla } from "./SeleccionRejilla";
 import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
@@ -106,13 +108,45 @@ interface PropsRejilla {
   busquedaRapida?: ConfigFiltrosRejilla["busquedaRapida"];
   filtrosUsuario?: ConfigFiltrosRejilla["filtrosUsuario"];
   ordenUsuario?: string[];
+  textoVistaPrincipal?: string;
+  vistas?: VistaDecl[];
+  seleccion?: "ninguna" | "una" | "varias";
+  variableSeleccion?: string;
 }
 
 function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
-  const p = nodo.props as unknown as PropsRejilla;
+  const p0 = nodo.props as unknown as PropsRejilla;
+  // Vistas: la elegida en la URL manda (solo se han cargado sus datos).
+  const vistas = vistasVisibles(p0, ctx.valores.usuario.rol);
+  const vista = vistaActiva(p0, ctx.query, ctx.valores.usuario.rol);
+  const p = { ...p0, fuente: vista.fuente };
+  const enlaceVista = (id: string) => {
+    const q = new URLSearchParams(ctx.query);
+    if (id) q.set(paramVista(p0.fuente), id);
+    else q.delete(paramVista(p0.fuente));
+    q.delete(paramRejilla.pagina(vista.fuente));
+    const s = q.toString();
+    return s ? `?${s}` : ctx.camino;
+  };
+  const pestanas =
+    vistas.length > 1 ? (
+      <nav className="vistas-rejilla" aria-label="Vistas">
+        {vistas.map((v) => (
+          <Link key={v.id || "principal"} href={enlaceVista(v.id)} scroll={false} className={v.id === vista.id ? "activa" : undefined} aria-current={v.id === vista.id ? "page" : undefined}>
+            {v.texto}
+          </Link>
+        ))}
+      </nav>
+    ) : null;
   const datos = ctx.datos[p.fuente];
   if (!datos) return <div className="aviso aviso-error">Fuente inexistente: {p.fuente}</div>;
-  if (datos.error) return <div className="aviso aviso-error">{datos.error}</div>;
+  if (datos.error)
+    return (
+      <div className={clases("rejilla", estado)} data-nodo={nodo.id}>
+        {pestanas}
+        <div className="aviso aviso-error">{datos.error}</div>
+      </div>
+    );
   const pagina = datos.pagina;
   if (!pagina) return null;
 
@@ -158,25 +192,39 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
     return s ? `?${s}` : ctx.camino;
   };
   const usuario = datos.usuario;
+  // Selección: hace falta la clave del registro (nunca el _dir).
+  const conSeleccion = (p0.seleccion ?? "ninguna") !== "ninguna" && !!datos.campoClave;
 
   return (
     <div className={clases("rejilla", estado)} data-nodo={nodo.id}>
+      {pestanas}
       {(busqueda.length > 0 || filtros.length > 0) && (
         <Suspense>
           <BarraRejilla fuente={p.fuente} busqueda={busqueda} filtros={filtros} activos={usuario?.activos ?? []} avisos={usuario?.avisos ?? []} />
         </Suspense>
       )}
+      <SeleccionRejilla
+        control={nodo.id}
+        modo={p0.seleccion ?? "ninguna"}
+        variable={p0.variableSeleccion ?? null}
+        claves={datos.campoClave ? pagina.registros.map((r) => r[datos.campoClave!] as string | number) : []}
+      >
       <table>
         <thead>
           <tr>
+            {conSeleccion && (
+              <th className="col-seleccion">
+                <CasillaTodas />
+              </th>
+            )}
             {cols.map((c) => {
               const dir = ordenActual === c.campo ? "ascending" : ordenActual === `-${c.campo}` ? "descending" : undefined;
               return (
                 <th key={c.campo} style={{ textAlign: alineacion(c.def) }} aria-sort={dir}>
                   {ordenables.has(c.campo) ? (
-                    <a className="orden" href={enlaceOrden(c.campo)} title="Ordenar">
+                    <Link className="orden" href={enlaceOrden(c.campo)} title="Ordenar" scroll={false}>
                       {c.titulo} <span aria-hidden>{dir === "ascending" ? "▲" : dir === "descending" ? "▼" : "↕"}</span>
-                    </a>
+                    </Link>
                   ) : (
                     c.titulo
                   )}
@@ -189,15 +237,20 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
         <tbody>
           {pagina.registros.length === 0 && (
             <tr>
-              <td colSpan={cols.length + 1} className="vacio">
+              <td colSpan={cols.length + 1 + (conSeleccion ? 1 : 0)} className="vacio">
                 {usuario?.activos.length ? "Ningún registro cumple los filtros" : "Sin registros"}
               </td>
             </tr>
           )}
-          {pagina.registros.map((fila) => {
+          {pagina.registros.map((fila, indiceFila) => {
             const clave = datos.campoClave ? String(fila[datos.campoClave]) : `dir:${fila._dir}`;
             return (
               <tr key={fila._dir}>
+                {conSeleccion && (
+                  <td className="col-seleccion">
+                    <CasillaFila clave={fila[datos.campoClave!] as string | number} indice={indiceFila} />
+                  </td>
+                )}
                 {cols.map((c) => {
                   const v = fila[c.campo];
                   const esObjeto = c.def?.tipo === "objeto" || c.def?.tipo === "imagen";
@@ -237,12 +290,13 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
           })}
         </tbody>
       </table>
+      </SeleccionRejilla>
       <nav className="paginacion">
         <span>
           {pagina.total} registros · página {actual} de {totalPaginas}
         </span>
-        {actual > 1 && <a href={enlace(actual - 1)}>‹ Anterior</a>}
-        {pagina.hayMas && <a href={enlace(actual + 1)}>Siguiente ›</a>}
+        {actual > 1 && <Link href={enlace(actual - 1)} scroll={false}>‹ Anterior</Link>}
+        {pagina.hayMas && <Link href={enlace(actual + 1)} scroll={false}>Siguiente ›</Link>}
       </nav>
     </div>
   );

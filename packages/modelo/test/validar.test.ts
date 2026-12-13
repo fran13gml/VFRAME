@@ -267,3 +267,25 @@ describe("valores que pone el servidor (valoresAlta / valoresModificacion)", () 
     expect(errores).toEqual(expect.arrayContaining(["Elige la página", "Elige el proceso"]));
   });
 });
+
+describe("validación de vistas y selección", () => {
+  it("vista de otra tabla, identificador repetido, variable de selección que no es lista", () => {
+    const c = ejemplo();
+    const pag = c.paginas[0]!;
+    const rejilla = rejillaDe(c);
+    pag.fuentes.otra = { tipo: "lista", tabla: "NO_ES_ART", campos: [], filtros: [], pagina: 20 } as never;
+    pag.variables = { ...(pag.variables ?? {}), SEL: { tipo: "texto" } } as never;
+    Object.assign(rejilla.props!, {
+      vistas: [
+        { id: "a", texto: "A", fuente: "articulos" },
+        { id: "a", texto: "B", fuente: "nope" },
+      ],
+      seleccion: "varias",
+      variableSeleccion: "SEL",
+    });
+    const m = validarApp(c, esquema()).map((p) => p.mensaje);
+    expect(m).toContain('Hay dos vistas con el identificador "a"');
+    expect(m).toContain('La fuente "nope" no existe en la página');
+    expect(m).toContain("La variable SEL es de tipo texto: la selección necesita una Lista");
+  });
+});

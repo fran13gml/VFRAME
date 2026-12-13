@@ -63,6 +63,18 @@ const camposAccionFila = {
   visibleSi: prop.formula({ etiqueta: "Visible si", contexto: "fila", grupo: "Condiciones" }),
   activoSi: prop.formula({ etiqueta: "Activo si", contexto: "fila", grupo: "Condiciones" }),
 };
+const camposVista = {
+  id: z.string().regex(/^[a-z][a-zA-Z0-9_]*$/).meta({ vframe: { etiqueta: "Identificador", ayuda: "Va en la URL (?fuente.v=id).", requerida: true, editor: { control: "texto" } } }),
+  texto: prop.texto({ etiqueta: "Texto de la pestaña", requerida: true, min: 1 }),
+  fuente: prop.fuente({ etiqueta: "Fuente de datos", ayuda: "Lista o búsqueda de la MISMA tabla que la fuente principal (las columnas son las mismas).", tipos: ["lista", "busqueda"], requerida: true }),
+  roles: prop.roles({ etiqueta: "Roles que la ven", ayuda: "Seguridad: sin el rol no sale la pestaña ni se cargan sus datos.", grupo: "Seguridad" }),
+};
+export interface VistaRejilla {
+  id: string;
+  texto: string;
+  fuente: string;
+  roles?: string[];
+}
 export interface AccionFila {
   id: string;
   texto: string;
@@ -122,9 +134,38 @@ export const Rejilla = definirComponente({
       registro: "fila",
       subcontrol: "accionesFila",
     },
+    {
+      id: "alCambiarSeleccion",
+      nombre: "Al cambiar la selección",
+      velneo: "Cambio de selección",
+      descripcion: "Al marcar o desmarcar filas. La variable de la selección ya tiene las claves elegidas.",
+      registro: "ninguno",
+    },
   ],
   propiedades: z.object({
     fuente: prop.fuente({ etiqueta: "Fuente de datos", tipos: ["lista", "busqueda"], requerida: true, grupo: "Datos" }),
+    textoVistaPrincipal: prop.texto({ etiqueta: "Pestaña de la fuente principal", ayuda: "Solo se ve si hay más vistas.", defecto: "Todos", grupo: "Vistas" }),
+    vistas: prop.lista({
+      etiqueta: "Más vistas",
+      ayuda: "Pestañas sobre la rejilla, cada una con su fuente (como las listas por índice y búsquedas de Velneo). Solo se cargan los datos de la vista elegida.",
+      grupo: "Vistas",
+      elemento: camposVista,
+      titulo: "texto",
+      nuevo: () => ({ id: "vista", texto: "Nueva vista", fuente: "" }),
+    }),
+    seleccion: prop.opciones({
+      etiqueta: "Selección de filas",
+      opciones: ["ninguna", "una", "varias"],
+      etiquetas: { ninguna: "Ninguna", una: "Una fila", varias: "Varias filas (casillas, Mayús+clic)" },
+      defecto: "ninguna",
+      grupo: "Selección",
+    }),
+    variableSeleccion: prop.variable({
+      etiqueta: "Variable de la selección",
+      ayuda: "Variable de la página (Lista) que recibe las claves de las filas elegidas. Úsala en los manejadores: «Ejecutar proceso» con jsonStringify(SELECCION)…",
+      ambito: "local",
+      grupo: "Selección",
+    }),
     columnas: prop.columnas({ etiqueta: "Columnas", propFuente: "fuente", grupo: "Datos" }),
     accionesFila: prop.lista({
       etiqueta: "Acciones de fila",

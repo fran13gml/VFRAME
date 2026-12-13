@@ -1,0 +1,159 @@
+{
+  "id": "articulos",
+  "ruta": "/articulos",
+  "titulo": "Artículos",
+  "fuentes": {
+    "articulos": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "orden": [
+        "NAME"
+      ],
+      "pagina": 20
+    }
+  },
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Artículos"
+    },
+    "hijos": [
+      {
+        "id": "intro",
+        "tipo": "texto",
+        "props": {
+          "texto": "Primera página del framework: definida en JSON y leída de Velneo en vivo.",
+          "estilo": "nota"
+        }
+      },
+      {
+        "id": "nuevo",
+        "tipo": "boton",
+        "props": {
+          "texto": "+ Nuevo artículo"
+        }
+      },
+      {
+        "id": "rejilla",
+        "tipo": "rejilla",
+        "props": {
+          "fuente": "articulos",
+          "columnas": [
+            {
+              "campo": "IMG",
+              "titulo": "Foto"
+            },
+            "ID",
+            "NAME",
+            "FAM",
+            {
+              "campo": "PVP",
+              "titulo": "Precio"
+            },
+            {
+              "campo": "ALT_TIM",
+              "titulo": "Alta"
+            }
+          ],
+          "accionesFila": [
+            {
+              "id": "editar",
+              "texto": "Editar"
+            },
+            {
+              "id": "probar",
+              "texto": "Probar proceso"
+            }
+          ],
+          "busquedaRapida": [
+            "NAME",
+            "COD_BAR"
+          ],
+          "filtrosUsuario": [
+            "PVP",
+            {
+              "campo": "ALT_TIM",
+              "titulo": "Alta"
+            },
+            "FAM",
+            "WEB_VIS"
+          ],
+          "ordenUsuario": [
+            "ID",
+            "NAME",
+            "PVP",
+            "ALT_TIM"
+          ]
+        }
+      }
+    ]
+  },
+  "manejadores": {
+    "NUEVO_AL_PULSAR": {
+      "instrucciones": [
+        {
+          "cmd": "navegar",
+          "pagina": "ficha_articulo"
+        }
+      ]
+    },
+    "REJILLA_EDITAR": {
+      "instrucciones": [
+        {
+          "cmd": "navegar",
+          "pagina": "ficha_articulo",
+          "parametros": {
+            "clave": "#ID"
+          }
+        }
+      ]
+    },
+    "REJILLA_PROBAR": {
+      "instrucciones": [
+        {
+          "cmd": "ejecutarProceso",
+          "proceso": "FWK_PRUEBA",
+          "argumentos": {
+            "TXT": "#NAME",
+            "NUM": "#PVP"
+          },
+          "resultado": "prueba",
+          "siOk": [
+            {
+              "cmd": "notificar",
+              "texto": "'Velneo devolvió TXT = ' + resultado.prueba.variables.TXT + ' y NUM = ' + resultado.prueba.variables.NUM",
+              "tipo": "exito"
+            }
+          ],
+          "siError": [
+            {
+              "cmd": "notificar",
+              "texto": "error.mensaje",
+              "tipo": "error"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "nuevo",
+      "senal": "alPulsar",
+      "manejador": "NUEVO_AL_PULSAR"
+    },
+    {
+      "control": "rejilla",
+      "subcontrol": "editar",
+      "senal": "alPulsar",
+      "manejador": "REJILLA_EDITAR"
+    },
+    {
+      "control": "rejilla",
+      "subcontrol": "probar",
+      "senal": "alPulsar",
+      "manejador": "REJILLA_PROBAR"
+    }
+  ]
+}

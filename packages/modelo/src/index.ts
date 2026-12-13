@@ -14,3 +14,4 @@ export * from "./props.js";
 export * from "./eventos/index.js";
 export * from "./migracion-0.3.js";
 export * from "./rejilla/filtros.js";
+export * from "./rejilla/vistas.js";

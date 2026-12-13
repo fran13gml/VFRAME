@@ -89,6 +89,16 @@ Cambio mayor con **migración automática**. Diseño: `claude/EVENTOS-Y-CODIGO.m
   - Lo que toca el servidor (procesos, variables de sesión) pasa por una lista blanca. Solo se ejecuta una instrucción que existe en la definición, en un manejador alcanzable desde una conexión que el rol puede ver.
   - Al navegador solo llegan los manejadores que el rol puede disparar.
 
+### 0.3 · añadido (2026-12-13) — vistas y selección en la rejilla
+
+- Props opcionales de `rejilla`:
+  - `textoVistaPrincipal`;
+  - `vistas: [{id, texto, fuente, roles?}]`;
+  - `seleccion: ninguna | una | varias`;
+  - `variableSeleccion`.
+- Señal nueva `alCambiarSeleccion`.
+- Es un cambio menor que no requiere migración.
+
 ### 0.3 · añadido (2026-12-09) — filtros del usuario en la rejilla
 
 - Props opcionales de `rejilla`:

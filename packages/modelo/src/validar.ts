@@ -269,6 +269,9 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       busquedaRapida?: string[];
       filtrosUsuario?: (string | { campo: string; control?: string })[];
       ordenUsuario?: string[];
+      vistas?: { id: string; fuente: string }[];
+      seleccion?: "ninguna" | "una" | "varias";
+      variableSeleccion?: string;
     }
     function validarRejilla(pr: RejillaProps, donde: string): TablaEsquema | null {
       const f = p.fuentes[pr.fuente];
@@ -281,6 +284,29 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       for (const col of pr.columnas) {
         const campo = typeof col === "string" ? col : col.campo;
         if (t && !campoExiste(t, campo)) err(`${donde} › columnas`, `${t.id}.${campo} no existe`);
+      }
+      // Vistas (FILTROS-REJILLA §3, capa 1): misma tabla que la fuente principal, porque las columnas son las mismas.
+      const idsVista = new Set<string>();
+      for (const [i, v] of (pr.vistas ?? []).entries()) {
+        const dv = `${donde} › vistas[${i}]`;
+        if (idsVista.has(v.id)) err(dv, `Hay dos vistas con el identificador "${v.id}"`);
+        idsVista.add(v.id);
+        const fv = p.fuentes[v.fuente];
+        if (!v.fuente) err(dv, `Falta «Fuente de datos» de la vista "${v.id}"`);
+        else if (!fv) err(dv, `La fuente "${v.fuente}" no existe en la página`);
+        else if (fv.tipo === "registro") err(dv, `Una vista necesita una fuente de lista o búsqueda, no "${fv.tipo}"`);
+        else {
+          const tv = tablaDeFuente.get(v.fuente);
+          if (t && tv && tv.id !== t.id) err(dv, `La vista "${v.id}" es de ${tv.id} y la rejilla de ${t.id}: las vistas tienen que ser de la misma tabla`);
+        }
+      }
+      // Selección: la variable recibe la lista de claves elegidas.
+      if (pr.variableSeleccion) {
+        const dv = `${donde} › variableSeleccion`;
+        const decl = (p.variables ?? {})[pr.variableSeleccion];
+        if (!decl) err(dv, `La variable ${pr.variableSeleccion} no está declarada en la página: declárala como Lista`);
+        else if (decl.tipo !== "lista") err(dv, `La variable ${pr.variableSeleccion} es de tipo ${decl.tipo}: la selección necesita una Lista`);
+        if ((pr.seleccion ?? "ninguna") === "ninguna") aviso(dv, `Hay variable de selección pero «Selección de filas» es «Ninguna»`);
       }
       // Filtros del usuario (FILTROS-REJILLA §4): una búsqueda de Velneo solo admite sus variables (sondeo 5).
       const conFiltros = (pr.busquedaRapida?.length ?? 0) + (pr.filtrosUsuario?.length ?? 0) + (pr.ordenUsuario?.length ?? 0) > 0;

@@ -144,7 +144,7 @@ describe("migración 0.2 → 0.3: acciones → manejadores y conexiones", () => 
     expect(idManejadorPara("guardarFicha", "alGuardar")).toBe("GUARDAR_FICHA_AL_GUARDAR");
   });
 
-  it("el ejemplo 0.2 queda como el ejemplo actual (botón, acciones de fila)", () => {
+  it("el ejemplo 0.2 queda como su versión 0.3 (botón, acciones de fila)", () => {
     const fx = "./fixtures/articulos-0.2/";
     const r = migrarApp({
       app: leer(`${fx}app.json`) as Record<string, unknown>,
@@ -152,7 +152,7 @@ describe("migración 0.2 → 0.3: acciones → manejadores y conexiones", () => 
     });
     expect(r.error).toBeNull();
     expect(r.aplicadas).toEqual(["0.2 → 0.3"]);
-    expect(r.app.paginas.map((p) => p.datos)).toEqual(["articulos.json", "ficha_articulo.json"].map((f) => leer(`${EJEMPLO}paginas/${f}`)));
+    expect(r.app.paginas.map((p) => p.datos)).toEqual(["articulos.json", "ficha_articulo.json"].map((f) => leer(`./fixtures/articulos-0.3-esperado/${f}`)));
   });
 
   it("las acciones al guardar / al eliminar de la ficha pasan a conexiones", () => {
@@ -234,7 +234,7 @@ describe("validador de manejadores y conexiones", () => {
     expect(r).toContain("error: N no está declarada: declárala con su tipo en el manejador (Variables) o en la página");
     expect(r.some((x) => x.includes('"CONTADOR" no es nada conocido') && x.includes("declárala con su tipo"))).toBe(true);
     m.variables = { N: { tipo: "numero" } };
-    p.variables = { CONTADOR: { tipo: "numero", inicial: "0" } };
+    p.variables = { ...p.variables, CONTADOR: { tipo: "numero", inicial: "0" } };
     expect(mensajes(c)).toEqual([]);
     // Una local no puede llamarse como una de la página.
     m.variables.CONTADOR = { tipo: "numero" };
@@ -270,6 +270,7 @@ describe("validador de manejadores y conexiones", () => {
   it("variables de la página: tipo, tabla de los registros y valor inicial", () => {
     const c = ejemplo();
     c.paginas[0]!.variables = {
+      ...c.paginas[0]!.variables,
       A: { tipo: "registro" },
       B: { tipo: "listaRegistros", tabla: "NO_EXISTE" },
       C: { tipo: "lista", inicial: "'hola'" },

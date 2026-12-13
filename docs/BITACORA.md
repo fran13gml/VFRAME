@@ -5,6 +5,40 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-13 — Rejilla, tanda 2: vistas y selección de varias filas
+
+**Hecho**
+- **Vistas**: props `textoVistaPrincipal` y `vistas` (id, texto, fuente, roles).
+  - Son pestañas sobre la rejilla y la elegida va en la URL (`articulos.v=caros`).
+  - **Solo se piden los datos de la vista elegida** (`fuentesNoCargadas`). Una vista sin el rol no existe: ni pestaña ni datos.
+  - Los filtros del usuario se aplican a la vista elegida.
+  - Pestañas, orden y paginación usan `Link` (navegación sin recargar).
+- **Selección**: props `seleccion` (ninguna / una / varias) y `variableSeleccion`.
+  - Casillas o botones de opción, Mayús+clic para un tramo y casilla de cabecera para la página.
+  - Barra «N seleccionadas · Quitar selección».
+  - Se guardan claves, nunca el `_dir`, y la selección se conserva al cambiar de página, filtro o vista.
+  - La variable de la página (Lista) recibe las claves y se dispara la señal nueva `alCambiarSeleccion`.
+  - Nueva función `ponerVariable` en el anfitrión de eventos.
+- **Validador:**
+  - vistas de otra tabla;
+  - identificadores repetidos;
+  - fuente inexistente;
+  - variable de selección sin declarar o que no es Lista;
+  - aviso si hay variable pero la selección es «Ninguna».
+- **Ejemplo `articulos`:**
+  - vista «Precio ≥ 50»;
+  - selección de varias filas en `SELECCION`;
+  - botón «Ver selección».
+- **Tests:**
+  - modelo 151;
+  - editor 36, ajustados para no depender del tamaño del ejemplo;
+  - runtime 22;
+  - la comparación de la migración 0.2 → 0.3 va ahora contra una copia congelada (`fixtures/articulos-0.3-esperado`).
+- **e2e:** vistas, Mayús+clic, «Ver selección» → "Seleccionadas (4): 1, 2, 3, 4", la selección sigue al cambiar de vista. Editor: grupos «Vistas» y «Selección».
+
+**Deuda**
+- `fuentesNoCargadas` decide si «otro componente usa la fuente» mirando sus props. Si una fórmula leyera datos de la fuente de una vista no elegida, esos datos no estarían. Hoy ninguna fórmula lee fuentes.
+
 ## 2026-12-09 — Rejilla, tanda 1: búsqueda rápida, filtros del usuario y orden
 
 **Hecho**

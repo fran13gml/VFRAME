@@ -1,7 +1,7 @@
 /** Carga de las fuentes de datos de una página. */
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { camposDeInstrucciones, evaluarValor, filtrosDeRejilla, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
+import { camposDeInstrucciones, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
 
@@ -19,11 +19,13 @@ export interface DatosFuente {
  * Filtros del usuario de cada fuente de lista, a partir de la URL y de lo DECLARADO en sus rejillas (FILTROS-REJILLA §4).
  * Si dos rejillas comparten fuente, se unen sus declaraciones.
  */
-export function filtrosUsuarioDePagina(app: AppEnEjecucion, pagina: Pagina, query: Record<string, string>): Map<string, ResultadoFiltrosRejilla> {
+export function filtrosUsuarioDePagina(app: AppEnEjecucion, pagina: Pagina, query: Record<string, string>, rol: string | null = null): Map<string, ResultadoFiltrosRejilla> {
   const cfgs = new Map<string, Required<ConfigFiltrosRejilla>>();
   const visitar = (n: Nodo) => {
     if (n.tipo === "rejilla" && n.props) {
-      const p = n.props as unknown as ConfigFiltrosRejilla & { fuente: string };
+      const p0 = n.props as unknown as ConfigFiltrosRejilla & PropsVistas;
+      // Los filtros del usuario se aplican a la vista elegida (su fuente es la que se carga).
+      const p = { ...p0, fuente: vistaActiva(p0, query, rol).fuente };
       const c = cfgs.get(p.fuente) ?? { busquedaRapida: [], filtrosUsuario: [], ordenUsuario: [] };
       c.busquedaRapida.push(...(p.busquedaRapida ?? []));
       c.filtrosUsuario.push(...(p.filtrosUsuario ?? []));
@@ -108,6 +110,15 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
     const campos = camposDeInstrucciones(pagina.manejadores[id]!.instrucciones);
     for (const f of fuentes) for (const c of campos) anadir(f, c);
   }
+  // Vistas de una rejilla: la misma tabla y las mismas columnas → los mismos campos que la fuente principal.
+  const vistas = (n: Nodo) => {
+    if (n.tipo === "rejilla" && n.props) {
+      const base = usados.get(String(n.props.fuente)) ?? new Set<string>();
+      for (const v of (n.props.vistas as { fuente: string }[] | undefined) ?? []) for (const c of base) anadir(v.fuente, c);
+    }
+    for (const h of n.hijos ?? []) vistas(h);
+  };
+  vistas(pagina.raiz);
   return usados;
 }
 
@@ -131,13 +142,15 @@ export async function cargarFuentes(
   ctx: ContextoValores,
   numeroPagina: (fuente: string) => number,
   usuario: Map<string, ResultadoFiltrosRejilla> = new Map(),
+  /** Fuentes que no se piden: vistas de rejilla no elegidas (o sin rol). */
+  omitir: Set<string> = new Set(),
 ): Promise<Record<string, DatosFuente>> {
   const velneo = clienteVelneo(app, ctx.usuario?.rol ?? app.app.roles[0]!.id);
   const usados = camposUsados(pagina);
   // Seguridad: las fuentes que solo usan nodos prohibidos para el rol no se piden a Velneo.
   const permitidas = ctx.usuario ? fuentesPermitidas(pagina, ctx.usuario.rol) : new Set(Object.keys(pagina.fuentes));
   const entradas = await Promise.all(
-    Object.entries(pagina.fuentes).filter(([nombre]) => permitidas.has(nombre)).map(async ([nombre, f]: [string, Fuente]): Promise<[string, DatosFuente]> => {
+    Object.entries(pagina.fuentes).filter(([nombre]) => permitidas.has(nombre) && !omitir.has(nombre)).map(async ([nombre, f]: [string, Fuente]): Promise<[string, DatosFuente]> => {
       const tabla = f.tipo === "busqueda" ? null : f.tabla;
       const clave = campoClave(tabla ? tablaEsquema(app, tabla) : undefined);
       const campos = f.tipo !== "busqueda" && Array.isArray(f.campos) ? new Set(f.campos) : new Set(usados.get(nombre) ?? []);

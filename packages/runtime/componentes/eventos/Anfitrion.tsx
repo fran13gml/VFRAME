@@ -45,6 +45,8 @@ interface ApiEventos {
   /** Dispara la señal: ejecuta su manejador (null si no hay). */
   disparar(s: Senal, registro: Record<string, unknown> | null): Promise<ResultadoManejador | null>;
   preguntar(texto: string, si?: string, no?: string): Promise<boolean>;
+  /** Un componente (p. ej. la selección de una rejilla) da valor a una variable de la página: se convierte a su tipo. */
+  ponerVariable(id: string, valor: unknown): void;
   controles: EstadoControles;
 }
 
@@ -196,7 +198,18 @@ export function AnfitrionEventos(p: Props) {
     void disparar({ control: "", senal: "alCargar" }, null);
   }, [disparar]);
 
-  const api = useMemo<ApiEventos>(() => ({ tiene: (s) => p.conexiones.some((c) => mismaSenal(c, s)), disparar, preguntar, controles }), [p.conexiones, disparar, preguntar, controles]);
+  const ponerVariable = useCallback(
+    (id: string, valor: unknown) => {
+      const decl = p.variables[id];
+      if (!decl || !variables.current) return; // solo variables declaradas
+      variables.current[id] = convertirA(decl, valor as ValorFormula);
+    },
+    [p.variables],
+  );
+  const api = useMemo<ApiEventos>(
+    () => ({ tiene: (s) => p.conexiones.some((c) => mismaSenal(c, s)), disparar, preguntar, ponerVariable, controles }),
+    [p.conexiones, disparar, preguntar, ponerVariable, controles],
+  );
   const dialogo = dialogos[0];
   const cerrar = () => setDialogos((d) => d.slice(1));
 

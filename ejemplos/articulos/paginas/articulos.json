@@ -10,6 +10,21 @@
         "NAME"
       ],
       "pagina": 20
+    },
+    "caros": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "orden": [
+        "-PVP"
+      ],
+      "filtros": [
+        {
+          "campo": "PVP",
+          "op": "gte",
+          "valor": 50
+        }
+      ],
+      "pagina": 20
     }
   },
   "raiz": {
@@ -32,6 +47,13 @@
         "tipo": "boton",
         "props": {
           "texto": "+ Nuevo artículo"
+        }
+      },
+      {
+        "id": "verSeleccion",
+        "tipo": "boton",
+        "props": {
+          "texto": "Ver selección"
         }
       },
       {
@@ -84,7 +106,16 @@
             "NAME",
             "PVP",
             "ALT_TIM"
-          ]
+          ],
+          "vistas": [
+            {
+              "id": "caros",
+              "texto": "Precio ≥ 50",
+              "fuente": "caros"
+            }
+          ],
+          "seleccion": "varias",
+          "variableSeleccion": "SELECCION"
         }
       }
     ]
@@ -135,6 +166,31 @@
           ]
         }
       ]
+    },
+    "VER_SELECCION": {
+      "instrucciones": [
+        {
+          "cmd": "si",
+          "condicion": "listCount(SELECCION) = 0",
+          "cuerpo": [
+            {
+              "cmd": "notificar",
+              "texto": "'No hay filas seleccionadas'",
+              "tipo": "aviso"
+            }
+          ]
+        },
+        {
+          "cmd": "sino",
+          "cuerpo": [
+            {
+              "cmd": "notificar",
+              "texto": "'Seleccionadas (' + listCount(SELECCION) + '): ' + listJoin(SELECCION, ', ')",
+              "tipo": "info"
+            }
+          ]
+        }
+      ]
     }
   },
   "conexiones": [
@@ -154,6 +210,17 @@
       "subcontrol": "probar",
       "senal": "alPulsar",
       "manejador": "REJILLA_PROBAR"
+    },
+    {
+      "control": "verSeleccion",
+      "senal": "alPulsar",
+      "manejador": "VER_SELECCION"
     }
-  ]
+  ],
+  "variables": {
+    "SELECCION": {
+      "tipo": "lista",
+      "elemento": "numero"
+    }
+  }
 }

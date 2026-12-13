@@ -55,7 +55,7 @@ describe("operaciones de edición", () => {
     const a = app();
     const antes = ids(a);
     const r = idaYVuelta(a, { op: "moverNodo", pagina: "articulos", nodo: antes[0]!, padre: "principal", posicion: 2 });
-    expect(ids(r.app)).toEqual([antes[1], antes[2], antes[0]]);
+    expect(ids(r.app)).toEqual([antes[1], antes[2], antes[0], ...antes.slice(3)]);
     const f = app();
     idaYVuelta(f, { op: "moverNodo", pagina: "ficha_articulo", nodo: "c_name", padre: "principal", posicion: 0 });
     expect(() => aplicarOperacion(f, { op: "moverNodo", pagina: "ficha_articulo", nodo: "ficha", padre: "c_name", posicion: 0 })).toThrow(/dentro de sí mismo/);

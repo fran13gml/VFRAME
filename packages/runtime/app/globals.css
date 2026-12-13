@@ -186,3 +186,13 @@ input[data-solo-lectura] { pointer-events: none; }
 .objeto-enlace { font-size: 12px; white-space: nowrap; }
 .entrada-filtro { padding: 7px 10px; border: 1px solid var(--borde); border-radius: 6px; font: inherit; font-size: 14px; background: #fff; }
 .buscar-rejilla select.entrada-filtro { flex: 0 0 auto; }
+
+/* ---- rejilla: vistas y selección (FILTROS-REJILLA §3) */
+.vistas-rejilla { display: flex; gap: 2px; border-bottom: 1px solid var(--borde); margin-bottom: 10px; flex-wrap: wrap; }
+.vistas-rejilla a { padding: 7px 14px; color: var(--suave); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 14px; }
+.vistas-rejilla a:hover { color: inherit; }
+.vistas-rejilla a.activa { color: var(--principal, #2563eb); border-bottom-color: var(--principal, #2563eb); font-weight: 600; }
+.col-seleccion { width: 34px; text-align: center; }
+.col-seleccion input { width: 16px; height: 16px; cursor: pointer; vertical-align: middle; }
+.rejilla tr:has(.casilla-fila:checked) td { background: #eff6ff; }
+.barra-seleccion { display: flex; gap: 10px; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 6px; padding: 6px 12px; margin-bottom: 8px; font-size: 13px; }
