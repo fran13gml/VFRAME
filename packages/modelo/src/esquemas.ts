@@ -6,6 +6,7 @@
  * sin cambiar lo existente.
  */
 import { z } from "zod";
+import { Posicion, Tamano } from "./maquetacion.js";
 import { Conexion, idMayusculas, Manejador, VariablePagina } from "./eventos/tipos.js";
 import { VERSION_MODELO } from "./migraciones.js";
 
@@ -207,6 +208,10 @@ export interface PropiedadesComunes {
   soloLecturaSi?: string;
   obligatorioSi?: string;
   estiloSi?: EstiloCondicional[];
+  /** Ancho / alto en el layout que lo contiene (LIENZO.md §4). */
+  tamano?: Tamano;
+  /** Posición dentro de un layout «libre». */
+  posicion?: Posicion;
 }
 
 const propiedadesComunes = {
@@ -217,6 +222,8 @@ const propiedadesComunes = {
   soloLecturaSi: z.string().min(1).optional(),
   obligatorioSi: z.string().min(1).optional(),
   estiloSi: z.array(EstiloCondicional).optional(),
+  tamano: Tamano.optional(),
+  posicion: Posicion.optional(),
 };
 
 export interface Nodo extends PropiedadesComunes {

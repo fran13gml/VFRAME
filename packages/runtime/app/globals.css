@@ -289,3 +289,5 @@ input[data-solo-lectura] { pointer-events: none; }
 .panel-columnas .detalle-columna label { flex: none; display: flex; flex-direction: column; align-items: stretch; text-align: left; cursor: default; }
 .panel-columnas .detalle-columna label.casilla { flex-direction: row; align-items: center; cursor: pointer; }
 .panel-columnas .detalle-columna .entrada-filtro { width: 100%; }
+.ficha-campos > .controlado > .vf-layout, .ficha-campos > .vf-layout { grid-column: 1 / -1; }
+.vf-celda > .controlado > .campo, .vf-celda .campo input[type="text"] { width: 100%; box-sizing: border-box; }

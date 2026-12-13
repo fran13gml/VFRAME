@@ -5,7 +5,7 @@
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Columns2, ExternalLink, Eye, Loader2, Network, Plus, Redo2, RotateCw, Save, Undo2, Zap } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Columns2, ExternalLink, Eye, Loader2, Network, Plus, Redo2, RotateCw, Save, Undo2, Zap, PenTool } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
@@ -14,6 +14,7 @@ import { CentroEventos } from "./eventos";
 import { ProveedorEditor, useEditor } from "./estado";
 import { Icono } from "./iconos";
 import { MapaApp } from "./mapa";
+import { Lienzo } from "./lienzo";
 import { Panel } from "./panel";
 
 export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[] }) {
@@ -40,6 +41,9 @@ function Marco(p: { origen: string; avisos: string[] }) {
             <button type="button" role="tab" aria-selected={centro === "vista"} className={centro === "vista" ? "activa" : ""} onClick={() => setCentro("vista")}>
               <Eye size={14} /> Vista previa
             </button>
+            <button type="button" role="tab" aria-selected={centro === "diseno"} className={centro === "diseno" ? "activa" : ""} onClick={() => setCentro("diseno")}>
+              <PenTool size={14} /> Diseño
+            </button>
             <button type="button" role="tab" aria-selected={centro === "eventos"} className={centro === "eventos" ? "activa" : ""} onClick={() => setCentro("eventos")}>
               <Zap size={14} /> Eventos {nManejadores > 0 && <span className="contador">{nManejadores}</span>}
             </button>
@@ -53,6 +57,7 @@ function Marco(p: { origen: string; avisos: string[] }) {
             )}
           </div>
           {centro === "vista" && <VistaPrevia />}
+          {centro === "diseno" && <Lienzo />}
           {centro === "mapa" && <MapaApp alAbrirVistaPrevia={() => setCentro("vista")} />}
           {centro === "eventos" &&
             (dividir ? (

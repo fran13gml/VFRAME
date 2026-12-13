@@ -5,6 +5,37 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-13 — Lienzo de diseño, tanda 1: maquetación y pestaña «Diseño»
+
+**Decisiones de Frankie** (`claude/LIENZO.md` del proyecto)
+- Layouts como los de Velneo, más un contenedor libre X/Y.
+- Adaptable, con retoques por pantalla.
+- Lienzo esquemático: los datos reales, en la vista previa.
+- Páginas y formularios reutilizables.
+
+**Hecho**
+- **modelo:**
+  - `maquetacion.ts`: `estiloLayout`, `clasesLayout`, `estiloCelda`, `Medida` (`auto` | px | `2*`), `Tamano`, `Posicion` y `CSS_MAQUETACION`, con *container queries* para pasar a una columna en ≤ 640 px;
+  - componente **`layout`** (vertical, horizontal, rejilla, flujo, libre; columnas, alineaciones, espaciado, margen, una columna en el móvil, alto en libre);
+  - propiedades comunes `tamano` y `posicion`;
+  - el validador avisa de tamaño fuera de un layout, posición fuera de uno libre y columnas fuera de una rejilla;
+  - 5 tests nuevos (176 en total).
+- **runtime:**
+  - `Layout` pinta cada hijo en una celda con su tamaño, y una celda vacía (control oculto) no ocupa sitio;
+  - la página va en `.vf-pagina` (el contenedor de las *container queries*);
+  - un layout dentro de una ficha ocupa todo el ancho.
+- **editor:**
+  - pestaña central **Diseño** (`componentes/lienzo.tsx`): cajas esquemáticas con la misma maquetación que la app;
+  - escritorio (1280), tablet (820) y móvil (390), con el zoom ajustado al ancho o a mano;
+  - migas de lo seleccionado y selección sincronizada con el árbol y el panel;
+  - en el panel, grupo **«En el layout»**: ancho y alto (automático, fijo, proporcional), columnas que ocupa y X/Y en libre.
+- **e2e** (app de pruebas con un layout horizontal de botones y la ficha en una rejilla de 2 columnas):
+  - el lienzo y la app real pintan la misma estructura;
+  - en el móvil pasa a una columna, tanto en el lienzo como en la app (390 px);
+  - cambiar a proporcional desde el panel y deshacer funcionan.
+
+**Siguiente:** tanda 2, arrastrar y soltar.
+
 ## 2026-12-13 — Personalización de rejillas, tanda C: aspecto, totales, resaltado y exportar (tema cerrado)
 
 **Hecho**

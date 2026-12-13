@@ -17,3 +17,4 @@ export * from "./rejilla/filtros.js";
 export * from "./rejilla/vistas.js";
 export * from "./busqueda/formulario.js";
 export * from "./rejilla/personalizacion.js";
+export * from "./maquetacion.js";

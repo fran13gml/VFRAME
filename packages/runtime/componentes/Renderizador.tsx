@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { clavePreferencias, columnasEfectivas, controlPorTipo, cumpleResaltado, PreferenciasRejilla, puedeCompartir, puedeExportar, type ConfigPersonalizacion, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { clasesLayout, estiloCelda, estiloLayout, type PropsLayout, clavePreferencias, columnasEfectivas, controlPorTipo, cumpleResaltado, PreferenciasRejilla, puedeCompartir, puedeExportar, type ConfigPersonalizacion, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
@@ -53,6 +53,7 @@ function clases(base: string, e: EstadoNodo): string {
 }
 
 const componentes: Record<string, ComponenteRuntime> = {
+  layout: Layout,
   seccion: Seccion,
   texto: Texto,
   rejilla: Rejilla,
@@ -85,6 +86,21 @@ function Hijos({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
         <Renderizar key={h.id} nodo={h} ctx={ctx} />
       ))}
     </>
+  );
+}
+
+/** Layout (LIENZO.md): reparte los hijos como los layouts de Velneo; cada hijo, en su celda con su tamaño. */
+function Layout({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as PropsLayout;
+  const tipo = p.tipo ?? "vertical";
+  return (
+    <div className={`${clasesLayout(p)} ${clases("", estado)}`.trim()} style={estiloLayout(p)} data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
+      {(nodo.hijos ?? []).map((h) => (
+        <div key={h.id} className="vf-celda" style={estiloCelda(tipo, h.tamano, h.posicion)}>
+          <Renderizar nodo={h} ctx={ctx} />
+        </div>
+      ))}
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 /** Iconos del editor por nombre (los declara cada componente en su `icono`). */
-import { AppWindow, Database, FileText, FormInput, LayoutPanelTop, MousePointerClick, Rows3, SquareDashed, TextCursorInput, Type, type LucideProps } from "lucide-react";
+import { AppWindow, Database, FileText, FormInput, LayoutPanelTop, MousePointerClick, Rows3, SquareDashed, TextCursorInput, Type, type LucideProps, LayoutGrid } from "lucide-react";
 
 const ICONOS: Record<string, React.ComponentType<LucideProps>> = {
   app: AppWindow,
@@ -12,6 +12,7 @@ const ICONOS: Record<string, React.ComponentType<LucideProps>> = {
   campo: TextCursorInput,
   boton: MousePointerClick,
   tabla: Database,
+  layout: LayoutGrid,
 };
 
 export function Icono(p: { nombre: string; size?: number }) {

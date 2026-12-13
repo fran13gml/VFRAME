@@ -5,6 +5,7 @@
  */
 import {
   buscarNodo,
+  caminoA,
   controlDeducido,
   etiquetaDeVariable,
   declaracion,
@@ -134,6 +135,24 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
           </Grupo>
         );
       })}
+
+      {(() => {
+        const camino = caminoA(pagina.raiz, nodo.id);
+        const padre = camino && camino.length > 1 ? camino[camino.length - 2]! : null;
+        if (padre?.tipo !== "layout") return null;
+        const tipo = ((padre.props ?? {}) as { tipo?: string }).tipo ?? "vertical";
+        return (
+          <Grupo titulo="En el layout">
+            <EditorTamano
+              tipoPadre={tipo}
+              tamano={nodo.tamano}
+              posicion={nodo.posicion}
+              alCambiar={(t) => cambiar(["tamano"], t, "Tamaño en el layout")}
+              alMover={(pos) => cambiar(["posicion"], pos, "Posición")}
+            />
+          </Grupo>
+        );
+      })()}
 
       <Grupo titulo="Seguridad y condiciones" plegado={!(nodo.roles || nodo.visibleSi || nodo.activoSi || nodo.soloLecturaSi || nodo.obligatorioSi || nodo.estiloSi)}>
         {(Object.keys(EDITOR_COMUNES) as (keyof typeof EDITOR_COMUNES)[])
@@ -621,6 +640,66 @@ function EditorFuenteBusqueda({ f, pagina, alCambiar }: { f: FBusqueda; pagina: 
         );
       })}
       {vars.length > 0 && <div className="prop-ayuda">Las parejas desde-hasta (DESDE_X / HASTA_X, X_INI / X_FIN…) se juntan solas en un rango. Se busca con Intro.</div>}
+    </>
+  );
+}
+
+type MedidaUI = string | number;
+
+/**
+ * «Ancho / alto en layout» de Velneo (LIENZO.md §4): automático, fijo en píxeles o proporcional (peso),
+ * columnas que ocupa en una rejilla y posición X/Y en un layout libre.
+ */
+function EditorTamano(p: {
+  tipoPadre: string;
+  tamano: { ancho?: MedidaUI; alto?: MedidaUI; columnas?: number } | undefined;
+  posicion: { x: number; y: number } | undefined;
+  alCambiar: (t: unknown) => void;
+  alMover: (pos: unknown) => void;
+}) {
+  const t = p.tamano ?? {};
+  const poner = (k: "ancho" | "alto" | "columnas", v: unknown) => {
+    const n: Record<string, unknown> = { ...t, [k]: v };
+    if (v === undefined || v === "auto") delete n[k];
+    p.alCambiar(Object.keys(n).length ? n : undefined);
+  };
+  const medida = (k: "ancho" | "alto", etiqueta: string) => {
+    const v = t[k];
+    const modo = v === undefined || v === "auto" ? "auto" : typeof v === "number" ? "fijo" : "proporcional";
+    return (
+      <Fila etiqueta={etiqueta}>
+        <div className="medida">
+          <select className="entrada" value={modo} onChange={(e) => poner(k, e.target.value === "auto" ? undefined : e.target.value === "fijo" ? 200 : "1*")}>
+            <option value="auto">Automático</option>
+            <option value="fijo">Fijo (px)</option>
+            {p.tipoPadre !== "libre" && <option value="proporcional">Proporcional</option>}
+          </select>
+          {modo === "fijo" && <input className="entrada" type="number" min={1} max={4000} value={v as number} onChange={(e) => poner(k, Math.max(1, Number(e.target.value) || 1))} />}
+          {modo === "proporcional" && (
+            <input className="entrada" type="number" min={0.1} step={0.5} value={Number(String(v).slice(0, -1))} title="Peso: 2 ocupa el doble que 1" onChange={(e) => poner(k, `${Math.max(0.1, Number(e.target.value) || 1)}*`)} />
+          )}
+        </div>
+      </Fila>
+    );
+  };
+  return (
+    <>
+      {p.tipoPadre !== "vertical" && medida("ancho", "Ancho")}
+      {medida("alto", "Alto")}
+      {p.tipoPadre === "vertical" && medida("ancho", "Ancho")}
+      {p.tipoPadre === "rejilla" && (
+        <Fila etiqueta="Columnas que ocupa">
+          <input className="entrada" type="number" min={1} max={12} value={t.columnas ?? 1} onChange={(e) => poner("columnas", Number(e.target.value) > 1 ? Number(e.target.value) : undefined)} />
+        </Fila>
+      )}
+      {p.tipoPadre === "libre" && (
+        <Fila etiqueta="Posición (X, Y)">
+          <div className="medida">
+            <input className="entrada" type="number" min={0} value={p.posicion?.x ?? 0} onChange={(e) => p.alMover({ x: Math.max(0, Number(e.target.value) || 0), y: p.posicion?.y ?? 0 })} />
+            <input className="entrada" type="number" min={0} value={p.posicion?.y ?? 0} onChange={(e) => p.alMover({ x: p.posicion?.x ?? 0, y: Math.max(0, Number(e.target.value) || 0) })} />
+          </div>
+        </Fila>
+      )}
     </>
   );
 }

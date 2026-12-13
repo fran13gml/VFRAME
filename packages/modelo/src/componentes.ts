@@ -97,6 +97,36 @@ export const Seccion = definirComponente({
   plantilla: () => ({ titulo: "Nueva sección" }),
 });
 
+/**
+ * Layout (LIENZO.md): reparte sus hijos en vertical, horizontal, rejilla, flujo o libre (X/Y), como los
+ * layouts de Velneo. Cada hijo dice su «ancho/alto en layout» con la propiedad común `tamano`.
+ */
+export const Layout = definirComponente({
+  tipo: "layout",
+  nombre: "Layout",
+  categoria: "estructura",
+  descripcion: "Reparte su contenido en vertical, horizontal, rejilla, flujo o posición libre, como los layouts de Velneo.",
+  icono: "layout",
+  hijos: true,
+  propiedades: z.object({
+    tipo: prop.opciones({
+      etiqueta: "Tipo",
+      opciones: ["vertical", "horizontal", "rejilla", "flujo", "libre"],
+      etiquetas: { vertical: "Vertical", horizontal: "Horizontal", rejilla: "Rejilla (grid)", flujo: "Flujo (pasa a la línea siguiente)", libre: "Libre (posición X/Y)" },
+      defecto: "vertical",
+      grupo: "Layout",
+    }),
+    columnas: prop.numero({ etiqueta: "Columnas", ayuda: "Solo en rejilla.", min: 1, max: 12, entero: true, defecto: 2, grupo: "Layout" }),
+    alineacionH: prop.opciones({ etiqueta: "Alineación horizontal", opciones: ["inicio", "centro", "fin", "justificado"], etiquetas: { inicio: "Izquierda", centro: "Centrado", fin: "Derecha", justificado: "Justificado" }, defecto: "inicio", grupo: "Layout" }),
+    alineacionV: prop.opciones({ etiqueta: "Alineación vertical", opciones: ["inicio", "centro", "fin", "estirar"], etiquetas: { inicio: "Arriba", centro: "Centrado", fin: "Abajo", estirar: "Estirar" }, defecto: "inicio", grupo: "Layout" }),
+    espaciado: prop.numero({ etiqueta: "Espaciado (px)", min: 0, max: 96, entero: true, defecto: 12, grupo: "Layout" }),
+    margen: prop.numero({ etiqueta: "Margen (px)", min: 0, max: 96, entero: true, defecto: 0, grupo: "Layout" }),
+    apilarEnMovil: prop.booleano({ etiqueta: "Una columna en el móvil", ayuda: "Horizontal, rejilla y libre pasan a una sola columna en pantallas estrechas.", defecto: true, grupo: "Layout" }),
+    alto: prop.numero({ etiqueta: "Alto (px)", ayuda: "Solo en libre.", min: 40, max: 4000, entero: true, grupo: "Layout" }),
+  }),
+  plantilla: () => ({ tipo: "horizontal" }),
+});
+
 export const Texto = definirComponente({
   tipo: "texto",
   nombre: "Texto",

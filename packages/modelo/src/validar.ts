@@ -655,6 +655,15 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     }
 
     visitar(p.raiz, base, { formulario: null, roles: p.roles });
+    // Maquetación (LIENZO.md): tamaño y posición solo tienen efecto dentro de un layout (posición, en uno libre).
+    const maquetacion = (n: Nodo, padre: Nodo | null, donde: string) => {
+      const tipoPadre = padre?.tipo === "layout" ? (((padre.props ?? {}) as { tipo?: string }).tipo ?? "vertical") : null;
+      if (n.tamano && !tipoPadre) aviso(`${donde} › tamano`, `${n.id} no está dentro de un layout: su tamaño no tiene efecto`);
+      if (n.posicion && tipoPadre !== "libre") aviso(`${donde} › posicion`, `${n.id} no está en un layout libre: su posición no tiene efecto`);
+      if (n.tamano?.columnas && tipoPadre && tipoPadre !== "rejilla") aviso(`${donde} › tamano`, `${n.id}: «columnas que ocupa» solo vale en un layout de rejilla`);
+      (n.hijos ?? []).forEach((h, i) => maquetacion(h, n, `${donde} › hijos[${i}]`));
+    };
+    maquetacion(p.raiz, null, base);
     validarManejadores();
   }
 
