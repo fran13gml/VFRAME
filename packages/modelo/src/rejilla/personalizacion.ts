@@ -15,15 +15,51 @@ const idVelneo = z.string().regex(/^[A-Za-z0-9_]+$/);
 export const NIVELES_PERSONALIZACION = ["ninguna", "columnas", "campos"] as const;
 export type NivelPersonalizacion = (typeof NIVELES_PERSONALIZACION)[number];
 
-/** Columnas de una vista guardada (mismo formato que las preferencias). */
-export const ColumnasVista = z
+export const COLORES_RESALTADO = ["rojo", "ambar", "verde", "azul", "gris"] as const;
+export const OPERADORES_RESALTADO = ["eq", "ne", "gt", "gte", "lt", "lte", "contains", "empty", "notEmpty"] as const;
+
+/** Regla de resaltado de filas: «Precio > 100 en rojo». La evalúa el servidor con los datos de la fila. */
+export const Resaltado = z
   .object({
-    orden: z.array(idVelneo).max(400).optional(),
-    ocultas: z.array(idVelneo).max(400).optional(),
-    anadidas: z.array(idVelneo).max(100).optional(),
-    anchos: z.record(idVelneo, z.number().int().min(40).max(1200)).optional(),
+    campo: idVelneo,
+    op: z.enum(OPERADORES_RESALTADO),
+    valor: z.string().max(200).optional(),
+    color: z.enum(COLORES_RESALTADO),
   })
   .strict();
+export type Resaltado = z.infer<typeof Resaltado>;
+
+export const FormatoColumna = z
+  .object({
+    decimales: z.number().int().min(0).max(6).optional(),
+    fecha: z.enum(["corta", "larga", "iso"]).optional(),
+  })
+  .strict();
+export type FormatoColumna = z.infer<typeof FormatoColumna>;
+
+/** Cómo ve el usuario la rejilla: columnas y aspecto. Es lo que guardan las preferencias y las vistas. */
+const presentacion = {
+  orden: z.array(idVelneo).max(400).optional(),
+  ocultas: z.array(idVelneo).max(400).optional(),
+  anadidas: z.array(idVelneo).max(100).optional(),
+  anchos: z.record(idVelneo, z.number().int().min(40).max(1200)).optional(),
+  /** Título propio de una columna. */
+  titulos: z.record(idVelneo, z.string().min(1).max(60)).optional(),
+  formatos: z.record(idVelneo, FormatoColumna).optional(),
+  /** Columnas cuyo texto se ajusta en varias líneas. */
+  ajustar: z.array(idVelneo).max(100).optional(),
+  /** Columnas numéricas con total al pie (de la página). */
+  totales: z.array(idVelneo).max(100).optional(),
+  densidad: z.enum(["compacta", "normal", "comoda"]).optional(),
+  porPagina: z.number().int().min(5).max(500).optional(),
+  /** Cuántas columnas quedan fijas a la izquierda al desplazar. */
+  fijas: z.number().int().min(0).max(5).optional(),
+  resaltados: z.array(Resaltado).max(10).optional(),
+};
+const CLAVES_PRESENTACION = Object.keys(presentacion) as (keyof typeof presentacion)[];
+
+/** Columnas y aspecto de una vista guardada (mismo formato que las preferencias). */
+export const ColumnasVista = z.object(presentacion).strict();
 export type ColumnasVista = z.infer<typeof ColumnasVista>;
 
 /** Parámetros de la URL que pertenecen a la rejilla (filtros, orden, búsqueda, pestaña, variables). */
@@ -51,14 +87,7 @@ export const PreferenciasRejilla = z
     misVistas: z.array(VistaUsuario).max(50).optional(),
     /** Vista (propia o compartida) que se aplica al abrir la página sin nada en la URL. */
     vistaPorDefecto: z.string().optional(),
-    /** Orden de las columnas que ha elegido el usuario (las que no estén, en su sitio de la definición, al final). */
-    orden: z.array(idVelneo).max(400).optional(),
-    /** Columnas de la definición que el usuario ha ocultado. */
-    ocultas: z.array(idVelneo).max(400).optional(),
-    /** Campos de la tabla que el usuario ha añadido (solo con nivel «campos» y permiso). */
-    anadidas: z.array(idVelneo).max(100).optional(),
-    /** Anchos en píxeles. */
-    anchos: z.record(idVelneo, z.number().int().min(40).max(1200)).optional(),
+    ...presentacion,
   })
   .strict();
 export type PreferenciasRejilla = z.infer<typeof PreferenciasRejilla>;
@@ -74,14 +103,22 @@ export interface ColumnaEfectiva {
   ancho: number | undefined;
   /** Añadida por el usuario (no está en la definición). */
   anadida: boolean;
+  formato?: FormatoColumna;
+  ajustar?: boolean;
+  total?: boolean;
 }
 
 export interface ConfigPersonalizacion {
   personalizacion?: NivelPersonalizacion | undefined;
   rolesPersonalizan?: string[] | undefined;
   rolesCompartenVistas?: string[] | undefined;
+  rolesExportan?: string[] | undefined;
+  exportar?: boolean | undefined;
   camposExcluidos?: string[] | undefined;
 }
+
+/** ¿Puede este rol exportar? Por defecto sí (exporta solo lo que ve); el desarrollador lo limita por rol. */
+export const puedeExportar = (cfg: ConfigPersonalizacion, rol: string | null) => cfg.exportar !== false && (!cfg.rolesExportan?.length || (rol !== null && cfg.rolesExportan.includes(rol)));
 
 /** ¿Puede este rol publicar vistas para otros? */
 export const puedeCompartir = (cfg: ConfigPersonalizacion, rol: string | null) => nivelPara(cfg, rol) !== "ninguna" && rol !== null && (cfg.rolesCompartenVistas ?? []).includes(rol);
@@ -123,6 +160,12 @@ export function columnasEfectivas(declaradas: ColumnaDecl[], prefs: Preferencias
   for (const c of cols) {
     const w = prefs.anchos?.[c.campo];
     if (w) c.ancho = w;
+    const t = prefs.titulos?.[c.campo];
+    if (t) c.titulo = t;
+    const f = prefs.formatos?.[c.campo];
+    if (f) c.formato = f;
+    if (prefs.ajustar?.includes(c.campo)) c.ajustar = true;
+    if (prefs.totales?.includes(c.campo)) c.total = true;
   }
   // Nunca se quedan sin columnas.
   return cols.length ? cols : base.slice(0, 1);
@@ -132,14 +175,30 @@ export function columnasEfectivas(declaradas: ColumnaDecl[], prefs: Preferencias
 export function limpiarPreferencias(prefs: PreferenciasRejilla, declaradas: string[], anadibles: readonly string[]): PreferenciasRejilla {
   const validas = new Set([...declaradas, ...anadibles]);
   const res: PreferenciasRejilla = { version: 1 };
-  const orden = prefs.orden?.filter((c) => validas.has(c));
-  const ocultas = prefs.ocultas?.filter((c) => declaradas.includes(c));
-  const anadidas = prefs.anadidas?.filter((c) => anadibles.includes(c));
-  const anchos = prefs.anchos ? Object.fromEntries(Object.entries(prefs.anchos).filter(([c]) => validas.has(c))) : undefined;
-  if (orden?.length) res.orden = [...new Set(orden)];
-  if (ocultas?.length) res.ocultas = [...new Set(ocultas)];
-  if (anadidas?.length) res.anadidas = [...new Set(anadidas)];
-  if (anchos && Object.keys(anchos).length) res.anchos = anchos;
+  const lista = (l: string[] | undefined, ok: (c: string) => boolean) => {
+    const r = [...new Set((l ?? []).filter(ok))];
+    return r.length ? r : undefined;
+  };
+  const mapa = <T>(m: Record<string, T> | undefined) => {
+    const r = Object.fromEntries(Object.entries(m ?? {}).filter(([c]) => validas.has(c)));
+    return Object.keys(r).length ? r : undefined;
+  };
+  const poner = <K extends keyof PreferenciasRejilla>(k: K, v: PreferenciasRejilla[K] | undefined) => {
+    if (v !== undefined) res[k] = v;
+  };
+  poner("orden", lista(prefs.orden, (c) => validas.has(c)));
+  poner("ocultas", lista(prefs.ocultas, (c) => declaradas.includes(c)));
+  poner("anadidas", lista(prefs.anadidas, (c) => anadibles.includes(c)));
+  poner("anchos", mapa(prefs.anchos));
+  poner("titulos", mapa(prefs.titulos));
+  poner("formatos", mapa(prefs.formatos));
+  poner("ajustar", lista(prefs.ajustar, (c) => validas.has(c)));
+  poner("totales", lista(prefs.totales, (c) => validas.has(c)));
+  poner("densidad", prefs.densidad);
+  poner("porPagina", prefs.porPagina);
+  poner("fijas", prefs.fijas);
+  const res2 = prefs.resaltados?.filter((r) => validas.has(r.campo));
+  poner("resaltados", res2?.length ? res2 : undefined);
   if (prefs.misVistas?.length) res.misVistas = prefs.misVistas.map((v) => ({ ...v, columnas: limpiarColumnas(v.columnas, declaradas, anadibles) }));
   if (prefs.vistaPorDefecto) res.vistaPorDefecto = prefs.vistaPorDefecto;
   return res;
@@ -153,12 +212,47 @@ export function limpiarColumnas(c: ColumnasVista, declaradas: string[], anadible
 
 /** Las columnas actuales de unas preferencias (para guardarlas en una vista). */
 export function columnasDe(p: PreferenciasRejilla | null): ColumnasVista {
-  const r: ColumnasVista = {};
-  if (p?.orden) r.orden = p.orden;
-  if (p?.ocultas) r.ocultas = p.ocultas;
-  if (p?.anadidas) r.anadidas = p.anadidas;
-  if (p?.anchos) r.anchos = p.anchos;
-  return r;
+  const r: Record<string, unknown> = {};
+  for (const k of CLAVES_PRESENTACION) if (p?.[k] !== undefined) r[k] = p[k];
+  return r as ColumnasVista;
+}
+
+/** Quita de unas preferencias todo lo de presentación (para aplicar las de una vista). */
+export function sinPresentacion(p: PreferenciasRejilla): PreferenciasRejilla {
+  const r: Record<string, unknown> = { ...p };
+  for (const k of CLAVES_PRESENTACION) delete r[k];
+  return r as PreferenciasRejilla;
+}
+
+/** ¿Cumple la fila la regla de resaltado? Comparación numérica si los dos lados son números. */
+export function cumpleResaltado(r: Resaltado, fila: Record<string, unknown>): boolean {
+  const v = fila[r.campo];
+  const vacio = v === null || v === undefined || v === "" || v === 0 || v === false;
+  if (r.op === "empty") return vacio;
+  if (r.op === "notEmpty") return !vacio;
+  const objetivo = r.valor ?? "";
+  const a = typeof v === "number" ? v : Number(String(v ?? "").replace(",", "."));
+  const b = Number(objetivo.replace(",", "."));
+  const numeros = v !== null && v !== undefined && v !== "" && objetivo !== "" && !Number.isNaN(a) && !Number.isNaN(b);
+  const ta = String(v ?? "").toLowerCase();
+  const tb = objetivo.toLowerCase();
+  const cmp = numeros ? a - b : ta.localeCompare(tb, "es");
+  switch (r.op) {
+    case "eq":
+      return numeros ? a === b : ta === tb;
+    case "ne":
+      return numeros ? a !== b : ta !== tb;
+    case "gt":
+      return cmp > 0;
+    case "gte":
+      return cmp >= 0;
+    case "lt":
+      return cmp < 0;
+    case "lte":
+      return cmp <= 0;
+    case "contains":
+      return ta.includes(tb);
+  }
 }
 
 /**

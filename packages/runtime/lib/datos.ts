@@ -131,7 +131,7 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
   return usados;
 }
 
-function filtroDe(f: { campo: string; op: string; valor?: unknown }, ctx: ContextoValores): Filtro | null {
+export function filtroDe(f: { campo: string; op: string; valor?: unknown }, ctx: ContextoValores): Filtro | null {
   if (f.op === "empty" || f.op === "notEmpty") return { campo: f.campo, op: f.op };
   if (f.op === "between" && Array.isArray(f.valor)) {
     const a = evaluarValor(f.valor[0], ctx);
@@ -157,6 +157,8 @@ export async function cargarFuentes(
   query: Record<string, string> = {},
   /** Campos añadidos por el usuario a sus rejillas (ya comprobados por el servidor). */
   camposExtra: Map<string, Set<string>> = new Map(),
+  /** Filas por página elegidas por el usuario. */
+  limites: Map<string, number> = new Map(),
 ): Promise<Record<string, DatosFuente>> {
   const velneo = clienteVelneo(app, ctx.usuario?.rol ?? app.app.roles[0]!.id);
   const usados = camposUsados(pagina);
@@ -173,6 +175,7 @@ export async function cargarFuentes(
       try {
         if (f.tipo === "lista") {
           const n = numeroPagina(nombre);
+          const porPagina = limites.get(nombre) ?? f.pagina;
           const u = usuario.get(nombre);
           if (u) datos.usuario = u;
           datos.pagina = await velneo.tablas.listar(f.tabla, {
@@ -180,8 +183,8 @@ export async function cargarFuentes(
             orden: u?.orden ?? f.orden,
             // Los del usuario se SUMAN a los fijos: un filtro fijo puede ser seguridad (EMP = $EMPRESA).
             filtros: [...f.filtros.map((x) => filtroDe(x, ctx)).filter((x): x is Filtro => x !== null), ...((u?.filtros ?? []) as Filtro[])],
-            limite: f.pagina,
-            offset: (n - 1) * f.pagina,
+            limite: porPagina,
+            offset: (n - 1) * porPagina,
           });
         } else if (f.tipo === "busqueda") {
           const n = numeroPagina(nombre);
@@ -195,7 +198,7 @@ export async function cargarFuentes(
               .map(([k, v]) => [k, evaluarValor(v, ctx)] as const)
               .filter((e): e is readonly [string, string | number | boolean] => e[1] !== undefined && e[1] !== null),
           );
-          if (est.buscar) datos.pagina = await velneo.busquedas.ejecutar(f.busqueda, { ...est.enviar, ...fijas }, { limite: f.pagina, offset: (n - 1) * f.pagina });
+          if (est.buscar) datos.pagina = await velneo.busquedas.ejecutar(f.busqueda, { ...est.enviar, ...fijas }, { limite: limites.get(nombre) ?? f.pagina, offset: (n - 1) * (limites.get(nombre) ?? f.pagina) });
         } else {
           const valor = evaluarValor(f.clave, ctx);
           if (valor === undefined || valor === null || valor === "") datos.registro = null;

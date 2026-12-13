@@ -61,6 +61,13 @@ export function camposExtraDePagina(app: AppEnEjecucion, pagina: Pagina, query: 
         for (const c of p.data.anadidas ?? []) if (cx.anadibles.includes(c)) s.add(c);
         res.set(cx.fuente, s);
       }
+      // Las reglas de resaltado necesitan el dato de su campo aunque no sea columna visible.
+      if (p.success && cx.nivel !== "ninguna") {
+        const s = res.get(cx.fuente) ?? new Set<string>();
+        const validos = new Set([...cx.declaradas.map((c) => c.campo), ...(cx.nivel === "campos" ? cx.anadibles : [])]);
+        for (const r of p.data.resaltados ?? []) if (validos.has(r.campo)) s.add(r.campo);
+        res.set(cx.fuente, s);
+      }
     }
     for (const h of n.hijos ?? []) visitar(h, roles);
   };
@@ -129,4 +136,21 @@ export function consultaConVistaPorDefecto(app: AppEnEjecucion, pagina: Pagina, 
   };
   visitar(pagina.raiz, pagina.roles);
   return cambiada;
+}
+
+/** Filas por página que ha elegido el usuario en cada rejilla (fuente de la vista activa → límite). */
+export function limitesDePagina(app: AppEnEjecucion, pagina: Pagina, query: Record<string, string>, rol: string, prefs: Record<string, unknown>): Map<string, number> {
+  const res = new Map<string, number>();
+  const visitar = (n: Nodo, heredados: string[] | undefined) => {
+    const roles = rolesEfectivos(n.roles, heredados);
+    if (!rolPermitido(roles, rol)) return;
+    if (n.tipo === "rejilla") {
+      const p = PreferenciasRejilla.safeParse(prefs[clavePreferencias(pagina.id, n.id)] ?? null);
+      const cx = contextoPersonalizacion(app, pagina, n, rol, query);
+      if (p.success && p.data.porPagina && cx.nivel !== "ninguna") res.set(cx.fuente, p.data.porPagina);
+    }
+    for (const h of n.hijos ?? []) visitar(h, roles);
+  };
+  visitar(pagina.raiz, pagina.roles);
+  return res;
 }

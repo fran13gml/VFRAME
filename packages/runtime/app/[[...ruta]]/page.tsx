@@ -7,7 +7,7 @@ import { buscarPagina, cargarApp } from "@/lib/app";
 import { cargarFuentes, filtrosUsuarioDePagina } from "@/lib/datos";
 import { salir } from "@/app/entrar/acciones";
 import { sesionActual } from "@/lib/sesion";
-import { camposExtraDePagina, consultaConVistaPorDefecto, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
+import { camposExtraDePagina, consultaConVistaPorDefecto, limitesDePagina, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +77,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     fuentesNoCargadas(pagina, query, rol.id),
     query,
     camposExtraDePagina(app, pagina, query, rol.id, preferencias),
+    limitesDePagina(app, pagina, query, rol.id, preferencias),
   );
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");

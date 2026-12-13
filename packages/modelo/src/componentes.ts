@@ -197,6 +197,8 @@ export const Rejilla = definirComponente({
       grupo: "Personalización",
     }),
     rolesPersonalizan: prop.roles({ etiqueta: "Roles que personalizan", ayuda: "Vacío = todos los que ven la rejilla.", grupo: "Personalización" }),
+    exportar: prop.booleano({ etiqueta: "Se puede exportar", ayuda: "Exporta a CSV (Excel) lo que el usuario ve, con sus filtros y permisos, hasta 10.000 filas.", defecto: true, grupo: "Personalización" }),
+    rolesExportan: prop.roles({ etiqueta: "Roles que exportan", ayuda: "Vacío = todos los que ven la rejilla.", grupo: "Personalización" }),
     rolesCompartenVistas: prop.roles({ etiqueta: "Roles que comparten vistas", ayuda: "Pueden publicar sus vistas para otros roles. Vacío = nadie comparte.", grupo: "Personalización" }),
     camposExcluidos: prop.campos({
       etiqueta: "Campos que nunca se ofrecen",

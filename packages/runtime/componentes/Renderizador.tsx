@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { clavePreferencias, columnasEfectivas, controlPorTipo, PreferenciasRejilla, puedeCompartir, type ConfigPersonalizacion, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { clavePreferencias, columnasEfectivas, controlPorTipo, cumpleResaltado, PreferenciasRejilla, puedeCompartir, puedeExportar, type ConfigPersonalizacion, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
@@ -18,6 +18,7 @@ import { CasillaFila, CasillaTodas, SeleccionRejilla } from "./SeleccionRejilla"
 import { AsaAncho, PanelColumnas, PersonalizacionRejilla } from "./PersonalizacionRejilla";
 import { contextoPersonalizacion, vistasDisponibles } from "@/lib/personalizacion";
 import { MisVistas } from "./MisVistas";
+import { FijarColumnas } from "./FijarColumnas";
 import { FiltroCabecera } from "./FiltroCabecera";
 import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
@@ -186,13 +187,13 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
   const tituloDe = (campo: string, titulo?: string) => titulo || tabla?.campos.find((x) => x.id === campo)?.nombre || campo;
   const cols = efectivas.map((c) => {
     const def: CampoEsquema | undefined = tabla?.campos.find((x) => x.id === c.campo);
-    return { campo: c.campo, def, titulo: tituloDe(c.campo, c.titulo), ancho: c.ancho, anadida: c.anadida };
+    return { campo: c.campo, def, titulo: tituloDe(c.campo, c.titulo), ancho: c.ancho, anadida: c.anadida, formato: c.formato, ajustar: c.ajustar, total: c.total };
   });
   const personalizable = cx.nivel !== "ninguna";
   const panelColumnas = personalizable ? (
     <PanelColumnas
       nivel={cx.nivel}
-      visibles={cols.map((c) => ({ campo: c.campo, titulo: c.titulo, declarada: !c.anadida }))}
+      visibles={cols.map((c) => ({ campo: c.campo, titulo: c.titulo, declarada: !c.anadida, tipo: c.def?.tipo }))}
       ocultas={cx.declaradas.filter((d) => !cols.some((c) => c.campo === d.campo)).map((d) => ({ campo: d.campo, titulo: tituloDe(d.campo, d.titulo), declarada: true }))}
       anadibles={cx.anadibles.filter((a) => !cols.some((c) => c.campo === a)).map((a) => ({ campo: a, titulo: `${tituloDe(a)} (${a})` }))}
     />
@@ -249,8 +250,18 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
   // Selección: hace falta la clave del registro (nunca el _dir).
   const conSeleccion = (p0.seleccion ?? "ninguna") !== "ninguna" && !!datos.campoClave;
 
+  // Tanda C: aspecto del usuario, totales de la página, resaltado y exportar.
+  const conTotales = cols.some((c) => c.total && c.def?.tipo === "numero");
+  const reglas = cx.nivel !== "ninguna" ? (prefs?.resaltados ?? []) : [];
+  const claseResaltado = (fila: Record<string, unknown>) => {
+    const r = reglas.find((x) => cumpleResaltado(x, fila));
+    return r ? `resaltado-${r.color}` : undefined;
+  };
+  const exportable = puedeExportar(p0 as ConfigPersonalizacion, rol) && cols.length > 0;
+  const enlaceExportar = `/api/exportar?${new URLSearchParams({ ...ctx.query, _pagina: ctx.pagina.id, _nodo: nodo.id, _camino: ctx.camino }).toString()}`;
+  const densidad = cx.nivel !== "ninguna" && prefs?.densidad && prefs.densidad !== "normal" ? ` densidad-${prefs.densidad}` : "";
   const rejilla = (
-    <div className={clases("rejilla", estado)} data-nodo={nodo.id}>
+    <div className={clases("rejilla", estado) + densidad} data-nodo={nodo.id}>
       {pestanas}
       {formBusqueda}
       <div className="herramientas-rejilla">
@@ -275,6 +286,11 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
               roles={ctx.app.app.roles.map((r) => ({ id: r.id, nombre: r.nombre }))}
             />
           </Suspense>
+        )}
+        {exportable && (
+          <a className="boton boton-secundario exportar" href={enlaceExportar} download>
+            Exportar
+          </a>
         )}
         {panelColumnas}
       </div>
@@ -327,7 +343,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
           {pagina.registros.map((fila, indiceFila) => {
             const clave = datos.campoClave ? String(fila[datos.campoClave]) : `dir:${fila._dir}`;
             return (
-              <tr key={fila._dir}>
+              <tr key={fila._dir} className={claseResaltado(fila)}>
                 {conSeleccion && (
                   <td className="col-seleccion">
                     <CasillaFila clave={fila[datos.campoClave!] as string | number} indice={indiceFila} />
@@ -337,7 +353,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
                   const v = fila[c.campo];
                   const esObjeto = c.def?.tipo === "objeto" || c.def?.tipo === "imagen";
                   return (
-                    <td key={c.campo} style={{ textAlign: alineacion(c.def) }}>
+                    <td key={c.campo} style={{ textAlign: alineacion(c.def) }} className={c.ajustar ? "ajustar" : undefined}>
                       {esObjeto ? (
                         v && datos.campoClave ? (
                           <ObjetoCelda
@@ -351,7 +367,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
                           ""
                         )
                       ) : (
-                        formatear(v, c.def)
+                        formatear(v, c.def, c.formato)
                       )}
                     </td>
                   );
@@ -371,7 +387,25 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
             );
           })}
         </tbody>
+        {conTotales && pagina.registros.length > 0 && (
+          <tfoot>
+            <tr>
+              {conSeleccion && <td />}
+              {cols.map((c, i) => (
+                <td key={c.campo} style={{ textAlign: alineacion(c.def) }}>
+                  {c.total && c.def?.tipo === "numero"
+                    ? formatear(pagina.registros.reduce((a, r) => a + (Number(r[c.campo]) || 0), 0), c.def, c.formato)
+                    : i === 0
+                      ? "Total de esta página"
+                      : ""}
+                </td>
+              ))}
+              {acciones.length > 0 && <td />}
+            </tr>
+          </tfoot>
+        )}
       </table>
+      {(prefs?.fijas ?? 0) > 0 && <FijarColumnas n={prefs!.fijas!} conSeleccion={conSeleccion} />}
       </div>
       </SeleccionRejilla>
       <nav className="paginacion">

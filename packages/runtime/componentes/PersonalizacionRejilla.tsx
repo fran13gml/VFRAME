@@ -69,12 +69,20 @@ export interface ColumnaPanel {
   titulo: string;
   /** Viene de la definición (si no, la añadió el usuario). */
   declarada: boolean;
+  /** Tipo semántico (para ofrecer formato, total, ajustar). */
+  tipo?: string | undefined;
 }
+
+const OPERADORES: Record<string, string> = { eq: "es", ne: "no es", gt: ">", gte: "≥", lt: "<", lte: "≤", contains: "contiene", empty: "está vacío", notEmpty: "no está vacío" };
+const COLORES: Record<string, string> = { rojo: "Rojo", ambar: "Ámbar", verde: "Verde", azul: "Azul", gris: "Gris" };
 
 /** Botón y panel «Columnas». */
 export function PanelColumnas(p: { visibles: ColumnaPanel[]; ocultas: ColumnaPanel[]; anadibles: { campo: string; titulo: string }[]; nivel: NivelPersonalizacion }) {
   const api = useContext(Ctx);
   const [abierto, setAbierto] = useState(false);
+  const [pestana, setPestana] = useState<"columnas" | "aspecto" | "resaltar">("columnas");
+  const [detalle, setDetalle] = useState<string | null>(null);
+  const [regla, setRegla] = useState<{ campo: string; op: string; valor: string; color: string }>({ campo: "", op: "gt", valor: "", color: "rojo" });
   const [arrastrada, setArrastrada] = useState<number | null>(null);
   // Estado local optimista: el panel cambia al momento; el servidor confirma al volver a pintar.
   const firma = JSON.stringify(p.visibles);
@@ -94,6 +102,21 @@ export function PanelColumnas(p: { visibles: ColumnaPanel[]; ocultas: ColumnaPan
       anadidas: vis.filter((c) => !c.declarada).map((c) => c.campo),
     });
   };
+  const prefs = api.prefs;
+  // Las reglas se aplican a campos con valor comparable (no a imágenes ni objetos).
+  const paraReglas = visibles.filter((v) => v.tipo !== "objeto" && v.tipo !== "imagen");
+  const cambiar = (c: Partial<PreferenciasRejilla>) => {
+    const n: Record<string, unknown> = { ...prefs, ...c, version: 1 };
+    for (const [k, v] of Object.entries(c)) if (v === undefined || (Array.isArray(v) && !v.length) || (v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) delete n[k];
+    api.guardar(n as PreferenciasRejilla);
+  };
+  const alternar = (k: "ajustar" | "totales", campo: string, si: boolean) => cambiar({ [k]: si ? [...(prefs[k] ?? []), campo] : (prefs[k] ?? []).filter((x) => x !== campo) });
+  const ponerMapa = <K extends "titulos" | "formatos">(k: K, campo: string, v: NonNullable<PreferenciasRejilla[K]>[string] | undefined) => {
+    const m = { ...(prefs[k] ?? {}) } as Record<string, unknown>;
+    if (v === undefined) delete m[campo];
+    else m[campo] = v;
+    cambiar({ [k]: m } as Partial<PreferenciasRejilla>);
+  };
   const mover = (desde: number, hasta: number) => {
     if (hasta < 0 || hasta >= visibles.length || desde === hasta) return;
     const v = [...visibles];
@@ -108,6 +131,107 @@ export function PanelColumnas(p: { visibles: ColumnaPanel[]; ocultas: ColumnaPan
       </button>
       {abierto && (
         <div className="panel-columnas" role="dialog" aria-label="Columnas">
+          <div className="pestanas-panel" role="tablist">
+            {(
+              [
+                ["columnas", "Columnas"],
+                ["aspecto", "Aspecto"],
+                ["resaltar", "Resaltar filas"],
+              ] as const
+            ).map(([k, t]) => (
+              <button key={k} type="button" role="tab" aria-selected={pestana === k} className={pestana === k ? "activa" : undefined} onClick={() => setPestana(k)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          {pestana === "aspecto" && (
+            <div className="aspecto">
+              <label>
+                Densidad
+                <select className="entrada-filtro" value={prefs.densidad ?? "normal"} onChange={(e) => cambiar({ densidad: e.target.value === "normal" ? undefined : (e.target.value as "compacta" | "comoda") })}>
+                  <option value="compacta">Compacta</option>
+                  <option value="normal">Normal</option>
+                  <option value="comoda">Cómoda</option>
+                </select>
+              </label>
+              <label>
+                Filas por página
+                <select className="entrada-filtro" value={String(prefs.porPagina ?? "")} onChange={(e) => cambiar({ porPagina: e.target.value ? Number(e.target.value) : undefined })}>
+                  <option value="">La de la app</option>
+                  {[10, 20, 50, 100, 200, 500].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Columnas fijas a la izquierda
+                <select className="entrada-filtro" value={String(prefs.fijas ?? 0)} onChange={(e) => cambiar({ fijas: Number(e.target.value) || undefined })}>
+                  {[0, 1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 0 ? "Ninguna" : n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {pestana === "resaltar" && (
+            <div className="resaltar">
+              {(prefs.resaltados ?? []).length === 0 && <small>Sin reglas. Ejemplo: Precio &gt; 100 en rojo.</small>}
+              <ul>
+                {(prefs.resaltados ?? []).map((r, i) => (
+                  <li key={i} className={`regla resaltado-${r.color}`}>
+                    <span>
+                      {visibles.find((v) => v.campo === r.campo)?.titulo ?? r.campo} {OPERADORES[r.op]} {r.op === "empty" || r.op === "notEmpty" ? "" : `«${r.valor ?? ""}»`} → {COLORES[r.color]}
+                    </span>
+                    <button type="button" aria-label="Quitar la regla" onClick={() => cambiar({ resaltados: (prefs.resaltados ?? []).filter((_, j) => j !== i) })}>
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <form
+                className="nueva-regla"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const campo = regla.campo || paraReglas[0]?.campo;
+                  if (!campo) return;
+                  const nueva = { campo, op: regla.op, color: regla.color, ...(regla.op === "empty" || regla.op === "notEmpty" ? {} : { valor: regla.valor }) } as NonNullable<PreferenciasRejilla["resaltados"]>[number];
+                  cambiar({ resaltados: [...(prefs.resaltados ?? []), nueva].slice(0, 10) });
+                  setRegla({ ...regla, valor: "" });
+                }}
+              >
+                <select className="entrada-filtro" aria-label="Campo de la regla" value={regla.campo || paraReglas[0]?.campo} onChange={(e) => setRegla({ ...regla, campo: e.target.value })}>
+                  {paraReglas.map((v) => (
+                    <option key={v.campo} value={v.campo}>
+                      {v.titulo}
+                    </option>
+                  ))}
+                </select>
+                <select className="entrada-filtro" aria-label="Operador de la regla" value={regla.op} onChange={(e) => setRegla({ ...regla, op: e.target.value })}>
+                  {Object.entries(OPERADORES).map(([k, t]) => (
+                    <option key={k} value={k}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+                {regla.op !== "empty" && regla.op !== "notEmpty" && <input className="entrada-filtro" aria-label="Valor de la regla" value={regla.valor} onChange={(e) => setRegla({ ...regla, valor: e.target.value })} />}
+                <select className="entrada-filtro" aria-label="Color de la regla" value={regla.color} onChange={(e) => setRegla({ ...regla, color: e.target.value })}>
+                  {Object.entries(COLORES).map(([k, t]) => (
+                    <option key={k} value={k}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+                <button type="submit" className="boton boton-secundario">
+                  Añadir regla
+                </button>
+              </form>
+            </div>
+          )}
+          {pestana === "columnas" && (<>
           <ul>
             {visibles.map((c, i) => (
               <li
@@ -135,6 +259,9 @@ export function PanelColumnas(p: { visibles: ColumnaPanel[]; ocultas: ColumnaPan
                   {c.titulo}
                   {!c.declarada && <small> · añadida</small>}
                 </label>
+                <button type="button" className="ajustes-columna" aria-label={`Opciones de ${c.titulo}`} aria-expanded={detalle === c.campo} onClick={() => setDetalle(detalle === c.campo ? null : c.campo)}>
+                  ⚙
+                </button>
                 <span className="mover">
                   <button type="button" aria-label={`Subir ${c.titulo}`} disabled={i === 0} onClick={() => mover(i, i - 1)}>
                     ↑
@@ -143,6 +270,49 @@ export function PanelColumnas(p: { visibles: ColumnaPanel[]; ocultas: ColumnaPan
                     ↓
                   </button>
                 </span>
+                {detalle === c.campo && (
+                  <div className="detalle-columna" onClick={(e) => e.stopPropagation()}>
+                    <label>
+                      Título
+                      <input className="entrada-filtro" defaultValue={prefs.titulos?.[c.campo] ?? ""} placeholder={c.titulo} onBlur={(e) => ponerMapa("titulos", c.campo, e.target.value.trim() || undefined)} />
+                    </label>
+                    {c.tipo === "numero" && (
+                      <>
+                        <label>
+                          Decimales
+                          <select className="entrada-filtro" value={String(prefs.formatos?.[c.campo]?.decimales ?? "")} onChange={(e) => ponerMapa("formatos", c.campo, e.target.value === "" ? undefined : { ...(prefs.formatos?.[c.campo] ?? {}), decimales: Number(e.target.value) })}>
+                            <option value="">Los del campo</option>
+                            {[0, 1, 2, 3, 4].map((n) => (
+                              <option key={n} value={n}>
+                                {n}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="casilla">
+                          <input type="checkbox" checked={!!prefs.totales?.includes(c.campo)} onChange={(e) => alternar("totales", c.campo, e.target.checked)} />
+                          Total al pie (de la página)
+                        </label>
+                      </>
+                    )}
+                    {(c.tipo === "fecha" || c.tipo === "fechaHora") && (
+                      <label>
+                        Formato
+                        <select className="entrada-filtro" value={prefs.formatos?.[c.campo]?.fecha ?? ""} onChange={(e) => ponerMapa("formatos", c.campo, e.target.value === "" ? undefined : { ...(prefs.formatos?.[c.campo] ?? {}), fecha: e.target.value as "corta" | "larga" | "iso" })}>
+                          <option value="">31/12/2026</option>
+                          <option value="larga">31 dic 2026</option>
+                          <option value="iso">2026-12-31</option>
+                        </select>
+                      </label>
+                    )}
+                    {(c.tipo === "texto" || c.tipo === "formula" || !c.tipo) && (
+                      <label className="casilla">
+                        <input type="checkbox" checked={!!prefs.ajustar?.includes(c.campo)} onChange={(e) => alternar("ajustar", c.campo, e.target.checked)} />
+                        Ajustar el texto en varias líneas
+                      </label>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
             {ocultas.map((c) => (
@@ -173,6 +343,7 @@ export function PanelColumnas(p: { visibles: ColumnaPanel[]; ocultas: ColumnaPan
               ))}
             </select>
           )}
+          </>)}
           <div className="filtro-acciones">
             <button type="button" className="enlace" onClick={() => api.guardar(null)}>
               Restablecer

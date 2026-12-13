@@ -5,6 +5,33 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-13 — Personalización de rejillas, tanda C: aspecto, totales, resaltado y exportar (tema cerrado)
+
+**Hecho**
+- **modelo:** las preferencias y las vistas comparten la «presentación».
+  - **Campos nuevos:** `titulos`, `formatos` (decimales; fecha corta, larga o ISO), `ajustar`, `totales`, `densidad`, `porPagina` (5–500), `fijas` (0–5) y `resaltados` (como mucho 10 reglas: campo, operador, valor, color).
+  - **Funciones:** `cumpleResaltado`, `sinPresentacion`, `puedeExportar`.
+  - **Props:** `exportar` (por defecto sí) y `rolesExportan`.
+  - 4 tests nuevos (171 en total).
+- **runtime:**
+  - panel con pestañas: Columnas (⚙ por columna: título, decimales o formato de fecha, total al pie, ajustar texto), Aspecto (densidad, filas por página, columnas fijas) y Resaltar filas;
+  - total al pie **de la página**, rotulado así;
+  - columnas fijas con `position: sticky` y desplazamientos medidos en el navegador;
+  - el servidor evalúa el resaltado y pide el dato de la regla aunque la columna no se vea, si está permitido.
+- **Exportar** (`/api/exportar`):
+  - CSV con BOM, `;` y coma decimal;
+  - exporta lo que ve el usuario: columnas (sin objetos), vista activa, filtros, orden y permisos, recalculado en el servidor;
+  - de 500 en 500 hasta 10.000 filas, y avisa si se corta;
+  - sin dependencias nuevas.
+- **e2e:**
+  - 2 decimales y total 170,00;
+  - título «Artículo»;
+  - compacta, 10 por página (`limit=10`) y 2 columnas fijas;
+  - Precio > 50 en rojo;
+  - exportar con un filtro de cabecera solo da las 2 filas filtradas;
+  - todo se mantiene al recargar.
+  - Las pruebas de las tandas A y B, la búsqueda y las vistas siguen pasando.
+
 ## 2026-12-13 — Personalización de rejillas, tanda B: «Mis vistas» y filtro desde la cabecera
 
 **Hecho**

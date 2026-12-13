@@ -4,7 +4,7 @@
  * rejilla existe, que el rol la ve y puede personalizarla, y LIMPIA las preferencias contra lo que el rol puede ver.
  */
 import { randomBytes } from "node:crypto";
-import { caminoA, clavePreferencias, columnasDe, consultaDeRejilla, limpiarColumnas, limpiarPreferencias, paramVistaUsuario, PreferenciasRejilla, puedeCompartir, rolesDelCamino, rolPermitido, VistaCompartida, type ConfigPersonalizacion } from "@velneo-builder/modelo";
+import { caminoA, clavePreferencias, columnasDe, consultaDeRejilla, limpiarColumnas, limpiarPreferencias, paramVistaUsuario, PreferenciasRejilla, puedeCompartir, rolesDelCamino, rolPermitido, sinPresentacion, VistaCompartida, type ConfigPersonalizacion } from "@velneo-builder/modelo";
 import { cargarApp } from "@/lib/app";
 import { contextoPersonalizacion, fuentesDeRejilla, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
@@ -140,13 +140,7 @@ export async function gestionarVistaRejilla(entrada: { pagina: string; nodo: str
       }
       const v = [...mias, ...listaCompartidas.filter((x) => x.roles.includes(rol))].find((x) => x.id === entrada.id);
       if (!v) return { ok: false, mensaje: "Vista desconocida" };
-      const { orden, ocultas, anadidas, anchos } = v.columnas;
-      const p: PreferenciasRejilla = { ...prefs };
-      delete p.orden;
-      delete p.ocultas;
-      delete p.anadidas;
-      delete p.anchos;
-      guardarMias({ ...p, ...(orden ? { orden } : {}), ...(ocultas ? { ocultas } : {}), ...(anadidas ? { anadidas } : {}), ...(anchos ? { anchos } : {}) });
+      guardarMias({ ...sinPresentacion(prefs), ...v.columnas });
       return { ok: true, consulta: { ...consultaDeRejilla(v.consulta, fuentesDeRejilla(nodo), nodo.id), [paramVistaUsuario(nodo.id)]: v.id }, fuentes: fuentesDeRejilla(nodo) };
     }
     case "compartir": {
