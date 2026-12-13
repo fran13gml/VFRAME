@@ -15,9 +15,42 @@ const idVelneo = z.string().regex(/^[A-Za-z0-9_]+$/);
 export const NIVELES_PERSONALIZACION = ["ninguna", "columnas", "campos"] as const;
 export type NivelPersonalizacion = (typeof NIVELES_PERSONALIZACION)[number];
 
+/** Columnas de una vista guardada (mismo formato que las preferencias). */
+export const ColumnasVista = z
+  .object({
+    orden: z.array(idVelneo).max(400).optional(),
+    ocultas: z.array(idVelneo).max(400).optional(),
+    anadidas: z.array(idVelneo).max(100).optional(),
+    anchos: z.record(idVelneo, z.number().int().min(40).max(1200)).optional(),
+  })
+  .strict();
+export type ColumnasVista = z.infer<typeof ColumnasVista>;
+
+/** Parámetros de la URL que pertenecen a la rejilla (filtros, orden, búsqueda, pestaña, variables). */
+const Consulta = z.record(z.string().max(200).regex(/^[a-zA-Z][a-zA-Z0-9_]*\.[A-Za-z0-9_.]+$/), z.string().max(1000));
+
+/** «Mis vistas» (PERSONALIZACION-REJILLA §3): columnas + estado de la URL con un nombre. */
+export const VistaUsuario = z
+  .object({
+    id: z.string().regex(/^[a-z0-9]{4,24}$/),
+    nombre: z.string().min(1).max(80),
+    columnas: ColumnasVista.default({}),
+    consulta: Consulta.default({}),
+  })
+  .strict();
+export type VistaUsuario = z.infer<typeof VistaUsuario>;
+
+/** Vista compartida: la publica un usuario con permiso para unos roles. */
+export const VistaCompartida = VistaUsuario.extend({ autor: z.string().max(120), roles: z.array(z.string()).min(1) }).strict();
+export type VistaCompartida = z.infer<typeof VistaCompartida>;
+
 export const PreferenciasRejilla = z
   .object({
     version: z.literal(1).default(1),
+    /** Vistas guardadas por el usuario. */
+    misVistas: z.array(VistaUsuario).max(50).optional(),
+    /** Vista (propia o compartida) que se aplica al abrir la página sin nada en la URL. */
+    vistaPorDefecto: z.string().optional(),
     /** Orden de las columnas que ha elegido el usuario (las que no estén, en su sitio de la definición, al final). */
     orden: z.array(idVelneo).max(400).optional(),
     /** Columnas de la definición que el usuario ha ocultado. */
@@ -46,8 +79,12 @@ export interface ColumnaEfectiva {
 export interface ConfigPersonalizacion {
   personalizacion?: NivelPersonalizacion | undefined;
   rolesPersonalizan?: string[] | undefined;
+  rolesCompartenVistas?: string[] | undefined;
   camposExcluidos?: string[] | undefined;
 }
+
+/** ¿Puede este rol publicar vistas para otros? */
+export const puedeCompartir = (cfg: ConfigPersonalizacion, rol: string | null) => nivelPara(cfg, rol) !== "ninguna" && rol !== null && (cfg.rolesCompartenVistas ?? []).includes(rol);
 
 /** Nivel efectivo para un rol: sin el rol, «ninguna». */
 export function nivelPara(cfg: ConfigPersonalizacion, rol: string | null): NivelPersonalizacion {
@@ -103,8 +140,39 @@ export function limpiarPreferencias(prefs: PreferenciasRejilla, declaradas: stri
   if (ocultas?.length) res.ocultas = [...new Set(ocultas)];
   if (anadidas?.length) res.anadidas = [...new Set(anadidas)];
   if (anchos && Object.keys(anchos).length) res.anchos = anchos;
+  if (prefs.misVistas?.length) res.misVistas = prefs.misVistas.map((v) => ({ ...v, columnas: limpiarColumnas(v.columnas, declaradas, anadibles) }));
+  if (prefs.vistaPorDefecto) res.vistaPorDefecto = prefs.vistaPorDefecto;
   return res;
 }
+
+/** Igual que limpiarPreferencias, para las columnas de una vista. */
+export function limpiarColumnas(c: ColumnasVista, declaradas: string[], anadibles: readonly string[]): ColumnasVista {
+  const { version: _v, ...r } = limpiarPreferencias({ version: 1, ...c }, declaradas, anadibles);
+  return r;
+}
+
+/** Las columnas actuales de unas preferencias (para guardarlas en una vista). */
+export function columnasDe(p: PreferenciasRejilla | null): ColumnasVista {
+  const r: ColumnasVista = {};
+  if (p?.orden) r.orden = p.orden;
+  if (p?.ocultas) r.ocultas = p.ocultas;
+  if (p?.anadidas) r.anadidas = p.anadidas;
+  if (p?.anchos) r.anchos = p.anchos;
+  return r;
+}
+
+/**
+ * Parámetros de la URL que son de una rejilla: los de sus fuentes (principal y vistas) y el de su vista de
+ * usuario, sin la página (`.p`). Es lo que se guarda en «Mis vistas» y lo único que se acepta al aplicarlas.
+ */
+export function consultaDeRejilla(query: Record<string, string>, fuentes: string[], nodo: string): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(query).filter(([k]) => !k.endsWith(".p") && k !== paramVistaUsuario(nodo) && fuentes.some((f) => k.startsWith(`${f}.`))),
+  );
+}
+
+/** Vista de usuario activa (id, «-» = ninguna a propósito). */
+export const paramVistaUsuario = (nodo: string) => `${nodo}.mv`;
 
 /** Clave de las preferencias de una rejilla: página + id del nodo. */
 export const clavePreferencias = (pagina: string, nodo: string) => `rejilla:${pagina}/${nodo}`;

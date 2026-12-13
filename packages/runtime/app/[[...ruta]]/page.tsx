@@ -7,7 +7,7 @@ import { buscarPagina, cargarApp } from "@/lib/app";
 import { cargarFuentes, filtrosUsuarioDePagina } from "@/lib/datos";
 import { salir } from "@/app/entrar/acciones";
 import { sesionActual } from "@/lib/sesion";
-import { camposExtraDePagina } from "@/lib/personalizacion";
+import { camposExtraDePagina, consultaConVistaPorDefecto, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
 
 export const dynamic = "force-dynamic";
@@ -54,22 +54,26 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     );
   }
 
+  // Preferencias del usuario (rejillas personalizadas): una lectura por página.
+  const preferencias = almacenPreferencias().leerTodas(app.dir, sesion.usuario.id);
   const sp = await searchParams;
   const query = Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string" && !e[0].startsWith("_")));
+  // Vista por defecto del usuario en sus rejillas: se aplica a la URL (así se ve, se comparte y «atrás» funciona).
+  const compartidas = almacenPreferencias().leerTodas(app.dir, USUARIO_COMPARTIDAS);
+  const conDefecto = consultaConVistaPorDefecto(app, pagina, query, rol.id, preferencias, compartidas);
+  if (conDefecto) redirect(`${camino}?${new URLSearchParams({ ...conDefecto, ...Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string" && e[0].startsWith("_"))) }).toString()}`);
   const valores = {
     param,
     usuario: { rol: rol.id, id: sesion.usuario.id, nombre: sesion.usuario.nombre },
     sesion: sesion.variables,
     zonaHoraria: app.app.zonaHoraria,
   };
-  // Preferencias del usuario (rejillas personalizadas): una lectura por página.
-  const preferencias = almacenPreferencias().leerTodas(app.dir, sesion.usuario.id);
   const datos = await cargarFuentes(
     app,
     pagina,
     valores,
     (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1),
-    filtrosUsuarioDePagina(app, pagina, query, rol.id),
+    filtrosUsuarioDePagina(app, pagina, query, rol.id, preferencias),
     fuentesNoCargadas(pagina, query, rol.id),
     query,
     camposExtraDePagina(app, pagina, query, rol.id, preferencias),
@@ -103,7 +107,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
         valores={valores}
         origenEditor={process.env.NODE_ENV !== "production" ? (process.env.VFRAME_EDITOR_ORIGIN ?? null) : null}
       >
-        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias }} />
+        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias, compartidas }} />
       </AnfitrionEventos>
     </Marco>
   );

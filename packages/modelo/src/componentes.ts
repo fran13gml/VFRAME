@@ -197,6 +197,7 @@ export const Rejilla = definirComponente({
       grupo: "Personalización",
     }),
     rolesPersonalizan: prop.roles({ etiqueta: "Roles que personalizan", ayuda: "Vacío = todos los que ven la rejilla.", grupo: "Personalización" }),
+    rolesCompartenVistas: prop.roles({ etiqueta: "Roles que comparten vistas", ayuda: "Pueden publicar sus vistas para otros roles. Vacío = nadie comparte.", grupo: "Personalización" }),
     camposExcluidos: prop.campos({
       etiqueta: "Campos que nunca se ofrecen",
       ayuda: "Seguridad: aunque el rol pueda leerlos, no se pueden añadir como columna (costes, márgenes…).",

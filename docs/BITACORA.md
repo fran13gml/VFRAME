@@ -5,6 +5,32 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-13 — Personalización de rejillas, tanda B: «Mis vistas» y filtro desde la cabecera
+
+**Hecho**
+- **«Mis vistas»:**
+  - **Qué guarda:** una vista = columnas + consulta de la rejilla (filtros, búsqueda rápida, orden, pestaña, variables de búsqueda), sin la página.
+  - **Acciones:** guardar como nueva, aplicar, actualizar con lo actual, renombrar, eliminar, usar por defecto, compartir y dejar de compartir.
+  - **Vista por defecto:** al abrir la página sin nada de la rejilla en la URL, el servidor redirige a su consulta. «Original» (`<nodo>.mv=-`) vuelve a la del desarrollador sin filtros.
+  - **Vistas compartidas:**
+    - viven en el almacén bajo un usuario técnico;
+    - las publica quien tiene `rolesCompartenVistas`, solo para roles de la app;
+    - al aplicarlas, columnas y consulta se limpian contra los permisos de quien las abre.
+- **Filtro desde la cabecera:**
+  - embudo en cada columna, con un popover fijo que no se recorta con el desplazamiento horizontal;
+  - en una rejilla personalizable vale para **cualquier columna visible** de tipo filtrable, y lo mismo para ordenar;
+  - el servidor lo vuelve a calcular (`columnasVisiblesFiltrables`): un filtro en la URL por un campo que no se ve se ignora (probado con `EMP`).
+- `ControlesFiltro` sale de `BarraRejilla` y lo comparten el panel y la cabecera.
+- La rejilla ya no recorta los menús: el desplazamiento horizontal va en `.rejilla-tabla`.
+- **e2e:**
+  - filtro de cabecera en «Código»;
+  - guardar la vista;
+  - por defecto → al abrir se aplica;
+  - «Original» limpia;
+  - compartir con un rol;
+  - manipulación ignorada.
+  - Las pruebas de las tandas anteriores siguen pasando.
+
 ## 2026-12-13 — Personalización de rejillas por usuario, tanda A (columnas)
 
 **Decisión de Frankie:** las preferencias se guardan en el agente (en desarrollo, un fichero) y el navegador hace de respaldo. Ver `claude/PERSONALIZACION-REJILLA.md`.

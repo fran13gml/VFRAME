@@ -4,6 +4,7 @@ import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } f
 import { camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
+import { columnasVisiblesFiltrables } from "./personalizacion";
 
 export interface DatosFuente {
   tabla: string | null;
@@ -21,7 +22,7 @@ export interface DatosFuente {
  * Filtros del usuario de cada fuente de lista, a partir de la URL y de lo DECLARADO en sus rejillas (FILTROS-REJILLA §4).
  * Si dos rejillas comparten fuente, se unen sus declaraciones.
  */
-export function filtrosUsuarioDePagina(app: AppEnEjecucion, pagina: Pagina, query: Record<string, string>, rol: string | null = null): Map<string, ResultadoFiltrosRejilla> {
+export function filtrosUsuarioDePagina(app: AppEnEjecucion, pagina: Pagina, query: Record<string, string>, rol: string | null = null, prefs: Record<string, unknown> = {}): Map<string, ResultadoFiltrosRejilla> {
   const cfgs = new Map<string, Required<ConfigFiltrosRejilla>>();
   const visitar = (n: Nodo) => {
     if (n.tipo === "rejilla" && n.props) {
@@ -32,6 +33,12 @@ export function filtrosUsuarioDePagina(app: AppEnEjecucion, pagina: Pagina, quer
       c.busquedaRapida.push(...(p.busquedaRapida ?? []));
       c.filtrosUsuario.push(...(p.filtrosUsuario ?? []));
       c.ordenUsuario.push(...(p.ordenUsuario ?? []));
+      // Rejilla personalizable: las columnas que ve el usuario también se filtran (cabecera) y ordenan.
+      if (rol) {
+        const visibles = columnasVisiblesFiltrables(app, pagina, n, rol, query, prefs);
+        c.filtrosUsuario.push(...visibles.filter((v) => !c.filtrosUsuario.some((x) => (typeof x === "string" ? x : x.campo) === v)));
+        c.ordenUsuario.push(...visibles.filter((v) => !c.ordenUsuario.includes(v)));
+      }
       cfgs.set(p.fuente, c);
     }
     for (const h of n.hijos ?? []) visitar(h);

@@ -63,7 +63,6 @@ export function BarraRejilla(p: {
     setBorrador(b);
     setAbierto((x) => !x);
   };
-  const poner = (k: string, v: string) => setBorrador((b) => ({ ...b, [k]: v }));
   const aplicar = () => {
     const cambios: Record<string, string | null> = {};
     for (const f of p.filtros) for (const parte of [undefined, "op", "d", "h"] as const) {
@@ -123,63 +122,10 @@ export function BarraRejilla(p: {
       {abierto && (
         <div className="panel-filtros" role="dialog" aria-label="Filtros">
           {p.filtros.map((f) => {
-            const k = (parte?: "op" | "d" | "h") => paramRejilla.filtro(p.fuente, f.campo, parte);
-            const v = (parte?: "op" | "d" | "h") => borrador[k(parte)] ?? "";
             return (
               <div className="filtro-campo" key={f.campo}>
                 <label>{f.titulo}</label>
-                {f.control === "texto" && (
-                  <div className="filtro-controles">
-                    <select className="entrada-filtro" value={v("op") || "contains"} onChange={(e) => poner(k("op"), e.target.value === "contains" ? "" : e.target.value)}>
-                      {Object.entries(OPERADORES_TEXTO).map(([op, t]) => (
-                        <option key={op} value={op}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                    {v("op") !== "empty" && <input className="entrada-filtro" value={v()} onChange={(e) => poner(k(), e.target.value)} />}
-                    {v("op") === "eq" && <small>Distingue mayúsculas</small>}
-                  </div>
-                )}
-                {f.control === "rango" && (
-                  <div className="filtro-controles">
-                    <input className="entrada-filtro" inputMode={f.tipo === "hora" ? "text" : "decimal"} placeholder={f.tipo === "hora" ? "hh:mm" : "Desde"} value={v("d")} onChange={(e) => poner(k("d"), e.target.value)} />
-                    <span>–</span>
-                    <input className="entrada-filtro" inputMode={f.tipo === "hora" ? "text" : "decimal"} placeholder={f.tipo === "hora" ? "hh:mm" : "Hasta"} value={v("h")} onChange={(e) => poner(k("h"), e.target.value)} />
-                  </div>
-                )}
-                {f.control === "fechas" && (
-                  <div className="filtro-controles">
-                    <select className="entrada-filtro" value={v()} onChange={(e) => setBorrador((b) => ({ ...b, [k()]: e.target.value, [k("d")]: "", [k("h")]: "" }))}>
-                      <option value="">Entre fechas…</option>
-                      {Object.entries(ATAJOS_FECHA).map(([a, t]) => (
-                        <option key={a} value={a}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                    {!v() && (
-                      <>
-                        <input type="date" className="entrada-filtro" aria-label={`${f.titulo} desde`} value={v("d")} onChange={(e) => poner(k("d"), e.target.value)} />
-                        <span>–</span>
-                        <input type="date" className="entrada-filtro" aria-label={`${f.titulo} hasta`} value={v("h")} onChange={(e) => poner(k("h"), e.target.value)} />
-                      </>
-                    )}
-                  </div>
-                )}
-                {f.control === "sino" && (
-                  <div className="filtro-controles segmentos">
-                    {[
-                      ["", "Todos"],
-                      ["si", "Sí"],
-                      ["no", "No"],
-                    ].map(([valor, t]) => (
-                      <button key={valor} type="button" className={v() === valor ? "activo" : ""} aria-pressed={v() === valor} onClick={() => poner(k(), valor!)}>
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <ControlesFiltro f={f} fuente={p.fuente} borrador={borrador} setBorrador={setBorrador} />
               </div>
             );
           })}
@@ -217,5 +163,68 @@ export function BarraRejilla(p: {
         </div>
       )}
     </div>
+  );
+}
+
+/** Controles de un filtro (texto, rango, fechas, sí/no) sobre un borrador de parámetros de la URL. */
+export function ControlesFiltro({ f, fuente, borrador, setBorrador }: { f: FiltroBarra; fuente: string; borrador: Record<string, string>; setBorrador: (fn: (b: Record<string, string>) => Record<string, string>) => void }) {
+  const k = (parte?: "op" | "d" | "h") => paramRejilla.filtro(fuente, f.campo, parte);
+  const v = (parte?: "op" | "d" | "h") => borrador[k(parte)] ?? "";
+  const ponerB = (clave: string, valor: string) => setBorrador((b) => ({ ...b, [clave]: valor }));
+  return (
+    <>
+      {f.control === "texto" && (
+        <div className="filtro-controles">
+          <select className="entrada-filtro" value={v("op") || "contains"} onChange={(e) => ponerB(k("op"), e.target.value === "contains" ? "" : e.target.value)}>
+            {Object.entries(OPERADORES_TEXTO).map(([op, t]) => (
+              <option key={op} value={op}>
+                {t}
+              </option>
+            ))}
+          </select>
+          {v("op") !== "empty" && <input className="entrada-filtro" value={v()} onChange={(e) => ponerB(k(), e.target.value)} />}
+          {v("op") === "eq" && <small>Distingue mayúsculas</small>}
+        </div>
+      )}
+      {f.control === "rango" && (
+        <div className="filtro-controles">
+          <input className="entrada-filtro" inputMode={f.tipo === "hora" ? "text" : "decimal"} placeholder={f.tipo === "hora" ? "hh:mm" : "Desde"} value={v("d")} onChange={(e) => ponerB(k("d"), e.target.value)} />
+          <span>–</span>
+          <input className="entrada-filtro" inputMode={f.tipo === "hora" ? "text" : "decimal"} placeholder={f.tipo === "hora" ? "hh:mm" : "Hasta"} value={v("h")} onChange={(e) => ponerB(k("h"), e.target.value)} />
+        </div>
+      )}
+      {f.control === "fechas" && (
+        <div className="filtro-controles">
+          <select className="entrada-filtro" value={v()} onChange={(e) => setBorrador((b) => ({ ...b, [k()]: e.target.value, [k("d")]: "", [k("h")]: "" }))}>
+            <option value="">Entre fechas…</option>
+            {Object.entries(ATAJOS_FECHA).map(([a, t]) => (
+              <option key={a} value={a}>
+                {t}
+              </option>
+            ))}
+          </select>
+          {!v() && (
+            <>
+              <input type="date" className="entrada-filtro" aria-label={`${f.titulo} desde`} value={v("d")} onChange={(e) => ponerB(k("d"), e.target.value)} />
+              <span>–</span>
+              <input type="date" className="entrada-filtro" aria-label={`${f.titulo} hasta`} value={v("h")} onChange={(e) => ponerB(k("h"), e.target.value)} />
+            </>
+          )}
+        </div>
+      )}
+      {f.control === "sino" && (
+        <div className="filtro-controles segmentos">
+          {[
+            ["", "Todos"],
+            ["si", "Sí"],
+            ["no", "No"],
+          ].map(([valor, t]) => (
+            <button key={valor} type="button" className={v() === valor ? "activo" : ""} aria-pressed={v() === valor} onClick={() => ponerB(k(), valor!)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { camposAnadibles, columnasEfectivas, limpiarPreferencias, nivelPara, PreferenciasRejilla } from "../src/index.js";
+import { camposAnadibles, columnasEfectivas, consultaDeRejilla, limpiarPreferencias, nivelPara, PreferenciasRejilla, puedeCompartir, VistaUsuario } from "../src/index.js";
 import { esquema } from "./apoyo.js";
 
 const tabla = esquema().tablas[0]!;
@@ -44,5 +44,24 @@ describe("personalización de rejillas", () => {
     expect(PreferenciasRejilla.safeParse({ orden: ["a b"] }).success).toBe(false);
     expect(PreferenciasRejilla.safeParse({ anchos: { ID: 5 } }).success).toBe(false);
     expect(PreferenciasRejilla.safeParse({ otra: 1 }).success).toBe(false);
+  });
+});
+
+describe("mis vistas", () => {
+  it("la consulta guardada es solo de la rejilla, sin la página", () => {
+    const q = { "art.q": "pollo", "art.f.PVP.d": "10", "art.p": "3", "caros.o": "-PVP", "art.v": "caros", "otra.q": "x", "rejilla.mv": "abcd", "_x": "1" };
+    expect(consultaDeRejilla(q, ["art", "caros"], "rejilla")).toEqual({ "art.q": "pollo", "art.f.PVP.d": "10", "caros.o": "-PVP", "art.v": "caros" });
+  });
+  it("valida vistas y limpia sus columnas", () => {
+    expect(VistaUsuario.safeParse({ id: "ab", nombre: "x" }).success).toBe(false);
+    expect(VistaUsuario.safeParse({ id: "abcd1234", nombre: "Mis caros", consulta: { "art.o": "-PVP" } }).success).toBe(true);
+    expect(VistaUsuario.safeParse({ id: "abcd1234", nombre: "x", consulta: { "sin_punto": "1" } }).success).toBe(false);
+    const p = PreferenciasRejilla.parse({ misVistas: [{ id: "abcd", nombre: "A", columnas: { anadidas: ["SECRETO", "ALT_TIM"] } }], vistaPorDefecto: "abcd" });
+    expect(limpiarPreferencias(p, ["ID"], ["ALT_TIM"])).toEqual({ version: 1, misVistas: [{ id: "abcd", nombre: "A", columnas: { anadidas: ["ALT_TIM"] }, consulta: {} }], vistaPorDefecto: "abcd" });
+  });
+  it("compartir solo con el rol y personalización", () => {
+    expect(puedeCompartir({ rolesCompartenVistas: ["admin"] }, "admin")).toBe(true);
+    expect(puedeCompartir({ rolesCompartenVistas: ["admin"] }, "ventas")).toBe(false);
+    expect(puedeCompartir({ personalizacion: "ninguna", rolesCompartenVistas: ["admin"] }, "admin")).toBe(false);
   });
 });

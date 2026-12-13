@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { clavePreferencias, columnasEfectivas, controlPorTipo, PreferenciasRejilla, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { clavePreferencias, columnasEfectivas, controlPorTipo, PreferenciasRejilla, puedeCompartir, type ConfigPersonalizacion, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
@@ -16,7 +16,9 @@ import { BotonAccion } from "./BotonAccion";
 import { ObjetoCelda } from "./ObjetoCelda";
 import { CasillaFila, CasillaTodas, SeleccionRejilla } from "./SeleccionRejilla";
 import { AsaAncho, PanelColumnas, PersonalizacionRejilla } from "./PersonalizacionRejilla";
-import { contextoPersonalizacion } from "@/lib/personalizacion";
+import { contextoPersonalizacion, vistasDisponibles } from "@/lib/personalizacion";
+import { MisVistas } from "./MisVistas";
+import { FiltroCabecera } from "./FiltroCabecera";
 import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
@@ -36,6 +38,8 @@ export interface ContextoRender {
   camino: string;
   /** Preferencias del usuario (clave → valor): rejillas personalizadas. */
   preferencias?: Record<string, unknown>;
+  /** Vistas compartidas (clave → lista). */
+  compartidas?: Record<string, unknown>;
   /** Dentro de un formulario: su tabla y el registro (null en un alta). */
   formulario?: { tabla: TablaEsquema | undefined; registro: Registro | null };
 }
@@ -216,7 +220,20 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
         return def && control ? [{ campo: f.campo, titulo: f.titulo || def.nombre || f.campo, control, tipo: def.tipo }] : [];
       })
     : [];
-  const ordenables = new Set(esLista ? (p.ordenUsuario ?? []) : []);
+  // Personalizable: cualquier columna visible filtrable se filtra desde la cabecera y se ordena (lo vuelve a
+  // comprobar el servidor en filtrosUsuarioDePagina).
+  const visiblesFiltrables = esLista && personalizable ? cols.filter((c) => c.def && controlPorTipo(c.def.tipo)).map((c) => c.campo) : [];
+  const ordenables = new Set(esLista ? [...(p.ordenUsuario ?? []), ...visiblesFiltrables] : []);
+  const filtroDeCabecera = new Map<string, FiltroBarra>();
+  for (const f of filtros) filtroDeCabecera.set(f.campo, f);
+  for (const c of cols) {
+    if (!visiblesFiltrables.includes(c.campo) || filtroDeCabecera.has(c.campo)) continue;
+    filtroDeCabecera.set(c.campo, { campo: c.campo, titulo: c.titulo, control: controlPorTipo(c.def!.tipo)!, tipo: c.def!.tipo });
+  }
+  const filtroActivo = (campo: string) => Object.keys(ctx.query).some((k) => k === paramRejilla.filtro(p.fuente, campo) || k.startsWith(`${paramRejilla.filtro(p.fuente, campo)}.`));
+  const vistasUsuario = personalizable ? vistasDisponibles(clavePreferencias(ctx.pagina.id, nodo.id), ctx.preferencias ?? {}, ctx.compartidas ?? {}, rol) : null;
+  const yo = (ctx.valores.usuario as { id?: string }).id ?? "";
+  const todasCompartidas = personalizable ? (Array.isArray(ctx.compartidas?.[clavePreferencias(ctx.pagina.id, nodo.id)]) ? (ctx.compartidas![clavePreferencias(ctx.pagina.id, nodo.id)] as { id: string; autor: string; roles: string[]; nombre: string }[]) : []) : [];
   const ordenActual = ctx.query[paramRejilla.orden(p.fuente)] ?? "";
   /** Clic en la cabecera: ascendente → descendente → sin orden (el de la fuente). */
   const enlaceOrden = (campo: string) => {
@@ -242,6 +259,23 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
             <BarraRejilla fuente={p.fuente} busqueda={busqueda} filtros={filtros} activos={usuario?.activos ?? []} avisos={usuario?.avisos ?? []} />
           </Suspense>
         )}
+        {vistasUsuario && (
+          <Suspense>
+            <MisVistas
+              pagina={ctx.pagina.id}
+              nodo={nodo.id}
+              mias={vistasUsuario.mias.map((v) => ({ id: v.id, nombre: v.nombre }))}
+              compartidas={[
+                ...vistasUsuario.compartidas.map((v) => ({ id: v.id, nombre: v.nombre, autor: v.autor === yo ? "" : v.autor, roles: v.roles, mia: v.autor === yo })),
+                // Las mías compartidas con roles que no son el mío (para «Dejar de compartir»).
+                ...todasCompartidas.filter((v) => v.autor === yo && !vistasUsuario.compartidas.some((x) => x.id === v.id)).map((v) => ({ id: v.id, nombre: v.nombre, autor: "", roles: v.roles, mia: true })),
+              ]}
+              porDefecto={vistasUsuario.porDefecto}
+              puedeCompartir={puedeCompartir(p0 as ConfigPersonalizacion, rol)}
+              roles={ctx.app.app.roles.map((r) => ({ id: r.id, nombre: r.nombre }))}
+            />
+          </Suspense>
+        )}
         {panelColumnas}
       </div>
       <SeleccionRejilla
@@ -250,6 +284,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
         variable={p0.variableSeleccion ?? null}
         claves={datos.campoClave ? pagina.registros.map((r) => r[datos.campoClave!] as string | number) : []}
       >
+      <div className="rejilla-tabla">
       <table>
         <thead>
           <tr>
@@ -268,6 +303,11 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
                     </Link>
                   ) : (
                     c.titulo
+                  )}
+                  {filtroDeCabecera.has(c.campo) && (
+                    <Suspense>
+                      <FiltroCabecera f={filtroDeCabecera.get(c.campo)!} fuente={p.fuente} activo={filtroActivo(c.campo)} />
+                    </Suspense>
                   )}
                   {personalizable && <AsaAncho campo={c.campo} />}
                 </th>
@@ -332,6 +372,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
           })}
         </tbody>
       </table>
+      </div>
       </SeleccionRejilla>
       <nav className="paginacion">
         <span>
