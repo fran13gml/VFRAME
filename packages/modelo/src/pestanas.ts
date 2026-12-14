@@ -63,7 +63,7 @@ export function fuentesDiferidas(pagina: Pagina, query: Record<string, string>, 
   const candidatas = new Set<string>();
   const completas = new Set<string>();
   const totales = new Set<string>();
-  const ver = (n: Nodo, cerrada: boolean) => {
+  const ver = (n: Nodo, cerrada: boolean, enFicha = false) => {
     const pr = (n.props ?? {}) as Record<string, unknown>;
     // Lo que se dibuja de este nodo: en una pestaña cerrada solo cuenta para saber qué no pedir.
     const c = new Set<string>();
@@ -82,15 +82,17 @@ export function fuentesDiferidas(pagina: Pagina, query: Record<string, string>, 
       for (const f of c) completas.add(f);
       for (const f of t) totales.add(f);
     }
-    const diferida = n.tipo === "pestanas" && (pr.cargaDiferida ?? true) !== false;
+    // Dentro de una ficha, las pestañas son el mismo registro: no difieren nada (ver Renderizador).
+    const diferida = n.tipo === "pestanas" && !enFicha && (pr.cargaDiferida ?? true) !== false;
+    const ficha = enFicha || n.tipo === "formulario";
     for (const h of n.hijos ?? []) {
       // El título, contador y aviso de una pestaña cerrada se ven; su contenido, no.
       if (diferida && h.tipo === "pestana" && activas.get(n.id) !== h.id) {
         const pp = (h.props ?? {}) as Record<string, unknown>;
         referencias(pp, fuentes, completas, totales);
         referencias(h.visibleSi, fuentes, completas, totales, false);
-        for (const x of h.hijos ?? []) ver(x, true);
-      } else ver(h, cerrada);
+        for (const x of h.hijos ?? []) ver(x, true, ficha);
+      } else ver(h, cerrada, ficha);
     }
   };
   ver(pagina.raiz, false);

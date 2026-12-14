@@ -593,7 +593,9 @@ function textoConDatos(fijo: unknown, formula: unknown, ctx: ContextoRender): st
  */
 function Pestanas({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
   const p = (nodo.props ?? {}) as { estilo?: string; cargaDiferida?: boolean; ocupaAlto?: boolean };
-  const diferida = p.cargaDiferida !== false;
+  // Dentro de una ficha todas las pestañas son el mismo registro y se guardan juntas: se pintan todas (sin
+  // carga diferida), así los campos de las pestañas cerradas también se validan y se envían.
+  const diferida = p.cargaDiferida !== false && !ctx.formulario;
   const visibles = (nodo.hijos ?? [])
     .filter((h) => h.tipo === "pestana")
     .map((h) => ({ h, e: estadoNodo(h, ctx.padre, ctx.valores) }))
@@ -696,7 +698,7 @@ function Aviso({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado:
   const v = p.variante ?? "info";
   const texto = textoConDatos(p.texto, p.textoDatos, ctx);
   return (
-    <AvisoCliente pagina={ctx.pagina.id} nodo={nodo.id} cerrable={!!p.cerrable} textoAccion={p.textoAccion} activo={estado.activo} className={clases(`vf-aviso vf-aviso-${v}`, estado)} rol={v === "error" || v === "aviso" ? "alert" : "status"}>
+    <AvisoCliente pagina={ctx.pagina.id} nodo={nodo.id} cerrable={!!p.cerrable} textoAccion={p.textoAccion} activo={estado.activo} className={clases(`vf-aviso vf-aviso-${v}`, estado)} rol={v === "error" || v === "aviso" ? "alert" : "status"} diseno={!!ctx.diseno}>
       <IconoVf nombre={p.icono || ICONO_AVISO[v]} tamano={20} className="vf-aviso-icono" />
       <div className="vf-aviso-textos">
         {p.titulo && <strong>{p.titulo}</strong>}

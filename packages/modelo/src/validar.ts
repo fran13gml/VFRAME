@@ -734,6 +734,27 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     }
 
     visitar(p.raiz, base, { formulario: null, roles: p.roles });
+    // Fichas del mismo registro repartidas en pestañas distintas: funciona (es el mismo registro y lo escrito se
+    // conserva al cambiar de pestaña), pero cada ficha guarda lo suyo. Con un solo «Guardar» se pone la ficha fuera.
+    {
+      const fichas = new Map<string, { pestanas: string; pestana: string; id: string }[]>();
+      const ver = (n: Nodo, enPestana: { pestanas: string; pestana: string } | null, padre: Nodo | null) => {
+        const aqui = n.tipo === "pestana" && padre?.tipo === "pestanas" ? { pestanas: padre.id, pestana: n.id } : enPestana;
+        const fuente = n.tipo === "formulario" ? (n.props as { fuente?: unknown } | undefined)?.fuente : undefined;
+        if (typeof fuente === "string" && aqui) (fichas.get(fuente) ?? fichas.set(fuente, []).get(fuente)!).push({ ...aqui, id: n.id });
+        if (n.tipo === "formulario") return; // lo de dentro de una ficha ya es esa ficha
+        for (const h of n.hijos ?? []) ver(h, aqui, n);
+      };
+      ver(p.raiz, null, null);
+      for (const [fuente, l] of fichas) {
+        const porPestanas = new Map<string, Set<string>>();
+        for (const x of l) (porPestanas.get(x.pestanas) ?? porPestanas.set(x.pestanas, new Set()).get(x.pestanas)!).add(x.pestana);
+        for (const [pst, ts] of porPestanas) {
+          if (ts.size < 2) continue;
+          aviso(`${base} › ${pst}`, `Las fichas de «${fuente}» en las pestañas ${[...ts].join(", ")} son el mismo registro pero cada una guarda lo suyo. Para un solo «Guardar», pon las pestañas dentro de una ficha.`);
+        }
+      }
+    }
     // Maquetación (LIENZO.md): tamaño y posición solo tienen efecto dentro de un layout (posición, en uno libre).
     const maquetacion = (n: Nodo, padre: Nodo | null, donde: string, ficha: Nodo | null = null) => {
       const tipoPadre = padre?.tipo === "layout" ? (((padre.props ?? {}) as { tipo?: string }).tipo ?? "vertical") : null;

@@ -192,7 +192,7 @@ export const Pestanas = definirComponente({
     estilo: prop.opciones({ etiqueta: "Estilo", opciones: ["subrayado", "caja", "pildora"], etiquetas: { subrayado: "Subrayado", caja: "Caja", pildora: "Píldora" }, defecto: "subrayado" }),
     cargaDiferida: prop.booleano({
       etiqueta: "Carga diferida",
-      ayuda: "Las fuentes de datos que solo usa una pestaña no se piden hasta abrirla (la página carga antes). Sin ella, cambiar de pestaña es instantáneo.",
+      ayuda: "Las fuentes de datos que solo usa una pestaña no se piden hasta abrirla (la página carga antes). Sin ella, cambiar de pestaña es instantáneo. Dentro de una ficha no se aplica: todas las pestañas son el mismo registro y se guardan juntas.",
       defecto: true,
       grupo: "Comportamiento",
     }),

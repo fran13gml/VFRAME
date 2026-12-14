@@ -32,14 +32,15 @@ export function GrupoPlegable(p: { pagina: string; nodo: string; abierto: boolea
 }
 
 /** Aviso cerrable (no vuelve a salir en la sesión) y con botón de acción opcional. */
-export function AvisoCliente(p: { pagina: string; nodo: string; cerrable: boolean; textoAccion?: string; activo: boolean; children: ReactNode; className: string; rol: "alert" | "status" }) {
+export function AvisoCliente(p: { pagina: string; nodo: string; cerrable: boolean; textoAccion?: string; activo: boolean; children: ReactNode; className: string; rol: "alert" | "status"; diseno?: boolean }) {
   const clave = `vf-aviso:${p.pagina}/${p.nodo}`;
   const [cerrado, setCerrado] = useState(false);
   useEffect(() => {
     try {
-      if (p.cerrable && sessionStorage.getItem(clave)) setCerrado(true);
+      // En el lienzo se ve siempre: cerrarlo en la vista previa (misma sesión del navegador) no lo quita del diseño.
+      if (p.cerrable && !p.diseno && sessionStorage.getItem(clave)) setCerrado(true);
     } catch {}
-  }, [clave, p.cerrable]);
+  }, [clave, p.cerrable, p.diseno]);
   const ev = useEventos();
   const ficha = useFicha();
   const [ocupado, setOcupado] = useState(false);

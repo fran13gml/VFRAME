@@ -81,4 +81,23 @@ describe("pestañas: pestaña abierta y datos", () => {
     const manejador = pagina([tabs()], { manejadores: { M: { instrucciones: [{ cmd: "set", variable: "X", valor: "fuentes.notas.ID" }] } } });
     expect(fuentesDiferidas(manejador, {}, "admin").omitir.has("notas")).toBe(false);
   });
+  it("dentro de una ficha no hay carga diferida: es el mismo registro", () => {
+    const p = pagina([{ id: "f", tipo: "formulario", props: { fuente: "reg" }, hijos: [tabs()] }], {
+      fuentes: { reg: { tipo: "registro", tabla: "ART_M", clave: "1", campoClave: "ID" }, lineas: { tipo: "lista", tabla: "ART_M" }, notas: { tipo: "lista", tabla: "ART_M" }, todo: { tipo: "lista", tabla: "ART_M" } },
+    });
+    const d = fuentesDiferidas(p, {}, "admin");
+    expect(d.omitir.size + d.soloTotal.size).toBe(0);
+  });
+});
+
+describe("pestañas: fichas del mismo registro", () => {
+  it("dos fichas de la misma fuente en pestañas distintas: aviso (cada una guarda lo suyo)", () => {
+    const ficha = (id: string) => ({ id, tipo: "formulario", props: { fuente: "reg" }, hijos: [{ id: `c_${id}`, tipo: "campo", props: { campo: "NAME" } }] });
+    const p = pagina(
+      [{ id: "t", tipo: "pestanas", hijos: [{ id: "a", tipo: "pestana", props: { titulo: "A" }, hijos: [ficha("fa")] }, { id: "b", tipo: "pestana", props: { titulo: "B" }, hijos: [ficha("fb")] }] }],
+      { fuentes: { reg: { tipo: "registro", tabla: "ART_M", clave: "1", campoClave: "ID" } } },
+    );
+    const m = comprobar(p).filter((x) => x.nivel === "aviso").map((x) => x.mensaje);
+    expect(m.some((x) => /mismo registro pero cada una guarda lo suyo/.test(x))).toBe(true);
+  });
 });

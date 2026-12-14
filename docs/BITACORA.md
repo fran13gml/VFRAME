@@ -5,6 +5,27 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-14 — Pestañas y fichas: siempre el mismo registro; avisos cerrados en el lienzo
+
+**Frankie:**
+- Un aviso cerrado en la vista previa desaparecía del lienzo, aunque seguía en el árbol.
+- La app trabaja sobre todo con fuentes de tipo registro: si las fichas de las pestañas comparten tabla, es siempre el mismo registro.
+
+**Hecho**
+- **Aviso:** en el lienzo se ve siempre. Antes el lienzo leía el «cerrado» que la vista previa guarda en la sesión del navegador, porque comparten origen.
+- **Pestañas dentro de una ficha:** nunca difieren la carga, aunque digan lo contrario (runtime y `fuentesDiferidas`, de acuerdo entre sí). Todas se pintan, así que los campos de las pestañas cerradas se validan y se envían con el mismo «Guardar»: un registro, una ficha.
+- **Fichas separadas del mismo registro en pestañas distintas:**
+  - las pestañas ya vistas se quedan pintadas (ocultas), así que lo escrito y no guardado no se pierde al cambiar de pestaña, aunque la carga sea diferida;
+  - al volver, el servidor manda los datos al día: los campos no tocados se actualizan y los escritos se conservan;
+  - el validador avisa de que cada ficha guarda lo suyo y propone poner las pestañas dentro de una ficha para tener un solo «Guardar».
+- 2 tests nuevos (202 en total).
+- **e2e:**
+  - aviso cerrado en la vista previa y visible en el lienzo;
+  - escribir en la ficha de «Nombre», ir a «Referencia» (carga diferida) y volver conserva lo escrito;
+  - las pestañas dentro de una ficha tienen pintados los campos de las dos.
+
+---
+
 ## 2026-12-14 — Lote v1, tanda B: pestañas
 
 **Decisión de Frankie:** «vamos con lo pendiente». Se toman los valores propuestos: pestaña en la URL, carga diferida, contador, punto de aviso y desplazamiento en el móvil. Ficha completa en `claude/COMPONENTES-LOTE-V1.md` §2 bis.

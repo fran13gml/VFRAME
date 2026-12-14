@@ -35,6 +35,11 @@ export function PestanasCliente(p: { id: string; estilo: string; diferida: boole
   const lista = useRef<HTMLDivElement>(null);
   const raiz = useRef<HTMLDivElement>(null);
   const param = `${p.id}.t`;
+  // Las pestañas ya vistas se quedan pintadas (ocultas): lo que el usuario haya escrito en una ficha no se pierde al
+  // cambiar de pestaña, aunque la carga sea diferida. Es el mismo registro: al volver, el servidor manda los datos
+  // al día y los campos que no se han tocado se actualizan; los escritos se conservan hasta guardar.
+  const vistos = useRef<Record<string, ReactNode>>({});
+  vistos.current = { ...vistos.current, ...p.paneles };
 
   // Lo que diga el servidor manda (p. ej. «atrás»).
   useEffect(() => setActiva(p.activa), [p.activa]);
@@ -168,7 +173,7 @@ export function PestanasCliente(p: { id: string; estilo: string; diferida: boole
       </div>
       {p.elementos.map((t) => {
         const sel = t.id === activa;
-        const contenido = p.paneles[t.id];
+        const contenido = p.paneles[t.id] ?? vistos.current[t.id];
         return (
           <div
             key={t.id}
