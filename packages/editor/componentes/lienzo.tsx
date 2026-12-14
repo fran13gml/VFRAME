@@ -120,6 +120,8 @@ interface Medidas {
   columnas: Record<string, [string, number, number, number, number][]>;
   estilos: Record<string, { fs: number; fw: string; ff: string; ta: string; c: string }>;
   ocultos: string[];
+  /** Botones de pestaña (id de la pestaña → caja): para elegir una pestaña cerrada. */
+  pestanas?: Record<string, C4>;
   alto: number;
   ancho: number;
 }
@@ -217,12 +219,22 @@ export function Lienzo() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ed.app, appId]);
 
+  // ---- pestañas abiertas en el lienzo (id de las pestañas → pestaña): se abre la de lo elegido
+  const [abiertas, setAbiertas] = useState<Record<string, string>>({});
+  const abiertasRef = useRef(abiertas);
+  abiertasRef.current = abiertas;
+  useEffect(() => {
+    marco.current?.contentWindow?.postMessage({ vf: "pestanas", activas: abiertas }, "*");
+  }, [abiertas]);
+
   // ---- medidas del runtime
   const [medidas, setMedidas] = useState<Medidas | null>(null);
   useEffect(() => {
     const alMensaje = (e: MessageEvent) => {
       if (e.source !== marco.current?.contentWindow || !e.data || typeof e.data !== "object") return;
       if (e.data.vf === "medidas") setMedidas(e.data as Medidas);
+      // Lienzo recién cargado: vuelve a abrir las pestañas que estaban abiertas.
+      if (e.data.vf === "listo") marco.current?.contentWindow?.postMessage({ vf: "pestanas", activas: abiertasRef.current }, "*");
     };
     addEventListener("message", alMensaje);
     return () => removeEventListener("message", alMensaje);
@@ -319,6 +331,17 @@ export function Lienzo() {
 
   const info = useMemo(() => (pagina ? indexar(pagina.raiz) : new Map<string, { nodo: Nodo; padre: Nodo | null; prof: number }>()), [pagina]);
 
+  // Elegir algo dentro de una pestaña (o la pestaña misma) la abre en el lienzo.
+  useEffect(() => {
+    if (!pagina || !sel) return;
+    const camino = caminoA(pagina.raiz, sel) ?? [];
+    const n: Record<string, string> = {};
+    camino.forEach((x, i) => {
+      if (x.tipo === "pestana" && camino[i - 1]?.tipo === "pestanas") n[camino[i - 1]!.id] = x.id;
+    });
+    if (Object.entries(n).some(([k, v]) => abiertas[k] !== v)) setAbiertas({ ...abiertas, ...n });
+  }, [sel, pagina, abiertas]);
+
   // ---- Ctrl+rueda: zoom alrededor del puntero
   const zoomRef = useRef(1);
   useEffect(() => {
@@ -349,7 +372,8 @@ export function Lienzo() {
   const ruta = sel ? (caminoA(pagina.raiz, sel) ?? []) : [];
   const paso = cuadricula ? PASO : 0;
   const M = medidas;
-  const rect = (id: string): C4 | undefined => M?.nodos[id];
+  // Una pestaña cerrada no tiene contenido medido: se usa su botón.
+  const rect = (id: string): C4 | undefined => M?.nodos[id] ?? M?.pestanas?.[id];
   const rectHijo = (id: string): C4 | undefined => M?.celdas[id] ?? M?.nodos[id];
   const R = (c: C4) => ({ left: c[0] * zoom, top: c[1] * zoom, width: c[2] * zoom, height: c[3] * zoom });
   const rolActivo = ed.app.app.roles.find((r) => r.id === rol) ?? ed.app.app.roles[0];
@@ -366,6 +390,8 @@ export function Lienzo() {
   };
   /** El componente más profundo bajo un punto. */
   const bajo = (x: number, y: number): string | null => {
+    // Un botón de pestaña es la pestaña (aunque esté cerrada): elegirla la abre.
+    for (const [id, c] of Object.entries(M?.pestanas ?? {})) if (info.has(id) && dentro(c, x, y)) return id;
     let mejor: string | null = null;
     let prof = -1;
     let area0 = Infinity;
@@ -1170,6 +1196,8 @@ export function Lienzo() {
                 <div key={i} className={`lz-guia ${gu.eje}`} style={gu.eje === "x" ? { left: gu.pos * zoom, top: gu.desde * zoom, height: (gu.hasta - gu.desde) * zoom } : { top: gu.pos * zoom, left: gu.desde * zoom, width: (gu.hasta - gu.desde) * zoom }} />
               ))}
               {fantasma && <div className="lz-fantasma" style={R(fantasma)} />}
+              {/* Una pestaña elegida: además de su contenido, se marca su botón. */}
+              {sel && info.get(sel)?.nodo.tipo === "pestana" && M?.pestanas?.[sel] && M.nodos[sel] && <div className="lz-pestana-sel" style={R(M.pestanas[sel]!)} />}
               {hover && hover !== sel && !gesto && rect(hover) && (
                 <div className="lz-hover" style={R(rect(hover)!)}>
                   <span className="lz-chip">

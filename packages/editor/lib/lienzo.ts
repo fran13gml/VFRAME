@@ -2,7 +2,7 @@
  * Lógica pura del lienzo (LIENZO.md, tanda 2): dónde cae lo que se arrastra, si puede caer ahí, envolver en un
  * layout, quitarlo y pegar con ids nuevos. Todo devuelve OPERACIONES normales (deshacer/rehacer incluidos).
  */
-import { buscarNodo, declaracion, idLibre, idsDe, type Nodo, type Operacion, type Pagina, type TipoLayout } from "@velneo-builder/modelo";
+import { buscarNodo, declaracion, idLibre, idsDe, motivoNoContiene, type Nodo, type Operacion, type Pagina, type TipoLayout } from "@velneo-builder/modelo";
 
 export interface Caja {
   x: number;
@@ -57,6 +57,10 @@ export function puedeCaer(pagina: Pagina, tipo: string, padre: string, moviendo?
   const b = buscarNodo(pagina.raiz, padre);
   if (!b) return { ok: false, motivo: "Ese sitio ya no existe" };
   if (!declaracion(b.nodo.tipo)?.hijos) return { ok: false, motivo: `«${declaracion(b.nodo.tipo)?.nombre ?? b.nodo.tipo}» no admite componentes dentro` };
+  // Compuestos: dentro de unas pestañas solo pestañas; una pestaña solo dentro de unas pestañas.
+  const tipoMovido = moviendo ? (buscarNodo(pagina.raiz, moviendo)?.nodo.tipo ?? tipo) : tipo;
+  const motivo = motivoNoContiene(b.nodo.tipo, tipoMovido);
+  if (motivo) return { ok: false, motivo };
   if (moviendo) {
     const m = buscarNodo(pagina.raiz, moviendo);
     if (m && idsDe(m.nodo).includes(padre)) return { ok: false, motivo: "No se puede meter un componente dentro de sí mismo" };

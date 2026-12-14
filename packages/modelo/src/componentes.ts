@@ -30,6 +30,30 @@ export interface DeclaracionComponente {
   propiedades: z.ZodType;
   /** Propiedades iniciales al añadirlo desde el catálogo. */
   plantilla?: () => Record<string, unknown>;
+  /** Componentes compuestos: solo admite hijos de estos tipos (p. ej. pestañas → pestaña). */
+  hijosPermitidos?: readonly string[];
+  /** Solo puede ir directamente dentro de estos tipos (p. ej. pestaña → pestañas). */
+  padresPermitidos?: readonly string[];
+  /** Hijos con los que nace al añadirlo desde el catálogo (p. ej. unas pestañas, con dos pestañas). */
+  hijosIniciales?: () => { tipo: string; props?: Record<string, unknown> }[];
+}
+
+/**
+ * ¿Puede ir un `hijo` directamente dentro de un `padre`? null si sí; si no, el motivo (para el editor y el
+ * validador). Solo mira los tipos: lo demás (campo dentro de ficha…) lo comprueba quien llama.
+ */
+export function motivoNoContiene(padre: string, hijo: string): string | null {
+  const dp = registro.get(padre);
+  const dh = registro.get(hijo);
+  if (!dp || !dh) return null;
+  if (!dp.hijos) return `«${dp.nombre}» no admite componentes dentro`;
+  if (dp.hijosPermitidos && !dp.hijosPermitidos.includes(hijo)) {
+    return `Dentro de «${dp.nombre}» solo va: ${dp.hijosPermitidos.map((t) => registro.get(t)?.nombre ?? t).join(", ")}`;
+  }
+  if (dh.padresPermitidos && !dh.padresPermitidos.includes(padre)) {
+    return `«${dh.nombre}» solo va dentro de: ${dh.padresPermitidos.map((t) => registro.get(t)?.nombre ?? t).join(", ")}`;
+  }
+  return null;
 }
 
 const registro = new Map<string, DeclaracionComponente>();
@@ -150,6 +174,55 @@ export const Texto = definirComponente({
 
 const VARIANTES_COLOR = ["normal", "destacado", "exito", "aviso", "error", "apagado"] as const;
 const ETIQUETAS_COLOR = { normal: "Normal", destacado: "Destacado", exito: "Éxito", aviso: "Aviso", error: "Error", apagado: "Apagado" } as const;
+
+/**
+ * Pestañas (control de pestañas de Velneo). La pestaña abierta va en la URL (`?<id>.t=<pestaña>`): se puede
+ * enlazar y «atrás» funciona. Con carga diferida, los datos que solo usa una pestaña no se piden hasta abrirla.
+ */
+export const Pestanas = definirComponente({
+  tipo: "pestanas",
+  nombre: "Pestañas",
+  categoria: "estructura",
+  descripcion: "Reparte el contenido en pestañas. La abierta va en la dirección (se puede enlazar). Con carga diferida, cada pestaña pide sus datos al abrirla.",
+  icono: "pestanas",
+  hijos: true,
+  hijosPermitidos: ["pestana"],
+  senales: [{ id: "alCambiar", nombre: "Al cambiar de pestaña", descripcion: "Al abrir otra pestaña (por el usuario o con «Abrir pestaña»).", registro: "ninguno" }],
+  propiedades: z.object({
+    estilo: prop.opciones({ etiqueta: "Estilo", opciones: ["subrayado", "caja", "pildora"], etiquetas: { subrayado: "Subrayado", caja: "Caja", pildora: "Píldora" }, defecto: "subrayado" }),
+    cargaDiferida: prop.booleano({
+      etiqueta: "Carga diferida",
+      ayuda: "Las fuentes de datos que solo usa una pestaña no se piden hasta abrirla (la página carga antes). Sin ella, cambiar de pestaña es instantáneo.",
+      defecto: true,
+      grupo: "Comportamiento",
+    }),
+    ocupaAlto: prop.booleano({ etiqueta: "Mismo alto en todas", ayuda: "El alto no salta al cambiar de pestaña (el de la más alta que se ha visto).", defecto: false, grupo: "Comportamiento", avanzada: true }),
+  }),
+  plantilla: () => ({}),
+  hijosIniciales: () => [
+    { tipo: "pestana", props: { titulo: "General" } },
+    { tipo: "pestana", props: { titulo: "Detalle" } },
+  ],
+});
+
+/** Una pestaña: su título (con contador y punto de aviso opcionales) y su contenido. */
+export const Pestana = definirComponente({
+  tipo: "pestana",
+  nombre: "Pestaña",
+  categoria: "estructura",
+  descripcion: "Una pestaña de unas Pestañas: título, icono, contador y punto de aviso; dentro, lo que se ve al abrirla.",
+  icono: "pestana",
+  hijos: true,
+  padresPermitidos: ["pestanas"],
+  propiedades: z.object({
+    titulo: prop.texto({ etiqueta: "Título", requerida: true, min: 1 }),
+    tituloDatos: prop.formula({ etiqueta: "Título con datos", ayuda: "Fórmula; si se indica, sustituye al título fijo.", contexto: "ficha", avanzada: true }),
+    icono: prop.icono({ etiqueta: "Icono" }),
+    contador: prop.formula({ etiqueta: "Contador", ayuda: "Número junto al título. Ej.: fuentes.lineas.total (solo se pide el total, no las filas).", contexto: "ficha" }),
+    avisoSi: prop.formula({ etiqueta: "Punto de aviso si", ayuda: "Condición: muestra un punto en la pestaña (p. ej. hay vencidas). Además, sale solo si dentro hay campos con errores.", contexto: "ficha" }),
+  }),
+  plantilla: () => ({ titulo: "Pestaña" }),
+});
 
 /** Caja de grupo de Velneo: agrupa controles con un título; tarjeta, marco o plano; plegable y recordado por usuario. */
 export const Grupo = definirComponente({

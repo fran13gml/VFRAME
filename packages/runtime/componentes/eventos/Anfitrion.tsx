@@ -189,6 +189,8 @@ export function AnfitrionEventos(p: Props) {
         traza,
         // Objetos (OBJETOS-Y-VENTANAS.md): abrir páginas, ejecutar procesos y búsquedas, y devolver si es una ventana.
         abrirPagina: (spec, alRecibir) => abrirPaginaComoObjeto(spec, alRecibir),
+        // «Abrir pestaña»: la abre el componente Pestañas (que está escuchando).
+        abrirPestana: (control, pestana) => window.dispatchEvent(new CustomEvent("vframe:abrir-pestana", { detail: { control, pestana } })),
         objetoServidor: async (q, entradas) => {
           const r = await servidor(q.cadena, q.ruta, { argumentos: entradas });
           return { valor: r.valor, variables: r.variables, ...(r.registros ? { registros: r.registros } : {}), ...(r.total !== undefined ? { total: r.total } : {}) };

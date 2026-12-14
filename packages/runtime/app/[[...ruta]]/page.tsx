@@ -1,6 +1,6 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
 import { notFound, redirect } from "next/navigation";
-import { construirRuta, CSS_MAQUETACION, fuentesNoCargadas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores } from "@velneo-builder/modelo";
+import { construirRuta, CSS_MAQUETACION, cumpleCondicion, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores } from "@velneo-builder/modelo";
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
@@ -78,16 +78,21 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   // Las variables de ENTRADA se ven en las fórmulas del servidor (fuentes, condiciones, textos).
   const deEntrada = variablesDeEntrada(pagina, valores, entradas);
   if (deEntrada) valores.variables = deEntrada;
+  // Pestañas (pestanas.ts): la abierta de cada una, una sola vez para los datos y el dibujo; con carga
+  // diferida, lo de las cerradas no se pide (y de sus contadores, solo el total).
+  const pestanas = pestanasActivas(pagina, query, rol.id, (n) => cumpleCondicion(n.visibleSi, valores, true));
+  const diferidas = fuentesDiferidas(pagina, query, rol.id, pestanas);
   const datos = await cargarFuentes(
     app,
     pagina,
     valores,
     (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1),
     filtrosUsuarioDePagina(app, pagina, query, rol.id, preferencias),
-    fuentesNoCargadas(pagina, query, rol.id),
+    diferidas.omitir,
     query,
     camposExtraDePagina(app, pagina, query, rol.id, preferencias),
     limitesDePagina(app, pagina, query, rol.id, preferencias),
+    diferidas.soloTotal,
   );
   // Los componentes ven las fuentes en sus fórmulas: fuentes.lista.total, fuentes.pedido.NUM.
   valores.fuentes = valoresDeFuentes(datos);
@@ -111,7 +116,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     >
       <style>{CSS_MAQUETACION}</style>
       <div className="vf-pagina">
-        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias, compartidas }} />
+        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias, compartidas }} />
       </div>
     </AnfitrionEventos>
   );

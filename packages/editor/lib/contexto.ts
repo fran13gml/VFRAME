@@ -6,6 +6,7 @@ import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/co
 import {
   buscarNodo,
   declaracion,
+  motivoNoContiene,
   idLibre,
   idsDe,
   type AppCargada,
@@ -105,6 +106,8 @@ export function resumenNodo(n: Nodo): string {
     case "boton":
       return corto(p.texto);
     case "seccion":
+    case "pestana":
+    case "grupo":
       return corto(p.titulo);
     case "rejilla":
     case "formulario":
@@ -115,10 +118,19 @@ export function resumenNodo(n: Nodo): string {
 }
 
 /** Dónde va un componente nuevo: dentro del seleccionado si admite hijos; si no, detrás de él. */
-export function destinoInsercion(pagina: Pagina, seleccionado: string | null): { padre: string; posicion: number } {
+export function destinoInsercion(pagina: Pagina, seleccionado: string | null, tipo?: string): { padre: string; posicion: number } {
   const b = seleccionado ? buscarNodo(pagina.raiz, seleccionado) : null;
-  if (b && declaracion(b.nodo.tipo)?.hijos) return { padre: b.nodo.id, posicion: (b.nodo.hijos ?? []).length };
-  if (b?.padre) return { padre: b.padre.id, posicion: b.posicion + 1 };
+  const cabe = (padre: Nodo) => !!declaracion(padre.tipo)?.hijos && (!tipo || motivoNoContiene(padre.tipo, tipo) === null);
+  if (b && cabe(b.nodo)) return { padre: b.nodo.id, posicion: (b.nodo.hijos ?? []).length };
+  // Unas pestañas elegidas y algo que no es una pestaña: va dentro de su primera pestaña.
+  const primera = b?.nodo.hijos?.[0];
+  if (b && tipo && primera && cabe(primera) && declaracion(b.nodo.tipo)?.hijosPermitidos) return { padre: primera.id, posicion: (primera.hijos ?? []).length };
+  // Si no, detrás de lo elegido, subiendo hasta un sitio donde quepa.
+  let cur = b;
+  while (cur?.padre) {
+    if (cabe(cur.padre)) return { padre: cur.padre.id, posicion: cur.posicion + 1 };
+    cur = buscarNodo(pagina.raiz, cur.padre.id);
+  }
   return { padre: pagina.raiz.id, posicion: (pagina.raiz.hijos ?? []).length };
 }
 
@@ -126,9 +138,20 @@ export function destinoInsercion(pagina: Pagina, seleccionado: string | null): {
 export function operacionAnadir(pagina: Pagina, tipo: string, seleccionado: string | null, extra?: Record<string, unknown>): { op: Operacion; id: string } {
   const d = declaracion(tipo);
   if (!d) throw new Error(`Componente desconocido: ${tipo}`);
-  const id = idLibre(tipo, idsDe(pagina.raiz));
-  const destino = destinoInsercion(pagina, seleccionado);
+  const usados = idsDe(pagina.raiz);
+  const id = idLibre(tipo, usados);
+  const destino = destinoInsercion(pagina, seleccionado, tipo);
   const nodo: Nodo = { id, tipo, props: { ...(d.plantilla?.() ?? {}), ...extra } };
+  // Compuestos: nacen con sus hijos (unas pestañas, con dos pestañas).
+  const iniciales = d.hijosIniciales?.() ?? [];
+  if (iniciales.length) {
+    const todos = [...usados, id];
+    nodo.hijos = iniciales.map((h) => {
+      const hid = idLibre(h.tipo, todos);
+      todos.push(hid);
+      return { id: hid, tipo: h.tipo, props: { ...(declaracion(h.tipo)?.plantilla?.() ?? {}), ...(h.props ?? {}) } };
+    });
+  }
   return { op: { op: "insertarNodo", pagina: pagina.id, ...destino, nodo }, id };
 }
 

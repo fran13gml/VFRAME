@@ -41,8 +41,11 @@ export function PuenteDiseno({ origen }: { origen: string | null }) {
         const r = el.closest<HTMLElement>("[data-nodo]")!.dataset.nodo!;
         (columnas[r] ??= []).push([el.dataset.col!, ...caja(el)]);
       }
+      // Botones de pestaña: el lienzo los usa para elegir (y abrir) una pestaña cerrada.
+      const pestanas: Record<string, Caja> = {};
+      for (const el of document.querySelectorAll<HTMLElement>("[data-pestana]")) pestanas[el.dataset.pestana!] ??= caja(el);
       const alto = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-      parent.postMessage({ vf: "medidas", version, nodos, celdas, columnas, estilos, ocultos, alto, ancho: innerWidth }, origen ?? "*");
+      parent.postMessage({ vf: "medidas", version, nodos, celdas, columnas, estilos, ocultos, pestanas, alto, ancho: innerWidth }, origen ?? "*");
     };
     const pedir = () => {
       if (!pendiente) pendiente = requestAnimationFrame(medir);
@@ -63,6 +66,14 @@ export function PuenteDiseno({ origen }: { origen: string | null }) {
         version = Number(e.data.version) || version + 1;
         router.refresh();
       } else if (e.data.vf === "medir") pedir();
+      else if (e.data.vf === "pestanas" && e.data.activas && typeof e.data.activas === "object") {
+        // El lienzo abre la pestaña de lo elegido: cambia `<id>.t` en la URL (sin recargar el lienzo).
+        const q = new URLSearchParams(location.search);
+        for (const k of [...q.keys()]) if (k.endsWith(".t")) q.delete(k);
+        for (const [k, v] of Object.entries(e.data.activas as Record<string, unknown>)) if (/^[a-z][a-zA-Z0-9_]*$/.test(k) && typeof v === "string" && /^[a-z][a-zA-Z0-9_]*$/.test(v)) q.set(`${k}.t`, v);
+        const url = `${location.pathname}?${q.toString()}`;
+        if (url !== `${location.pathname}${location.search}`) router.replace(url, { scroll: false });
+      }
     };
     addEventListener("message", alMensaje);
     // Nada responde: ni enlaces, ni envíos, ni teclado (por si el foco llegara aquí).

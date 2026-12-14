@@ -35,7 +35,8 @@ export type Control =
   | { control: "icono" }
   | { control: "roles" }
   /** Parámetros de comandos (manejadores de evento). */
-  | { control: "control" }
+  /** Un control de la página; `tipos` limita a esos componentes y `propPadre`, a los hijos del control de esa prop hermana. */
+  | { control: "control"; tipos?: readonly string[]; propPadre?: string }
   | { control: "variable"; ambito: "local" | "sesion" }
   | { control: "proceso" }
   | { control: "busqueda" }
@@ -167,8 +168,8 @@ export const prop = {
     return cerrar(z.array(idNodo), o, { control: "roles" });
   },
   /** Id de un componente de la página (Mostrar, Ocultar, Foco…). */
-  control(o: Base & { requerida?: boolean }) {
-    return cerrar(idNodo, o, { control: "control" });
+  control(o: Base & { requerida?: boolean; tipos?: readonly string[]; propPadre?: string }) {
+    return cerrar(idNodo, o, { control: "control", ...(o.tipos ? { tipos: o.tipos } : {}), ...(o.propPadre ? { propPadre: o.propPadre } : {}) });
   },
   /** Nombre de una variable: local (MAYÚSCULAS, se crea al usarla) o de sesión (declarada en la app). */
   variable(o: Base & { requerida?: boolean; ambito: "local" | "sesion" }) {

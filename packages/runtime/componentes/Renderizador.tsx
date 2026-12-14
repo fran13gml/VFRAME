@@ -24,9 +24,10 @@ import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
-import { construirRuta, evaluarValor } from "@velneo-builder/modelo";
+import { construirRuta, cumpleCondicion, evaluarValor } from "@velneo-builder/modelo";
 import { IconoVf } from "./IconoVf";
 import { AvisoCliente, BotonCopiar, GrupoPlegable, ImagenCliente } from "./TandaA";
+import { PestanasCliente, type ElementoPestana } from "./Pestanas";
 
 export interface ContextoRender {
   app: AppEnEjecucion;
@@ -48,6 +49,8 @@ export interface ContextoRender {
   diseno?: { ocultos: boolean };
   /** Dentro de un formulario: su tabla y el registro (null en un alta). */
   formulario?: { tabla: TablaEsquema | undefined; registro: Registro | null; clave?: string | number | null };
+  /** Pestaña abierta de cada componente Pestañas (id → id de la pestaña), calculada al cargar los datos. */
+  pestanas?: Map<string, string>;
   /** Tipo del layout que contiene al nodo (el espaciador lo necesita para saber en qué dirección ocupa). */
   enLayout?: string;
 }
@@ -68,6 +71,8 @@ const componentes: Record<string, ComponenteRuntime> = {
   campo: Campo,
   boton: Boton,
   grupo: Grupo,
+  pestanas: Pestanas,
+  pestana: Pestana,
   espaciador: Espaciador,
   aviso: Aviso,
   etiquetaValor: EtiquetaValor,
@@ -579,6 +584,55 @@ function textoConDatos(fijo: unknown, formula: unknown, ctx: ContextoRender): st
     if (v !== null) return typeof v === "object" ? JSON.stringify(v) : String(v);
   }
   return typeof fijo === "string" ? fijo : "";
+}
+
+/**
+ * Pestañas: la abierta la decidió la carga de datos (`ctx.pestanas`). Con carga diferida solo se pinta su
+ * contenido (el de las demás ni se pidió); sin ella, se pintan todas y el navegador cambia al instante.
+ * Una pestaña sin el rol no sale (ni su contenido llega al navegador).
+ */
+function Pestanas({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { estilo?: string; cargaDiferida?: boolean; ocupaAlto?: boolean };
+  const diferida = p.cargaDiferida !== false;
+  const visibles = (nodo.hijos ?? [])
+    .filter((h) => h.tipo === "pestana")
+    .map((h) => ({ h, e: estadoNodo(h, ctx.padre, ctx.valores) }))
+    .filter((x) => x.e.permitido && (x.e.visible || ctx.diseno?.ocultos));
+  const pedida = ctx.pestanas?.get(nodo.id);
+  const activa = visibles.find((x) => x.h.id === pedida)?.h.id ?? visibles[0]?.h.id ?? null;
+  const elementos: ElementoPestana[] = visibles.map(({ h, e }) => {
+    const pp = (h.props ?? {}) as { titulo?: string; tituloDatos?: string; icono?: string; contador?: string; avisoSi?: string };
+    let contador: string | null = null;
+    if (pp.contador) {
+      const v = evaluarValor(pp.contador, ctx.valores);
+      if (v !== null && v !== undefined && v !== "") contador = typeof v === "number" ? v.toLocaleString("es-ES") : String(v);
+    }
+    return {
+      id: h.id,
+      titulo: textoConDatos(pp.titulo, pp.tituloDatos, ctx),
+      icono: pp.icono ? <IconoVf nombre={pp.icono} tamano={15} className="vf-pestana-icono" /> : null,
+      contador,
+      aviso: pp.avisoSi ? cumpleCondicion(pp.avisoSi, ctx.valores, false) : false,
+      activo: e.activo,
+      ...(e.visible ? {} : { oculto: true }),
+    };
+  });
+  const paneles: Record<string, ReactNode> = {};
+  for (const { h } of visibles) if (!diferida || h.id === activa) paneles[h.id] = <Renderizar nodo={h} ctx={ctx} />;
+  return (
+    <div data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
+      <PestanasCliente id={nodo.id} estilo={p.estilo ?? "subrayado"} diferida={diferida} ocupaAlto={p.ocupaAlto === true} elementos={elementos} activa={activa} paneles={paneles} className={clases("vf-pestanas", estado)} />
+    </div>
+  );
+}
+
+/** Contenido de una pestaña (el panel lo pone Pestañas; aquí lo que va dentro, medible en el lienzo). */
+function Pestana({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
+  return (
+    <div className="vf-pestana-contenido" data-nodo={nodo.id}>
+      <Hijos nodo={nodo} ctx={ctx} />
+    </div>
+  );
 }
 
 function Grupo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {

@@ -5,6 +5,43 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-14 — Lote v1, tanda B: pestañas
+
+**Decisión de Frankie:** «vamos con lo pendiente». Se toman los valores propuestos: pestaña en la URL, carga diferida, contador, punto de aviso y desplazamiento en el móvil. Ficha completa en `claude/COMPONENTES-LOTE-V1.md` §2 bis.
+
+**Hecho**
+- **modelo:**
+  - componentes `pestanas` (solo admite `pestana`, nace con dos, señal `alCambiar`) y `pestana` (título, icono, contador, punto de aviso);
+  - **cambio general en la declaración de componentes:** `hijosPermitidos`, `padresPermitidos`, `hijosIniciales` y `motivoNoContiene`, que usan el validador y el editor;
+  - `pestanas.ts`: `pestanasActivas` (la abierta de cada una, según la URL, los roles y «visible si») y `fuentesDiferidas`. Esta dice qué fuentes no pedir y de cuáles basta el total; también detecta `fuentes.x` dentro de las fórmulas, cosa que antes no se miraba. `fuentesNoCargadas` pasa a usarla;
+  - comando «Abrir pestaña» (`abrirPestana`), con validación;
+  - `prop.control` con `tipos` y `propPadre` (el editor filtra);
+  - 5 tests nuevos (200 en total).
+- **runtime:**
+  - la pestaña abierta se calcula **una vez** y la usan la carga de datos y el dibujo;
+  - `cargarFuentes` admite «solo total»: una fila y solo la clave;
+  - `PestanasCliente`: tabs WAI-ARIA con foco itinerante, carga con transición (marca de cargando), estilos subrayado, caja y píldora, contador, punto de aviso, pestañas desplazables en el móvil y «mismo alto»;
+  - **validación del navegador:** el punto sale tras el primer intento de guardar. Si el campo inválido está en una pestaña cerrada, se abre esa pestaña;
+  - puente del lienzo: mide los botones de pestaña y abre la pestaña que le pide el editor sin recargar.
+- **editor:**
+  - clic en el botón de una pestaña en el lienzo, o elegir algo de dentro (lienzo o árbol), la abre; el botón de la elegida se marca;
+  - «Añadir» con unas pestañas elegidas mete el componente en su primera pestaña; en general, el destino sube hasta un sitio donde quepa;
+  - el árbol muestra el título de cada pestaña y grupo; iconos nuevos.
+- **e2e** (registro de peticiones del simulador):
+  - al cargar se pide la lista de «Todos» entera, de «Caros» solo `limit=1` (su contador), y la pestaña de otro rol no se pide nunca;
+  - al cambiar a «Caros», la URL lleva `?t.t=carosT`, se pide su lista y de «Todos» solo el total; se dispara «Al cambiar de pestaña»;
+  - «atrás» vuelve a «Todos»; el teclado funciona en las pestañas sin carga diferida; «Abrir pestaña» desde un botón;
+  - un enlace a una pestaña sin permiso abre la primera;
+  - una ficha con pestañas: al guardar con un obligatorio vacío en «Precio», se abre «Precio» con punto y foco en el campo; al corregirlo, el punto desaparece;
+  - en el lienzo: abrir una pestaña con un clic, abrirla desde el árbol, añadir dentro y unas pestañas nuevas con dos pestañas;
+  - las pruebas de objetos y del inspector siguen en verde.
+
+**[VALIDAR] con Velneo real:** el total con `limit=1` en tablas sin índice de recorrido.
+
+**Siguiente:** tanda C (interruptor, opciones y combo, con parada en el combo).
+
+---
+
 ## 2026-12-14 — Editor: más alto para el lienzo, inspector con árbol en modo foco, insertar que no se pierde
 
 **Pedido de Frankie** (con captura de su app): al insertar dentro de una sección, el menú se pierde por debajo; falta alto para el lienzo; en foco, las propiedades no se pueden cerrar; y hace falta el árbol de la página a la derecha para elegir sin pasar por el lienzo.

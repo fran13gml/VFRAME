@@ -6,7 +6,7 @@ import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { controlPorTipo } from "./rejilla/filtros.js";
 import { camposDe, formularioBusqueda, PARECE_SEGURIDAD } from "./busqueda/formulario.js";
 import type { z } from "zod";
-import { declaracion } from "./componentes.js";
+import { declaracion, motivoNoContiene } from "./componentes.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
 import { buscarComando, subramasDe } from "./eventos/catalogo.js";
 import { interfazObjeto, manejadoresObjeto, objetoDe, propAplica, SALIDAS_ESPECIALES } from "./eventos/objetos.js";
@@ -210,6 +210,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       roles: string[] | undefined;
     }
 
+    /** Padre de cada nodo (para «Abrir pestaña»: la pestaña tiene que ser de esas pestañas). */
+    const padreNodo = new Map<string, string>();
     const visitar = (n: Nodo, camino: string, ctx: Contexto) => {
       const donde = `${camino} › ${n.id}`;
       if (idsNodo.has(n.id)) err(donde, `id de nodo repetido en la página: ${n.id}`);
@@ -240,7 +242,16 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         validarCampo(props.data as { campo: string }, donde, ctx);
       }
       if (n.hijos?.length && !decl.hijos) err(donde, `"${n.tipo}" no admite hijos`);
-      for (const h of n.hijos ?? []) visitar(h, donde, hijo);
+      // Componentes compuestos (pestañas → pestaña): quién va dentro de quién.
+      for (const h of n.hijos ?? []) {
+        const m = decl.hijos ? motivoNoContiene(n.tipo, h.tipo) : null;
+        if (m) err(`${donde} › ${h.id}`, m);
+      }
+      if (decl.hijosPermitidos && decl.hijos && !(n.hijos ?? []).length) aviso(donde, `«${decl.nombre}» está vacío: añádele ${decl.hijosPermitidos.map((t) => declaracion(t)?.nombre.toLowerCase() ?? t).join(" o ")}`);
+      for (const h of n.hijos ?? []) {
+        padreNodo.set(h.id, n.id);
+        visitar(h, donde, hijo);
+      }
     };
 
     interface FormularioProps {
@@ -545,6 +556,13 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
 
     /** Objetos (OBJETOS-Y-VENTANAS.md): manejadores de objeto, sus variables y las salidas guardadas. */
     function comprobarObjeto(i: Instruccion, d: string, e: Estado) {
+      if (i.cmd === "abrirPestana") {
+        const c = typeof i.control === "string" ? i.control : "";
+        const t = typeof i.pestana === "string" ? i.pestana : "";
+        if (c && infoNodo.has(c) && infoNodo.get(c)!.tipo !== "pestanas") err(`${d} › control`, `${c} no son unas pestañas`);
+        else if (t && infoNodo.has(t) && padreNodo.get(t) !== c) err(`${d} › pestana`, `${t} no es una pestaña de ${c}`);
+        return;
+      }
       if (i.cmd === "abrirObjeto") {
         for (const [k, destino] of Object.entries((i.salidas as Record<string, unknown>) ?? {})) {
           if (typeof destino === "string" && !e.decls[destino]) err(`${d} › salidas › ${k}`, `${destino} no está declarada: declárala con su tipo en el manejador (Variables) o en la página`);

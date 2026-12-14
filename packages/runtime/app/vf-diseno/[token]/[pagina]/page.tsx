@@ -3,7 +3,7 @@
  * Sin eventos ni login: es para diseñar. El puente cuenta al editor dónde queda cada componente.
  */
 import { notFound } from "next/navigation";
-import { CSS_MAQUETACION, fuentesNoCargadas, parametrosRuta, RAIZ, type ContextoValores } from "@velneo-builder/modelo";
+import { CSS_MAQUETACION, cumpleCondicion, fuentesDiferidas, pestanasActivas, parametrosRuta, RAIZ, type ContextoValores } from "@velneo-builder/modelo";
 import { Marco } from "@/componentes/Marco";
 import { PuenteDiseno } from "@/componentes/PuenteDiseno";
 import { Renderizar } from "@/componentes/Renderizador";
@@ -42,16 +42,21 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
   // Entradas de la página como objeto: en el lienzo, su valor inicial (o el vacío de su tipo).
   const deEntrada = variablesDeEntrada(pagina, valores, null);
   if (deEntrada) valores.variables = deEntrada;
+  // Pestañas (pestanas.ts): la abierta de cada una, una sola vez para los datos y el dibujo; con carga
+  // diferida, lo de las cerradas no se pide (y de sus contadores, solo el total).
+  const pestanas = pestanasActivas(pagina, query, rol.id, (n) => query.ocultos === "1" || cumpleCondicion(n.visibleSi, valores, true));
+  const diferidas = fuentesDiferidas(pagina, query, rol.id, pestanas);
   const datos = await cargarFuentes(
     app,
     pagina,
     valores,
     () => 1,
     filtrosUsuarioDePagina(app, pagina, query, rol.id, {}),
-    fuentesNoCargadas(pagina, query, rol.id),
+    diferidas.omitir,
     query,
     camposExtraDePagina(app, pagina, query, rol.id, {}),
     limitesDePagina(app, pagina, query, rol.id, {}),
+    diferidas.soloTotal,
   );
   // Los componentes ven las fuentes en sus fórmulas: fuentes.lista.total, fuentes.pedido.NUM.
   valores.fuentes = valoresDeFuentes(datos);
@@ -61,7 +66,7 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
       <Marco nombre={app.app.nombre} menu={menu} paginas={app.paginas} actual={pagina.id} rol={rol.nombre} usuario={null} color={app.app.tema?.colorPrincipal}>
         <style>{CSS_MAQUETACION}</style>
         <div className="vf-pagina">
-          <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino: `/vf-diseno/${token}/${id}`, preferencias: {}, compartidas: {}, diseno: { ocultos: query.ocultos === "1" } }} />
+          <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, padre: { ...RAIZ, roles: pagina.roles }, camino: `/vf-diseno/${token}/${id}`, preferencias: {}, compartidas: {}, diseno: { ocultos: query.ocultos === "1" } }} />
         </div>
       </Marco>
       <PuenteDiseno origen={process.env.VFRAME_EDITOR_ORIGIN ?? null} />

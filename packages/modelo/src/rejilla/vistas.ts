@@ -3,7 +3,8 @@
  * La vista elegida va en la URL (`<fuente principal>.v=<id>`). Solo se cargan los datos de la vista elegida,
  * y una vista sin el rol no existe para ese usuario (ni pestaña ni datos).
  */
-import type { Nodo, Pagina } from "../esquemas.js";
+import type { Pagina } from "../esquemas.js";
+import { fuentesDiferidas } from "../pestanas.js";
 
 export interface VistaDecl {
   id: string;
@@ -40,25 +41,10 @@ export function vistaActiva(p: PropsVistas, query: Record<string, string>, rol: 
 }
 
 /**
- * Fuentes que NO hay que cargar: las de vistas no elegidas (o sin rol), salvo que otra cosa de la página
- * las use (otra rejilla, una vista elegida…).
+ * Fuentes que NO hay que cargar: las de vistas no elegidas (o sin rol) y las que solo usan pestañas cerradas,
+ * salvo que otra cosa de la página las use. Ver `fuentesDiferidas` (pestanas.ts), que además dice de cuáles
+ * basta con el total.
  */
 export function fuentesNoCargadas(pagina: Pagina, query: Record<string, string>, rol: string | null): Set<string> {
-  const candidatas = new Set<string>();
-  const usadas = new Set<string>();
-  const visitar = (n: Nodo) => {
-    const pr = (n.props ?? {}) as Record<string, unknown>;
-    if (n.tipo === "rejilla") {
-      const p = pr as unknown as PropsVistas;
-      const activa = vistaActiva(p, query, rol);
-      usadas.add(activa.fuente);
-      for (const v of [p.fuente, ...(p.vistas ?? []).map((x) => x.fuente)]) if (v !== activa.fuente) candidatas.add(v);
-    } else {
-      // Cualquier otro componente que nombre una fuente la necesita.
-      for (const v of Object.values(pr)) if (typeof v === "string" && v in pagina.fuentes) usadas.add(v);
-    }
-    for (const h of n.hijos ?? []) visitar(h);
-  };
-  visitar(pagina.raiz);
-  return new Set([...candidatas].filter((f) => !usadas.has(f)));
+  return fuentesDiferidas(pagina, query, rol).omitir;
 }

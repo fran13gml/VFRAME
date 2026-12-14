@@ -148,11 +148,12 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
       );
     case "control": {
       const nodos: Nodo[] = [];
-      const ver = (n: Nodo) => {
-        nodos.push(n);
-        (n.hijos ?? []).forEach(ver);
+      const padre = ed.propPadre ? entorno.hermanas[ed.propPadre] : undefined;
+      const ver = (n: Nodo, p: Nodo | null) => {
+        if ((!ed.tipos || ed.tipos.includes(n.tipo)) && (!ed.propPadre || p?.id === padre)) nodos.push(n);
+        (n.hijos ?? []).forEach((h) => ver(h, n));
       };
-      ver(entorno.pagina.raiz);
+      ver(entorno.pagina.raiz, null);
       return (
         <Fila {...comun}>
           <Selector opciones={nodos.map((n) => ({ valor: n.id, etiqueta: `${n.id} · ${n.tipo}` }))} valor={valor as string | undefined} vacio="Elige un control…" alCambiar={alCambiar} />

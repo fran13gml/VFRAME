@@ -159,6 +159,8 @@ export async function cargarFuentes(
   camposExtra: Map<string, Set<string>> = new Map(),
   /** Filas por página elegidas por el usuario. */
   limites: Map<string, number> = new Map(),
+  /** Fuentes de las que solo hace falta el total (contador de una pestaña cerrada): se pide una fila. */
+  soloTotal: Set<string> = new Set(),
 ): Promise<Record<string, DatosFuente>> {
   const velneo = clienteVelneo(app, ctx.usuario?.rol ?? app.app.roles[0]!.id);
   const usados = camposUsados(pagina);
@@ -168,14 +170,15 @@ export async function cargarFuentes(
     Object.entries(pagina.fuentes).filter(([nombre]) => permitidas.has(nombre) && !omitir.has(nombre)).map(async ([nombre, f]: [string, Fuente]): Promise<[string, DatosFuente]> => {
       const tabla = f.tipo === "busqueda" ? (f.tabla ?? null) : f.tabla;
       const clave = campoClave(tabla ? tablaEsquema(app, tabla) : undefined);
-      const campos = f.tipo !== "busqueda" && Array.isArray(f.campos) ? new Set(f.campos) : new Set(usados.get(nombre) ?? []);
+      const total = soloTotal.has(nombre);
+      const campos = total ? new Set<string>() : f.tipo !== "busqueda" && Array.isArray(f.campos) ? new Set(f.campos) : new Set(usados.get(nombre) ?? []);
       if (clave) campos.add(clave);
       for (const c of camposExtra.get(nombre) ?? []) campos.add(c);
       const datos: DatosFuente = { tabla, campoClave: clave };
       try {
         if (f.tipo === "lista") {
-          const n = numeroPagina(nombre);
-          const porPagina = limites.get(nombre) ?? f.pagina;
+          const n = total ? 1 : numeroPagina(nombre);
+          const porPagina = total ? 1 : (limites.get(nombre) ?? f.pagina);
           const u = usuario.get(nombre);
           if (u) datos.usuario = u;
           datos.pagina = await velneo.tablas.listar(f.tabla, {
@@ -198,7 +201,8 @@ export async function cargarFuentes(
               .map(([k, v]) => [k, evaluarValor(v, ctx)] as const)
               .filter((e): e is readonly [string, string | number | boolean] => e[1] !== undefined && e[1] !== null),
           );
-          if (est.buscar) datos.pagina = await velneo.busquedas.ejecutar(f.busqueda, { ...est.enviar, ...fijas }, { limite: limites.get(nombre) ?? f.pagina, offset: (n - 1) * (limites.get(nombre) ?? f.pagina) });
+          const porPagina = total ? 1 : (limites.get(nombre) ?? f.pagina);
+          if (est.buscar) datos.pagina = await velneo.busquedas.ejecutar(f.busqueda, { ...est.enviar, ...fijas }, { limite: porPagina, offset: total ? 0 : (n - 1) * porPagina });
         } else {
           const valor = evaluarValor(f.clave, ctx);
           if (valor === undefined || valor === null || valor === "") datos.registro = null;
