@@ -7,7 +7,7 @@
  */
 import { declaracion, duplicarNodo, type Nodo, type Pagina } from "@velneo-builder/modelo";
 import { ChevronDown, ChevronRight, Copy, Database, Search, Trash2, Workflow } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { resumenNodo } from "@/lib/contexto";
 import { useEditor } from "./estado";
 import { arrastrarCampos, finArrastre } from "./lienzo";
@@ -37,31 +37,40 @@ export function Arbol() {
  * donde se abre un objeto y se trabaja en él sin ver el interior de los demás).
  */
 function Estructura() {
-  const { pagina, seleccion, seleccionar } = useEditor();
   return (
     <div className="estructura">
       <nav className="estructura-paginas" aria-label="Páginas de la app">
         <PaginasYCarpetas />
       </nav>
-      <nav className="estructura-componentes" aria-label="Componentes de la página">
+      <ArbolComponentes />
+    </div>
+  );
+}
+
+/** Árbol de componentes de la página abierta: en la barra izquierda y, en modo foco, en el inspector de la derecha. */
+export function ArbolComponentes(p: { sinTitulo?: boolean } = {}) {
+  const { pagina, seleccion, seleccionar } = useEditor();
+  return (
+    <nav className="estructura-componentes" aria-label="Componentes de la página">
+      {!p.sinTitulo && (
         <div className="arbol-titulo">
           <span>{pagina ? `Componentes · ${pagina.titulo ?? pagina.id}` : "Componentes"}</span>
         </div>
-        {pagina ? (
-          <>
-            <button type="button" className={`arbol-fila nivel-0 ${seleccion.tipo === "pagina" ? "sel" : ""}`} onClick={() => seleccionar({ tipo: "pagina", pagina: pagina.id })} title="Propiedades de la página: ruta, quién la ve, fuentes de datos">
-              <span className="arbol-flecha" />
-              <Icono nombre="pagina" />
-              <span className="arbol-nombre">Página</span>
-              <span className="arbol-detalle">ruta, roles, fuentes de datos</span>
-            </button>
-            <FilaNodo pagina={pagina} nodo={pagina.raiz} nivel={1} />
-          </>
-        ) : (
-          <div className="arbol-pista">Abre una página (clic en ella) para ver y editar sus componentes.</div>
-        )}
-      </nav>
-    </div>
+      )}
+      {pagina ? (
+        <>
+          <button type="button" className={`arbol-fila nivel-0 ${seleccion.tipo === "pagina" ? "sel" : ""}`} onClick={() => seleccionar({ tipo: "pagina", pagina: pagina.id })} title="Propiedades de la página: ruta, quién la ve, fuentes de datos">
+            <span className="arbol-flecha" />
+            <Icono nombre="pagina" />
+            <span className="arbol-nombre">Página</span>
+            <span className="arbol-detalle">ruta, roles, fuentes de datos</span>
+          </button>
+          <FilaNodo pagina={pagina} nodo={pagina.raiz} nivel={1} />
+        </>
+      ) : (
+        <div className="arbol-pista">Abre una página (clic en ella) para ver y editar sus componentes.</div>
+      )}
+    </nav>
   );
 }
 
@@ -96,9 +105,21 @@ function FilaNodo(p: { pagina: Pagina; nodo: Nodo; nivel: number }) {
   const esRaiz = n.id === p.pagina.raiz.id;
   const m = contarProblemas(problemas, p.pagina.id, new Set([n.id]));
   const resumen = resumenNodo(n);
+  const fila = useRef<HTMLDivElement>(null);
+  // Lo elegido en el lienzo se ve en el árbol.
+  useEffect(() => {
+    if (sel) fila.current?.scrollIntoView({ block: "nearest" });
+  }, [sel]);
   return (
     <>
-      <div className={`arbol-fila nivel-${Math.min(p.nivel, 8)} ${sel ? "sel" : ""}`} style={{ paddingLeft: 8 + p.nivel * 14 }}>
+      <div
+        ref={fila}
+        className={`arbol-fila nivel-${Math.min(p.nivel, 8)} ${sel ? "sel" : ""}`}
+        style={{ paddingLeft: 8 + p.nivel * 14 }}
+        // Al pasar por el árbol, el lienzo lo resalta.
+        onMouseEnter={() => window.dispatchEvent(new CustomEvent("vframe:resaltar", { detail: n.id }))}
+        onMouseLeave={() => window.dispatchEvent(new CustomEvent("vframe:resaltar", { detail: null }))}
+      >
         {hijos.length ? (
           <button type="button" className="arbol-flecha" onClick={() => setAbierto(!abierto)} aria-label={abierto ? "Plegar" : "Desplegar"}>
             {abierto ? <ChevronDown size={13} /> : <ChevronRight size={13} />}

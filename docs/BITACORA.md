@@ -5,6 +5,24 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-14 — Editor: más alto para el lienzo, inspector con árbol en modo foco, insertar que no se pierde
+
+**Pedido de Frankie** (con captura de su app): al insertar dentro de una sección, el menú se pierde por debajo; falta alto para el lienzo; en foco, las propiedades no se pueden cerrar; y hace falta el árbol de la página a la derecha para elegir sin pasar por el lienzo.
+
+**Hecho**
+- **Problemas** ya no ocupan una franja abajo. Están en el botón de estado de la barra superior («Sin errores · 5 avisos»), que despliega la lista. Se abre solo si aparecen errores nuevos y se cierra con Esc o con un clic fuera.
+- **El aviso de formato migrado** se puede ocultar con su ×.
+- **Inspector en modo foco**, en su propia columna, sin tapar el lienzo:
+  - arriba, el árbol de la página: clic para elegir; al pasar el ratón, se resalta en el lienzo; lo elegido en el lienzo se ve en el árbol;
+  - abajo, las propiedades;
+  - separador que se arrastra para repartir el alto;
+  - el árbol se puede ocultar;
+  - el inspector se pliega a una tira de 40 px. Su estado se recuerda en el navegador.
+- **Insertar rápido** («+» o /) flota sobre todo el editor y no lo recorta el lienzo. Se abre debajo del elemento o, si no cabe, encima, y nunca se sale de la pantalla. Si lo elegido no se ve, primero desplaza el lienzo hasta él. Se cierra al desplazar o con un clic fuera.
+- e2e: problemas desplegables; foco con inspector y árbol; elegir desde el árbol; plegar (el lienzo gana 300 px de ancho); insertar en una ventana de 560 px de alto, que cabe y añade el componente. El modo normal no cambia.
+
+---
+
 ## 2026-12-14 — Objetos y ventanas: manejadores de objeto, ventanas, paneles, procesos y búsquedas
 
 **Decisión de Frankie:** tratar las ventanas como en Velneo, con **manejadores de objeto** (Set / Get de variables, añadir fichas, disparar), «multiplicado por mil». Se marcan las variables de la página (entrada / salida / obligatoria), los dos niveles (Velneo y «Abrir objeto» en un paso) y, en la primera entrega, ventanas completas, panel lateral con «emitir», procesos y búsquedas y «¿Quién usa este objeto?». Diseño en `claude/OBJETOS-Y-VENTANAS.md`.

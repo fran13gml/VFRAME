@@ -59,7 +59,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { enviarBorrador } from "@/app/acciones";
 import { operacionAnadir, tablaDeFuente, tablaFicha } from "@/lib/contexto";
 import {
@@ -263,6 +264,12 @@ export function Lienzo() {
 
   // ---- interacción
   const [hover, setHover] = useState<string | null>(null);
+  // El árbol de componentes resalta en el lienzo lo que tiene debajo el ratón.
+  useEffect(() => {
+    const h = (e: Event) => setHover((e as CustomEvent<string | null>).detail);
+    window.addEventListener("vframe:resaltar", h);
+    return () => window.removeEventListener("vframe:resaltar", h);
+  }, []);
   // El gesto y la caída se leen en los eventos del puntero, que llegan más rápido que los repintados: van en refs
   // (síncronos) y en estado (para pintar).
   const [gesto, setGestoEstado] = useState<Gesto | null>(null);
@@ -279,7 +286,8 @@ export function Lienzo() {
   };
   const [guias, setGuias] = useState<Guia[]>([]);
   const [editando, setEditando] = useState<{ id: string; prop: string; valor: string } | null>(null);
-  const [insertar, setInsertar] = useState<{ x: number; y: number } | null>(null);
+  /** Insertar rápido: caja (en coordenadas de pantalla) del elemento bajo el que se abre. */
+  const [insertar, setInsertar] = useState<{ izq: number; arriba: number; abajo: number } | null>(null);
   const [alt, setAlt] = useState(false);
   const [espacio, setEspacio] = useState(false);
   const contadorTab = useRef<Record<string, number>>({});
@@ -795,7 +803,20 @@ export function Lienzo() {
   };
   const abrirInsertar = () => {
     const c = sel ? rect(sel) : null;
-    setInsertar(c ? { x: c[0] * zoom, y: (c[1] + c[3]) * zoom + 8 } : { x: 40, y: 40 });
+    const zona = area.current;
+    // Si lo elegido no se ve, primero se desplaza el lienzo hasta él (el menú se abre a su lado, no en el aire).
+    if (c && zona && capa.current) {
+      const v = zona.getBoundingClientRect();
+      const b = capa.current.getBoundingClientRect();
+      const arriba = b.top + c[1] * zoom;
+      const abajo = b.top + (c[1] + c[3]) * zoom;
+      if (abajo < v.top + 40 || arriba > v.bottom - 40) zona.scrollTop += arriba - v.top - v.height / 3;
+    }
+    requestAnimationFrame(() => {
+      const b = capa.current?.getBoundingClientRect();
+      if (!b) return;
+      setInsertar(c ? { izq: b.left + c[0] * zoom, arriba: b.top + c[1] * zoom, abajo: b.top + (c[1] + c[3]) * zoom } : { izq: b.left + 40, arriba: b.top + 40, abajo: b.top + 40 });
+    });
   };
 
   const teclas = (e: React.KeyboardEvent) => {
@@ -1276,7 +1297,7 @@ export function Lienzo() {
                   terminar={terminarEdicion}
                 />
               )}
-              {insertar && <InsertarRapido x={insertar.x} y={insertar.y} elegir={insertarTipo} cerrar={() => setInsertar(null)} />}
+              {insertar && <InsertarRapido ancla={insertar} elegir={insertarTipo} cerrar={() => setInsertar(null)} />}
             </div>
             <div
               className="lz-borde-pantalla"
@@ -1392,17 +1413,54 @@ function EdicionEnSitio(p: {
   );
 }
 
-/** Insertar rápido: buscar un componente por su nombre y añadirlo en lo seleccionado (o detrás). */
-function InsertarRapido(p: { x: number; y: number; elegir: (tipo: string) => void; cerrar: () => void }) {
+/**
+ * Insertar rápido: buscar un componente por su nombre y añadirlo en lo seleccionado (o detrás). Flota sobre todo
+ * el editor (no lo recorta el lienzo): se abre debajo del elemento y, si no cabe, encima; nunca se sale de la
+ * pantalla. Se cierra al desplazar el lienzo.
+ */
+function InsertarRapido(p: { ancla: { izq: number; arriba: number; abajo: number }; elegir: (tipo: string) => void; cerrar: () => void }) {
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
   const f = q.toLowerCase();
   const lista = componentesRegistrados().filter((d) => !f || d.nombre.toLowerCase().includes(f) || d.tipo.toLowerCase().includes(f) || (d.descripcion ?? "").toLowerCase().includes(f));
   const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => ref.current?.focus(), []);
   const elegir = useCallback((t: string | undefined) => t && p.elegir(t), [p]);
-  return (
-    <div className="lz-insertar" style={{ left: p.x, top: p.y }} onPointerDown={(e) => e.stopPropagation()}>
+  const caja = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; maxH: number } | null>(null);
+  // El foco, cuando ya está colocado (oculto no se puede enfocar).
+  const colocado = pos !== null;
+  useEffect(() => {
+    if (colocado) ref.current?.focus();
+  }, [colocado]);
+  useLayoutEffect(() => {
+    const alto = 320; // buscador + lista (la lista se acorta si hace falta)
+    const margen = 8;
+    const debajo = window.innerHeight - p.ancla.abajo - margen * 2;
+    const encima = p.ancla.arriba - margen * 2;
+    const abajo = debajo >= Math.min(alto, 220) || debajo >= encima;
+    const maxH = Math.max(140, Math.min(alto, abajo ? debajo : encima));
+    const left = Math.min(Math.max(margen, p.ancla.izq), window.innerWidth - 268 - margen);
+    setPos({ left, top: abajo ? p.ancla.abajo + margen : p.ancla.arriba - margen - maxH, maxH });
+  }, [p.ancla]);
+  useEffect(() => {
+    const fuera = (e: PointerEvent) => caja.current && !caja.current.contains(e.target as Node) && p.cerrar();
+    const desde = performance.now();
+    // Desplazar el lienzo lo cierra (salvo el desplazamiento que lo trajo a la vista al abrirlo).
+    const desplazar = (e: Event) => performance.now() - desde > 250 && caja.current && !caja.current.contains(e.target as Node) && p.cerrar();
+    document.addEventListener("pointerdown", fuera, true);
+    window.addEventListener("scroll", desplazar, true);
+    return () => {
+      document.removeEventListener("pointerdown", fuera, true);
+      window.removeEventListener("scroll", desplazar, true);
+    };
+  }, [p]);
+  return createPortal(
+    <div
+      ref={caja}
+      className="lz-insertar"
+      style={pos ? { left: pos.left, top: pos.top, height: pos.maxH } : { visibility: "hidden" }}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
       <input
         ref={ref}
         placeholder="Insertar componente…"
@@ -1432,6 +1490,7 @@ function InsertarRapido(p: { x: number; y: number; elegir: (tipo: string) => voi
         ))}
         {!lista.length && <li className="vacio">Nada con «{q}»</li>}
       </ul>
-    </div>
+    </div>,
+    document.body,
   );
 }

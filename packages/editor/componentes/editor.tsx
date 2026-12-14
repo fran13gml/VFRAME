@@ -5,11 +5,11 @@
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Columns2, ExternalLink, Eye, Loader2, Network, Plus, Redo2, RotateCw, Save, Undo2, Zap, PenTool } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Redo2, RotateCw, Save, Undo2, Zap, PenTool } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
-import { Arbol } from "./arbol";
+import { Arbol, ArbolComponentes } from "./arbol";
 import { CentroEventos } from "./eventos";
 import { ProveedorEditor, useEditor } from "./estado";
 import { Icono } from "./iconos";
@@ -28,10 +28,20 @@ export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock
 function Marco(p: { origen: string; avisos: string[] }) {
   const { centro, setCentro, dividir, setDividir, pagina, foco, seleccion } = useEditor();
   const nManejadores = Object.keys(pagina?.manejadores ?? {}).length;
+  const [verAvisos, setVerAvisos] = useState(true);
+  const enFoco = foco && centro === "diseno";
+  const [inspector, setInspector] = useRecordado<"abierto" | "plegado">("vframe:inspector", "abierto");
   return (
-    <div className={`editor ${foco && centro === "diseno" ? "modo-foco" : ""} ${seleccion.tipo === "nodo" ? "con-nodo" : ""}`}>
+    <div className={`editor ${enFoco ? "modo-foco" : ""} ${enFoco && inspector === "plegado" ? "inspector-plegado" : ""} ${seleccion.tipo === "nodo" ? "con-nodo" : ""}`}>
       <Barra origen={p.origen} />
-      {p.avisos.length > 0 && <div className="banda-aviso">{p.avisos.join(" · ")}</div>}
+      {p.avisos.length > 0 && verAvisos && (
+        <div className="banda-aviso">
+          <span>{p.avisos.join(" · ")}</span>
+          <button type="button" className="banda-cerrar" aria-label="Ocultar el aviso" title="Ocultar" onClick={() => setVerAvisos(false)}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
       <div className="editor-cuerpo">
         <aside className="lado lado-izq">
           <Arbol />
@@ -68,11 +78,8 @@ function Marco(p: { origen: string; avisos: string[] }) {
             ) : (
               <CentroEventos />
             ))}
-          <Problemas />
         </main>
-        <aside className="lado lado-der">
-          <Panel />
-        </aside>
+        <aside className="lado lado-der">{enFoco ? <Inspector plegado={inspector === "plegado"} plegar={(v) => setInspector(v ? "plegado" : "abierto")} /> : <Panel />}</aside>
       </div>
       <Atajos />
     </div>
@@ -98,7 +105,6 @@ function Barra(p: { origen: string }) {
     window.addEventListener("vframe:guardar", h);
     return () => window.removeEventListener("vframe:guardar", h);
   });
-  const errores = e.problemas.filter((x) => x.nivel === "error").length;
   return (
     <header className="barra">
       <div className="marca-vframe">
@@ -121,9 +127,7 @@ function Barra(p: { origen: string }) {
       </div>
       <div className="barra-grupo barra-derecha">
         {e.mensaje && <span className={`mensaje mensaje-${e.mensaje.tipo}`}>{e.mensaje.texto}</span>}
-        <span className={`estado-validacion ${errores ? "con-errores" : ""}`} title={p.origen}>
-          {errores ? <AlertCircle size={14} /> : <CheckCircle2 size={14} />} {errores ? `${errores} errores` : "Sin errores"}
-        </span>
+        <Problemas origen={p.origen} />
         <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title="Guardar (Ctrl+S)">
           {guardando ? <Loader2 size={15} className="gira" /> : <Save size={15} />} Guardar
           {e.cambios > 0 && <span className="punto-cambios" />}
@@ -260,40 +264,167 @@ function VistaPrevia() {
 
 // ---------------------------------------------------------------- problemas
 
-function Problemas() {
-  const { problemas, seleccionar } = useEditor();
-  const [abierto, setAbierto] = useState(true);
-  const errores = problemas.filter((p) => p.nivel === "error");
-  const avisos = problemas.filter((p) => p.nivel === "aviso");
+/**
+ * Problemas de la app: un botón en la barra superior («Sin errores» / «2 errores · 5 avisos») que despliega la
+ * lista. No ocupa alto del lienzo. Se abre solo si aparecen errores nuevos.
+ */
+function Problemas(p: { origen: string }) {
+  const { problemas, seleccionar, setCentro, centro } = useEditor();
+  const [abierto, setAbierto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const errores = problemas.filter((x) => x.nivel === "error");
+  const avisos = problemas.filter((x) => x.nivel === "aviso");
+  const antes = useRef(errores.length);
+  useEffect(() => {
+    if (errores.length > antes.current) setAbierto(true);
+    antes.current = errores.length;
+  }, [errores.length]);
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (ev: PointerEvent) => {
+      if (ref.current && !ref.current.contains(ev.target as Node)) setAbierto(false);
+    };
+    const esc = (ev: KeyboardEvent) => ev.key === "Escape" && setAbierto(false);
+    document.addEventListener("pointerdown", fuera);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", fuera);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [abierto]);
+  const texto = errores.length ? `${errores.length} ${errores.length === 1 ? "error" : "errores"}` : "Sin errores";
   return (
-    <section className={`problemas ${abierto ? "abierto" : ""}`}>
-      <button type="button" className="problemas-cabecera" onClick={() => setAbierto(!abierto)}>
-        Problemas
-        <span className="marca marca-error">{errores.length}</span>
-        <span className="marca marca-aviso">{avisos.length}</span>
+    <div className="problemas-boton" ref={ref}>
+      <button
+        type="button"
+        className={`estado-validacion ${errores.length ? "con-errores" : ""}`}
+        aria-expanded={abierto}
+        title={`Problemas de la app · ${p.origen}`}
+        onClick={() => setAbierto(!abierto)}
+      >
+        {errores.length ? <AlertCircle size={14} /> : <CheckCircle2 size={14} />} {texto}
+        {avisos.length > 0 && <span className="estado-avisos">· {avisos.length} {avisos.length === 1 ? "aviso" : "avisos"}</span>}
+        <ChevronDown size={13} />
       </button>
       {abierto && (
-        <div className="problemas-lista">
-          {problemas.length === 0 && <div className="prop-ayuda">Todo correcto: la app valida contra el esquema de Velneo.</div>}
-          {[...errores, ...avisos].map((p, i) => (
-            <button
-              key={i}
-              type="button"
-              className={`problema problema-${p.nivel}`}
-              onClick={() => {
-                if (p.pagina && p.nodo) seleccionar({ tipo: "nodo", pagina: p.pagina, nodo: p.nodo });
-                else if (p.pagina) seleccionar({ tipo: "pagina", pagina: p.pagina });
-                else seleccionar({ tipo: "app" });
-              }}
-            >
-              {p.nivel === "error" ? <AlertCircle size={13} /> : <AlertTriangle size={13} />}
-              <span className="problema-texto">{p.mensaje}</span>
-              <span className="problema-donde">{p.donde}</span>
-            </button>
-          ))}
-        </div>
+        <section className="problemas-pop" aria-label="Problemas">
+          <header>
+            <strong>Problemas</strong>
+            <span className="marca marca-error">{errores.length}</span>
+            <span className="marca marca-aviso">{avisos.length}</span>
+          </header>
+          <div className="problemas-lista">
+            {problemas.length === 0 && <div className="prop-ayuda">Todo correcto: la app valida contra el esquema de Velneo.</div>}
+            {[...errores, ...avisos].map((x, i) => (
+              <button
+                key={i}
+                type="button"
+                className={`problema problema-${x.nivel}`}
+                onClick={() => {
+                  if (x.pagina && x.nodo) seleccionar({ tipo: "nodo", pagina: x.pagina, nodo: x.nodo });
+                  else if (x.pagina) seleccionar({ tipo: "pagina", pagina: x.pagina });
+                  else seleccionar({ tipo: "app" });
+                  if (centro === "mapa") setCentro("diseno");
+                  setAbierto(false);
+                }}
+              >
+                {x.nivel === "error" ? <AlertCircle size={13} /> : <AlertTriangle size={13} />}
+                <span className="problema-texto">{x.mensaje}</span>
+                <span className="problema-donde">{x.donde}</span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
-    </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- inspector (modo foco)
+
+/** Un valor de la interfaz que se recuerda entre sesiones (en este navegador). */
+function useRecordado<T extends string>(clave: string, inicial: T): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(inicial);
+  useEffect(() => {
+    try {
+      const g = localStorage.getItem(clave);
+      if (g) setV(g as T);
+    } catch {
+      /* sin almacenamiento: vale el inicial */
+    }
+  }, [clave]);
+  return [
+    v,
+    (n: T) => {
+      setV(n);
+      try {
+        localStorage.setItem(clave, n);
+      } catch {
+        /* nada */
+      }
+    },
+  ];
+}
+
+/**
+ * En modo foco, la columna derecha es un inspector: arriba el árbol de la página (clic = elegir, como en el
+ * lienzo), abajo las propiedades de lo elegido. Se pliega a una tira estrecha y se separan las dos partes
+ * arrastrando la línea entre ellas.
+ */
+function Inspector(p: { plegado: boolean; plegar: (v: boolean) => void }) {
+  const { seleccion, pagina } = useEditor();
+  const [verArbol, setVerArbol] = useRecordado<"si" | "no">("vframe:inspector-arbol", "si");
+  const [altoArbol, setAltoArbol] = useRecordado<string>("vframe:inspector-alto", "36");
+  const caja = useRef<HTMLDivElement>(null);
+  const nombre = seleccion.tipo === "nodo" ? seleccion.nodo : seleccion.tipo === "pagina" ? "Página" : "App";
+  if (p.plegado) {
+    return (
+      <div className="inspector inspector-tira">
+        <button type="button" className="boton-icono" title="Abrir el inspector (árbol y propiedades)" aria-label="Abrir el inspector" onClick={() => p.plegar(false)}>
+          <PanelRightOpen size={16} />
+        </button>
+        <span className="inspector-tira-texto">{nombre}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="inspector" ref={caja} style={{ ["--alto-arbol" as string]: `${altoArbol}%` }}>
+      <header className="inspector-cabecera">
+        <button type="button" className={`inspector-pestana ${verArbol === "si" ? "activa" : ""}`} aria-pressed={verArbol === "si"} title="Mostrar u ocultar el árbol de la página" onClick={() => setVerArbol(verArbol === "si" ? "no" : "si")}>
+          <ListTree size={14} /> Árbol
+        </button>
+        <span className="inspector-nombre" title={nombre}>
+          {pagina ? (pagina.titulo ?? pagina.id) : ""}
+        </span>
+        <button type="button" className="boton-icono" title="Plegar el inspector" aria-label="Plegar el inspector" onClick={() => p.plegar(true)}>
+          <PanelRightClose size={16} />
+        </button>
+      </header>
+      {verArbol === "si" && (
+        <>
+          <div className="inspector-arbol">
+            <ArbolComponentes sinTitulo />
+          </div>
+          <div
+            className="inspector-separador"
+            role="separator"
+            aria-orientation="horizontal"
+            title="Arrastra para repartir el alto entre el árbol y las propiedades"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId) || !caja.current) return;
+              const r = caja.current.getBoundingClientRect();
+              setAltoArbol(String(Math.round(Math.min(75, Math.max(12, ((e.clientY - r.top) / r.height) * 100)))));
+            }}
+          />
+        </>
+      )}
+      <div className="inspector-propiedades">
+        <Panel />
+      </div>
+    </div>
   );
 }
 
