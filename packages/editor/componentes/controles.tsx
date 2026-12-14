@@ -3,6 +3,7 @@
  * Controles del panel de propiedades. Cada propiedad se pinta según su `MetaProp` (prop.* en el modelo):
  * el editor no conoce ningún componente concreto.
  */
+import { SelectorIcono } from "./selector-icono";
 import type { TablaEsquema } from "@velneo-builder/conector";
 import { controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
@@ -125,6 +126,12 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
         </Fila>
       );
     }
+    case "icono":
+      return (
+        <Fila {...comun}>
+          <SelectorIcono valor={valor as string | undefined} alCambiar={(v) => alCambiar(v || undefined)} />
+        </Fila>
+      );
     case "pagina": {
       return (
         <Fila {...comun}>

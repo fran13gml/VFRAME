@@ -5,6 +5,42 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-14 — Lote v1, tanda A: grupo, espaciador, aviso, etiqueta y valor, icono, imagen
+
+**Decisión de Frankie:** la tanda A tal como se propuso en `COMPONENTES-LOTE-V1.md` §2.
+
+**Hecho**
+- **modelo:**
+  - declaraciones de `grupo`, `espaciador`, `aviso` (señal `alPulsarAccion`), `etiquetaValor`, `icono` e `imagen`;
+  - control nuevo `prop.icono`: catálogo Lucide en kebab-case, validado;
+  - validador:
+    - el espaciador avisa en una rejilla o en un libre, y si es expandible fuera de un layout;
+    - la imagen de un campo tiene que estar dentro de una ficha y el campo ha de ser imagen u objeto;
+    - el recurso necesita una ruta segura dentro de `recursos/`;
+    - el aviso con acción y sin manejador avisa.
+  - 5 tests nuevos (181 en total).
+- **runtime:**
+  - dibujo de los seis componentes;
+  - `IconoVf`: icono por nombre, pintado en el servidor, así que el navegador no descarga el catálogo. **Dependencia nueva `lucide-react`**, la misma del editor;
+  - `TandaA.tsx`: grupo plegable que **recuerda por usuario** (acción `guardarPreferenciaGrupo`: comprueba en el servidor la sesión, que el grupo exista y sea plegable, y el rol), aviso cerrable (por sesión) con botón de acción, botón de copiar e imagen ampliable (`<dialog>`);
+  - ruta `/api/recurso/...`: solo imágenes de `recursos/`, sin salir de la carpeta ni por enlaces simbólicos, con CSP `sandbox` (un SVG no ejecuta nada) y `nosniff`;
+  - **`fuentes.x` en las fórmulas**, que estaba reservado y vacío: de una lista o búsqueda, `total` y `hayMas`; de un registro, sus campos. Sirve para títulos como `'Pedidos (' + fuentes.ped.total + ')'`;
+  - el espaciador expandible estira su celda; los layouts pasan a sus hijos en qué tipo de layout están;
+  - en una ficha, el grupo y el aviso ocupan la fila entera.
+- **editor:**
+  - **selector de icono** con buscador que entiende español («camión» → truck) y carga el catálogo solo al abrirlo;
+  - iconos de los componentes nuevos;
+  - edición en el sitio del título del grupo, el texto del aviso y la etiqueta de la etiqueta con valor.
+- **e2e en el lienzo real:**
+  - aparecen los seis componentes y no hay errores en la consola;
+  - el botón va en la cabecera del grupo plegable y el espaciador empuja el botón a la derecha;
+  - el logo SVG carga desde `recursos/`;
+  - se edita el título del grupo en el sitio y se cambia un icono buscando «camion»;
+  - con datos vacíos, el aviso dice «Hay 0 artículos» y el total pasa a 0;
+  - en la ficha, la foto vacía sale en círculo y el precio se ve como «79,19 €» con botón de copiar.
+
+**Siguiente:** parada en `pestanas` y `modal` (preguntas en `COMPONENTES-LOTE-V1.md` §3).
+
 ## 2026-12-14 — Lienzo real: el runtime en modo diseño + capa de edición
 
 **Problema (Frankie):** el visor era muy pequeño y el diseño no se correspondía con la vista previa. El lienzo pintaba su propia copia esquemática de cada componente, y esa copia se separaba de lo que pinta el runtime (por ejemplo, la ficha a 2 columnas).

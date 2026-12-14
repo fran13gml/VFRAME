@@ -31,6 +31,8 @@ export type Control =
   | { control: "campo"; de: "ficha" | { propFuente: string } }
   | { control: "fuente"; tipos?: readonly ("lista" | "registro" | "busqueda")[] }
   | { control: "pagina" }
+  /** Nombre de un icono del catálogo (el editor ofrece un buscador con todos). */
+  | { control: "icono" }
   | { control: "roles" }
   /** Parámetros de comandos (manejadores de evento). */
   | { control: "control" }
@@ -143,6 +145,10 @@ export const prop = {
     const ed: Control = { control: "fuente" };
     if (o.tipos) ed.tipos = o.tipos;
     return cerrar(z.string(), o, ed);
+  },
+  /** Nombre de icono (catálogo Lucide, en kebab-case: "package", "triangle-alert"). */
+  icono(o: Base & { requerida?: boolean; defecto?: string }) {
+    return cerrar(z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "nombre de icono en minúsculas con guiones"), o, { control: "icono" });
   },
   pagina(o: Base & { requerida?: boolean }) {
     // "" = todavía sin elegir: borrador válido; el validador lo señala.

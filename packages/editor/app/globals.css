@@ -801,3 +801,14 @@ select.entrada { padding-right: 26px; }
 .lz-estado select, .lz-estado input { font-size: 12px; height: 24px; border: 1px solid var(--borde); border-radius: 5px; padding: 0 4px; background: #fff; }
 .lz-estado input { width: 52px; }
 .lz-icono-texto { font: 700 13px system-ui; width: 15px; display: inline-block; text-align: center; }
+/* Selector de icono */
+.selector-icono { position: relative; display: flex; gap: 4px; }
+.selector-icono-boton { display: flex; align-items: center; gap: 8px; flex: 1; text-align: left; cursor: pointer; }
+.selector-icono-vacio { width: 16px; height: 16px; border: 1px dashed var(--borde); border-radius: 3px; }
+.selector-icono-quitar { border: 1px solid var(--borde); background: #fff; border-radius: 6px; width: 30px; cursor: pointer; color: var(--texto-2); }
+.selector-icono-panel { position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; right: 0; background: #fff; border: 1px solid var(--borde); border-radius: 8px; box-shadow: 0 12px 32px rgba(15,23,42,.18); padding: 8px; }
+.selector-icono-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 2px; max-height: 240px; overflow: auto; margin-top: 8px; }
+.selector-icono-rejilla button { height: 34px; border: 0; background: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--texto); }
+.selector-icono-rejilla button:hover { background: #eef2ff; }
+.selector-icono-rejilla button.activo { background: #e0e7ff; color: #4338ca; }
+.selector-icono-cargando { padding: 12px; color: var(--texto-2); font-size: 12px; }

@@ -656,12 +656,31 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
 
     visitar(p.raiz, base, { formulario: null, roles: p.roles });
     // Maquetación (LIENZO.md): tamaño y posición solo tienen efecto dentro de un layout (posición, en uno libre).
-    const maquetacion = (n: Nodo, padre: Nodo | null, donde: string) => {
+    const maquetacion = (n: Nodo, padre: Nodo | null, donde: string, ficha: Nodo | null = null) => {
       const tipoPadre = padre?.tipo === "layout" ? (((padre.props ?? {}) as { tipo?: string }).tipo ?? "vertical") : null;
+      const pr = (n.props ?? {}) as Record<string, unknown>;
+      // Tanda A (COMPONENTES-LOTE-V1.md): dónde tienen sentido el espaciador y la imagen de un campo.
+      if (n.tipo === "espaciador") {
+        if (tipoPadre === "rejilla" || tipoPadre === "libre") aviso(donde, `${n.id}: un espaciador no tiene efecto en un layout ${tipoPadre} (como en Velneo, solo en horizontales y verticales)`);
+        else if (!tipoPadre && pr.tipo !== "fijo") aviso(donde, `${n.id}: un espaciador expandible solo empuja dentro de un layout horizontal o vertical`);
+      }
+      if (n.tipo === "imagen") {
+        if ((pr.origen ?? "campo") === "campo") {
+          if (!ficha) err(donde, `${n.id}: una imagen de un campo tiene que estar dentro de una ficha (o usa «Fichero de la app»)`);
+          else if (!pr.campo) err(`${donde} › campo`, `${n.id}: falta el campo de la imagen`);
+          else if (esquema) {
+            const fuente = p.fuentes[String(((ficha.props ?? {}) as { fuente?: string }).fuente ?? "")] as { tabla?: string } | undefined;
+            const def = esquema.tablas.find((t) => t.id === fuente?.tabla)?.campos.find((c) => c.id === pr.campo);
+            if (def && def.tipo !== "imagen" && def.tipo !== "objeto") err(`${donde} › campo`, `${n.id}: ${def.id} es de tipo ${def.tipo}, no una imagen`);
+          }
+        } else if (typeof pr.recurso !== "string" || !pr.recurso) err(`${donde} › recurso`, `${n.id}: falta el fichero de la imagen`);
+        else if (!/^[A-Za-z0-9_\-]+(\/[A-Za-z0-9_\-]+)*\.(png|jpe?g|gif|webp|svg|avif)$/i.test(pr.recurso)) err(`${donde} › recurso`, `${n.id}: «${pr.recurso}» no es una ruta válida dentro de recursos/ (letras, números, - y _, y una extensión de imagen)`);
+      }
+      if (n.tipo === "aviso" && pr.textoAccion && !p.conexiones.some((x) => x.control === n.id && x.senal === "alPulsarAccion")) aviso(donde, "El botón del aviso no hace nada: conéctale un manejador a «Al pulsar la acción»");
       if (n.tamano && !tipoPadre) aviso(`${donde} › tamano`, `${n.id} no está dentro de un layout: su tamaño no tiene efecto`);
       if (n.posicion && tipoPadre !== "libre") aviso(`${donde} › posicion`, `${n.id} no está en un layout libre: su posición no tiene efecto`);
       if (n.tamano?.columnas && tipoPadre && tipoPadre !== "rejilla") aviso(`${donde} › tamano`, `${n.id}: «columnas que ocupa» solo vale en un layout de rejilla`);
-      (n.hijos ?? []).forEach((h, i) => maquetacion(h, n, `${donde} › hijos[${i}]`));
+      (n.hijos ?? []).forEach((h, i) => maquetacion(h, n, `${donde} › hijos[${i}]`, n.tipo === "formulario" ? n : ficha));
     };
     maquetacion(p.raiz, null, base);
     validarManejadores();

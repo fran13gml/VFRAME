@@ -146,6 +146,135 @@ export const Texto = definirComponente({
   plantilla: () => ({ texto: "Escribe aquí el texto" }),
 });
 
+// ---------------------------------------------------------------- lote v1, tanda A (COMPONENTES-LOTE-V1.md §2)
+
+const VARIANTES_COLOR = ["normal", "destacado", "exito", "aviso", "error", "apagado"] as const;
+const ETIQUETAS_COLOR = { normal: "Normal", destacado: "Destacado", exito: "Éxito", aviso: "Aviso", error: "Error", apagado: "Apagado" } as const;
+
+/** Caja de grupo de Velneo: agrupa controles con un título; tarjeta, marco o plano; plegable y recordado por usuario. */
+export const Grupo = definirComponente({
+  tipo: "grupo",
+  nombre: "Grupo",
+  categoria: "estructura",
+  descripcion: "Caja de grupo: agrupa componentes bajo un título (tarjeta, marco o plano). Puede plegarse y cada usuario conserva cómo la dejó.",
+  icono: "grupo",
+  hijos: true,
+  propiedades: z.object({
+    titulo: prop.texto({ etiqueta: "Título" }),
+    tituloDatos: prop.formula({ etiqueta: "Título con datos", ayuda: "Fórmula; si se indica, sustituye al título fijo. Ej.: 'Pedidos (' + fuentes.ped.total + ')'", contexto: "ficha", avanzada: true }),
+    descripcion: prop.texto({ etiqueta: "Descripción", ayuda: "Texto pequeño bajo el título." }),
+    icono: prop.icono({ etiqueta: "Icono" }),
+    estilo: prop.opciones({ etiqueta: "Estilo", opciones: ["tarjeta", "marco", "plano"], etiquetas: { tarjeta: "Tarjeta", marco: "Marco", plano: "Plano" }, defecto: "tarjeta" }),
+    botonesEnCabecera: prop.booleano({ etiqueta: "Botones en la cabecera", ayuda: "Los botones puestos directamente dentro del grupo van a la derecha del título.", defecto: false }),
+    plegable: prop.booleano({ etiqueta: "Plegable", defecto: false, grupo: "Comportamiento" }),
+    abiertoAlInicio: prop.booleano({ etiqueta: "Abierto al inicio", defecto: true, grupo: "Comportamiento" }),
+    recordar: prop.booleano({ etiqueta: "Recordar por usuario", ayuda: "Cada usuario vuelve a encontrarlo plegado o abierto como lo dejó.", defecto: true, grupo: "Comportamiento" }),
+  }),
+  plantilla: () => ({ titulo: "Grupo" }),
+});
+
+/** Espaciador de Velneo: hueco fijo o que se estira para empujar lo demás (en layouts horizontales y verticales). */
+export const Espaciador = definirComponente({
+  tipo: "espaciador",
+  nombre: "Espaciador",
+  categoria: "estructura",
+  descripcion: "Hueco fijo, o expandible para empujar lo que viene detrás (p. ej. botones a la derecha). En layouts horizontales o verticales.",
+  icono: "espaciador",
+  hijos: false,
+  propiedades: z.object({
+    tipo: prop.opciones({ etiqueta: "Tipo", opciones: ["expandible", "fijo"], etiquetas: { expandible: "Expandible", fijo: "Fijo" }, defecto: "expandible" }),
+    tamano: prop.numero({ etiqueta: "Tamaño (px)", ayuda: "Solo si es fijo.", min: 1, max: 2000, entero: true, defecto: 16 }),
+  }),
+  plantilla: () => ({ tipo: "expandible" }),
+});
+
+/** Aviso: mensaje destacado (info, éxito, aviso, error), con datos, cerrable y con una acción opcional. */
+export const Aviso = definirComponente({
+  tipo: "aviso",
+  nombre: "Aviso",
+  categoria: "presentacion",
+  descripcion: "Mensaje destacado (información, éxito, aviso o error). Con «visible si» sirve para alertas como «facturas vencidas».",
+  icono: "aviso",
+  hijos: false,
+  senales: [{ id: "alPulsarAccion", nombre: "Al pulsar la acción", descripcion: "Al pulsar el botón del aviso (si tiene «Texto de la acción»).", registro: "ficha" }],
+  propiedades: z.object({
+    variante: prop.opciones({ etiqueta: "Tipo", opciones: ["info", "exito", "aviso", "error"], etiquetas: { info: "Información", exito: "Éxito", aviso: "Aviso", error: "Error" }, defecto: "info" }),
+    titulo: prop.texto({ etiqueta: "Título" }),
+    texto: prop.texto({ etiqueta: "Texto", multilinea: true }),
+    textoDatos: prop.formula({ etiqueta: "Texto con datos", ayuda: "Fórmula; si se indica, sustituye al texto fijo. Ej.: 'Tiene ' + fuentes.vencidas.total + ' facturas vencidas'", contexto: "ficha", avanzada: true }),
+    icono: prop.icono({ etiqueta: "Icono", ayuda: "Por defecto, el del tipo." }),
+    cerrable: prop.booleano({ etiqueta: "Se puede cerrar", ayuda: "Cerrado, no vuelve a salir en la sesión.", defecto: false }),
+    textoAccion: prop.texto({ etiqueta: "Texto de la acción", ayuda: "Si se indica, el aviso lleva un botón que dispara «Al pulsar la acción»." }),
+  }),
+  plantilla: () => ({ variante: "info", texto: "Escribe aquí el aviso" }),
+});
+
+/** Etiqueta + valor: un dato de solo lectura con formato, que se puede copiar o enlazar a la ficha de su maestro. */
+export const EtiquetaValor = definirComponente({
+  tipo: "etiquetaValor",
+  nombre: "Etiqueta y valor",
+  categoria: "presentacion",
+  descripcion: "Un dato de solo lectura con su etiqueta y formato (moneda, %, fecha…). Puede copiarse o enlazar a otra página.",
+  icono: "etiquetaValor",
+  hijos: false,
+  propiedades: z.object({
+    etiqueta: prop.texto({ etiqueta: "Etiqueta", ayuda: "Si el valor es #CAMPO, por defecto el nombre del campo en Velneo." }),
+    valor: prop.formula({ etiqueta: "Valor", ayuda: "Fórmula: #PVP, #CLT.NAME, fuentes.ped.total, 'Hola, ' + usuario.nombre…", contexto: "ficha", requerida: true }),
+    formato: prop.opciones({
+      etiqueta: "Formato",
+      opciones: ["auto", "texto", "numero", "moneda", "porcentaje", "fecha", "fechaLarga", "fechaHora", "siNo"],
+      etiquetas: { auto: "Automático", texto: "Texto", numero: "Número", moneda: "Moneda (€)", porcentaje: "Porcentaje", fecha: "Fecha", fechaLarga: "Fecha larga", fechaHora: "Fecha y hora", siNo: "Sí / No" },
+      defecto: "auto",
+    }),
+    decimales: prop.numero({ etiqueta: "Decimales", min: 0, max: 6, entero: true, avanzada: true }),
+    disposicion: prop.opciones({ etiqueta: "Etiqueta", opciones: ["arriba", "izquierda"], etiquetas: { arriba: "Arriba", izquierda: "A la izquierda" }, defecto: "arriba" }),
+    destacado: prop.booleano({ etiqueta: "Valor grande", defecto: false }),
+    copiable: prop.booleano({ etiqueta: "Botón de copiar", defecto: false }),
+    enlacePagina: prop.pagina({ etiqueta: "Enlace a la página", ayuda: "El valor enlaza a esta página (p. ej. la ficha del maestro).", grupo: "Enlace" }),
+    enlaceParametros: prop.parametrosRuta({ etiqueta: "Parámetros del enlace", propPagina: "enlacePagina", grupo: "Enlace" }),
+  }),
+  plantilla: () => ({ valor: "#NAME" }),
+});
+
+/** Icono del catálogo, con color del tema (y semáforo con «estilo si»). */
+export const Icono = definirComponente({
+  tipo: "icono",
+  nombre: "Icono",
+  categoria: "presentacion",
+  descripcion: "Un icono. Con «estilo si» hace de semáforo (verde, ámbar, rojo según un campo).",
+  icono: "icono",
+  hijos: false,
+  propiedades: z.object({
+    nombre: prop.icono({ etiqueta: "Icono", requerida: true }),
+    tamano: prop.numero({ etiqueta: "Tamaño (px)", min: 8, max: 256, entero: true, defecto: 20 }),
+    color: prop.opciones({ etiqueta: "Color", opciones: VARIANTES_COLOR, etiquetas: ETIQUETAS_COLOR, defecto: "normal" }),
+    ayuda: prop.texto({ etiqueta: "Texto al pasar el ratón", ayuda: "También lo lee el lector de pantalla." }),
+  }),
+  plantilla: () => ({ nombre: "star" }),
+});
+
+/** Imagen: de un campo imagen de la ficha (por el servidor, con permisos) o un fichero de la app (carpeta recursos/). */
+export const Imagen = definirComponente({
+  tipo: "imagen",
+  nombre: "Imagen",
+  categoria: "presentacion",
+  descripcion: "Imagen de un campo de la ficha (foto, logo) o un fichero de la app (carpeta recursos/). Se puede ampliar al pulsar.",
+  icono: "imagen",
+  hijos: false,
+  propiedades: z.object({
+    origen: prop.opciones({ etiqueta: "Origen", opciones: ["campo", "recurso"], etiquetas: { campo: "Campo de la ficha", recurso: "Fichero de la app" }, defecto: "campo" }),
+    campo: prop.campo({ etiqueta: "Campo", de: "ficha", ayuda: "Campo imagen u objeto de la tabla de la ficha." }),
+    recurso: prop.texto({ etiqueta: "Fichero", ayuda: "Ruta dentro de la carpeta recursos/ de la app: logo.png, img/portada.webp" }),
+    alternativo: prop.texto({ etiqueta: "Texto alternativo", ayuda: "Lo lee el lector de pantalla." }),
+    ajuste: prop.opciones({ etiqueta: "Ajuste", opciones: ["contener", "cubrir"], etiquetas: { contener: "Entera", cubrir: "Llenar el hueco" }, defecto: "contener" }),
+    alto: prop.numero({ etiqueta: "Alto (px)", min: 16, max: 2000, entero: true, defecto: 160 }),
+    redondeo: prop.opciones({ etiqueta: "Esquinas", opciones: ["ninguno", "suave", "circulo"], etiquetas: { ninguno: "Rectas", suave: "Redondeadas", circulo: "Círculo" }, defecto: "suave" }),
+    ampliar: prop.booleano({ etiqueta: "Ampliar al pulsar", defecto: true }),
+    vacio: prop.texto({ etiqueta: "Si no hay imagen", ayuda: "Texto en su lugar. Por defecto, «Sin imagen»." }),
+  }),
+  plantilla: () => ({ origen: "campo", campo: "IMG" }),
+});
+
 // ---------------------------------------------------------------- datos
 
 export const Rejilla = definirComponente({

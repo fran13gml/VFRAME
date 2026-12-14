@@ -3,12 +3,12 @@
  * Sin eventos ni login: es para diseñar. El puente cuenta al editor dónde queda cada componente.
  */
 import { notFound } from "next/navigation";
-import { CSS_MAQUETACION, fuentesNoCargadas, parametrosRuta, RAIZ } from "@velneo-builder/modelo";
+import { CSS_MAQUETACION, fuentesNoCargadas, parametrosRuta, RAIZ, type ContextoValores } from "@velneo-builder/modelo";
 import { Marco } from "@/componentes/Marco";
 import { PuenteDiseno } from "@/componentes/PuenteDiseno";
 import { Renderizar } from "@/componentes/Renderizador";
 import type { DatosDiseno } from "@/lib/app";
-import { cargarFuentes, filtrosUsuarioDePagina } from "@/lib/datos";
+import { cargarFuentes, filtrosUsuarioDePagina, valoresDeFuentes } from "@/lib/datos";
 import { appDeBorrador, disenoActivo } from "@/lib/diseno";
 import { camposExtraDePagina, limitesDePagina } from "@/lib/personalizacion";
 
@@ -37,7 +37,7 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
   const rol = app.app.roles.find((x) => x.id === query.rol) ?? app.app.roles[0]!;
   // Parámetros de la ruta: los que diga el lienzo, o «1» (una ficha enseña el primer registro de muestra).
   const param = Object.fromEntries(parametrosRuta(pagina.ruta).map((n) => [n, query[`p.${n}`] ?? "1"]));
-  const valores = { param, usuario: { rol: rol.id, id: "diseno", nombre: "Diseño" }, sesion: {}, zonaHoraria: app.app.zonaHoraria };
+  const valores: ContextoValores & { usuario: { rol: string } } = { param, usuario: { rol: rol.id, id: "diseno", nombre: "Diseño" }, sesion: {}, zonaHoraria: app.app.zonaHoraria };
   const datos = await cargarFuentes(
     app,
     pagina,
@@ -49,6 +49,8 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
     camposExtraDePagina(app, pagina, query, rol.id, {}),
     limitesDePagina(app, pagina, query, rol.id, {}),
   );
+  // Los componentes ven las fuentes en sus fórmulas: fuentes.lista.total, fuentes.pedido.NUM.
+  valores.fuentes = valoresDeFuentes(datos);
   const menu = (app.app.navegacion?.menu ?? []).map((m) => ({ id: m.id, texto: m.texto, pagina: m.pagina }));
   return (
     <>

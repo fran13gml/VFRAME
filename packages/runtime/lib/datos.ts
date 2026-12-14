@@ -217,3 +217,17 @@ export async function cargarFuentes(
   );
   return Object.fromEntries(entradas);
 }
+
+/**
+ * `fuentes.x` en las fórmulas (FORMULAS.md): de una lista o búsqueda, `total` y `hayMas`; de un registro, sus campos
+ * (`fuentes.pedido.NUM`). Una fuente con error o sin cargar no aparece (la fórmula da nulo y no rompe nada).
+ */
+export function valoresDeFuentes(datos: Record<string, DatosFuente>): Record<string, unknown> {
+  const r: Record<string, unknown> = {};
+  for (const [id, d] of Object.entries(datos)) {
+    if (d.error) continue;
+    if (d.pagina) r[id] = { total: d.pagina.total ?? d.pagina.registros.length, hayMas: d.pagina.hayMas };
+    else if (d.registro) r[id] = { ...d.registro };
+  }
+  return r;
+}

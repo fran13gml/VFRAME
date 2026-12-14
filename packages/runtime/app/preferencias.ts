@@ -161,3 +161,19 @@ export async function gestionarVistaRejilla(entrada: { pagina: string; nodo: str
     }
   }
 }
+
+/** Grupo plegable (COMPONENTES-LOTE-V1.md): recuerda por usuario si lo dejó abierto. Solo grupos plegables que el rol ve. */
+export async function guardarPreferenciaGrupo(entrada: { pagina: string; nodo: string; abierto: boolean }): Promise<{ ok: boolean }> {
+  const carga = cargarApp();
+  if (!carga.ok) return { ok: false };
+  const app = carga.app;
+  const pagina = app.paginas.find((p) => p.id === entrada.pagina);
+  if (!pagina) return { ok: false };
+  const sesion = await sesionActual(app);
+  if (!sesion) return { ok: false };
+  const camino = caminoA(pagina.raiz, String(entrada.nodo));
+  const nodo = camino?.at(-1);
+  if (!camino || nodo?.tipo !== "grupo" || !(nodo.props as { plegable?: boolean } | undefined)?.plegable || !rolPermitido(rolesDelCamino(pagina, camino), sesion.usuario.rol)) return { ok: false };
+  almacenPreferencias().guardar(app.dir, sesion.usuario.id, `grupo:${pagina.id}/${nodo.id}`, { abierto: entrada.abierto === true });
+  return { ok: true };
+}

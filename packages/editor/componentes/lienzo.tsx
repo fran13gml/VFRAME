@@ -96,7 +96,15 @@ const PASO = 10;
 const IMAN = 6; // px de pantalla para pegarse a una guía
 const ENFOCABLES = new Set(["campo", "boton", "rejilla"]);
 /** Qué propiedad se edita con doble clic, por tipo. */
-const EDITABLE: Record<string, { prop: string; zona: "todo" | "arriba" }> = { texto: { prop: "texto", zona: "todo" }, boton: { prop: "texto", zona: "todo" }, seccion: { prop: "titulo", zona: "arriba" }, campo: { prop: "etiqueta", zona: "arriba" } };
+const EDITABLE: Record<string, { prop: string; zona: "todo" | "arriba" }> = {
+  texto: { prop: "texto", zona: "todo" },
+  boton: { prop: "texto", zona: "todo" },
+  seccion: { prop: "titulo", zona: "arriba" },
+  campo: { prop: "etiqueta", zona: "arriba" },
+  grupo: { prop: "titulo", zona: "arriba" },
+  aviso: { prop: "texto", zona: "todo" },
+  etiquetaValor: { prop: "etiqueta", zona: "arriba" },
+};
 const DATOS = [
   { id: "muestra", nombre: "De muestra" },
   { id: "reales", nombre: "Reales (Velneo)" },

@@ -24,6 +24,9 @@ import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
+import { construirRuta, evaluarValor } from "@velneo-builder/modelo";
+import { IconoVf } from "./IconoVf";
+import { AvisoCliente, BotonCopiar, GrupoPlegable, ImagenCliente } from "./TandaA";
 
 export interface ContextoRender {
   app: AppEnEjecucion;
@@ -44,7 +47,9 @@ export interface ContextoRender {
   /** Lienzo del editor (modo diseño): enseñar también lo oculto por «visible si», marcado. */
   diseno?: { ocultos: boolean };
   /** Dentro de un formulario: su tabla y el registro (null en un alta). */
-  formulario?: { tabla: TablaEsquema | undefined; registro: Registro | null };
+  formulario?: { tabla: TablaEsquema | undefined; registro: Registro | null; clave?: string | number | null };
+  /** Tipo del layout que contiene al nodo (el espaciador lo necesita para saber en qué dirección ocupa). */
+  enLayout?: string;
 }
 
 type ComponenteRuntime = (p: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) => ReactNode | Promise<ReactNode>;
@@ -62,6 +67,12 @@ const componentes: Record<string, ComponenteRuntime> = {
   formulario: Formulario,
   campo: Campo,
   boton: Boton,
+  grupo: Grupo,
+  espaciador: Espaciador,
+  aviso: Aviso,
+  etiquetaValor: EtiquetaValor,
+  icono: Icono,
+  imagen: Imagen,
 };
 
 /**
@@ -77,6 +88,7 @@ export function Renderizar({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
   const C = componentes[nodo.tipo];
   if (!C) return <div className="aviso aviso-error">Componente sin implementar en el runtime: {nodo.tipo}</div>;
   const hijo: ContextoRender = { ...ctx, padre: { roles: estado.roles, activo: estado.activo, soloLectura: estado.soloLectura } };
+  if (nodo.tipo !== "espaciador") delete hijo.enLayout;
   const contenido = (
     <Controlado id={nodo.id}>
       <C nodo={nodo} ctx={hijo} estado={estado} />
@@ -101,11 +113,15 @@ function Layout({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado
   const tipo = p.tipo ?? "vertical";
   return (
     <div className={`${clasesLayout(p)} ${clases("", estado)}`.trim()} style={estiloLayout(p)} data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
-      {(nodo.hijos ?? []).map((h) => (
-        <div key={h.id} className="vf-celda" data-celda={h.id} style={estiloCelda(tipo, h.tamano, h.posicion)}>
-          <Renderizar nodo={h} ctx={ctx} />
-        </div>
-      ))}
+      {(nodo.hijos ?? []).map((h) => {
+        // Un espaciador expandible estira su celda (como el de Velneo).
+        const expande = h.tipo === "espaciador" && ((h.props ?? {}) as { tipo?: string }).tipo !== "fijo" && (tipo === "horizontal" || tipo === "vertical");
+        return (
+          <div key={h.id} className="vf-celda" data-celda={h.id} style={expande ? { ...estiloCelda(tipo, h.tamano, h.posicion), flex: "1 1 0", minWidth: 0, minHeight: 0 } : estiloCelda(tipo, h.tamano, h.posicion)}>
+            <Renderizar nodo={h} ctx={{ ...ctx, enLayout: tipo }} />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -462,7 +478,8 @@ function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; es
   const registro = datos.registro ?? null;
   const tabla = datos.tabla ? tablaEsquema(ctx.app, datos.tabla) : undefined;
   // Los hijos ven el registro en sus fórmulas (#CAMPO) y saben que están en una ficha.
-  const hijo: ContextoRender = { ...ctx, valores: { ...ctx.valores, fila: registro ?? {} }, formulario: { tabla, registro } };
+  const clave = registro && datos.campoClave ? (registro[datos.campoClave] as string | number | null) : null;
+  const hijo: ContextoRender = { ...ctx, valores: { ...ctx.valores, fila: registro ?? {} }, formulario: { tabla, registro, clave } };
   return (
     <FormularioCliente
       // Al cambiar el registro (tras guardar) se vuelven a montar los controles con los valores nuevos.
@@ -551,4 +568,176 @@ function Boton({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado:
       clases={clases("", estado)}
     />
   );
+}
+
+// ---------------------------------------------------------------- lote v1, tanda A (COMPONENTES-LOTE-V1.md §2)
+
+/** Texto con datos: la fórmula si la hay (F7), si no el texto fijo. Una fórmula rota da el texto fijo. */
+function textoConDatos(fijo: unknown, formula: unknown, ctx: ContextoRender): string {
+  if (typeof formula === "string" && formula) {
+    const v = evaluarValor(formula, ctx.valores);
+    if (v !== null) return typeof v === "object" ? JSON.stringify(v) : String(v);
+  }
+  return typeof fijo === "string" ? fijo : "";
+}
+
+function Grupo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { titulo?: string; tituloDatos?: string; descripcion?: string; icono?: string; estilo?: string; botonesEnCabecera?: boolean; plegable?: boolean; abiertoAlInicio?: boolean; recordar?: boolean };
+  const titulo = textoConDatos(p.titulo, p.tituloDatos, ctx);
+  const hijos = nodo.hijos ?? [];
+  const enCabecera = p.botonesEnCabecera ? hijos.filter((h) => h.tipo === "boton") : [];
+  const cuerpo = hijos.filter((h) => !enCabecera.includes(h));
+  const clase = `${clases(`vf-grupo vf-grupo-${p.estilo ?? "tarjeta"}`, estado)}`;
+  const textos = (titulo || p.descripcion || p.icono) && (
+    <span className="vf-grupo-titulos">
+      {p.icono && <IconoVf nombre={p.icono} tamano={18} className="vf-grupo-icono" />}
+      <span>
+        {titulo && <span className="vf-grupo-titulo">{titulo}</span>}
+        {p.descripcion && <span className="vf-grupo-descripcion">{p.descripcion}</span>}
+      </span>
+    </span>
+  );
+  const botones = enCabecera.length > 0 && (
+    <span className="vf-grupo-botones">
+      {enCabecera.map((h) => (
+        <Renderizar key={h.id} nodo={h} ctx={ctx} />
+      ))}
+    </span>
+  );
+  const contenido = cuerpo.map((h) => <Renderizar key={h.id} nodo={h} ctx={ctx} />);
+  if (p.plegable) {
+    const guardado = (ctx.preferencias?.[`grupo:${ctx.pagina.id}/${nodo.id}`] as { abierto?: unknown } | undefined)?.abierto;
+    const abierto = p.recordar !== false && typeof guardado === "boolean" ? guardado : p.abiertoAlInicio !== false;
+    return (
+      <GrupoPlegable pagina={ctx.pagina.id} nodo={nodo.id} abierto={abierto} recordar={p.recordar !== false} className={clase} idCuerpo={`g-${nodo.id}`} cabecera={<>{textos}</>} botones={botones || undefined}>
+        {contenido}
+      </GrupoPlegable>
+    );
+  }
+  return (
+    <section className={clase} data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
+      {(textos || botones) && (
+        <div className="vf-grupo-cabecera">
+          {textos}
+          {botones}
+        </div>
+      )}
+      <div className="vf-grupo-cuerpo">{contenido}</div>
+    </section>
+  );
+}
+
+function Espaciador({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
+  const p = (nodo.props ?? {}) as { tipo?: string; tamano?: number };
+  const t = p.tamano ?? 16;
+  const horizontal = ctx.enLayout === "horizontal" || ctx.enLayout === "flujo";
+  const estilo = p.tipo === "fijo" ? (horizontal ? { width: t, minWidth: t, height: 1 } : { height: t, minHeight: t }) : horizontal ? { minWidth: 0, height: 1 } : { minHeight: 0 };
+  return <div className={`vf-espaciador ${p.tipo === "fijo" ? "fijo" : "expandible"}`} data-nodo={nodo.id} style={estilo} aria-hidden="true" />;
+}
+
+const ICONO_AVISO: Record<string, string> = { info: "info", exito: "circle-check", aviso: "triangle-alert", error: "circle-x" };
+
+function Aviso({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { variante?: string; titulo?: string; texto?: string; textoDatos?: string; icono?: string; cerrable?: boolean; textoAccion?: string };
+  const v = p.variante ?? "info";
+  const texto = textoConDatos(p.texto, p.textoDatos, ctx);
+  return (
+    <AvisoCliente pagina={ctx.pagina.id} nodo={nodo.id} cerrable={!!p.cerrable} textoAccion={p.textoAccion} activo={estado.activo} className={clases(`vf-aviso vf-aviso-${v}`, estado)} rol={v === "error" || v === "aviso" ? "alert" : "status"}>
+      <IconoVf nombre={p.icono || ICONO_AVISO[v]} tamano={20} className="vf-aviso-icono" />
+      <div className="vf-aviso-textos">
+        {p.titulo && <strong>{p.titulo}</strong>}
+        {texto && <span style={{ whiteSpace: "pre-line" }}>{texto}</span>}
+      </div>
+    </AvisoCliente>
+  );
+}
+
+/** Formato de un valor de fórmula (etiqueta y valor). Con «auto» y #CAMPO, el del tipo del campo. */
+function formatoValor(v: unknown, formato: string, decimales: number | undefined, def: CampoEsquema | undefined): string {
+  if (v === null || v === undefined || v === "") return "";
+  const num = (min: number, max: number) => Number(v).toLocaleString("es-ES", { minimumFractionDigits: min, maximumFractionDigits: max });
+  switch (formato) {
+    case "texto":
+      return String(v);
+    case "numero":
+      return Number.isFinite(Number(v)) ? num(decimales ?? 0, decimales ?? 6) : String(v);
+    case "moneda":
+      return Number.isFinite(Number(v)) ? Number(v).toLocaleString("es-ES", { style: "currency", currency: "EUR", minimumFractionDigits: decimales ?? 2, maximumFractionDigits: decimales ?? 2 }) : String(v);
+    case "porcentaje":
+      return Number.isFinite(Number(v)) ? `${num(decimales ?? 0, decimales ?? 2)} %` : String(v);
+    case "siNo":
+      return v === true || v === 1 || v === "1" || v === "true" ? "Sí" : "No";
+    case "fecha":
+    case "fechaLarga":
+    case "fechaHora":
+      return formatear(v, { tipo: formato === "fechaHora" ? "fechaHora" : "fecha" } as CampoEsquema, formato === "fechaLarga" ? { fecha: "larga" } : undefined);
+    default:
+      return def ? formatear(v, def, decimales !== undefined ? { decimales } : undefined) : typeof v === "object" ? JSON.stringify(v) : String(v);
+  }
+}
+
+function EtiquetaValor({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { etiqueta?: string; valor?: string; formato?: string; decimales?: number; disposicion?: string; destacado?: boolean; copiable?: boolean; enlacePagina?: string; enlaceParametros?: Record<string, unknown> };
+  // #CAMPO tal cual: se sabe el campo (etiqueta y formato por defecto).
+  const solo = /^#([A-Za-z0-9_]+)$/.exec((p.valor ?? "").trim());
+  const tabla = ctx.formulario?.tabla ?? undefined;
+  const def = solo ? tabla?.campos.find((c) => c.id === solo[1]) : undefined;
+  const valor = p.valor ? evaluarValor(p.valor, ctx.valores) : null;
+  const formato = (p.formato ?? "auto") === "auto" && !def && typeof valor === "number" ? "numero" : (p.formato ?? "auto");
+  const texto = formatoValor(valor, formato, p.decimales, def);
+  const etiqueta = p.etiqueta || def?.nombre || "";
+  let destino: string | null = null;
+  const pd = p.enlacePagina ? ctx.app.paginas.find((x) => x.id === p.enlacePagina) : undefined;
+  if (pd && !ctx.diseno) {
+    const params = Object.fromEntries(Object.entries(p.enlaceParametros ?? {}).map(([k, f]) => [k, String(evaluarValor(f as string, ctx.valores) ?? "")]));
+    destino = construirRuta(pd.ruta, params);
+  }
+  const alin = def ? alineacion(def) : typeof valor === "number" ? "right" : "left";
+  const id = `ev-${nodo.id}`;
+  return (
+    <div className={clases(`vf-etiqueta-valor vf-ev-${p.disposicion ?? "arriba"}${p.destacado ? " destacado" : ""}`, estado)} data-nodo={nodo.id}>
+      {etiqueta && (
+        <span className="vf-ev-etiqueta" id={id}>
+          {etiqueta}
+        </span>
+      )}
+      <span className="vf-ev-valor" aria-labelledby={etiqueta ? id : undefined} style={{ textAlign: p.disposicion === "izquierda" ? alin : undefined }}>
+        {destino && texto ? <Link href={destino}>{texto}</Link> : texto || <span className="vf-ev-vacio">—</span>}
+        {p.copiable && texto && <BotonCopiar texto={texto} />}
+      </span>
+    </div>
+  );
+}
+
+function Icono({ nodo, estado }: { nodo: Nodo; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { nombre?: string; tamano?: number; color?: string; ayuda?: string };
+  // «Estilo si» (semáforo) manda sobre el color fijo.
+  const color = estado.variante ?? p.color ?? "normal";
+  return (
+    <span className={`vf-icono vf-color-${color}${estado.activo ? "" : " inactivo"}`} data-nodo={nodo.id} title={p.ayuda}>
+      <IconoVf nombre={p.nombre} tamano={p.tamano ?? 20} titulo={p.ayuda} />
+    </span>
+  );
+}
+
+function Imagen({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { origen?: string; campo?: string; recurso?: string; alternativo?: string; ajuste?: string; alto?: number; redondeo?: string; ampliar?: boolean; vacio?: string };
+  const vacio = p.vacio || "Sin imagen";
+  const comun = { alt: p.alternativo ?? "", ajuste: p.ajuste ?? "contener", alto: p.alto ?? 160, redondeo: p.redondeo ?? "suave", ampliar: p.ampliar !== false, vacio, nodo: nodo.id, clases: clases("", estado) };
+  let src: string | null = null;
+  if ((p.origen ?? "campo") === "recurso") {
+    if (p.recurso && /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|webp|svg|avif)$/i.test(p.recurso)) src = `/api/recurso/${p.recurso}`;
+  } else {
+    const f = ctx.formulario;
+    // Por el servidor de la app, con los permisos del rol (como las miniaturas de la rejilla). Nunca con la clave en el navegador.
+    if (f?.tabla && f.registro && p.campo && f.registro[p.campo] && f.clave !== null && f.clave !== undefined) src = `/api/objeto/${f.tabla.id}/${encodeURIComponent(String(f.clave))}/${p.campo}`;
+  }
+  if (!src) {
+    return (
+      <div className={`vf-imagen vf-imagen-${comun.redondeo} vf-imagen-vacia ${comun.clases}`} data-nodo={nodo.id} style={{ height: comun.alto, width: comun.redondeo === "circulo" ? comun.alto : undefined }}>
+        {vacio}
+      </div>
+    );
+  }
+  return <ImagenCliente src={src} {...comun} />;
 }

@@ -1,10 +1,10 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
 import { notFound, redirect } from "next/navigation";
-import { construirRuta, CSS_MAQUETACION, fuentesNoCargadas, manejadoresParaRol, RAIZ, rolPermitido, type Problema } from "@velneo-builder/modelo";
+import { construirRuta, CSS_MAQUETACION, fuentesNoCargadas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores } from "@velneo-builder/modelo";
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
-import { cargarFuentes, filtrosUsuarioDePagina } from "@/lib/datos";
+import { cargarFuentes, filtrosUsuarioDePagina, valoresDeFuentes } from "@/lib/datos";
 import { Marco } from "@/componentes/Marco";
 import { sesionActual } from "@/lib/sesion";
 import { camposExtraDePagina, consultaConVistaPorDefecto, limitesDePagina, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
@@ -62,7 +62,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   const compartidas = almacenPreferencias().leerTodas(app.dir, USUARIO_COMPARTIDAS);
   const conDefecto = consultaConVistaPorDefecto(app, pagina, query, rol.id, preferencias, compartidas);
   if (conDefecto) redirect(`${camino}?${new URLSearchParams({ ...conDefecto, ...Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string" && e[0].startsWith("_"))) }).toString()}`);
-  const valores = {
+  const valores: ContextoValores & { usuario: { rol: string } } = {
     param,
     usuario: { rol: rol.id, id: sesion.usuario.id, nombre: sesion.usuario.nombre },
     sesion: sesion.variables,
@@ -79,6 +79,8 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     camposExtraDePagina(app, pagina, query, rol.id, preferencias),
     limitesDePagina(app, pagina, query, rol.id, preferencias),
   );
+  // Los componentes ven las fuentes en sus fórmulas: fuentes.lista.total, fuentes.pedido.NUM.
+  valores.fuentes = valoresDeFuentes(datos);
 
   const avisos = app.problemas.filter((p) => p.nivel === "aviso");
   // Al navegador solo van los manejadores que este rol puede disparar.
