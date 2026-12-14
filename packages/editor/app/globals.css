@@ -714,8 +714,11 @@ select.entrada { padding-right: 26px; }
 .arbol-campo.marcado { background: #e0e7ff; }
 .letrero-arrastre { position: fixed; top: -100px; left: -100px; background: #4f46e5; color: #fff; font: 600 12px system-ui, sans-serif; padding: 5px 10px; border-radius: 6px; }
 /* ===== Lienzo real (runtime en un iframe + capa de edición) ===== */
-.editor.modo-foco .editor-cuerpo { grid-template-columns: 1fr; }
-.editor.modo-foco .lado { display: none; }
+.editor.modo-foco .editor-cuerpo { grid-template-columns: 1fr; position: relative; }
+.editor.modo-foco .lado-izq { display: none; }
+/* En modo foco, las propiedades flotan a la derecha cuando hay algo seleccionado (como un inspector). */
+.editor.modo-foco .lado-der { display: none; }
+.editor.modo-foco.con-nodo .lado-der { display: block; position: absolute; right: 12px; top: 124px; bottom: 12px; width: 360px; z-index: 40; border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 12px 40px rgba(15, 23, 42, .22); }
 .lienzo-ancho { font: 600 11px ui-monospace, monospace; color: var(--texto-2); padding: 0 8px; align-self: center; }
 .lienzo-area { position: relative; flex: 1; min-width: 0; overflow: auto; background: #eef0f4; background-image: radial-gradient(#d5d9e2 1px, transparent 1px); background-size: 16px 16px; padding: 32px 40px 80px; }
 .lienzo-area.con-reglas { padding: 44px 40px 80px 52px; }
