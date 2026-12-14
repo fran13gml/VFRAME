@@ -1,0 +1,75 @@
+/**
+ * Lienzo del editor (modo diseño, lib/diseno.ts): la página del BORRADOR pintada con el renderizador de la app.
+ * Sin eventos ni login: es para diseñar. El puente cuenta al editor dónde queda cada componente.
+ */
+import { notFound } from "next/navigation";
+import { CSS_MAQUETACION, fuentesNoCargadas, parametrosRuta, RAIZ } from "@velneo-builder/modelo";
+import { Marco } from "@/componentes/Marco";
+import { PuenteDiseno } from "@/componentes/PuenteDiseno";
+import { Renderizar } from "@/componentes/Renderizador";
+import type { DatosDiseno } from "@/lib/app";
+import { cargarFuentes, filtrosUsuarioDePagina } from "@/lib/datos";
+import { appDeBorrador, disenoActivo } from "@/lib/diseno";
+import { camposExtraDePagina, limitesDePagina } from "@/lib/personalizacion";
+
+export const dynamic = "force-dynamic";
+
+interface Props {
+  params: Promise<{ token: string; pagina: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+const MODOS: DatosDiseno[] = ["muestra", "reales", "vacio", "error"];
+
+export default async function PaginaDiseno({ params, searchParams }: Props) {
+  if (!disenoActivo()) notFound();
+  const { token, pagina: id } = await params;
+  const sp = await searchParams;
+  const query = Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string"));
+  // Datos reales solo en desarrollo (sin login de por medio). Deuda: en la nube, con la sesión del desarrollador.
+  let modo = MODOS.find((m) => m === query.datos) ?? "muestra";
+  if (modo === "reales" && process.env.NODE_ENV === "production") modo = "muestra";
+  const r = appDeBorrador(token, modo);
+  if (!r.ok) return <Aviso texto={r.mensaje} />;
+  const app = r.app;
+  const pagina = app.paginas.find((p) => p.id === id);
+  if (!pagina) return <Aviso texto={`No hay ninguna página «${id}» en el borrador`} />;
+  const rol = app.app.roles.find((x) => x.id === query.rol) ?? app.app.roles[0]!;
+  // Parámetros de la ruta: los que diga el lienzo, o «1» (una ficha enseña el primer registro de muestra).
+  const param = Object.fromEntries(parametrosRuta(pagina.ruta).map((n) => [n, query[`p.${n}`] ?? "1"]));
+  const valores = { param, usuario: { rol: rol.id, id: "diseno", nombre: "Diseño" }, sesion: {}, zonaHoraria: app.app.zonaHoraria };
+  const datos = await cargarFuentes(
+    app,
+    pagina,
+    valores,
+    () => 1,
+    filtrosUsuarioDePagina(app, pagina, query, rol.id, {}),
+    fuentesNoCargadas(pagina, query, rol.id),
+    query,
+    camposExtraDePagina(app, pagina, query, rol.id, {}),
+    limitesDePagina(app, pagina, query, rol.id, {}),
+  );
+  const menu = (app.app.navegacion?.menu ?? []).map((m) => ({ id: m.id, texto: m.texto, pagina: m.pagina }));
+  return (
+    <>
+      <Marco nombre={app.app.nombre} menu={menu} paginas={app.paginas} actual={pagina.id} rol={rol.nombre} usuario={null} color={app.app.tema?.colorPrincipal}>
+        <style>{CSS_MAQUETACION}</style>
+        <div className="vf-pagina">
+          <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino: `/vf-diseno/${token}/${id}`, preferencias: {}, compartidas: {}, diseno: { ocultos: query.ocultos === "1" } }} />
+        </div>
+      </Marco>
+      <PuenteDiseno origen={process.env.VFRAME_EDITOR_ORIGIN ?? null} />
+    </>
+  );
+}
+
+function Aviso({ texto }: { texto: string }) {
+  return (
+    <>
+      <div className="aviso aviso-error" style={{ margin: 24 }}>
+        {texto}
+      </div>
+      <PuenteDiseno origen={process.env.VFRAME_EDITOR_ORIGIN ?? null} />
+    </>
+  );
+}

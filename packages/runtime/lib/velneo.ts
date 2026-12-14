@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { crearCliente, type ClienteVelneo, type TablaEsquema } from "@velneo-builder/conector";
 import type { AppEnEjecucion } from "./app";
 import type { LlamarProceso } from "./login";
+import { clienteMuestra } from "./muestra";
 
 const clientes = new Map<string, ClienteVelneo>();
 
@@ -32,6 +33,8 @@ function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): Cl
 
 /** Cliente con la clave del rol activo de la sesión. */
 export function clienteVelneo(app: AppEnEjecucion, rolId: string): ClienteVelneo {
+  // Lienzo de diseño: datos de muestra, sin llamar a Velneo (salvo que el diseñador pida los reales).
+  if (app.diseno && app.diseno.datos !== "reales") return clienteMuestra(app, app.diseno.datos);
   const rol = app.app.roles.find((r) => r.id === rolId);
   if (!rol) throw new Error(`El rol "${rolId}" no existe en app.json`);
   return cliente(app, rol.apiKeyEnv, `del rol "${rol.id}"`);

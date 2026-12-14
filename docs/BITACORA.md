@@ -5,6 +5,45 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-14 — Lienzo real: el runtime en modo diseño + capa de edición
+
+**Problema (Frankie):** el visor era muy pequeño y el diseño no se correspondía con la vista previa. El lienzo pintaba su propia copia esquemática de cada componente, y esa copia se separaba de lo que pinta el runtime (por ejemplo, la ficha a 2 columnas).
+
+**Decisiones de Frankie**
+- El lienzo es la app de verdad: el runtime en un iframe, en modo diseño, con la capa de edición del editor encima.
+- Datos de muestra por defecto, con la opción de ver los reales.
+- Extras: guías y medidas, edición en el sitio, foco y navegación, estados de la página, y más mejoras para un ERP moderno.
+
+**Hecho**
+- **runtime:**
+  - `lib/diseno.ts`: borradores en memoria por token (aleatorio de 128 bits, caduca a las 2 h sin uso, máximo 50). Solo existe en desarrollo o con `VFRAME_DISENO=1`. Con `VFRAME_DISENO_SECRETO` hace falta esa cabecera. El borrador tiene que ser de la app abierta.
+  - `POST /api/diseno`: recibe el borrador (límite de 4 MB).
+  - `/vf-diseno/<token>/<página>`: pinta el borrador con el mismo `Renderizar`, sin eventos ni login. Admite `rol`, `datos` (`muestra`, `reales` (solo en desarrollo), `vacio`, `error`), `ocultos` y `p.<parámetro>` (por defecto 1).
+  - `lib/muestra.ts`: un cliente con la forma del de Velneo que se inventa los registros a partir del esquema (tipo, longitud, decimales). Fuentes, filtros, búsquedas, rejillas y fichas funcionan sin cambios y sin datos de negocio.
+  - `PuenteDiseno`: manda al editor las medidas de `data-nodo`, `data-celda` y `th[data-col]`, los estilos de letra, los ocultos y el alto, solo al origen del editor. Escucha «refrescar» (`router.refresh()`, sin recargar). La página no responde al ratón ni al teclado.
+  - `Renderizar`: con `ocultos`, lo oculto por «visible si» se pinta rayado. `Marco` pasa a su propio componente.
+- **editor:**
+  - acción `enviarBorrador`, de servidor a servidor, así que el secreto no llega al navegador;
+  - `lienzo.tsx` reescrito: iframe escalado más una capa que dibuja a partir de las medidas;
+  - el arrastre con el puntero usa refs síncronas (los eventos llegan más rápido que los repintados) y `preventDefault`: sin selección de texto ni arrastre nativo, que cortaban el gesto con un `pointercancel`.
+- **Lo que hay en el lienzo:**
+  - lo de antes: selección múltiple, alinear, repartir, igualar, cuadrícula, orden de tabulación, columnas de la rejilla de datos y asistente de campos;
+  - además: **guías inteligentes** al mover en un libre (bordes y centros de los hermanos y del contenedor, imán de 6 px);
+  - **medidas con Alt** respecto al componente señalado;
+  - **edición en el sitio** con doble clic o Intro (texto, botón, título de sección, etiqueta de campo), con su tipo de letra;
+  - **insertar rápido** con «/», «+» o el botón de la barra flotante;
+  - **barra flotante** junto a lo seleccionado (contenedor, insertar, duplicar, borrar) y **selección por recuadro**;
+  - **ancho de pantalla libre** arrastrando el borde, además de los tres anchos fijos;
+  - **zoom** con Ctrl+rueda alrededor del puntero, Ctrl+0, Ctrl+1 y Ctrl ±; «ajustar» no baja del 80 %;
+  - **desplazar** con Espacio o el botón central, **reglas** con lo seleccionado marcado y **modo foco** (F);
+  - **ver como un rol**, **datos de muestra, reales, vacíos o con error**, **parámetros de la ruta**, **ver lo oculto**;
+  - **rayos X** de la estructura y **problemas del validador** sobre cada componente.
+- **Pruebas:** runtime 25 (3 nuevas de datos de muestra), modelo 176, editor 50. e2e del lienzo real sin errores de consola: seleccionar, reordenar, guías en el libre (b3 alineado con b1), editar en el sitio, insertar rápido, paleta en el libre, datos vacíos, rayos X, deshacer, columnas (añadir PRV, mover PVP), recuadro, medir con Alt, asa de ancho y asistente de campos en la ficha.
+
+**Deuda:**
+- datos reales en el lienzo solo en desarrollo (en la nube, con la sesión del desarrollador, cuando exista el agente);
+- borradores en memoria de un proceso (con el agente, en su almacén).
+
 ## 2026-12-13 — Lienzo de diseño, tanda 3: barra de maquetación, orden de tabulación, columnas y asistente de campos
 
 **Decisiones de Frankie**

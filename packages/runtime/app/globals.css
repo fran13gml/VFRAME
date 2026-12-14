@@ -291,3 +291,7 @@ input[data-solo-lectura] { pointer-events: none; }
 .panel-columnas .detalle-columna .entrada-filtro { width: 100%; }
 .ficha-campos > .controlado > .vf-layout, .ficha-campos > .vf-layout { grid-column: 1 / -1; }
 .vf-celda > .controlado > .campo, .vf-celda .campo input[type="text"] { width: 100%; box-sizing: border-box; }
+/* Lienzo del editor (modo diseño): la página no responde; la capa de edición va encima. */
+html.vf-modo-diseno, html.vf-modo-diseno body { overflow: hidden; }
+html.vf-modo-diseno * { cursor: default !important; }
+.vf-oculto-diseno { opacity: .55; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(234, 88, 12, .08) 6px 12px); outline: 1px dashed #ea580c; }

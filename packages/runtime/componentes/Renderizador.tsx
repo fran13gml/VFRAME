@@ -41,6 +41,8 @@ export interface ContextoRender {
   preferencias?: Record<string, unknown>;
   /** Vistas compartidas (clave → lista). */
   compartidas?: Record<string, unknown>;
+  /** Lienzo del editor (modo diseño): enseñar también lo oculto por «visible si», marcado. */
+  diseno?: { ocultos: boolean };
   /** Dentro de un formulario: su tabla y el registro (null en un alta). */
   formulario?: { tabla: TablaEsquema | undefined; registro: Registro | null };
 }
@@ -68,15 +70,19 @@ const componentes: Record<string, ComponenteRuntime> = {
  */
 export function Renderizar({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
   const estado = estadoNodo(nodo, ctx.padre, ctx.valores);
-  if (!estado.permitido || !estado.visible) return null;
+  if (!estado.permitido) return null;
+  // En el lienzo, lo oculto por «visible si» se puede enseñar (rayado) para poder diseñarlo.
+  const oculto = !estado.visible;
+  if (oculto && !ctx.diseno?.ocultos) return null;
   const C = componentes[nodo.tipo];
   if (!C) return <div className="aviso aviso-error">Componente sin implementar en el runtime: {nodo.tipo}</div>;
   const hijo: ContextoRender = { ...ctx, padre: { roles: estado.roles, activo: estado.activo, soloLectura: estado.soloLectura } };
-  return (
+  const contenido = (
     <Controlado id={nodo.id}>
       <C nodo={nodo} ctx={hijo} estado={estado} />
     </Controlado>
   );
+  return oculto ? <div className="vf-oculto-diseno">{contenido}</div> : contenido;
 }
 
 function Hijos({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
@@ -96,7 +102,7 @@ function Layout({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado
   return (
     <div className={`${clasesLayout(p)} ${clases("", estado)}`.trim()} style={estiloLayout(p)} data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
       {(nodo.hijos ?? []).map((h) => (
-        <div key={h.id} className="vf-celda" style={estiloCelda(tipo, h.tamano, h.posicion)}>
+        <div key={h.id} className="vf-celda" data-celda={h.id} style={estiloCelda(tipo, h.tamano, h.posicion)}>
           <Renderizar nodo={h} ctx={ctx} />
         </div>
       ))}
@@ -328,7 +334,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
             {cols.map((c) => {
               const dir = ordenActual === c.campo ? "ascending" : ordenActual === `-${c.campo}` ? "descending" : undefined;
               return (
-                <th key={c.campo} style={{ textAlign: alineacion(c.def), ...(c.ancho ? { width: c.ancho, minWidth: c.ancho } : {}) }} aria-sort={dir}>
+                <th key={c.campo} data-col={c.campo} style={{ textAlign: alineacion(c.def), ...(c.ancho ? { width: c.ancho, minWidth: c.ancho } : {}) }} aria-sort={dir}>
                   {ordenables.has(c.campo) ? (
                     <Link className="orden" href={enlaceOrden(c.campo)} title="Ordenar" scroll={false}>
                       {c.titulo} <span aria-hidden>{dir === "ascending" ? "▲" : dir === "descending" ? "▼" : "↕"}</span>

@@ -32,3 +32,26 @@ export async function accionCrearApp(d: DatosNuevaApp) {
 export async function accionCopiarApp(origen: string) {
   return copiarApp(origen);
 }
+
+export type ResultadoBorrador = { ok: true; token: string } | { ok: false; mensaje: string };
+
+/**
+ * Manda el borrador (lo que se está editando, sin guardar) al runtime para el lienzo de diseño (LIENZO.md §7).
+ * Va de servidor a servidor: el secreto (VFRAME_DISENO_SECRETO) nunca llega al navegador.
+ */
+export async function enviarBorrador(appId: string, token: string | null, app: Record<string, unknown>, paginas: Record<string, unknown>[]): Promise<ResultadoBorrador> {
+  const base = (process.env.VFRAME_RUNTIME_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  try {
+    const r = await fetch(`${base}/api/diseno`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(process.env.VFRAME_DISENO_SECRETO ? { "x-vframe-diseno": process.env.VFRAME_DISENO_SECRETO } : {}) },
+      body: JSON.stringify({ token, appId, app, paginas }),
+      cache: "no-store",
+    });
+    const d = (await r.json().catch(() => ({}))) as { token?: string; error?: string };
+    if (!r.ok || !d.token) return { ok: false, mensaje: d.error ?? `El runtime respondió ${r.status}` };
+    return { ok: true, token: d.token };
+  } catch {
+    return { ok: false, mensaje: `No se puede hablar con el runtime en ${base}: ¿está arrancado?` };
+  }
+}

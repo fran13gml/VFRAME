@@ -26,10 +26,10 @@ export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock
 }
 
 function Marco(p: { origen: string; avisos: string[] }) {
-  const { centro, setCentro, dividir, setDividir, pagina } = useEditor();
+  const { centro, setCentro, dividir, setDividir, pagina, foco } = useEditor();
   const nManejadores = Object.keys(pagina?.manejadores ?? {}).length;
   return (
-    <div className="editor">
+    <div className={`editor ${foco && centro === "diseno" ? "modo-foco" : ""}`}>
       <Barra origen={p.origen} />
       {p.avisos.length > 0 && <div className="banda-aviso">{p.avisos.join(" · ")}</div>}
       <div className="editor-cuerpo">

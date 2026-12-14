@@ -99,6 +99,9 @@ export interface ContextoEditor {
   dividir: boolean;
   setCentro(c: Centro): void;
   setDividir(d: boolean): void;
+  /** Modo foco del lienzo: sin árbol ni panel. */
+  foco: boolean;
+  setFoco(f: boolean): void;
   /** Manejador abierto en la pestaña Eventos (de la página seleccionada). */
   manejador: string | null;
   abrirManejador(id: string | null): void;
@@ -153,6 +156,7 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
 
   const [centro, setCentro] = useState<Centro>("vista");
   const [dividir, setDividir] = useState(false);
+  const [foco, setFoco] = useState(false);
   const [manejador, abrirManejador] = useState<string | null>(null);
   const [trazas, setTrazas] = useState<LineaConsola[]>([]);
   // Traza de los manejadores: solo se aceptan mensajes del runtime de la vista previa.
@@ -198,6 +202,8 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     dividir,
     setCentro,
     setDividir,
+    foco,
+    setFoco,
     manejador: manejador && pagina?.manejadores?.[manejador] ? manejador : null,
     abrirManejador,
     trazas,

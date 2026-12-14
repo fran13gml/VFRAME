@@ -27,7 +27,12 @@ export interface AppEnEjecucion {
   paginas: Pagina[];
   esquema: EsquemaLock | null;
   problemas: Problema[];
+  /** Solo en el lienzo del editor (modo diseño): qué datos se ven. Fuera del lienzo, ausente. */
+  diseno?: { datos: DatosDiseno };
 }
+
+/** Datos del lienzo: de muestra (sin llamar a Velneo), reales, sin registros o con un error de muestra. */
+export type DatosDiseno = "muestra" | "reales" | "vacio" | "error";
 
 export type ResultadoCarga = { ok: true; app: AppEnEjecucion } | { ok: false; dir: string | null; problemas: Problema[] };
 
@@ -78,6 +83,17 @@ export function cargarApp(): ResultadoCarga {
   cache = cargar();
   firmaCache = f;
   return cache;
+}
+
+/** Lo que una app tiene en disco además de su definición: carpeta, .env y esquema. */
+export function baseApp(): { ok: true; dir: string; env: Record<string, string>; esquema: EsquemaLock | null } | { ok: false; problema: string } {
+  const c = carpetaApp();
+  if (!("dir" in c)) return { ok: false, problema: c.problema };
+  const rutaEnv = join(c.dir, ".env");
+  const env = existsSync(rutaEnv) ? (parseEnv(readFileSync(rutaEnv, "utf8")) as Record<string, string>) : {};
+  const rutaEsquema = join(c.dir, "esquema.lock.json");
+  const esquema = existsSync(rutaEsquema) ? (leerJson(rutaEsquema) as EsquemaLock) : null;
+  return { ok: true, dir: c.dir, env, esquema };
 }
 
 function cargar(): ResultadoCarga {
