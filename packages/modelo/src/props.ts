@@ -38,6 +38,15 @@ export type Control =
   | { control: "control" }
   | { control: "variable"; ambito: "local" | "sesion" }
   | { control: "proceso" }
+  | { control: "busqueda" }
+  /** Entradas de un objeto (página, proceso o búsqueda de las props hermanas): nombre → fórmula. */
+  | { control: "entradasObjeto" }
+  /** Salidas de un objeto: variable del objeto → variable local donde se guarda. */
+  | { control: "salidasObjeto" }
+  /** Un manejador de objeto creado antes en el mismo manejador («Crear manejador de objeto»). */
+  | { control: "manejadorObjeto" }
+  /** Una variable del objeto del manejador de la prop hermana `manejador`: sus entradas (Set) o sus salidas (Get). */
+  | { control: "variableObjeto"; sentido: "entrada" | "salida" }
   /** Variables del proceso de la prop hermana → fórmula. */
   | { control: "argumentos"; propProceso: string }
   /** Parámetros de la ruta de la página de la prop hermana → fórmula. */
@@ -167,6 +176,26 @@ export const prop = {
   },
   proceso(o: Base & { requerida?: boolean }) {
     return cerrar(z.union([idVelneo, z.literal("")]), o, { control: "proceso" });
+  },
+  /** Búsqueda de Velneo (id del esquema). */
+  busqueda(o: Base & { requerida?: boolean }) {
+    return cerrar(z.union([idVelneo, z.literal("")]), o, { control: "busqueda" });
+  },
+  /** Entradas de un objeto: parámetros de la ruta (minúsculas) y variables de entrada (MAYÚSCULAS) → fórmula. */
+  entradasObjeto(o: Base) {
+    return cerrar(z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/), ValorExpresion), { ...o, defecto: {} }, { control: "entradasObjeto" });
+  },
+  /** Salidas de un objeto: su variable (o RETORNO, REGISTROS, TOTAL) → variable local (MAYÚSCULAS). */
+  salidasObjeto(o: Base) {
+    return cerrar(z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), idMayusculas), { ...o, defecto: {} }, { control: "salidasObjeto" });
+  },
+  /** Manejador de objeto ya creado en el mismo manejador de evento. */
+  manejadorObjeto(o: Base & { requerida?: boolean }) {
+    return cerrar(idMayusculas, o, { control: "manejadorObjeto" });
+  },
+  /** Variable del objeto (entrada o salida) del manejador de objeto de la prop hermana. */
+  variableObjeto(o: Base & { requerida?: boolean; sentido: "entrada" | "salida" }) {
+    return cerrar(z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/, "Nombre de variable no válido"), o, { control: "variableObjeto", sentido: o.sentido });
   },
   argumentos(o: Base & { propProceso: string }) {
     return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "argumentos", propProceso: o.propProceso });

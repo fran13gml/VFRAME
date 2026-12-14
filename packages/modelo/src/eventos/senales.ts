@@ -23,7 +23,15 @@ export const SENALES_PAGINA: readonly DeclaracionSenal[] = [
     id: "alCargar",
     nombre: "Al cargar",
     velneo: "Post-Inicializado",
-    descripcion: "Cuando la página se abre (cada vez que se entra en ella), con sus datos ya cargados.",
+    descripcion: "Cuando la página se abre (cada vez que se entra en ella), con sus datos ya cargados. Abierta como objeto, ya tiene sus entradas.",
     registro: "ninguno",
+  },
+  {
+    id: "antesDeCerrar",
+    nombre: "Antes de cerrar la ventana",
+    velneo: "On close (cancelable)",
+    descripcion: "Abierta como ventana o panel, cuando el usuario la va a cerrar (×, Esc, «atrás»). «Cancelar» la deja abierta: p. ej. «Hay cambios sin guardar».",
+    registro: "ninguno",
+    cancelable: true,
   },
 ];

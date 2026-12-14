@@ -5,6 +5,62 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-14 — Objetos y ventanas: manejadores de objeto, ventanas, paneles, procesos y búsquedas
+
+**Decisión de Frankie:** tratar las ventanas como en Velneo, con **manejadores de objeto** (Set / Get de variables, añadir fichas, disparar), «multiplicado por mil». Se marcan las variables de la página (entrada / salida / obligatoria), los dos niveles (Velneo y «Abrir objeto» en un paso) y, en la primera entrega, ventanas completas, panel lateral con «emitir», procesos y búsquedas y «¿Quién usa este objeto?». Diseño en `claude/OBJETOS-Y-VENTANAS.md`.
+
+**Hecho**
+- **modelo:**
+  - las variables de página se marcan como `entrada`, `salida` y `obligatoria`: son su **interfaz como objeto**;
+  - señal de página nueva `antesDeCerrar` (cancelable con «Cancelar»);
+  - comandos de nivel Velneo: Crear manejador de objeto, Set / Get variable local de objeto, Añadir ficha / lista al objeto, Disparar objeto (con variable de OK) y Cerrar objeto;
+  - comando VFRAME «Abrir objeto» con entradas, salidas y las ramas «Si acepta», «Si cancela» y «Al recibir»;
+  - dentro de la página abierta: Aceptar, Cancelar la ventana y Emitir;
+  - modos `ventana` (modal, espera), `panel` (al lado, espera) y `vista` (al lado, no espera). Los procesos devuelven sus variables más `RETORNO`; las búsquedas, `REGISTROS` y `TOTAL`;
+  - controles nuevos: `busqueda`, `entradasObjeto`, `salidasObjeto`, `manejadorObjeto` y `variableObjeto`. `propAplica` decide qué propiedades cuentan según el tipo de objeto;
+  - `interfazObjeto`, `usosDeObjeto` y `operacionesRenombrarVariable`. Esta última renombra una variable en su declaración, fórmulas, fuentes, manejadores y **en las páginas que la abren**;
+  - el validador comprueba las entradas y salidas contra la interfaz, las entradas obligatorias, que el manejador de objeto exista y que no se añadan fichas a un proceso;
+  - 14 tests nuevos (195 en total).
+- **runtime:**
+  - **las entradas no viajan en la URL.** Quien abre la página las manda al servidor (`prepararObjeto`), que comprueba la sesión y el rol de la página destino, convierte cada entrada a su tipo, descarta lo que no está declarado como entrada y devuelve un token. El token es de ese usuario y esa página, caduca a los 30 minutos y se guarda en memoria con un máximo de 500;
+  - la página abierta pone sus entradas en las variables **antes de pintar**, así que valen en sus fuentes y fórmulas del servidor. En el lienzo valen su valor inicial;
+  - `HostVentanas`: todas las ventanas las aloja la ventana superior, de modo que una ventana abierta desde otra se apila encima. Son `<dialog>`: modal para ventana y no modal para panel y vista;
+    - cuatro tamaños; en móvil, pantalla completa;
+    - el «atrás» del navegador, el × y Esc **intentan cerrar**: pasan por «Antes de cerrar» y, si este cancela, la ventana sigue;
+    - mensajes `postMessage` solo del mismo origen, comprobando quién envía cada uno;
+  - `comandoServidor` admite procesos y búsquedas como objeto. Las variables se filtran contra el esquema y `FWK_USUARIO` lo sigue poniendo el servidor;
+  - «Set variable de objeto» sobre una vista abierta cambia su entrada en el servidor y la repinta.
+- **editor:**
+  - fichas Entrada / Obligatoria / Salida en las variables de la página;
+  - renombrar una variable con doble clic: cambia en todas partes;
+  - grupo «Como objeto» en el panel de la página: qué recibe, qué devuelve y **¿Quién usa esta página?**, con lo que da y recoge cada sitio y un salto al manejador;
+  - en «Abrir objeto», las entradas y salidas salen de la interfaz del objeto, con su tipo y las obligatorias marcadas. Un botón crea la variable local de una salida con su tipo;
+  - Set / Get eligen entre las entradas y salidas del objeto del manejador elegido.
+- **e2e:**
+  - ventana modal: recibe `FILTRO`; «Aceptar» devuelve `ELEGIDO`, se cierra y se ejecuta «Si acepta»;
+  - × y «atrás» cancelan sin salir de la página;
+  - el panel emite dos veces sin cerrarse y la página de debajo sigue usable;
+  - «Antes de cerrar» impide cerrar con ×, Esc y «atrás»;
+  - proceso como objeto (`FWK_PRUEBA`) y búsqueda (`EXS_ALT`, TOTAL);
+  - nivel Velneo: Crear, Set, Disparar con OK y Get;
+  - un token falso o ajeno se ignora: la página se abre sin entradas;
+  - en el editor: fichas, «¿Quién usa?», renombrado en cascada y controles de entradas y salidas.
+
+**Decisiones**
+- Las entradas van al servidor y no en la URL: no quedan datos en el historial ni en los registros de acceso, y el servidor puede usarlas en las fuentes.
+- La ventana es la misma página de la app en un iframe del mismo origen, sin el marco. No hay una segunda forma de pintar páginas.
+- «Abrir objeto» con un proceso o una búsqueda no va a la ventana: es una llamada al servidor con la misma forma de entradas y salidas.
+
+**[VALIDAR] con Velneo real**
+- Búsqueda como objeto contra una búsqueda real con variables vacías (ahora no se envían).
+- `RETORNO` de un proceso real.
+
+**Siguiente**
+- Componente pestañas (pestaña en la URL; carga diferida, contador, punto de aviso, desplazamiento en móvil).
+- Tandas C–F de componentes con sus paradas.
+
+---
+
 ## 2026-12-14 — Lote v1, tanda A: grupo, espaciador, aviso, etiqueta y valor, icono, imagen
 
 **Decisión de Frankie:** la tanda A tal como se propuso en `COMPONENTES-LOTE-V1.md` §2.

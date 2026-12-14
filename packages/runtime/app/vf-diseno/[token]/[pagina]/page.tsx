@@ -8,6 +8,7 @@ import { Marco } from "@/componentes/Marco";
 import { PuenteDiseno } from "@/componentes/PuenteDiseno";
 import { Renderizar } from "@/componentes/Renderizador";
 import type { DatosDiseno } from "@/lib/app";
+import { variablesDeEntrada } from "@/lib/objetos";
 import { cargarFuentes, filtrosUsuarioDePagina, valoresDeFuentes } from "@/lib/datos";
 import { appDeBorrador, disenoActivo } from "@/lib/diseno";
 import { camposExtraDePagina, limitesDePagina } from "@/lib/personalizacion";
@@ -38,6 +39,9 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
   // Parámetros de la ruta: los que diga el lienzo, o «1» (una ficha enseña el primer registro de muestra).
   const param = Object.fromEntries(parametrosRuta(pagina.ruta).map((n) => [n, query[`p.${n}`] ?? "1"]));
   const valores: ContextoValores & { usuario: { rol: string } } = { param, usuario: { rol: rol.id, id: "diseno", nombre: "Diseño" }, sesion: {}, zonaHoraria: app.app.zonaHoraria };
+  // Entradas de la página como objeto: en el lienzo, su valor inicial (o el vacío de su tipo).
+  const deEntrada = variablesDeEntrada(pagina, valores, null);
+  if (deEntrada) valores.variables = deEntrada;
   const datos = await cargarFuentes(
     app,
     pagina,

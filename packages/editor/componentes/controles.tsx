@@ -11,6 +11,7 @@ import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
 import { useEditor } from "./estado";
 import { EntradaFormula } from "./formula";
+import { EditorEntradasObjeto, EditorSalidasObjeto, SelectorManejadorObjeto, SelectorVariableObjeto } from "./controles-objetos";
 
 export { EntradaFormula };
 
@@ -177,6 +178,21 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
           {!esquema && <div className="prop-ayuda">Sin esquema no se pueden listar los procesos.</div>}
         </Fila>
       );
+    case "busqueda":
+      return (
+        <Fila {...comun}>
+          <Selector opciones={(esquema?.busquedas ?? []).map((x) => ({ valor: x.id, etiqueta: x.id }))} valor={(valor as string | undefined) || undefined} vacio="Elige una búsqueda…" alCambiar={(v) => alCambiar(v ?? "")} />
+          {!esquema && <div className="prop-ayuda">Sin esquema no se pueden listar las búsquedas.</div>}
+        </Fila>
+      );
+    case "entradasObjeto":
+      return <EditorEntradasObjeto valor={valor} entorno={entorno} comun={comun} alCambiar={alCambiar} />;
+    case "salidasObjeto":
+      return <EditorSalidasObjeto valor={valor} entorno={entorno} comun={comun} alCambiar={alCambiar} />;
+    case "manejadorObjeto":
+      return <SelectorManejadorObjeto valor={valor} entorno={entorno} comun={comun} alCambiar={alCambiar} />;
+    case "variableObjeto":
+      return <SelectorVariableObjeto valor={valor} sentido={ed.sentido} entorno={entorno} comun={comun} alCambiar={alCambiar} />;
     case "argumentos": {
       const proc = esquema?.procesos.find((x) => x.id === entorno.hermanas[ed.propProceso]);
       const vars = (proc?.variables ?? []).filter((v) => v.id !== VARIABLE_USUARIO);

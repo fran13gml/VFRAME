@@ -812,3 +812,15 @@ select.entrada { padding-right: 26px; }
 .selector-icono-rejilla button:hover { background: #eef2ff; }
 .selector-icono-rejilla button.activo { background: #e0e7ff; color: #4338ca; }
 .selector-icono-cargando { padding: 12px; color: var(--texto-2); font-size: 12px; }
+
+/* Objetos (OBJETOS-Y-VENTANAS.md): interfaz de una variable y «¿Quién usa esta página?» */
+.variable-interfaz { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0 2px; }
+.variable-interfaz .chip { height: 22px; padding: 0 8px; font-size: 11.5px; }
+.objeto-interfaz { display: grid; gap: 4px; font-size: 12.5px; margin-bottom: 10px; }
+.objeto-interfaz em { color: var(--texto-2); }
+.objeto-etiqueta { display: inline-block; min-width: 64px; color: var(--texto-2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; }
+.objeto-usos { display: grid; gap: 6px; font-size: 12.5px; }
+.objeto-uso { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; padding: 7px 9px; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel); cursor: pointer; }
+.objeto-uso:hover { border-color: var(--acento-borde); background: var(--acento-suave); }
+.objeto-uso-donde { font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
+.objeto-uso-io { grid-column: 1 / -1; color: var(--texto-2); font-size: 11.5px; }

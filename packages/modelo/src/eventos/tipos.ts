@@ -52,6 +52,16 @@ export const Conexion = z.object({
 });
 export type Conexion = z.infer<typeof Conexion>;
 
-/** Variable de la página: declarada con su tipo y, opcional, una fórmula de valor inicial. Sin tipo = texto. */
-export const VariablePagina = DeclaracionVariable.extend({ tipo: z.enum(TIPOS_VARIABLE).default("texto") });
+/**
+ * Variable de la página: declarada con su tipo y, opcional, una fórmula de valor inicial. Sin tipo = texto.
+ * Interfaz de la página como objeto (OBJETOS-Y-VENTANAS.md): `entrada` = se le puede dar valor al abrirla
+ * (Set variable local del objeto de Velneo); `salida` = la lee quien la abrió al cerrarse o al emitir (Get).
+ */
+export const VariablePagina = DeclaracionVariable.extend({
+  tipo: z.enum(TIPOS_VARIABLE).default("texto"),
+  entrada: z.boolean().optional(),
+  salida: z.boolean().optional(),
+  /** Solo entradas: quien abre la página tiene que darle valor (el validador lo comprueba). */
+  obligatoria: z.boolean().optional(),
+});
 export type VariablePagina = z.infer<typeof VariablePagina>;

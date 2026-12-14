@@ -9,6 +9,7 @@ import type { z } from "zod";
 import { declaracion } from "./componentes.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
 import { buscarComando, subramasDe } from "./eventos/catalogo.js";
+import { interfazObjeto, manejadoresObjeto, objetoDe, propAplica, SALIDAS_ESPECIALES } from "./eventos/objetos.js";
 import { SENALES_PAGINA, type DeclaracionSenal } from "./eventos/senales.js";
 import type { Instruccion } from "./eventos/tipos.js";
 import { compatibles, inferirTipo } from "./eventos/inferir.js";
@@ -121,7 +122,11 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     if (!c.app.login) aviso("app.json › sesion", "Sin login, las variables de sesión quedan vacías");
   }
   const rutas = new Map<string, string>();
+  let entradasPagina: ReadonlySet<string> = new Set();
   for (const p of c.paginas) {
+    // Las variables de ENTRADA se conocen al pintar (las da quien abre la página): valen en las fórmulas de sus
+    // componentes y fuentes. El resto de variables de página solo existen en los manejadores.
+    entradasPagina = new Set(Object.entries(p.variables ?? {}).filter(([, d]) => d.entrada).map(([k]) => k));
     const otra = rutas.get(p.ruta);
     if (otra) err(`paginas/${p.id}.json › ruta`, `Ruta ${p.ruta} repetida (también en ${otra})`);
     rutas.set(p.ruta, p.id);
@@ -382,7 +387,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       }
     }
 
-    function validarValor(v: unknown, donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>, locales: ReadonlySet<string> = new Set()) {
+    function validarValor(v: unknown, donde: string, tablaFila: TablaEsquema | null, resultados: Set<string>, locales: ReadonlySet<string> = entradasPagina) {
       if (typeof v !== "string") return;
       const f = formula(v);
       if (!f.ok) {
@@ -538,6 +543,35 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       }
     }
 
+    /** Objetos (OBJETOS-Y-VENTANAS.md): manejadores de objeto, sus variables y las salidas guardadas. */
+    function comprobarObjeto(i: Instruccion, d: string, e: Estado) {
+      if (i.cmd === "abrirObjeto") {
+        for (const [k, destino] of Object.entries((i.salidas as Record<string, unknown>) ?? {})) {
+          if (typeof destino === "string" && !e.decls[destino]) err(`${d} › salidas › ${k}`, `${destino} no está declarada: declárala con su tipo en el manejador (Variables) o en la página`);
+        }
+        if (objetoDe(i).tipo !== "pagina" && Array.isArray(i.alRecibir) && (i.alRecibir as unknown[]).length) aviso(`${d} › alRecibir`, "Un proceso o una búsqueda no emiten: «Al recibir» no se ejecuta nunca");
+        return;
+      }
+      if (["setVariableObjeto", "getVariableObjeto", "dispararObjeto", "anadirFichaObjeto", "anadirListaObjeto", "cerrarObjeto"].includes(i.cmd)) {
+        const h = typeof i.manejador === "string" ? i.manejador : "";
+        const crea = manejadoresObjeto(p.manejadores[e.id]?.instrucciones ?? [], (x) => subramasDe(x).map((y) => y.lista)).get(h);
+        if (!crea) return err(`${d} › manejador`, `No hay ningún «Crear manejador de objeto» ${h} en este manejador`);
+        const o = objetoDe(crea);
+        const ifz = o.id ? interfazObjeto(o.tipo, o.id, c.paginas, esquema) : null;
+        if (!ifz) return;
+        const v = typeof i.variable === "string" ? i.variable : "";
+        if (i.cmd === "setVariableObjeto" && !ifz.entradas.some((y) => y.nombre === v)) err(`${d} › variable`, o.tipo === "pagina" ? `«${v}» no es una entrada de la página ${o.id}` : `${o.id} no tiene la variable ${v}`);
+        if (i.cmd === "getVariableObjeto" && !ifz.salidas.some((y) => y.nombre === v) && !(o.tipo !== "pagina" && (SALIDAS_ESPECIALES[o.tipo] as readonly string[]).includes(v))) {
+          err(`${d} › variable`, o.tipo === "pagina" ? `«${v}» no es una salida de la página ${o.id}` : `${o.id} no devuelve ${v}`);
+        }
+        if ((i.cmd === "anadirFichaObjeto" || i.cmd === "anadirListaObjeto") && o.tipo !== "pagina") err(d, "A un proceso o una búsqueda no se le pueden añadir fichas: pásale sus claves como entradas");
+        return;
+      }
+      if (i.cmd === "aceptarVentana" || i.cmd === "emitir") {
+        if (!Object.values(p.variables ?? {}).some((x) => (x as { salida?: boolean }).salida)) aviso(d, "La página no tiene variables de salida: quien la abra no recibirá nada (márcalas como salida en sus variables)");
+      }
+    }
+
     function validarDeclaracion(d: DeclaracionVariable, donde: string) {
       if ((d.tipo === "registro" || d.tipo === "listaRegistros") && !d.tabla) err(donde, "Elige la tabla de los registros");
       else if (d.tabla && esquema && !esquema.tablas.some((t) => t.id === d.tabla)) err(donde, `La tabla ${d.tabla} no existe en el esquema`);
@@ -573,10 +607,36 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
             err([d, ...is.path.map(String)].join(" › "), is.message);
           }
         }
+        const esObjeto = i.cmd === "abrirObjeto" || i.cmd === "crearManejadorObjeto";
         for (const [k, , meta] of propiedadesDe(decl.parametros)) {
           const v = i[k];
           const dk = `${d} › ${k}`;
+          // Abrir objeto: solo cuenta la propiedad del tipo elegido (página, proceso o búsqueda).
+          if (esObjeto && !propAplica(i, k)) continue;
           switch (meta.editor.control) {
+            case "busqueda":
+              if (!v) err(dk, "Elige la búsqueda");
+              else if (esquema && !esquema.busquedas.some((b) => b.id === v)) err(dk, `La búsqueda ${String(v)} no existe o no tiene acceso web`);
+              break;
+            case "entradasObjeto":
+            case "salidasObjeto": {
+              const o = objetoDe(i);
+              const ifz = o.id ? interfazObjeto(o.tipo, o.id, c.paginas, esquema) : null;
+              const dados = (v as Record<string, unknown>) ?? {};
+              if (meta.editor.control === "entradasObjeto") {
+                for (const [a, x] of Object.entries(dados)) {
+                  if (ifz && !ifz.entradas.some((y) => y.nombre === a)) {
+                    err(`${dk} › ${a}`, o.tipo === "pagina" ? `«${a}» no es una entrada de la página ${o.id}: márcala como entrada en sus variables o usa un parámetro de su ruta` : `${o.id} no tiene la variable ${a}`);
+                  }
+                  validarValor(x, `${dk} › ${a}`, e.tabla, e.resultados, e.locales);
+                }
+                if (ifz && i.cmd === "abrirObjeto") for (const y of ifz.entradas) if (y.obligatoria && !(y.nombre in dados)) err(dk, `${o.id} necesita la entrada «${y.nombre}»`);
+              } else if (ifz) {
+                const validas = new Set([...ifz.salidas.map((y) => y.nombre), ...(o.tipo === "pagina" ? [] : SALIDAS_ESPECIALES[o.tipo])]);
+                for (const a of Object.keys(dados)) if (!validas.has(a)) err(`${dk} › ${a}`, o.tipo === "pagina" ? `«${a}» no es una salida de la página ${o.id}: márcala como salida en sus variables` : `${o.id} no devuelve ${a}`);
+              }
+              break;
+            }
             case "formula":
               if (v === "" && meta.requerida) err(dk, `Falta «${meta.etiqueta}»: escribe la fórmula`);
               else if (v !== undefined) validarValor(v, dk, e.tabla, e.resultados, e.locales);
@@ -635,6 +695,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
           }
         }
         comprobarTipos(i, d, e);
+        comprobarObjeto(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);
         if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) {

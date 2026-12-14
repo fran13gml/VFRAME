@@ -40,36 +40,84 @@ import {
   type LineaTexto,
   type Pagina,
   type RutaInstruccion,
+  propAplica,
+  operacionesRenombrarVariable,
 } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, Ban, Code2, Copy, Eraser, ListTree, Plus, Search, Terminal, Trash2, X, Zap } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Ban,
+  Code2,
+  Copy,
+  Eraser,
+  ListTree,
+  Plus,
+  Search,
+  Terminal,
+  Trash2,
+  X,
+  Zap,
+} from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { createPortal } from "react-dom";
-import { claveRuta, DONDE_CORRE, extraDeManejador, problemasPorLinea, tablaDeManejador } from "@/lib/eventos";
+import {
+  claveRuta,
+  DONDE_CORRE,
+  extraDeManejador,
+  problemasPorLinea,
+  tablaDeManejador,
+} from "@/lib/eventos";
 import { EditorPropiedad, EntradaFormula } from "./controles";
 import { useEditor, type LineaConsola } from "./estado";
 
 type Vista = "lineas" | "velneo" | "ts" | "lado";
-type Sel = { tipo: "linea"; ruta: RutaInstruccion } | { tipo: "cabecera"; dentro: RutaInstruccion; clave: string } | null;
+type Sel =
+  | { tipo: "linea"; ruta: RutaInstruccion }
+  | { tipo: "cabecera"; dentro: RutaInstruccion; clave: string }
+  | null;
 
 // Portapapeles de líneas (también se copia como JSON al del sistema).
 let portapapeles: Instruccion[] | null = null;
 
 export function CentroEventos() {
   const { pagina, manejador, abrirManejador } = useEditor();
-  if (!pagina) return <div className="vista-previa vacia">Elige una página para ver sus eventos.</div>;
+  if (!pagina)
+    return (
+      <div className="vista-previa vacia">
+        Elige una página para ver sus eventos.
+      </div>
+    );
   const ids = Object.keys(pagina.manejadores ?? {});
   const abierto = manejador ?? ids[0] ?? null;
   return (
     <section className="eventos">
-      <ListaManejadores pagina={pagina} abierto={abierto} alAbrir={abrirManejador} />
+      <ListaManejadores
+        pagina={pagina}
+        abierto={abierto}
+        alAbrir={abrirManejador}
+      />
       {abierto ? (
-        <EditorManejador key={`${pagina.id}/${abierto}`} pagina={pagina} id={abierto} />
+        <EditorManejador
+          key={`${pagina.id}/${abierto}`}
+          pagina={pagina}
+          id={abierto}
+        />
       ) : (
         <div className="ev-vacio">
           <Zap size={28} />
           <p>
-            Esta página aún no tiene manejadores. Elige un control (un botón, una rejilla, una ficha) y en sus propiedades, abajo, pulsa <strong>Conectar</strong> en
-            la señal que quieras: se crea el manejador y se abre aquí.
+            Esta página aún no tiene manejadores. Elige un control (un botón,
+            una rejilla, una ficha) y en sus propiedades, abajo, pulsa{" "}
+            <strong>Conectar</strong> en la señal que quieras: se crea el
+            manejador y se abre aquí.
           </p>
         </div>
       )}
@@ -79,10 +127,21 @@ export function CentroEventos() {
 
 // ---------------------------------------------------------------- lista de la izquierda
 
-function ListaManejadores(p: { pagina: Pagina; abierto: string | null; alAbrir: (id: string) => void }) {
+function ListaManejadores(p: {
+  pagina: Pagina;
+  abierto: string | null;
+  alAbrir: (id: string) => void;
+}) {
   const { hacer, problemas } = useEditor();
   const ids = Object.keys(p.pagina.manejadores ?? {}).sort();
-  const errores = (id: string) => problemas.filter((x) => x.pagina === p.pagina.id && x.ruta[0] === "manejadores" && x.ruta[1] === id && x.nivel === "error").length;
+  const errores = (id: string) =>
+    problemas.filter(
+      (x) =>
+        x.pagina === p.pagina.id &&
+        x.ruta[0] === "manejadores" &&
+        x.ruta[1] === id &&
+        x.nivel === "error",
+    ).length;
   return (
     <aside className="ev-lista">
       <div className="ev-lista-titulo">
@@ -93,7 +152,15 @@ function ListaManejadores(p: { pagina: Pagina; abierto: string | null; alAbrir: 
           title="Nuevo manejador sin conectar (para llamarlo desde otros con «Ejecutar manejador»)"
           onClick={() => {
             const id = idManejadorLibre(p.pagina, "NUEVO_MANEJADOR");
-            hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: ["manejadores", id], valor: { lenguaje: "velneo", instrucciones: [] } }, `Nuevo manejador ${id}`);
+            hacer(
+              {
+                op: "cambiarPagina",
+                pagina: p.pagina.id,
+                ruta: ["manejadores", id],
+                valor: { lenguaje: "velneo", instrucciones: [] },
+              },
+              `Nuevo manejador ${id}`,
+            );
             p.alAbrir(id);
           }}
         >
@@ -104,16 +171,27 @@ function ListaManejadores(p: { pagina: Pagina; abierto: string | null; alAbrir: 
         const cx = conexionesDe(p.pagina, id);
         const e = errores(id);
         return (
-          <button key={id} type="button" className={`ev-item ${p.abierto === id ? "activo" : ""}`} onClick={() => p.alAbrir(id)}>
+          <button
+            key={id}
+            type="button"
+            className={`ev-item ${p.abierto === id ? "activo" : ""}`}
+            onClick={() => p.alAbrir(id)}
+          >
             <span className="ev-item-nombre">
               <Zap size={12} /> {id}
               {e > 0 && <span className="marca marca-error">{e}</span>}
             </span>
-            <span className="ev-item-sub">{cx.length ? cx.map((c) => nombreConexion(p.pagina, c)).join(" · ") : "sin conectar"}</span>
+            <span className="ev-item-sub">
+              {cx.length
+                ? cx.map((c) => nombreConexion(p.pagina, c)).join(" · ")
+                : "sin conectar"}
+            </span>
           </button>
         );
       })}
-      <div className="ev-lista-titulo ev-lista-variables">Variables de la página</div>
+      <div className="ev-lista-titulo ev-lista-variables">
+        Variables de la página
+      </div>
       <VariablesPagina pagina={p.pagina} />
     </aside>
   );
@@ -122,39 +200,85 @@ function ListaManejadores(p: { pagina: Pagina; abierto: string | null; alAbrir: 
 // ---------------------------------------------------------------- manejador abierto
 
 function EditorManejador(p: { pagina: Pagina; id: string }) {
-  const { hacer, esquema, problemas, avisar, abrirManejador, trazas, app } = useEditor();
+  const { hacer, esquema, problemas, avisar, abrirManejador, trazas, app } =
+    useEditor();
   const { pagina, id } = p;
   const m = pagina.manejadores[id]!;
   const [vista, setVista] = useState<Vista>("lineas");
-  const [sel, setSel] = useState<Sel>(m.instrucciones.length ? { tipo: "linea", ruta: [0] } : null);
+  const [sel, setSel] = useState<Sel>(
+    m.instrucciones.length ? { tipo: "linea", ruta: [0] } : null,
+  );
   const [selector, setSelector] = useState(false);
   const [renombrando, setRenombrando] = useState<string | null>(null);
   const lineasRef = useRef<HTMLDivElement>(null);
 
-  const lineas = useMemo(() => lineasVelneo(m.instrucciones), [m.instrucciones]);
-  const porLinea = useMemo(() => problemasPorLinea(problemas, pagina, id), [problemas, pagina, id]);
-  const tabla = useMemo(() => tablaDeManejador(pagina, id, esquema), [pagina, id, esquema]);
+  const lineas = useMemo(
+    () => lineasVelneo(m.instrucciones),
+    [m.instrucciones],
+  );
+  const porLinea = useMemo(
+    () => problemasPorLinea(problemas, pagina, id),
+    [problemas, pagina, id],
+  );
+  const tabla = useMemo(
+    () => tablaDeManejador(pagina, id, esquema),
+    [pagina, id, esquema],
+  );
   const extra = useMemo(() => extraDeManejador(pagina, id), [pagina, id]);
   const conexiones = conexionesDe(pagina, id);
-  const ejecutadas = useMemo(() => ultimaEjecucion(trazas, pagina.id, id), [trazas, pagina.id, id]);
+  const ejecutadas = useMemo(
+    () => ultimaEjecucion(trazas, pagina.id, id),
+    [trazas, pagina.id, id],
+  );
 
-  const poner = (instrucciones: Instruccion[], etiqueta: string) => hacer({ op: "cambiarPagina", pagina: pagina.id, ruta: rutaEnPagina(id), valor: instrucciones }, `${etiqueta} (${id})`);
-  const seleccionada = sel?.tipo === "linea" ? instruccionEn(m.instrucciones, sel.ruta) : null;
+  const poner = (instrucciones: Instruccion[], etiqueta: string) =>
+    hacer(
+      {
+        op: "cambiarPagina",
+        pagina: pagina.id,
+        ruta: rutaEnPagina(id),
+        valor: instrucciones,
+      },
+      `${etiqueta} (${id})`,
+    );
+  const seleccionada =
+    sel?.tipo === "linea" ? instruccionEn(m.instrucciones, sel.ruta) : null;
 
   const insertar = (nuevas: Instruccion[]) => {
-    const donde = sel?.tipo === "linea" ? sel.ruta : sel?.tipo === "cabecera" ? { dentro: sel.dentro, clave: sel.clave } : null;
+    const donde =
+      sel?.tipo === "linea"
+        ? sel.ruta
+        : sel?.tipo === "cabecera"
+          ? { dentro: sel.dentro, clave: sel.clave }
+          : null;
     const r = insertarInstrucciones(m.instrucciones, donde, nuevas);
-    poner(r.lista, nuevas.length === 1 ? `Añadir ${buscarComando(nuevas[0]!.cmd)?.nombre ?? nuevas[0]!.cmd}` : `Pegar ${nuevas.length} líneas`);
+    poner(
+      r.lista,
+      nuevas.length === 1
+        ? `Añadir ${buscarComando(nuevas[0]!.cmd)?.nombre ?? nuevas[0]!.cmd}`
+        : `Pegar ${nuevas.length} líneas`,
+    );
     setSel({ tipo: "linea", ruta: r.ruta });
     setTimeout(() => lineasRef.current?.focus(), 0);
   };
   const quitar = () => {
     if (sel?.tipo !== "linea") return;
     const visibles = lineas.filter((l) => l.numero !== null);
-    const i = visibles.findIndex((l) => claveRuta(l.ruta) === claveRuta(sel.ruta));
-    poner(quitarInstruccion(m.instrucciones, sel.ruta), `Quitar línea ${i + 1}`);
+    const i = visibles.findIndex(
+      (l) => claveRuta(l.ruta) === claveRuta(sel.ruta),
+    );
+    poner(
+      quitarInstruccion(m.instrucciones, sel.ruta),
+      `Quitar línea ${i + 1}`,
+    );
     const sig = visibles[i + 1] ?? visibles[i - 1];
-    setSel(sig && i + 1 < visibles.length ? { tipo: "linea", ruta: sel.ruta } : sig ? { tipo: "linea", ruta: sig.ruta } : null);
+    setSel(
+      sig && i + 1 < visibles.length
+        ? { tipo: "linea", ruta: sel.ruta }
+        : sig
+          ? { tipo: "linea", ruta: sig.ruta }
+          : null,
+    );
   };
   const desplazar = (d: -1 | 1) => {
     if (sel?.tipo !== "linea") return;
@@ -165,13 +289,32 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
   };
   const desactivar = () => {
     if (sel?.tipo !== "linea") return;
-    poner(alternarDesactivada(m.instrucciones, sel.ruta), seleccionada?.desactivada ? "Activar línea" : "Desactivar línea");
+    poner(
+      alternarDesactivada(m.instrucciones, sel.ruta),
+      seleccionada?.desactivada ? "Activar línea" : "Desactivar línea",
+    );
   };
 
   /** Filas navegables: instrucciones y cabeceras de subrama. */
   const filas = lineas;
-  const indiceSel = filas.findIndex((l) => (sel?.tipo === "linea" ? !l.cabecera && claveRuta(l.ruta) === claveRuta(sel.ruta) : sel?.tipo === "cabecera" ? l.cabecera && claveRuta(l.ruta) === claveRuta([...sel.dentro, sel.clave]) : false));
-  const elegirFila = (l: LineaTexto) => setSel(l.cabecera ? { tipo: "cabecera", dentro: l.ruta.slice(0, -1), clave: String(l.ruta.at(-1)) } : { tipo: "linea", ruta: l.ruta });
+  const indiceSel = filas.findIndex((l) =>
+    sel?.tipo === "linea"
+      ? !l.cabecera && claveRuta(l.ruta) === claveRuta(sel.ruta)
+      : sel?.tipo === "cabecera"
+        ? l.cabecera &&
+          claveRuta(l.ruta) === claveRuta([...sel.dentro, sel.clave])
+        : false,
+  );
+  const elegirFila = (l: LineaTexto) =>
+    setSel(
+      l.cabecera
+        ? {
+            tipo: "cabecera",
+            dentro: l.ruta.slice(0, -1),
+            clave: String(l.ruta.at(-1)),
+          }
+        : { tipo: "linea", ruta: l.ruta },
+    );
 
   const teclas = (e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -186,7 +329,11 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
     } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       desplazar(e.key === "ArrowUp" ? -1 : 1);
-    } else if (e.key === "Insert" || (mod && e.key === "Enter") || (e.shiftKey && e.key === "F4")) {
+    } else if (
+      e.key === "Insert" ||
+      (mod && e.key === "Enter") ||
+      (e.shiftKey && e.key === "F4")
+    ) {
       e.preventDefault();
       setSelector(true);
     } else if (e.key === "Delete") {
@@ -205,7 +352,11 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
       void pegar();
     } else if (e.key === "Enter" && seleccionada) {
       e.preventDefault();
-      document.querySelector<HTMLElement>(".ev-params input, .ev-params textarea, .ev-params select, .ev-params button")?.focus();
+      document
+        .querySelector<HTMLElement>(
+          ".ev-params input, .ev-params textarea, .ev-params select, .ev-params button",
+        )
+        ?.focus();
     }
   };
   const pegar = async () => {
@@ -213,7 +364,11 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
     try {
       const t = await navigator.clipboard?.readText();
       const j = t ? JSON.parse(t) : null;
-      if (Array.isArray(j) && j.every((x) => x && typeof x.cmd === "string" && buscarComando(x.cmd))) l = j;
+      if (
+        Array.isArray(j) &&
+        j.every((x) => x && typeof x.cmd === "string" && buscarComando(x.cmd))
+      )
+        l = j;
     } catch {
       /* no era JSON de líneas */
     }
@@ -221,7 +376,12 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
   };
 
   const ts = useMemo(
-    () => manejadorATs(id, m, { variablesPagina: Object.keys(pagina.variables ?? {}), tabla: tabla?.id ?? null, conexiones: conexiones.map((c) => nombreConexion(pagina, c)) }),
+    () =>
+      manejadorATs(id, m, {
+        variablesPagina: Object.keys(pagina.variables ?? {}),
+        tabla: tabla?.id ?? null,
+        conexiones: conexiones.map((c) => nombreConexion(pagina, c)),
+      }),
     [id, m, pagina, tabla, conexiones],
   );
 
@@ -229,7 +389,12 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
     <div className="ev-principal">
       <div className="ev-barra">
         {renombrando === null ? (
-          <button type="button" className="ev-nombre" title="Doble clic para renombrar" onDoubleClick={() => setRenombrando(id)}>
+          <button
+            type="button"
+            className="ev-nombre"
+            title="Doble clic para renombrar"
+            onDoubleClick={() => setRenombrando(id)}
+          >
             <Zap size={14} /> {id}
           </button>
         ) : (
@@ -237,19 +402,30 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
             className="entrada entrada-mono ev-nombre-entrada"
             autoFocus
             value={renombrando}
-            onChange={(e) => setRenombrando(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
+            onChange={(e) =>
+              setRenombrando(
+                e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"),
+              )
+            }
             onBlur={() => setRenombrando(null)}
             onKeyDown={(e) => {
               if (e.key === "Escape") setRenombrando(null);
               if (e.key === "Enter") {
                 try {
-                  const ops = operacionesRenombrarManejador(pagina, id, renombrando);
+                  const ops = operacionesRenombrarManejador(
+                    pagina,
+                    id,
+                    renombrando,
+                  );
                   if (ops.length) {
                     hacer(ops, `Renombrar ${id} a ${renombrando}`);
                     abrirManejador(renombrando);
                   }
                 } catch (x) {
-                  avisar({ tipo: "error", texto: x instanceof Error ? x.message : String(x) });
+                  avisar({
+                    tipo: "error",
+                    texto: x instanceof Error ? x.message : String(x),
+                  });
                 }
                 setRenombrando(null);
               }
@@ -257,7 +433,17 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
           />
         )}
         <span className="ev-conexiones">
-          {conexiones.length ? conexiones.map((c, i) => <span key={i} className="chip">{nombreConexion(pagina, c)}</span>) : <span className="prop-ayuda">sin conectar: se ejecuta si otro lo llama</span>}
+          {conexiones.length ? (
+            conexiones.map((c, i) => (
+              <span key={i} className="chip">
+                {nombreConexion(pagina, c)}
+              </span>
+            ))
+          ) : (
+            <span className="prop-ayuda">
+              sin conectar: se ejecuta si otro lo llama
+            </span>
+          )}
         </span>
         <div className="segmentado ev-vistas" role="tablist">
           {(
@@ -268,7 +454,14 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
               ["lado", "Líneas + TS", <Code2 key="d" size={13} />],
             ] as const
           ).map(([v, t, ic]) => (
-            <button key={v} type="button" role="tab" aria-selected={vista === v} className={vista === v ? "activo" : ""} onClick={() => setVista(v)}>
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={vista === v}
+              className={vista === v ? "activo" : ""}
+              onClick={() => setVista(v)}
+            >
               {ic} {t}
             </button>
           ))}
@@ -278,11 +471,26 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
           className="boton-icono"
           title="Borrar el manejador (y sus conexiones)"
           onClick={() => {
-            if (!confirm(`¿Borrar el manejador ${id}${conexiones.length ? " y sus conexiones" : ""}?`)) return;
+            if (
+              !confirm(
+                `¿Borrar el manejador ${id}${conexiones.length ? " y sus conexiones" : ""}?`,
+              )
+            )
+              return;
             hacer(
               [
-                { op: "cambiarPagina", pagina: pagina.id, ruta: ["conexiones"], valor: pagina.conexiones.filter((c) => c.manejador !== id) },
-                { op: "cambiarPagina", pagina: pagina.id, ruta: ["manejadores", id], valor: undefined },
+                {
+                  op: "cambiarPagina",
+                  pagina: pagina.id,
+                  ruta: ["conexiones"],
+                  valor: pagina.conexiones.filter((c) => c.manejador !== id),
+                },
+                {
+                  op: "cambiarPagina",
+                  pagina: pagina.id,
+                  ruta: ["manejadores", id],
+                  valor: undefined,
+                },
               ],
               `Borrar manejador ${id}`,
             );
@@ -293,40 +501,102 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
         </button>
       </div>
 
-      <FranjaVariables pagina={pagina} id={id} errores={problemas.some((x) => x.pagina === pagina.id && x.ruta[1] === id && x.mensaje.includes("no está declarada"))} />
+      <FranjaVariables
+        pagina={pagina}
+        id={id}
+        errores={problemas.some(
+          (x) =>
+            x.pagina === pagina.id &&
+            x.ruta[1] === id &&
+            x.mensaje.includes("no está declarada"),
+        )}
+      />
       <div className={`ev-cuerpo vista-${vista}`}>
         {(vista === "lineas" || vista === "lado") && (
           <div className="ev-codigo">
             <div className="ev-herramientas">
-              <button type="button" className="boton boton-secundario boton-pequeno" onClick={() => setSelector(true)} title="Añadir comando (Insert · Ctrl+Intro · Mayús+F4)">
+              <button
+                type="button"
+                className="boton boton-secundario boton-pequeno"
+                onClick={() => setSelector(true)}
+                title="Añadir comando (Insert · Ctrl+Intro · Mayús+F4)"
+              >
                 <Plus size={13} /> Comando
               </button>
-              <button type="button" className="boton-icono" disabled={sel?.tipo !== "linea"} title="Subir (Alt+↑)" onClick={() => desplazar(-1)}>
+              <button
+                type="button"
+                className="boton-icono"
+                disabled={sel?.tipo !== "linea"}
+                title="Subir (Alt+↑)"
+                onClick={() => desplazar(-1)}
+              >
                 <ArrowUp size={14} />
               </button>
-              <button type="button" className="boton-icono" disabled={sel?.tipo !== "linea"} title="Bajar (Alt+↓)" onClick={() => desplazar(1)}>
+              <button
+                type="button"
+                className="boton-icono"
+                disabled={sel?.tipo !== "linea"}
+                title="Bajar (Alt+↓)"
+                onClick={() => desplazar(1)}
+              >
                 <ArrowDown size={14} />
               </button>
-              <button type="button" className="boton-icono" disabled={sel?.tipo !== "linea"} title="Desactivar / activar (Ctrl+/)" onClick={desactivar}>
+              <button
+                type="button"
+                className="boton-icono"
+                disabled={sel?.tipo !== "linea"}
+                title="Desactivar / activar (Ctrl+/)"
+                onClick={desactivar}
+              >
                 <Ban size={14} />
               </button>
-              <button type="button" className="boton-icono" disabled={sel?.tipo !== "linea"} title="Quitar (Supr)" onClick={quitar}>
+              <button
+                type="button"
+                className="boton-icono"
+                disabled={sel?.tipo !== "linea"}
+                title="Quitar (Supr)"
+                onClick={quitar}
+              >
                 <Trash2 size={14} />
               </button>
-              <span className="prop-ayuda ev-teclas">Insert añadir · Supr quitar · Alt+↑↓ mover · Ctrl+/ desactivar</span>
+              <span className="prop-ayuda ev-teclas">
+                Insert añadir · Supr quitar · Alt+↑↓ mover · Ctrl+/ desactivar
+              </span>
             </div>
-            <div className="ev-lineas" tabIndex={0} ref={lineasRef} onKeyDown={teclas} role="listbox" aria-label={`Código de ${id}`}>
+            <div
+              className="ev-lineas"
+              tabIndex={0}
+              ref={lineasRef}
+              onKeyDown={teclas}
+              role="listbox"
+              aria-label={`Código de ${id}`}
+            >
               {lineas.length === 0 && (
-                <button type="button" className="ev-linea ev-linea-vacia" onClick={() => setSelector(true)}>
+                <button
+                  type="button"
+                  className="ev-linea ev-linea-vacia"
+                  onClick={() => setSelector(true)}
+                >
                   <span className="ev-num" />
-                  <span>Manejador vacío: pulsa Insert o «+ Comando» para empezar.</span>
+                  <span>
+                    Manejador vacío: pulsa Insert o «+ Comando» para empezar.
+                  </span>
                 </button>
               )}
               {lineas.map((l) => {
                 const k = claveRuta(l.ruta);
-                const activa = !!sel && (l.cabecera ? sel.tipo === "cabecera" && claveRuta([...sel.dentro, sel.clave]) === k : sel.tipo === "linea" && claveRuta(sel.ruta) === k);
+                const activa =
+                  !!sel &&
+                  (l.cabecera
+                    ? sel.tipo === "cabecera" &&
+                      claveRuta([...sel.dentro, sel.clave]) === k
+                    : sel.tipo === "linea" && claveRuta(sel.ruta) === k);
                 const pr = l.cabecera ? [] : (porLinea.get(k) ?? []);
-                const nivelPr = pr.some((x) => x.nivel === "error") ? "error" : pr.length ? "aviso" : null;
+                const nivelPr = pr.some((x) => x.nivel === "error")
+                  ? "error"
+                  : pr.length
+                    ? "aviso"
+                    : null;
                 return (
                   <div
                     key={(l.cabecera ? "c:" : "l:") + k}
@@ -334,13 +604,39 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                     aria-selected={activa}
                     className={`ev-linea ${activa ? "activa" : ""} ${l.cabecera ? "ev-cabecera" : ""} ${l.desactivada ? "desactivada" : ""} ${ejecutadas.has(k) ? "ejecutada" : ""}`}
                     onMouseDown={() => elegirFila(l)}
-                    onDoubleClick={() => (l.cabecera ? setSelector(true) : document.querySelector<HTMLElement>(".ev-params input, .ev-params textarea, .ev-params select")?.focus())}
+                    onDoubleClick={() =>
+                      l.cabecera
+                        ? setSelector(true)
+                        : document
+                            .querySelector<HTMLElement>(
+                              ".ev-params input, .ev-params textarea, .ev-params select",
+                            )
+                            ?.focus()
+                    }
                     title={pr.map((x) => x.mensaje).join("\n") || undefined}
                   >
                     <span className="ev-num">{l.numero ?? ""}</span>
-                    <span className="ev-marca">{nivelPr === "error" ? <AlertCircle size={12} /> : nivelPr === "aviso" ? <AlertTriangle size={12} /> : null}</span>
-                    <span className="ev-texto" style={{ paddingLeft: `${l.nivel * 18}px` }}>
-                      {l.cabecera ? l.texto : <TextoLinea texto={l.texto} cmd={instruccionEn(m.instrucciones, l.ruta)?.cmd ?? ""} />}
+                    <span className="ev-marca">
+                      {nivelPr === "error" ? (
+                        <AlertCircle size={12} />
+                      ) : nivelPr === "aviso" ? (
+                        <AlertTriangle size={12} />
+                      ) : null}
+                    </span>
+                    <span
+                      className="ev-texto"
+                      style={{ paddingLeft: `${l.nivel * 18}px` }}
+                    >
+                      {l.cabecera ? (
+                        l.texto
+                      ) : (
+                        <TextoLinea
+                          texto={l.texto}
+                          cmd={
+                            instruccionEn(m.instrucciones, l.ruta)?.cmd ?? ""
+                          }
+                        />
+                      )}
                     </span>
                   </div>
                 );
@@ -348,10 +644,30 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
             </div>
           </div>
         )}
-        {vista === "velneo" && <Texto titulo="Texto Velneo" texto={textoVelneo(m.instrucciones)} numerado />}
-        {(vista === "ts" || vista === "lado") && <Texto titulo="TypeScript (generado, solo lectura)" texto={ts} ts />}
+        {vista === "velneo" && (
+          <Texto
+            titulo="Texto Velneo"
+            texto={textoVelneo(m.instrucciones)}
+            numerado
+          />
+        )}
+        {(vista === "ts" || vista === "lado") && (
+          <Texto titulo="TypeScript (generado, solo lectura)" texto={ts} ts />
+        )}
         {(vista === "lineas" || vista === "lado") && (
-          <Parametros pagina={pagina} id={id} sel={sel} instruccion={seleccionada} problemas={sel?.tipo === "linea" ? (porLinea.get(claveRuta(sel.ruta)) ?? []) : []} tabla={tabla} extra={extra} />
+          <Parametros
+            pagina={pagina}
+            id={id}
+            sel={sel}
+            instruccion={seleccionada}
+            problemas={
+              sel?.tipo === "linea"
+                ? (porLinea.get(claveRuta(sel.ruta)) ?? [])
+                : []
+            }
+            tabla={tabla}
+            extra={extra}
+          />
         )}
       </div>
       <Consola pagina={pagina} />
@@ -376,13 +692,17 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
   );
 }
 
-function instruccionEn(lista: readonly Instruccion[], ruta: RutaInstruccion): Instruccion | null {
+function instruccionEn(
+  lista: readonly Instruccion[],
+  ruta: RutaInstruccion,
+): Instruccion | null {
   let l: readonly Instruccion[] = lista;
   let i: Instruccion | null = null;
   for (let k = 0; k < ruta.length; k++) {
     i = l[ruta[k] as number] ?? null;
     if (!i) return null;
-    if (k + 1 < ruta.length) l = (i[ruta[++k] as string] as Instruccion[] | undefined) ?? [];
+    if (k + 1 < ruta.length)
+      l = (i[ruta[++k] as string] as Instruccion[] | undefined) ?? [];
   }
   return i;
 }
@@ -390,17 +710,27 @@ function instruccionEn(lista: readonly Instruccion[], ruta: RutaInstruccion): In
 /** Texto de una línea con el nombre del comando resaltado, como en vDevelop. */
 function TextoLinea(p: { texto: string; cmd: string }) {
   const d = buscarComando(p.cmd);
-  if (p.texto.startsWith("//")) return <span className="ev-comentario">{p.texto}</span>;
+  if (p.texto.startsWith("//"))
+    return <span className="ev-comentario">{p.texto}</span>;
   const m = /^([^(]+?)(\s*\(.*)?$/.exec(p.texto);
   return (
     <>
-      <span className={`ev-cmd ev-cmd-${d?.carpeta[0]?.toLowerCase().replace(/\s/g, "") ?? "x"}`}>{m?.[1] ?? p.texto}</span>
+      <span
+        className={`ev-cmd ev-cmd-${d?.carpeta[0]?.toLowerCase().replace(/\s/g, "") ?? "x"}`}
+      >
+        {m?.[1] ?? p.texto}
+      </span>
       {m?.[2] && <span className="ev-args">{m[2]}</span>}
     </>
   );
 }
 
-function Texto(p: { titulo: string; texto: string; numerado?: boolean; ts?: boolean }) {
+function Texto(p: {
+  titulo: string;
+  texto: string;
+  numerado?: boolean;
+  ts?: boolean;
+}) {
   const { avisar } = useEditor();
   return (
     <div className="ev-texto-vista">
@@ -450,8 +780,14 @@ function FranjaVariables(p: { pagina: Pagina; id: string; errores: boolean }) {
   }, [p.errores]);
   return (
     <section className={`ev-variables ${abierta ? "abierta" : ""}`}>
-      <button type="button" className="ev-variables-cabecera" onClick={() => setAbierta(!abierta)} aria-expanded={abierta}>
-        <span>{abierta ? "▾" : "▸"}</span> Variables del manejador {n > 0 && <span className="contador">{n}</span>}
+      <button
+        type="button"
+        className="ev-variables-cabecera"
+        onClick={() => setAbierta(!abierta)}
+        aria-expanded={abierta}
+      >
+        <span>{abierta ? "▾" : "▸"}</span> Variables del manejador{" "}
+        {n > 0 && <span className="contador">{n}</span>}
         {!abierta && n > 0 && (
           <span className="ev-variables-resumen">
             {Object.entries(vars)
@@ -463,7 +799,11 @@ function FranjaVariables(p: { pagina: Pagina; id: string; errores: boolean }) {
       </button>
       {abierta && (
         <div className="ev-variables-cuerpo">
-          <p className="prop-ayuda">Como en Velneo, se declaran con su tipo y empiezan vacías (texto «», número 0, lista vacía…). Las de la página las ven todos los manejadores.</p>
+          <p className="prop-ayuda">
+            Como en Velneo, se declaran con su tipo y empiezan vacías (texto «»,
+            número 0, lista vacía…). Las de la página las ven todos los
+            manejadores.
+          </p>
           <VariablesManejador pagina={p.pagina} id={p.id} />
         </div>
       )}
@@ -484,45 +824,101 @@ function Parametros(p: {
 }) {
   const { hacer } = useEditor();
   const i = p.instruccion;
-  if (p.sel?.tipo === "cabecera") return <aside className="ev-params"><div className="prop-ayuda">Subrama: pulsa Insert para añadir un comando dentro.</div></aside>;
-  if (!i || p.sel?.tipo !== "linea") return <aside className="ev-params"><div className="prop-ayuda">Elige una línea para ver sus parámetros.</div></aside>;
+  if (p.sel?.tipo === "cabecera")
+    return (
+      <aside className="ev-params">
+        <div className="prop-ayuda">
+          Subrama: pulsa Insert para añadir un comando dentro.
+        </div>
+      </aside>
+    );
+  if (!i || p.sel?.tipo !== "linea")
+    return (
+      <aside className="ev-params">
+        <div className="prop-ayuda">
+          Elige una línea para ver sus parámetros.
+        </div>
+      </aside>
+    );
   const d: DeclaracionComando | undefined = buscarComando(i.cmd);
-  if (!d) return <aside className="ev-params"><div className="prop-problema prop-problema-error">Comando desconocido: {i.cmd}</div></aside>;
+  if (!d)
+    return (
+      <aside className="ev-params">
+        <div className="prop-problema prop-problema-error">
+          Comando desconocido: {i.cmd}
+        </div>
+      </aside>
+    );
   const ruta = p.sel.ruta;
   const nombres = new Set(propiedadesDe(d.parametros).map(([k]) => k));
-  const generales = p.problemas.filter((x) => !x.param || !nombres.has(x.param));
+  const generales = p.problemas.filter(
+    (x) => !x.param || !nombres.has(x.param),
+  );
   return (
     <aside className="ev-params">
       <div className="ev-params-cabecera">
         <strong>{d.nombre}</strong>
         <span className={`chip chip-${d.corre}`}>{DONDE_CORRE[d.corre]}</span>
-        {d.velneo === null && <span className="chip chip-nuevo" title="No existe en Velneo: lo aporta la web">nuevo web</span>}
+        {d.velneo === null && (
+          <span
+            className="chip chip-nuevo"
+            title="No existe en Velneo: lo aporta la web"
+          >
+            nuevo web
+          </span>
+        )}
       </div>
       <p className="prop-ayuda">{d.descripcion}</p>
       {d.velneo && <p className="prop-ayuda">Velneo: «{d.velneo}»</p>}
-      {propiedadesDe(d.parametros).map(([k, , meta]) => (
-        <EditorPropiedad
-          key={k}
-          nombre={k}
-          meta={meta}
-          valor={i[k]}
-          entorno={{ pagina: p.pagina, tabla: p.tabla, hermanas: i, problemas: p.problemas.filter((x) => x.param === k) as never, extra: p.extra, manejador: p.id }}
-          alCambiar={(v) => hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: [...rutaEnPagina(p.id, ruta), k], valor: v }, `${d.nombre}: ${meta.etiqueta} (${p.id})`)}
-        />
-      ))}
+      {propiedadesDe(d.parametros)
+        .filter(([k]) => propAplica(i, k))
+        .map(([k, , meta]) => (
+          <EditorPropiedad
+            key={k}
+            nombre={k}
+            meta={meta}
+            valor={i[k]}
+            entorno={{
+              pagina: p.pagina,
+              tabla: p.tabla,
+              hermanas: i,
+              problemas: p.problemas.filter((x) => x.param === k) as never,
+              extra: p.extra,
+              manejador: p.id,
+            }}
+            alCambiar={(v) =>
+              hacer(
+                {
+                  op: "cambiarPagina",
+                  pagina: p.pagina.id,
+                  ruta: [...rutaEnPagina(p.id, ruta), k],
+                  valor: v,
+                },
+                `${d.nombre}: ${meta.etiqueta} (${p.id})`,
+              )
+            }
+          />
+        ))}
       {generales.map((x, n) => (
         <div key={n} className={`prop-problema prop-problema-${x.nivel}`}>
           <AlertCircle size={12} /> {x.mensaje}
         </div>
       ))}
-      {d.ejemplo && <p className="prop-ayuda">Ejemplo: <code>{d.ejemplo}</code></p>}
+      {d.ejemplo && (
+        <p className="prop-ayuda">
+          Ejemplo: <code>{d.ejemplo}</code>
+        </p>
+      )}
     </aside>
   );
 }
 
 // ---------------------------------------------------------------- selector de comandos (Mayús+F4 en vDevelop)
 
-function SelectorComando(p: { alElegir: (cmd: string) => void; alCerrar: () => void }) {
+function SelectorComando(p: {
+  alElegir: (cmd: string) => void;
+  alCerrar: () => void;
+}) {
   const [filtro, setFiltro] = useState("");
   const [marcado, setMarcado] = useState(0);
   const todos = useMemo(() => comandosRegistrados(), []);
@@ -555,11 +951,20 @@ function SelectorComando(p: { alElegir: (cmd: string) => void; alCerrar: () => v
     setMarcado(0);
   }, [filtro]);
   useEffect(() => {
-    document.querySelector(".selector-comando .marcado")?.scrollIntoView({ block: "nearest" });
+    document
+      .querySelector(".selector-comando .marcado")
+      ?.scrollIntoView({ block: "nearest" });
   }, [marcado]);
   return createPortal(
-    <div className="ventana-fondo" onMouseDown={(e) => e.target === e.currentTarget && p.alCerrar()}>
-      <div className="ventana selector-comando" role="dialog" aria-label="Añadir comando">
+    <div
+      className="ventana-fondo"
+      onMouseDown={(e) => e.target === e.currentTarget && p.alCerrar()}
+    >
+      <div
+        className="ventana selector-comando"
+        role="dialog"
+        aria-label="Añadir comando"
+      >
         <div className="ventana-cabecera">
           <Search size={15} />
           <input
@@ -575,30 +980,54 @@ function SelectorComando(p: { alElegir: (cmd: string) => void; alCerrar: () => v
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setMarcado((m) => Math.max(0, m - 1));
-              } else if (e.key === "Enter" && orden[marcado]) p.alElegir(orden[marcado]!.id);
+              } else if (e.key === "Enter" && orden[marcado])
+                p.alElegir(orden[marcado]!.id);
               else if (e.key === "Escape") p.alCerrar();
             }}
           />
-          <button type="button" className="boton-icono" onClick={p.alCerrar} aria-label="Cerrar">
+          <button
+            type="button"
+            className="boton-icono"
+            onClick={p.alCerrar}
+            aria-label="Cerrar"
+          >
             <X size={15} />
           </button>
         </div>
         <div className="selector-comando-lista">
-          {orden.length === 0 && <div className="prop-ayuda">Ningún comando coincide.</div>}
+          {orden.length === 0 && (
+            <div className="prop-ayuda">Ningún comando coincide.</div>
+          )}
           {[...grupos.entries()].map(([g, ds]) => (
             <div key={g}>
               <div className="catalogo-grupo">{g}</div>
               {ds.map((d) => {
                 const n = orden.indexOf(d);
                 return (
-                  <button key={d.id} type="button" className={`selector-comando-item ${n === marcado ? "marcado" : ""}`} onMouseEnter={() => setMarcado(n)} onClick={() => p.alElegir(d.id)}>
+                  <button
+                    key={d.id}
+                    type="button"
+                    className={`selector-comando-item ${n === marcado ? "marcado" : ""}`}
+                    onMouseEnter={() => setMarcado(n)}
+                    onClick={() => p.alElegir(d.id)}
+                  >
                     <span className="selector-comando-nombre">
                       {d.nombre}
-                      {d.velneo === null && <span className="chip chip-nuevo">nuevo web</span>}
-                      {d.corre !== "navegador" && <span className={`chip chip-${d.corre}`}>{DONDE_CORRE[d.corre]}</span>}
+                      {d.velneo === null && (
+                        <span className="chip chip-nuevo">nuevo web</span>
+                      )}
+                      {d.corre !== "navegador" && (
+                        <span className={`chip chip-${d.corre}`}>
+                          {DONDE_CORRE[d.corre]}
+                        </span>
+                      )}
                     </span>
                     <small>
-                      {f && <span className="selector-comando-carpeta">{d.carpeta.join(" › ")} · </span>}
+                      {f && (
+                        <span className="selector-comando-carpeta">
+                          {d.carpeta.join(" › ")} ·{" "}
+                        </span>
+                      )}
                       {d.descripcion}
                     </small>
                   </button>
@@ -616,46 +1045,82 @@ function SelectorComando(p: { alElegir: (cmd: string) => void; alCerrar: () => v
 // ---------------------------------------------------------------- consola
 
 /** Líneas que se ejecutaron en la última ejecución del manejador (para marcarlas). */
-function ultimaEjecucion(trazas: readonly LineaConsola[], pagina: string, id: string): Set<string> {
+function ultimaEjecucion(
+  trazas: readonly LineaConsola[],
+  pagina: string,
+  id: string,
+): Set<string> {
   const out = new Set<string>();
   for (let k = trazas.length - 1; k >= 0; k--) {
     const t = trazas[k]!;
     if (t.pagina !== pagina) continue;
     if (t.tipo === "inicio" && t.manejador === id) break;
-    if (t.tipo === "linea" && t.manejador === id && t.ruta) out.add(claveRuta(t.ruta));
+    if (t.tipo === "linea" && t.manejador === id && t.ruta)
+      out.add(claveRuta(t.ruta));
   }
   return out;
 }
 
 function Consola(p: { pagina: Pagina }) {
-  const { trazas, limpiarConsola, abrirManejador, dividir, centro } = useEditor();
+  const { trazas, limpiarConsola, abrirManejador, dividir, centro } =
+    useEditor();
   const [abierta, setAbierta] = useState(true);
   const fin = useRef<HTMLDivElement>(null);
-  const mias = trazas.filter((t) => t.pagina === p.pagina.id && t.tipo !== "linea");
+  const mias = trazas.filter(
+    (t) => t.pagina === p.pagina.id && t.tipo !== "linea",
+  );
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "nearest" });
   }, [mias.length]);
   return (
     <section className={`ev-consola ${abierta ? "abierta" : ""}`}>
       <div className="ev-consola-cabecera">
-        <button type="button" className="enlace" onClick={() => setAbierta(!abierta)}>
-          <Terminal size={13} /> Consola {mias.length > 0 && <span className="contador">{mias.length}</span>}
+        <button
+          type="button"
+          className="enlace"
+          onClick={() => setAbierta(!abierta)}
+        >
+          <Terminal size={13} /> Consola{" "}
+          {mias.length > 0 && <span className="contador">{mias.length}</span>}
         </button>
-        {!(dividir && centro === "eventos") && <span className="prop-ayuda">Pulsa «Dividir» para probar en la vista previa mientras ves el código.</span>}
-        <button type="button" className="boton-icono" title="Limpiar" onClick={limpiarConsola}>
+        {!(dividir && centro === "eventos") && (
+          <span className="prop-ayuda">
+            Pulsa «Dividir» para probar en la vista previa mientras ves el
+            código.
+          </span>
+        )}
+        <button
+          type="button"
+          className="boton-icono"
+          title="Limpiar"
+          onClick={limpiarConsola}
+        >
           <Eraser size={13} />
         </button>
       </div>
       {abierta && (
         <div className="ev-consola-lista">
-          {mias.length === 0 && <div className="prop-ayuda">Aquí aparece lo que hacen los manejadores al probarlos en la vista previa (Debug mensaje, errores, tiempos).</div>}
+          {mias.length === 0 && (
+            <div className="prop-ayuda">
+              Aquí aparece lo que hacen los manejadores al probarlos en la vista
+              previa (Debug mensaje, errores, tiempos).
+            </div>
+          )}
           {mias.map((t) => (
-            <button key={t.n} type="button" className={`ev-traza ev-traza-${t.tipo} ${t.nivel === "aviso" ? "ev-traza-aviso" : ""}`} onClick={() => abrirManejador(t.manejador)}>
-              <span className="ev-traza-hora">{new Date(t.t).toLocaleTimeString("es-ES")}</span>
+            <button
+              key={t.n}
+              type="button"
+              className={`ev-traza ev-traza-${t.tipo} ${t.nivel === "aviso" ? "ev-traza-aviso" : ""}`}
+              onClick={() => abrirManejador(t.manejador)}
+            >
+              <span className="ev-traza-hora">
+                {new Date(t.t).toLocaleTimeString("es-ES")}
+              </span>
               <span className="ev-traza-man">{t.manejador}</span>
               <span>
                 {t.tipo === "inicio" && "▶ empieza"}
-                {t.tipo === "fin" && `■ termina en ${t.ms} ms${t.cancelado ? " (cancelado)" : ""}`}
+                {t.tipo === "fin" &&
+                  `■ termina en ${t.ms} ms${t.cancelado ? " (cancelado)" : ""}`}
                 {(t.tipo === "debug" || t.tipo === "error") && t.texto}
               </span>
             </button>
@@ -684,23 +1149,49 @@ export function GrupoEventos(p: { pagina: Pagina; control: string }) {
   return (
     <div className="senales">
       {senales.map(({ senal, subcontrol, etiquetaSub }) => {
-        const c = { control: p.control, senal: senal.id, ...(subcontrol ? { subcontrol } : {}) };
+        const c = {
+          control: p.control,
+          senal: senal.id,
+          ...(subcontrol ? { subcontrol } : {}),
+        };
         const cx = p.pagina.conexiones.find((x) => mismaConexion(x, c));
-        const n = cx ? p.pagina.manejadores[cx.manejador]?.instrucciones.length : 0;
+        const n = cx
+          ? p.pagina.manejadores[cx.manejador]?.instrucciones.length
+          : 0;
         return (
           <div key={`${senal.id}/${subcontrol ?? ""}`} className="senal">
-            <div className="senal-nombre" title={`${senal.descripcion}${senal.velneo ? ` (Velneo: ${senal.velneo})` : ""}`}>
+            <div
+              className="senal-nombre"
+              title={`${senal.descripcion}${senal.velneo ? ` (Velneo: ${senal.velneo})` : ""}`}
+            >
               <Zap size={12} /> {etiquetaSub ? `${etiquetaSub} · ` : ""}
               {senal.nombre}
               {senal.cancelable && <span className="chip">cancelable</span>}
             </div>
             {cx ? (
               <div className="senal-acciones">
-                <button type="button" className="boton boton-secundario boton-pequeno senal-manejador" onClick={() => abrir(cx.manejador)} title="Abrir el código en el centro">
+                <button
+                  type="button"
+                  className="boton boton-secundario boton-pequeno senal-manejador"
+                  onClick={() => abrir(cx.manejador)}
+                  title="Abrir el código en el centro"
+                >
                   <Code2 size={12} /> {cx.manejador}
-                  <span className="prop-ayuda">{n ? `${n} líneas` : "vacío"}</span>
+                  <span className="prop-ayuda">
+                    {n ? `${n} líneas` : "vacío"}
+                  </span>
                 </button>
-                <button type="button" className="boton-icono" title="Desconectar (el manejador se conserva)" onClick={() => hacer(operacionDesconectar(p.pagina, c), `Desconectar ${nombreConexion(p.pagina, c)}`)}>
+                <button
+                  type="button"
+                  className="boton-icono"
+                  title="Desconectar (el manejador se conserva)"
+                  onClick={() =>
+                    hacer(
+                      operacionDesconectar(p.pagina, c),
+                      `Desconectar ${nombreConexion(p.pagina, c)}`,
+                    )
+                  }
+                >
                   <X size={13} />
                 </button>
               </div>
@@ -725,7 +1216,18 @@ export function GrupoEventos(p: { pagina: Pagina; control: string }) {
                     onChange={(e) => {
                       const m = e.target.value;
                       if (!m) return;
-                      hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: ["conexiones"], valor: [...p.pagina.conexiones, { ...c, manejador: m }] }, `Conectar ${nombreConexion(p.pagina, c)} a ${m}`);
+                      hacer(
+                        {
+                          op: "cambiarPagina",
+                          pagina: p.pagina.id,
+                          ruta: ["conexiones"],
+                          valor: [
+                            ...p.pagina.conexiones,
+                            { ...c, manejador: m },
+                          ],
+                        },
+                        `Conectar ${nombreConexion(p.pagina, c)} a ${m}`,
+                      );
                     }}
                   >
                     <option value="">o usar uno existente…</option>
@@ -753,7 +1255,18 @@ export function VariablesPagina(p: { pagina: Pagina }) {
       variables={p.pagina.variables ?? {}}
       pagina={p.pagina}
       conInicial
-      alCambiar={(v, etiqueta) => hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: ["variables"], valor: v }, etiqueta)}
+      conInterfaz
+      alCambiar={(v, etiqueta) =>
+        hacer(
+          {
+            op: "cambiarPagina",
+            pagina: p.pagina.id,
+            ruta: ["variables"],
+            valor: v,
+          },
+          etiqueta,
+        )
+      }
     />
   );
 }
@@ -767,84 +1280,231 @@ export function VariablesManejador(p: { pagina: Pagina; id: string }) {
       variables={vars}
       pagina={p.pagina}
       ocupados={Object.keys(p.pagina.variables ?? {})}
-      alCambiar={(v, etiqueta) => hacer({ op: "cambiarPagina", pagina: p.pagina.id, ruta: ["manejadores", p.id, "variables"], valor: v }, `${etiqueta} (${p.id})`)}
+      alCambiar={(v, etiqueta) =>
+        hacer(
+          {
+            op: "cambiarPagina",
+            pagina: p.pagina.id,
+            ruta: ["manejadores", p.id, "variables"],
+            valor: v,
+          },
+          `${etiqueta} (${p.id})`,
+        )
+      }
     />
   );
 }
+
+/** Declaración de una variable de página con su interfaz como objeto (OBJETOS-Y-VENTANAS.md). */
+type ConInterfaz = DeclaracionVariable & {
+  entrada?: boolean;
+  salida?: boolean;
+  obligatoria?: boolean;
+};
 
 /** Lista de variables con su tipo (y lo que el tipo necesita: elemento de la lista, tabla de los registros). */
 function EditorVariables(p: {
   variables: Record<string, DeclaracionVariable>;
   pagina: Pagina;
   conInicial?: boolean;
+  /** Variables de página: se marcan como entrada / salida / obligatoria (su interfaz como objeto) y se renombran en todas partes. */
+  conInterfaz?: boolean;
   /** Nombres que no se pueden usar (p. ej. las de la página, para una local). */
   ocupados?: string[];
   alCambiar: (v: Record<string, DeclaracionVariable>, etiqueta: string) => void;
 }) {
-  const { avisar } = useEditor();
+  const { avisar, app, hacer } = useEditor();
   const [nueva, setNueva] = useState("");
   const [tipo, setTipo] = useState<TipoVariable>("texto");
-  const poner = (k: string, d: DeclaracionVariable, etiqueta: string) => p.alCambiar({ ...p.variables, [k]: d }, etiqueta);
+  const [renombrando, setRenombrando] = useState<{
+    de: string;
+    a: string;
+  } | null>(null);
+  const poner = (k: string, d: DeclaracionVariable, etiqueta: string) =>
+    p.alCambiar({ ...p.variables, [k]: d }, etiqueta);
+  const marcar = (
+    k: string,
+    d: ConInterfaz,
+    que: "entrada" | "salida" | "obligatoria",
+  ) => {
+    const n: ConInterfaz = { ...d };
+    if (n[que]) delete n[que];
+    else n[que] = true;
+    if (!n.entrada) delete n.obligatoria;
+    poner(k, n, `${k}: ${que}`);
+  };
+  const renombrar = () => {
+    if (!renombrando) return;
+    const { de, a } = renombrando;
+    if (de === a) return setRenombrando(null);
+    if (!/^[A-Z][A-Z0-9_]*$/.test(a))
+      return avisar({
+        tipo: "error",
+        texto: "Nombre en MAYÚSCULAS, sin espacios",
+      });
+    if (a in p.variables)
+      return avisar({ tipo: "error", texto: `Ya existe ${a}` });
+    const ops = operacionesRenombrarVariable(app, p.pagina.id, de, a);
+    if (!ops.length) return;
+    hacer(ops, `Renombrar ${de} → ${a}`);
+    avisar({
+      tipo: "ok",
+      texto: `${de} → ${a}: cambiado en fórmulas, manejadores y en las páginas que la abren`,
+    });
+    setRenombrando(null);
+  };
   const crear = () => {
     if (!/^[A-Z][A-Z0-9_]*$/.test(nueva)) return;
-    if (nueva in p.variables || p.ocupados?.includes(nueva)) return avisar({ tipo: "error", texto: `Ya existe ${nueva}` });
+    if (nueva in p.variables || p.ocupados?.includes(nueva))
+      return avisar({ tipo: "error", texto: `Ya existe ${nueva}` });
     poner(nueva, { tipo }, `Variable ${nueva}`);
     setNueva("");
   };
   return (
     <div className="variables-pagina">
-      {Object.entries(p.variables).map(([k, d]) => (
-        <div key={k} className="variable-decl">
-          <div className="variable-fila">
-            <span className="argumento-nombre" title={d.nombre}>
-              {k}
-            </span>
-            <SelectorTipo declaracion={d} alCambiar={(n) => poner(k, n, `Tipo de ${k}`)} />
-            <button
-              type="button"
-              className="boton-icono"
-              title="Quitar"
-              onClick={() => {
-                const n = { ...p.variables };
-                delete n[k];
-                p.alCambiar(n, `Quitar variable ${k}`);
-              }}
-            >
-              <Trash2 size={13} />
-            </button>
+      {Object.entries(p.variables).map(([k, dv]) => {
+        const d = dv;
+        return (
+          <div key={k} className="variable-decl">
+            <div className="variable-fila">
+              {renombrando?.de === k ? (
+                <input
+                  className="entrada entrada-mono argumento-nombre"
+                  autoFocus
+                  aria-label={`Nuevo nombre de ${k}`}
+                  value={renombrando.a}
+                  onChange={(e) =>
+                    setRenombrando({
+                      de: k,
+                      a: e.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9_]/g, "_"),
+                    })
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") renombrar();
+                    if (e.key === "Escape") setRenombrando(null);
+                  }}
+                  onBlur={renombrar}
+                />
+              ) : (
+                <span
+                  className="argumento-nombre"
+                  title={
+                    p.conInterfaz
+                      ? "Doble clic para renombrar (en todas partes)"
+                      : d.nombre
+                  }
+                  onDoubleClick={() =>
+                    p.conInterfaz && setRenombrando({ de: k, a: k })
+                  }
+                >
+                  {k}
+                </span>
+              )}
+              <SelectorTipo
+                declaracion={d}
+                alCambiar={(n) => poner(k, n, `Tipo de ${k}`)}
+              />
+              <button
+                type="button"
+                className="boton-icono"
+                title="Quitar"
+                onClick={() => {
+                  const n = { ...p.variables };
+                  delete n[k];
+                  p.alCambiar(n, `Quitar variable ${k}`);
+                }}
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+            {p.conInterfaz &&
+              (() => {
+                const d: ConInterfaz = dv;
+                return (
+                  <div
+                    className="variable-interfaz"
+                    role="group"
+                    aria-label={`Interfaz de ${k}`}
+                  >
+                    <button
+                      type="button"
+                      className={`chip ${d.entrada ? "activo" : ""}`}
+                      aria-pressed={!!d.entrada}
+                      title="Quien abra la página como objeto puede dársela"
+                      onClick={() => marcar(k, d, "entrada")}
+                    >
+                      Entrada
+                    </button>
+                    {d.entrada && (
+                      <button
+                        type="button"
+                        className={`chip ${d.obligatoria ? "activo" : ""}`}
+                        aria-pressed={!!d.obligatoria}
+                        title="Quien la abra tiene que dársela"
+                        onClick={() => marcar(k, d, "obligatoria")}
+                      >
+                        Obligatoria
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={`chip ${d.salida ? "activo" : ""}`}
+                      aria-pressed={!!d.salida}
+                      title="Se devuelve al aceptar o emitir"
+                      onClick={() => marcar(k, d, "salida")}
+                    >
+                      Salida
+                    </button>
+                  </div>
+                );
+              })()}
+            {p.conInicial && (
+              <EntradaFormula
+                valor={d.inicial ?? ""}
+                tabla={null}
+                pagina={p.pagina}
+                placeholder="valor inicial (fórmula, opcional)"
+                alCambiar={(t) => {
+                  const n: DeclaracionVariable = { ...d };
+                  if (t) n.inicial = t;
+                  else delete n.inicial;
+                  poner(k, n, `Valor inicial de ${k}`);
+                }}
+              />
+            )}
           </div>
-          {p.conInicial && (
-            <EntradaFormula
-              valor={d.inicial ?? ""}
-              tabla={null}
-              pagina={p.pagina}
-              placeholder="valor inicial (fórmula, opcional)"
-              alCambiar={(t) => {
-                const n: DeclaracionVariable = { ...d };
-                if (t) n.inicial = t;
-                else delete n.inicial;
-                poner(k, n, `Valor inicial de ${k}`);
-              }}
-            />
-          )}
-        </div>
-      ))}
+        );
+      })}
       <div className="variable-nueva">
         <input
           className="entrada entrada-mono"
           placeholder="NUEVA_VARIABLE"
           value={nueva}
-          onChange={(e) => setNueva(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
+          onChange={(e) =>
+            setNueva(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))
+          }
           onKeyDown={(e) => e.key === "Enter" && crear()}
         />
-        <select className="entrada" value={tipo} onChange={(e) => setTipo(e.target.value as TipoVariable)} aria-label="Tipo">
+        <select
+          className="entrada"
+          value={tipo}
+          onChange={(e) => setTipo(e.target.value as TipoVariable)}
+          aria-label="Tipo"
+        >
           {TIPOS_VARIABLE.map((t) => (
             <option key={t} value={t}>
               {ETIQUETAS_TIPO[t]}
             </option>
           ))}
         </select>
-        <button type="button" className="boton boton-secundario boton-pequeno" disabled={!/^[A-Z][A-Z0-9_]*$/.test(nueva)} onClick={crear}>
+        <button
+          type="button"
+          className="boton boton-secundario boton-pequeno"
+          disabled={!/^[A-Z][A-Z0-9_]*$/.test(nueva)}
+          onClick={crear}
+        >
           <Plus size={12} /> Declarar
         </button>
       </div>
@@ -853,7 +1513,10 @@ function EditorVariables(p: {
 }
 
 /** Tipo de una variable y lo que necesita: tipo de elemento (lista) o tabla (registros). */
-export function SelectorTipo(p: { declaracion: DeclaracionVariable; alCambiar: (d: DeclaracionVariable) => void }) {
+export function SelectorTipo(p: {
+  declaracion: DeclaracionVariable;
+  alCambiar: (d: DeclaracionVariable) => void;
+}) {
   const { esquema } = useEditor();
   const d = p.declaracion;
   return (
@@ -862,11 +1525,17 @@ export function SelectorTipo(p: { declaracion: DeclaracionVariable; alCambiar: (
         className="entrada"
         value={d.tipo}
         aria-label="Tipo"
-        title={TIPO_VELNEO[d.tipo] ? `En Velneo: ${TIPO_VELNEO[d.tipo]}` : undefined}
+        title={
+          TIPO_VELNEO[d.tipo] ? `En Velneo: ${TIPO_VELNEO[d.tipo]}` : undefined
+        }
         onChange={(e) => {
-          const n: DeclaracionVariable = { ...d, tipo: e.target.value as TipoVariable };
+          const n: DeclaracionVariable = {
+            ...d,
+            tipo: e.target.value as TipoVariable,
+          };
           if (n.tipo !== "lista") delete n.elemento;
-          if (n.tipo !== "registro" && n.tipo !== "listaRegistros") delete n.tabla;
+          if (n.tipo !== "registro" && n.tipo !== "listaRegistros")
+            delete n.tabla;
           p.alCambiar(n);
         }}
       >
@@ -877,16 +1546,41 @@ export function SelectorTipo(p: { declaracion: DeclaracionVariable; alCambiar: (
         ))}
       </select>
       {d.tipo === "lista" && (
-        <select className="entrada" value={d.elemento ?? "cualquiera"} aria-label="Tipo de los elementos" onChange={(e) => p.alCambiar({ ...d, elemento: e.target.value as DeclaracionVariable["elemento"] })}>
+        <select
+          className="entrada"
+          value={d.elemento ?? "cualquiera"}
+          aria-label="Tipo de los elementos"
+          onChange={(e) =>
+            p.alCambiar({
+              ...d,
+              elemento: e.target.value as DeclaracionVariable["elemento"],
+            })
+          }
+        >
           {TIPOS_ELEMENTO.map((t) => (
             <option key={t} value={t}>
-              de {t === "cualquiera" ? "cualquier cosa" : t === "objeto" ? "Objeto" : ETIQUETAS_TIPO[t as TipoVariable]}
+              de{" "}
+              {t === "cualquiera"
+                ? "cualquier cosa"
+                : t === "objeto"
+                  ? "Objeto"
+                  : ETIQUETAS_TIPO[t as TipoVariable]}
             </option>
           ))}
         </select>
       )}
       {(d.tipo === "registro" || d.tipo === "listaRegistros") && (
-        <select className="entrada" value={d.tabla ?? ""} aria-label="Tabla" onChange={(e) => p.alCambiar({ ...d, ...(e.target.value ? { tabla: e.target.value } : {}) })}>
+        <select
+          className="entrada"
+          value={d.tabla ?? ""}
+          aria-label="Tabla"
+          onChange={(e) =>
+            p.alCambiar({
+              ...d,
+              ...(e.target.value ? { tabla: e.target.value } : {}),
+            })
+          }
+        >
           <option value="">tabla…</option>
           {(esquema?.tablas ?? []).map((t) => (
             <option key={t.id} value={t.id}>

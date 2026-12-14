@@ -19,6 +19,8 @@ import {
   type MetaProp,
   type Nodo,
   type Pagina,
+  subramasDe,
+  usosDeObjeto,
 } from "@velneo-builder/modelo";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -354,8 +356,60 @@ function PanelPagina(p: { pagina: Pagina }) {
       <Grupo titulo="Eventos" contador={pagina.conexiones.filter((c) => c.control === "").length}>
         <GrupoEventos pagina={pagina} control="" />
       </Grupo>
+      <QuienUsa pagina={pagina} />
       <ProblemasGenerales problemas={mios.filter((x) => !["titulo", "ruta", "roles", "fuentes", "manejadores", "variables"].includes(x.ruta[0] ?? ""))} />
     </div>
+  );
+}
+
+/** «¿Quién usa esta página?»: los sitios de la app que la abren como objeto, con lo que le dan y lo que recogen. */
+function QuienUsa({ pagina }: { pagina: Pagina }) {
+  const { app, seleccionar, abrirManejador, setCentro } = useEditor();
+  const usos = usosDeObjeto(app.paginas, "pagina", pagina.id, (x) => subramasDe(x).map((y) => y.lista));
+  const vars = Object.entries(pagina.variables ?? {}) as [string, { entrada?: boolean; salida?: boolean; obligatoria?: boolean }][];
+  const entradas = vars.filter(([, d]) => d.entrada).map(([k, d]) => `${k}${d.obligatoria ? "*" : ""}`);
+  const salidas = vars.filter(([, d]) => d.salida).map(([k]) => k);
+  return (
+    <Grupo titulo="Como objeto" contador={usos.length} plegado={!usos.length && !entradas.length && !salidas.length}>
+      <div className="objeto-interfaz">
+        <div>
+          <span className="objeto-etiqueta">Recibe</span> {entradas.length ? entradas.join(", ") : <em>nada</em>}
+        </div>
+        <div>
+          <span className="objeto-etiqueta">Devuelve</span> {salidas.length ? salidas.join(", ") : <em>nada</em>}
+        </div>
+        <div className="prop-ayuda">Marca las variables de la página como Entrada / Salida para que otras páginas la abran en una ventana o un panel y reciban su resultado.</div>
+      </div>
+      <div className="objeto-usos">
+        <strong>¿Quién usa esta página?</strong>
+        {usos.length === 0 && <div className="prop-ayuda">Nadie la abre como objeto todavía.</div>}
+        {usos.map((u, n) => (
+          <button
+            key={n}
+            type="button"
+            className="objeto-uso"
+            title="Ir al manejador"
+            onClick={() => {
+              seleccionar({ tipo: "pagina", pagina: u.pagina });
+              abrirManejador(u.manejador);
+              setCentro("eventos");
+            }}
+          >
+            <span className="objeto-uso-donde">
+              {u.pagina} › {u.manejador}
+            </span>
+            <span className="chip-mini">{u.cmd === "abrirObjeto" ? "Abrir objeto" : "Manejador de objeto"}</span>
+            {(u.entradas.length > 0 || u.salidas.length > 0) && (
+              <span className="objeto-uso-io">
+                {u.entradas.length > 0 && <>da {u.entradas.join(", ")}</>}
+                {u.entradas.length > 0 && u.salidas.length > 0 && " · "}
+                {u.salidas.length > 0 && <>recoge {u.salidas.join(", ")}</>}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </Grupo>
   );
 }
 

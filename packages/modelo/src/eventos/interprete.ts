@@ -15,6 +15,7 @@ import { evaluarValor, type ContextoValores } from "../valores.js";
 import { buscarComando, type RutaInstruccion } from "./catalogo.js";
 import { convertirA, valorPorDefecto, type DeclaracionVariable } from "./variables.js";
 import type { Instruccion, Manejador } from "./tipos.js";
+import { objetoDe, type TipoObjeto } from "./objetos.js";
 
 export type TipoAviso = "info" | "exito" | "aviso" | "error";
 type Primitivo = string | number | boolean | null;
@@ -39,6 +40,47 @@ export interface Anfitrion {
   cerrarSesion(): Promise<void>;
   /** Consola de la vista previa (opcional). */
   traza?(t: Traza): void;
+  /**
+   * Objetos (OBJETOS-Y-VENTANAS.md). Abre una página en una ventana, un panel o una vista. `alRecibir` se llama
+   * cada vez que la página emite. Opcional: sin ventanas (p. ej. en los tests), el comando da un error claro.
+   */
+  abrirPagina?(spec: EspecVentana, alRecibir: (salidas: Record<string, unknown>) => Promise<void>): ControlVentana;
+  /** Proceso o búsqueda de Velneo como objeto (el servidor comprueba la instrucción, como «Ejecutar proceso»). */
+  objetoServidor?(p: PeticionServidor, entradas: Record<string, Primitivo>): Promise<{ valor: unknown; variables: Record<string, unknown>; registros?: unknown[]; total?: number }>;
+  /** Si esta página está abierta como objeto: devolver a quien la abrió. */
+  ventana?: { aceptar(salidas: Record<string, unknown>): void; cancelar(): void; emitir(salidas: Record<string, unknown>): void } | null;
+}
+
+export interface EspecVentana {
+  pagina: string;
+  modo: "ventana" | "panel" | "vista";
+  titulo?: string;
+  tamano: string;
+  /** Parámetros de la ruta (minúsculas) y variables de entrada (MAYÚSCULAS). */
+  entradas: Record<string, unknown>;
+}
+
+export interface ControlVentana {
+  /** Se resuelve al cerrarse: aceptada (con sus salidas) o cancelada. */
+  fin: Promise<{ aceptado: boolean; salidas: Record<string, unknown> }>;
+  /** Cambiar una entrada con la página ya abierta (vista o panel). */
+  set(variable: string, valor: unknown): void;
+  /** Cerrarla desde quien la abrió (como si el usuario cancelara). */
+  cerrar(): void;
+}
+
+/** Un manejador de objeto vivo dentro de un manejador de evento. */
+interface ObjetoVivo {
+  tipo: TipoObjeto;
+  id: string;
+  modo: "ventana" | "panel" | "vista";
+  titulo: string | undefined;
+  tamano: string;
+  entradas: Record<string, unknown>;
+  salidas: Record<string, unknown>;
+  /** Dónde se creó (para que el servidor compruebe procesos y búsquedas). */
+  peticion: PeticionServidor;
+  control: ControlVentana | null;
 }
 
 export interface PeticionServidor {
@@ -97,6 +139,8 @@ interface Marco {
   locales: Record<string, unknown>;
   resultado: Record<string, { valor: unknown; variables: Record<string, unknown> }>;
   error: { mensaje: string; codigo: string | number } | undefined;
+  /** Manejadores de objeto creados en este manejador (como en Velneo, viven lo que el manejador). */
+  objetos: Map<string, ObjetoVivo>;
 }
 
 export async function ejecutarManejador(id: string, registro: Record<string, unknown> | null, e: EntornoEjecucion): Promise<ResultadoManejador> {
@@ -106,7 +150,7 @@ export async function ejecutarManejador(id: string, registro: Record<string, unk
   let cancelado = false;
   let error: ResultadoManejador["error"] = null;
   try {
-    await correrManejador(id, { cadena: [id], decls: {}, registro, locales: {}, resultado: {}, error: undefined }, e, pasos);
+    await correrManejador(id, { cadena: [id], decls: {}, registro, locales: {}, resultado: {}, error: undefined, objetos: new Map() }, e, pasos);
   } catch (x) {
     if (x instanceof Cancelar) cancelado = true;
     else if (x instanceof Fin || x instanceof Romper || x instanceof Continuar) {
@@ -288,7 +332,7 @@ async function uno(
       return;
     case "ejecutarManejador": {
       const id = s("manejador");
-      await correrManejador(id, { ...m, cadena: [...m.cadena, id], decls: {}, locales: {}, resultado: {} }, e, pasos).catch((x) => {
+      await correrManejador(id, { ...m, cadena: [...m.cadena, id], decls: {}, locales: {}, resultado: {}, objetos: new Map() }, e, pasos).catch((x) => {
         if (x instanceof Fin) return; // «Finalizar» termina solo el llamado
         throw x;
       });
@@ -297,6 +341,108 @@ async function uno(
     case "set":
       asignar(s("variable"), valor(i.valor, m, e), m, e);
       return;
+
+    // ---------------------------------------------------------------- objetos (OBJETOS-Y-VENTANAS.md)
+    case "abrirObjeto": {
+      const o = objetoDe(i);
+      const entradas = Object.fromEntries(Object.entries((i.entradas as Record<string, unknown>) ?? {}).map(([k, v]) => [k, valor(v, m, e)]));
+      const salidas = (i.salidas as Record<string, string> | undefined) ?? {};
+      const aplicar = (sal: Record<string, unknown>) => {
+        for (const [k, destino] of Object.entries(salidas)) if (k in sal) asignar(destino, sal[k], m, e);
+      };
+      const obj: ObjetoVivo = { ...o, modo: modoDe(s("modo")), titulo: i.titulo ? texto(i.titulo, m, e) : undefined, tamano: s("tamano") || "mediana", entradas, salidas: {}, peticion: { cadena: m.cadena, ruta }, control: null };
+      if (s("manejador")) m.objetos.set(s("manejador"), obj);
+      const r = await dispararVivo(obj, m, e, async (sal) => {
+        aplicar(sal);
+        await sub("alRecibir");
+      });
+      if (r === "vista") {
+        // La vista no espera: sus ramas se ejecutan cuando se cierre (con las variables de ese momento).
+        obj.control!.fin.then(
+          async (fin) => {
+            aplicar(fin.salidas);
+            await sub(fin.aceptado ? "siAcepta" : "siCancela");
+          },
+          (x) => a.notificar(x instanceof Error ? x.message : String(x), "error"),
+        );
+        return;
+      }
+      if (r.ok) {
+        aplicar(r.salidas);
+        await sub("siAcepta");
+        return;
+      }
+      if (r.error) {
+        // Un proceso o búsqueda que falla: «Si cancela» si existe; si no, el error sigue su camino.
+        if (!Array.isArray(i.siCancela) || !(i.siCancela as unknown[]).length) throw r.error;
+        const anterior = m.error;
+        m.error = { mensaje: r.error.message, codigo: r.error.codigo };
+        try {
+          await sub("siCancela");
+        } finally {
+          m.error = anterior;
+        }
+        return;
+      }
+      aplicar(r.salidas);
+      await sub("siCancela");
+      return;
+    }
+    case "crearManejadorObjeto": {
+      const o = objetoDe(i);
+      m.objetos.set(s("manejador"), { ...o, modo: modoDe(s("modo")), titulo: i.titulo ? texto(i.titulo, m, e) : undefined, tamano: s("tamano") || "mediana", entradas: {}, salidas: {}, peticion: { cadena: m.cadena, ruta }, control: null });
+      return;
+    }
+    case "setVariableObjeto": {
+      const obj = objetoVivo(s("manejador"), m);
+      const v = valor(i.valor, m, e);
+      obj.entradas[s("variable")] = v;
+      obj.control?.set(s("variable"), v);
+      return;
+    }
+    case "anadirFichaObjeto":
+    case "anadirListaObjeto": {
+      const obj = objetoVivo(s("manejador"), m);
+      if (obj.tipo !== "pagina") throw new ErrorManejador("A un proceso o una búsqueda no se le pueden añadir fichas: pásale sus claves como entradas");
+      obj.entradas[i.cmd === "anadirFichaObjeto" ? "$ficha" : "$lista"] = valor(i.valor, m, e);
+      return;
+    }
+    case "dispararObjeto": {
+      const obj = objetoVivo(s("manejador"), m);
+      const r = await dispararVivo(obj, m, e, async (sal) => {
+        obj.salidas = { ...obj.salidas, ...sal };
+      });
+      let ok = false;
+      if (r === "vista") ok = true;
+      else {
+        obj.salidas = { ...obj.salidas, ...r.salidas };
+        if (r.error && !s("ok")) throw r.error;
+        ok = r.ok;
+      }
+      if (s("ok")) asignar(s("ok"), ok ? 1 : 0, m, e);
+      return;
+    }
+    case "getVariableObjeto": {
+      const obj = objetoVivo(s("manejador"), m);
+      asignar(s("destino"), obj.salidas[s("variable")] ?? null, m, e);
+      return;
+    }
+    case "cerrarObjeto":
+      objetoVivo(s("manejador"), m).control?.cerrar();
+      return;
+    case "aceptarVentana":
+    case "cancelarVentana":
+    case "emitir": {
+      if (!a.ventana) throw new ErrorManejador("Esta página no está abierta como objeto: no hay nadie que reciba el resultado");
+      if (i.cmd === "cancelarVentana") a.ventana.cancelar();
+      else {
+        const salidas = Object.fromEntries(Object.entries(e.declaracionesPagina ?? {}).filter(([, d]) => (d as { salida?: boolean }).salida).map(([k]) => [k, e.variablesPagina[k] ?? null]));
+        if (i.cmd === "emitir") a.ventana.emitir(salidas);
+        else a.ventana.aceptar(salidas);
+      }
+      if (i.cmd !== "emitir") throw new Fin(); // la página se cierra: el manejador termina
+      return;
+    }
     case "anadirALista": {
       const actual = leerVariable(s("variable"), m, e);
       const l = Array.isArray(actual) ? [...actual] : [];
@@ -418,5 +564,53 @@ async function uno(
       return;
     default:
       throw new ErrorManejador(`El comando ${i.cmd} aún no se puede ejecutar aquí`);
+  }
+}
+
+
+// ---------------------------------------------------------------- objetos
+
+const modoDe = (m: string): ObjetoVivo["modo"] => (m === "panel" || m === "vista" ? m : "ventana");
+
+function objetoVivo(nombre: string, m: Marco): ObjetoVivo {
+  const o = m.objetos.get(nombre);
+  if (!o) throw new ErrorManejador(`No hay ningún manejador de objeto «${nombre}»: créalo antes con «Crear manejador de objeto»`);
+  return o;
+}
+
+/**
+ * Abre o ejecuta un objeto. Página: en ventana o panel espera a que se cierre; en vista devuelve "vista" (no espera).
+ * Proceso o búsqueda: en el servidor; un fallo vuelve en `error` (quien llama decide si hay «Si cancela»).
+ */
+async function dispararVivo(
+  obj: ObjetoVivo,
+  m: Marco,
+  e: EntornoEjecucion,
+  alRecibir: (salidas: Record<string, unknown>) => Promise<void>,
+): Promise<"vista" | { ok: boolean; salidas: Record<string, unknown>; error?: ErrorManejador }> {
+  const a = e.anfitrion;
+  if (!obj.id) throw new ErrorManejador("El objeto no tiene página, proceso o búsqueda");
+  if (obj.tipo === "pagina") {
+    if (!a.abrirPagina) throw new ErrorManejador("Aquí no se pueden abrir ventanas");
+    const control = a.abrirPagina({ pagina: obj.id, modo: obj.modo, ...(obj.titulo ? { titulo: obj.titulo } : {}), tamano: obj.tamano, entradas: obj.entradas }, alRecibir);
+    obj.control = control;
+    if (obj.modo === "vista") {
+      control.fin.then((r) => (obj.salidas = { ...obj.salidas, ...r.salidas })).catch(() => {});
+      return "vista";
+    }
+    const r = await control.fin;
+    obj.control = null;
+    return { ok: r.aceptado, salidas: r.salidas };
+  }
+  if (!a.objetoServidor) throw new ErrorManejador("Aquí no se pueden ejecutar procesos");
+  const entradas = Object.fromEntries(Object.entries(obj.entradas).map(([k, v]) => [k, primitivo(v)]));
+  try {
+    const r = await a.objetoServidor(obj.peticion, entradas);
+    const salidas: Record<string, unknown> =
+      obj.tipo === "proceso" ? { ...r.variables, RETORNO: r.valor ?? null } : { REGISTROS: r.registros ?? [], TOTAL: r.total ?? (r.registros ?? []).length };
+    return { ok: true, salidas };
+  } catch (x) {
+    const err = x instanceof ErrorManejador ? x : new ErrorManejador(x instanceof Error ? x.message : String(x));
+    return { ok: false, salidas: {}, error: err };
   }
 }

@@ -23,6 +23,8 @@ import {
   valorPorDefecto,
 } from "@velneo-builder/modelo";
 import { comandoServidor } from "@/app/eventos";
+import { cambiarEntradaObjeto } from "@/app/objetos";
+import { abrirPaginaComoObjeto, avisarComoVentana, esMensajeDeSuperior, HostVentanas } from "./Ventanas";
 import { salir } from "@/app/entrar/acciones";
 import { useNotificar, type TipoAviso } from "./Notificaciones";
 
@@ -67,6 +69,10 @@ interface Props {
   valores: ContextoValores;
   /** Origen del editor (vista previa): ahí se envía la traza para su consola. */
   origenEditor: string | null;
+  /** Abierta como objeto: id de su ventana y token de sus entradas (OBJETOS-Y-VENTANAS.md). */
+  ventana?: { id: string; token: string } | null;
+  /** Entradas que le dio quien la abrió (ya convertidas en el servidor): mandan sobre el valor inicial. */
+  entradas?: Record<string, unknown>;
   children: ReactNode;
 }
 
@@ -84,7 +90,10 @@ export function AnfitrionEventos(p: Props) {
   if (variables.current === null) {
     // Con su tipo: el valor inicial (fórmula) convertido al tipo, o el vacío del tipo.
     variables.current = Object.fromEntries(
-      Object.entries(p.variables).map(([k, v]) => [k, v.inicial === undefined ? valorPorDefecto(v) : convertirA(v, evaluarValor(v.inicial, p.valores) as ValorFormula)]),
+      Object.entries(p.variables).map(([k, v]) => [
+        k,
+        p.entradas && k in p.entradas ? p.entradas[k] : v.inicial === undefined ? valorPorDefecto(v) : convertirA(v, evaluarValor(v.inicial, p.valores) as ValorFormula),
+      ]),
     );
   }
   const valores = useRef<ContextoValores>({ ...p.valores });
@@ -178,6 +187,19 @@ export function AnfitrionEventos(p: Props) {
         },
         cerrarSesion: () => salir(),
         traza,
+        // Objetos (OBJETOS-Y-VENTANAS.md): abrir páginas, ejecutar procesos y búsquedas, y devolver si es una ventana.
+        abrirPagina: (spec, alRecibir) => abrirPaginaComoObjeto(spec, alRecibir),
+        objetoServidor: async (q, entradas) => {
+          const r = await servidor(q.cadena, q.ruta, { argumentos: entradas });
+          return { valor: r.valor, variables: r.variables, ...(r.registros ? { registros: r.registros } : {}), ...(r.total !== undefined ? { total: r.total } : {}) };
+        },
+        ventana: p.ventana
+          ? {
+              aceptar: (salidas) => avisarComoVentana(p.ventana!.id, "aceptar", salidas),
+              cancelar: () => avisarComoVentana(p.ventana!.id, "cancelar"),
+              emitir: (salidas) => avisarComoVentana(p.ventana!.id, "emitir", salidas),
+            }
+          : null,
       };
       return ejecutarManejador(cx.manejador, registro, {
         manejadores: p.manejadores,
@@ -198,6 +220,34 @@ export function AnfitrionEventos(p: Props) {
     void disparar({ control: "", senal: "alCargar" }, null);
   }, [disparar]);
 
+  // Abierta como objeto: la superior pide cerrar (×, Esc, «atrás») o cambia una entrada (vista viva).
+  useEffect(() => {
+    if (!p.ventana) return;
+    const v = p.ventana;
+    const intentarCerrar = async () => {
+      const r = await disparar({ control: "", senal: "antesDeCerrar" }, null);
+      avisarComoVentana(v.id, r?.cancelado ? "sigue" : "cancelar");
+    };
+    const alMensaje = (e: MessageEvent) => {
+      if (!esMensajeDeSuperior(e)) return;
+      if (e.data.vf === "v-intentar-cerrar") void intentarCerrar();
+      else if (e.data.vf === "v-set" && typeof e.data.variable === "string" && p.variables[e.data.variable]?.entrada) {
+        ponerVariableRef.current(e.data.variable, e.data.valor);
+        // Las entradas también las usa el servidor (fuentes, condiciones): se guardan y se repinta.
+        void cambiarEntradaObjeto({ token: v.token, pagina: p.pagina, variable: e.data.variable, valor: e.data.valor }).then((r) => r.ok && router.refresh());
+      }
+    };
+    const alTecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector(".dialogo-fondo")) void intentarCerrar();
+    };
+    addEventListener("message", alMensaje);
+    addEventListener("keydown", alTecla);
+    return () => {
+      removeEventListener("message", alMensaje);
+      removeEventListener("keydown", alTecla);
+    };
+  }, [p.ventana, p.pagina, p.variables, disparar, router]);
+
   const ponerVariable = useCallback(
     (id: string, valor: unknown) => {
       const decl = p.variables[id];
@@ -206,6 +256,8 @@ export function AnfitrionEventos(p: Props) {
     },
     [p.variables],
   );
+  const ponerVariableRef = useRef(ponerVariable);
+  ponerVariableRef.current = ponerVariable;
   const api = useMemo<ApiEventos>(
     () => ({ tiene: (s) => p.conexiones.some((c) => mismaSenal(c, s)), disparar, preguntar, ponerVariable, controles }),
     [p.conexiones, disparar, preguntar, ponerVariable, controles],
@@ -216,6 +268,7 @@ export function AnfitrionEventos(p: Props) {
   return (
     <Ctx.Provider value={api}>
       {p.children}
+      {!p.ventana && <HostVentanas />}
       {dialogo && (
         <div className="dialogo-fondo">
           <div className={`dialogo dialogo-${dialogo.tipo === "mensaje" ? dialogo.aviso : "pregunta"}`} role="alertdialog" aria-modal="true" aria-labelledby="dialogo-texto">

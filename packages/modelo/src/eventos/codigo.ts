@@ -110,7 +110,9 @@ export function variablesLocales(instrucciones: readonly Instruccion[]): string[
   const ver = (lista: readonly Instruccion[]) => {
     for (const i of lista) {
       for (const p of buscarComando(i.cmd)?.creaVariables ?? []) if (typeof i[p] === "string" && i[p]) out.add(i[p] as string);
-      for (const p of ["variable", "elemento"]) if (i.cmd !== "setSesion" && typeof i[p] === "string" && i[p]) out.add(i[p] as string);
+      for (const p of ["variable", "elemento"]) if (!["setSesion", "setVariableObjeto", "getVariableObjeto"].includes(i.cmd) && typeof i[p] === "string" && i[p]) out.add(i[p] as string);
+      // Salidas de un objeto: crean las variables locales donde se guardan.
+      if (i.cmd === "abrirObjeto" && i.salidas && typeof i.salidas === "object") for (const v of Object.values(i.salidas as Record<string, unknown>)) if (typeof v === "string" && v) out.add(v);
       for (const s of subramasDe(i)) ver(s.lista);
     }
   };

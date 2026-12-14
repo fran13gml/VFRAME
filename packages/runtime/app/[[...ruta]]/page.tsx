@@ -9,6 +9,7 @@ import { Marco } from "@/componentes/Marco";
 import { sesionActual } from "@/lib/sesion";
 import { camposExtraDePagina, consultaConVistaPorDefecto, limitesDePagina, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
+import { leerPaso, variablesDeEntrada } from "@/lib/objetos";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,15 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     sesion: sesion.variables,
     zonaHoraria: app.app.zonaHoraria,
   };
+  // Abierta como objeto (OBJETOS-Y-VENTANAS.md): `_o` trae sus entradas (guardadas en el servidor, de este usuario y
+  // esta página) y `_v` el id de su ventana. Un token caducado o ajeno se ignora: la página se abre sin entradas.
+  const token = typeof sp._o === "string" ? sp._o : "";
+  const idVentana = typeof sp._v === "string" && /^[a-z0-9]{6,40}$/.test(sp._v) ? sp._v : "";
+  const entradas = token ? leerPaso(token, sesion.usuario.id, pagina.id) : null;
+  const ventana = idVentana ? { id: idVentana, token } : null;
+  // Las variables de ENTRADA se ven en las fórmulas del servidor (fuentes, condiciones, textos).
+  const deEntrada = variablesDeEntrada(pagina, valores, entradas);
+  if (deEntrada) valores.variables = deEntrada;
   const datos = await cargarFuentes(
     app,
     pagina,
@@ -86,6 +96,27 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   // Al navegador solo van los manejadores que este rol puede disparar.
   const eventos = manejadoresParaRol(pagina, rol.id);
   const rutas = Object.fromEntries(app.paginas.map((p) => [p.id, p.ruta]));
+  const contenido = (
+    <AnfitrionEventos
+      key={camino}
+      pagina={pagina.id}
+      manejadores={eventos.manejadores}
+      conexiones={eventos.conexiones}
+      variables={pagina.variables}
+      rutas={rutas}
+      valores={valores}
+      origenEditor={process.env.NODE_ENV !== "production" ? (process.env.VFRAME_EDITOR_ORIGIN ?? null) : null}
+      ventana={ventana}
+      entradas={entradas ?? {}}
+    >
+      <style>{CSS_MAQUETACION}</style>
+      <div className="vf-pagina">
+        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias, compartidas }} />
+      </div>
+    </AnfitrionEventos>
+  );
+  // En una ventana, la página va sola: el título y el × los pone la ventana que la aloja.
+  if (ventana) return <main className="vf-ventana-pagina">{contenido}</main>;
   return (
     <Marco {...marco}>
       {avisos.length > 0 && process.env.NODE_ENV !== "production" && (
@@ -100,21 +131,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
           </ul>
         </details>
       )}
-      <AnfitrionEventos
-        key={camino}
-        pagina={pagina.id}
-        manejadores={eventos.manejadores}
-        conexiones={eventos.conexiones}
-        variables={pagina.variables}
-        rutas={rutas}
-        valores={valores}
-        origenEditor={process.env.NODE_ENV !== "production" ? (process.env.VFRAME_EDITOR_ORIGIN ?? null) : null}
-      >
-        <style>{CSS_MAQUETACION}</style>
-        <div className="vf-pagina">
-        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias, compartidas }} />
-        </div>
-      </AnfitrionEventos>
+      {contenido}
     </Marco>
   );
 }

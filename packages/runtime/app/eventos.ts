@@ -7,13 +7,13 @@
  * del navegador solo llegan los valores ya calculados de los argumentos.
  */
 import { VelneoError } from "@velneo-builder/conector";
-import { autorizarComando, VARIABLE_USUARIO, type PeticionComando } from "@velneo-builder/modelo";
+import { autorizarComando, objetoDe, VARIABLE_USUARIO, type PeticionComando } from "@velneo-builder/modelo";
 import { cargarApp } from "@/lib/app";
 import { cambiarVariableSesion, sesionActual } from "@/lib/sesion";
 import { clienteVelneo } from "@/lib/velneo";
 
 type Primitivo = string | number | boolean | null;
-export type RespuestaComando = { ok: true; valor: unknown; variables: Record<string, unknown> } | { ok: false; mensaje: string; codigo: string | number };
+export type RespuestaComando = { ok: true; valor: unknown; variables: Record<string, unknown>; registros?: unknown[]; total?: number } | { ok: false; mensaje: string; codigo: string | number };
 
 const esPrimitivo = (v: unknown): v is Primitivo => v === null || ["string", "number", "boolean"].includes(typeof v);
 
@@ -33,7 +33,7 @@ export async function comandoServidor(entrada: PeticionComando & { pagina: strin
     cadena: Array.isArray(entrada.cadena) ? entrada.cadena.map(String) : [],
     ruta: Array.isArray(entrada.ruta) ? entrada.ruta.map((x) => (typeof x === "number" ? x : String(x))) : [],
   };
-  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion"]);
+  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto"]);
   if (!a.ok) return no(a.motivo);
   const i = a.instruccion;
 
@@ -43,14 +43,35 @@ export async function comandoServidor(entrada: PeticionComando & { pagina: strin
     return (await cambiarVariableSesion(app, String(i.variable), v)) ? { ok: true, valor: v, variables: {} } : no(`La variable de sesión ${String(i.variable)} no está declarada`, "valor");
   }
 
-  // ejecutarProceso: solo las variables que declara la instrucción; FWK_USUARIO lo pone el servidor.
-  const declarados = Object.keys((i.argumentos as Record<string, unknown> | undefined) ?? {});
+  // Proceso o búsqueda como objeto (OBJETOS-Y-VENTANAS.md): el objeto sale de la definición; las variables, solo
+  // las que existen en el esquema de Velneo (con «Set variable de objeto» las elige el manejador).
+  let proceso: string;
   const args: Record<string, Primitivo> = {};
-  for (const k of declarados) {
+  const poner = (k: string) => {
     const v = entrada.argumentos?.[k];
     if (k !== VARIABLE_USUARIO) args[k] = esPrimitivo(v) ? v : v === undefined ? null : JSON.stringify(v);
+  };
+  if (i.cmd === "abrirObjeto" || i.cmd === "crearManejadorObjeto") {
+    const o = objetoDe(i);
+    if (o.tipo === "pagina" || !o.id) return no("Ese objeto no se ejecuta en el servidor");
+    const variables = (o.tipo === "proceso" ? app.esquema?.procesos.find((x) => x.id === o.id) : app.esquema?.busquedas.find((x) => x.id === o.id))?.variables ?? [];
+    for (const k of Object.keys(entrada.argumentos ?? {})) if (variables.some((v) => v.id === k)) poner(k);
+    if (o.tipo === "busqueda") {
+      try {
+        // Una variable vacía no se envía (la búsqueda la toma como no indicada).
+        const vars = Object.fromEntries(Object.entries(args).filter((e): e is [string, string | number | boolean] => e[1] !== null && e[1] !== ""));
+        const r = await clienteVelneo(app, rol).busquedas.ejecutar(o.id, vars, { limite: 500 });
+        return { ok: true, valor: null, variables: {}, registros: r.registros, total: r.total ?? r.registros.length };
+      } catch (e) {
+        return { ok: false, mensaje: e instanceof VelneoError ? e.mensaje : e instanceof Error ? e.message : "No se pudo ejecutar la búsqueda", codigo: e instanceof VelneoError ? e.status : "error" };
+      }
+    }
+    proceso = o.id;
+  } else {
+    // ejecutarProceso: solo las variables que declara la instrucción; FWK_USUARIO lo pone el servidor.
+    for (const k of Object.keys((i.argumentos as Record<string, unknown> | undefined) ?? {})) poner(k);
+    proceso = String(i.proceso);
   }
-  const proceso = String(i.proceso);
   const conUsuario = app.esquema?.procesos.find((p) => p.id === proceso)?.variables.some((v) => v.id === VARIABLE_USUARIO);
   if (sesion.conLogin && conUsuario) args[VARIABLE_USUARIO] = sesion.usuario.id;
   try {
