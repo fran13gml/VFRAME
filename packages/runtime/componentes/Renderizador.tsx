@@ -26,7 +26,7 @@ import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
 import { COMPONENTES_CAMPO, construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
 import { FiltrosPanelCliente, type FiltroCliente } from "./FiltrosPanel";
-import { AcordeonCliente, PilaCliente, type ElementoPilaCliente, type SeccionCliente } from "./Contenedores";
+import { AcordeonCliente, PasosCliente, PilaCliente, type ElementoPilaCliente, type PasoCliente, type SeccionCliente } from "./Contenedores";
 import { BarraAccionesCliente, type ElementoBarra } from "./BarraAcciones";
 import { IconoVf } from "./IconoVf";
 import { AvisoCliente, BotonCopiar, GrupoPlegable, ImagenCliente } from "./TandaA";
@@ -98,6 +98,8 @@ const componentes: Record<string, ComponenteRuntime> = {
   elementoPila: ContenidoDe,
   acordeon: Acordeon,
   seccionAcordeon: ContenidoDe,
+  pasos: Pasos,
+  paso: ContenidoDe,
   barraAcciones: BarraAcciones,
   opciones: OpcionesFicha,
   interruptor: InterruptorFicha,
@@ -505,6 +507,8 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
 
 /** ¿Hay algo que escribir en la ficha? */
 const conCampos = (n: Nodo): boolean => (n.hijos ?? []).some((h) => COMPONENTES_CAMPO.has(h.tipo) || conCampos(h));
+/** ¿Hay unos Pasos en la ficha? (entonces guarda su «Finalizar»). */
+const conPasos = (n: Nodo): boolean => (n.hijos ?? []).some((h) => h.tipo === "pasos" || conPasos(h));
 
 function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
   const p = nodo.props as { fuente: string; textoGuardar?: string; permitirEliminar?: boolean; textoEliminar?: string; confirmarEliminar?: string };
@@ -532,6 +536,7 @@ function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; es
       eliminar={p.permitirEliminar ? { texto: p.textoEliminar ?? "Eliminar", confirmar: p.confirmarEliminar ?? "¿Seguro?" } : null}
       // Una ficha sin nada que escribir (p. ej. un formulario reutilizable que solo enseña datos) no lleva «Guardar».
       soloLectura={estado.soloLectura || !estado.activo || !conCampos(nodo)}
+      conPasos={conPasos(nodo)}
     >
       <Hijos nodo={nodo} ctx={hijo} />
     </FormularioCliente>
@@ -1507,6 +1512,56 @@ function Acordeon({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; esta
         recordar={!!p.recordar}
         estilo={p.estilo ?? "tarjetas"}
         className={clases("vf-acordeon", estado)}
+        diseno={!!ctx.diseno}
+      />
+    </div>
+  );
+}
+
+/**
+ * Pasos (formulario por pasos): todos pintados (lo escrito no se pierde y, en una ficha, todo se envía junto al
+ * finalizar); se ve el de la URL o el primero. «Incluir si» se evalúa aquí con el registro y, en una ficha, se
+ * recalcula en el navegador al escribir.
+ */
+function Pasos({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { indicador?: string; validarAlAvanzar?: boolean; permitirSaltar?: boolean; textoAnterior?: string; textoSiguiente?: string; textoFinalizar?: string };
+  const enFicha = !!ctx.formulario;
+  const visibles = (nodo.hijos ?? [])
+    .filter((h) => h.tipo === "paso")
+    .map((h) => ({ h, e: estadoNodo(h, ctx.padre, ctx.valores) }))
+    .filter((x) => x.e.permitido && (x.e.visible || ctx.diseno?.ocultos));
+  const pasos: PasoCliente[] = visibles.map(({ h, e }) => {
+    const pp = (h.props ?? {}) as { titulo?: string; descripcion?: string; icono?: string; incluirSi?: string; resumen?: boolean };
+    return {
+      id: h.id,
+      titulo: pp.titulo ?? h.id,
+      descripcion: pp.descripcion ?? null,
+      icono: pp.icono ? <IconoVf nombre={pp.icono} tamano={15} className="vf-pestana-icono" /> : null,
+      incluirSi: pp.incluirSi && enFicha ? pp.incluirSi : null,
+      incluido: !pp.incluirSi || !!ctx.diseno || cumpleCondicion(pp.incluirSi, ctx.valores, true),
+      resumen: !!pp.resumen,
+      activo: e.activo,
+      ...(e.visible ? {} : { oculto: true }),
+    };
+  });
+  const pedida = ctx.pestanas?.get(nodo.id);
+  const activa = pasos.find((x) => x.id === pedida && x.incluido)?.id ?? pasos.find((x) => x.incluido)?.id ?? "";
+  const paneles: Record<string, ReactNode> = {};
+  for (const { h } of visibles) paneles[h.id] = <Renderizar nodo={h} ctx={ctx} />;
+  return (
+    <div data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
+      <PasosCliente
+        id={nodo.id}
+        activa={activa}
+        pasos={pasos}
+        paneles={paneles}
+        enFicha={enFicha}
+        valores={enFicha && pasos.some((x) => x.incluirSi) ? (ctx.valores as ContextoValores) : null}
+        indicador={p.indicador ?? "numeros"}
+        validar={p.validarAlAvanzar !== false}
+        permitirSaltar={p.permitirSaltar !== false}
+        textos={{ anterior: p.textoAnterior ?? "Anterior", siguiente: p.textoSiguiente ?? "Siguiente", finalizar: p.textoFinalizar ?? "Finalizar" }}
+        className={clases("vf-pasos", estado)}
         diseno={!!ctx.diseno}
       />
     </div>

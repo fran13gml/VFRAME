@@ -22,7 +22,8 @@ import {
   type Operacion,
   type Pagina,
 } from "@velneo-builder/modelo";
-import { ChevronDown, ChevronRight, FilePlus2, Folder, FolderOpen, FolderPlus, Home, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, FilePlus2, Folder, FolderOpen, FolderPlus, Home, Pencil, Trash2, WandSparkles } from "lucide-react";
+import { Asistente, type OrigenAsistente } from "./asistente";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useEditor } from "./estado";
 import { Icono } from "./iconos";
@@ -45,6 +46,7 @@ export function PaginasYCarpetas() {
   const [creando, setCreando] = useState<string | null>(null); // carpeta padre donde se escribe el nombre de una nueva
   const [renombrando, setRenombrando] = useState<string | null>(null);
   const [nuevaPagina, setNuevaPagina] = useState<{ carpeta: string } | null>(null);
+  const [asistente, setAsistente] = useState<OrigenAsistente | null>(null);
   const [sobre, setSobre] = useState<string | null>(null); // carpeta bajo el ratón al arrastrar ("" = raíz)
   // Los formularios reutilizables van aparte (no tienen ruta ni salen en el menú).
   const raiz = arbolCarpetas({ ...app, paginas: app.paginas.filter((p) => !esFormulario(p)) });
@@ -206,6 +208,9 @@ export function PaginasYCarpetas() {
           <button type="button" className="boton-icono" title="Nueva página" onClick={() => setNuevaPagina({ carpeta: carpetaActiva })}>
             <FilePlus2 size={14} />
           </button>
+          <button type="button" className="boton-icono" title="Asistente: página con una ficha a medida (grupos, pestañas, por pasos…)" onClick={() => setAsistente({ tipo: "paginas", carpeta: carpetaActiva })}>
+            <WandSparkles size={14} />
+          </button>
         </span>
       </div>
       <button type="button" className={`arbol-fila nivel-0 ${seleccion.tipo === "app" ? "sel" : ""}`} onClick={() => seleccionar({ tipo: "app" })} title="Ajustes de la app: nombre, página de inicio, roles…">
@@ -217,6 +222,7 @@ export function PaginasYCarpetas() {
       {contenido(raiz, 0)}
       {app.paginas.length > 0 && raiz.carpetas.length === 0 && <div className="arbol-pista">Organiza las páginas en carpetas con el botón de la carpeta. Solo te ordenan el trabajo: no cambian direcciones ni menú.</div>}
       {nuevaPagina && <NuevaPagina carpeta={nuevaPagina.carpeta} alCerrar={() => setNuevaPagina(null)} />}
+      {asistente && <Asistente origen={asistente} alCerrar={() => setAsistente(null)} />}
       <Formularios />
     </div>
   );
@@ -229,6 +235,7 @@ export function PaginasYCarpetas() {
 function Formularios() {
   const { app, esquema, hacer, seleccion, seleccionar } = useEditor();
   const [nuevo, setNuevo] = useState(false);
+  const [asistente, setAsistente] = useState(false);
   const [titulo, setTitulo] = useState("");
   const [tabla, setTabla] = useState("");
   const formularios = app.paginas.filter(esFormulario);
@@ -261,8 +268,12 @@ function Formularios() {
           <button type="button" className="boton-icono" title="Nuevo formulario reutilizable" onClick={() => setNuevo((x) => !x)} aria-expanded={nuevo}>
             <FilePlus2 size={14} />
           </button>
+          <button type="button" className="boton-icono" title="Asistente: formulario desde una tabla (campos, grupos, pestañas, por pasos…)" onClick={() => setAsistente(true)}>
+            <WandSparkles size={14} />
+          </button>
         </span>
       </div>
+      {asistente && <Asistente origen={{ tipo: "formularios" }} alCerrar={() => setAsistente(false)} />}
       {nuevo && (
         <form
           className="nuevo-formulario"

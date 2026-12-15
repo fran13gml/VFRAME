@@ -688,3 +688,61 @@ html.vf-modo-diseno .vf-espaciador { min-height: 12px; min-width: 12px; backgrou
 .vf-acordeon-lineas .vf-acordeon-panel { padding: 4px 4px 14px; }
 @media (prefers-reduced-motion: reduce) { .vf-acordeon-flecha { transition: none; } }
 .vf-vacio-diseno { padding: 18px; text-align: center; color: var(--suave); border: 1px dashed var(--borde); border-radius: 8px; font-size: 13px; }
+
+/* ===== Formulario por pasos y etiquetas a la izquierda (ASISTENTE-FORMULARIOS.md) ===== */
+/* Pasos, pestañas, acordeón y pila ocupan toda la fila de la ficha (`.controlado` es display: contents). */
+.ficha-campos > [data-nodo]:has(> .vf-pasos, > .vf-pestanas, > .vf-acordeon, > .vf-pila),
+.ficha-campos > .controlado > [data-nodo]:has(> .vf-pasos, > .vf-pestanas, > .vf-acordeon, > .vf-pila) { grid-column: 1 / -1; }
+.ficha:has(.vf-pasos) .ficha-botones:empty { display: none; }
+.vf-pasos { display: grid; gap: 16px; margin: 8px 0; }
+.vf-pasos-lateral { grid-template-columns: minmax(170px, 220px) 1fr; align-items: start; }
+.vf-pasos-indicador { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; counter-reset: paso; }
+.vf-pasos-numeros .vf-pasos-indicador { border-bottom: 1px solid var(--borde); padding-bottom: 12px; }
+.vf-pasos-lateral .vf-pasos-indicador { flex-direction: column; border-right: 1px solid var(--borde); padding-right: 12px; position: sticky; top: 8px; }
+.vf-pasos-item { flex: 1 1 0; min-width: 0; }
+.vf-pasos-lateral .vf-pasos-item { flex: none; }
+.vf-pasos-item > button, .vf-pasos-fijo { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--suave); text-align: left; border-radius: 8px; }
+.vf-pasos-item > button { cursor: pointer; }
+.vf-pasos-item > button:hover { background: var(--fondo, #f4f6f8); }
+.vf-pasos-item > button:focus-visible { outline: 2px solid var(--principal); outline-offset: 1px; }
+.vf-pasos-nombre { display: inline-flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-pasos-numero { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--borde); font-weight: 600; font-size: 12px; background: var(--superficie); }
+.vf-pasos-item.actual .vf-pasos-numero { border-color: var(--principal); background: var(--principal); color: #fff; }
+.vf-pasos-item.hecho .vf-pasos-numero { border-color: var(--principal); color: var(--principal); }
+.vf-pasos-item.actual .vf-pasos-nombre { color: var(--texto, #1f2933); font-weight: 600; }
+.vf-pasos-barra { display: grid; gap: 6px; }
+.vf-pasos-barra-texto { font-size: 13px; color: var(--suave); }
+.vf-pasos-progreso { height: 6px; border-radius: 3px; background: var(--borde); overflow: hidden; }
+.vf-pasos-progreso > span { display: block; height: 100%; background: var(--principal); transition: width .25s ease; }
+.vf-pasos-cuerpo { display: grid; gap: 12px; min-width: 0; }
+.vf-paso-panel { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
+.vf-paso-panel[hidden] { display: none; }
+.vf-paso-cabecera { display: grid; gap: 2px; }
+.vf-paso-titulo { margin: 0; font-size: 16px; outline: none; }
+.vf-paso-descripcion { margin: 0; font-size: 13px; color: var(--suave); }
+.vf-paso-contenido { display: grid; gap: 12px; }
+.vf-pasos-botones { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--borde); padding-top: 12px; }
+.vf-pasos-botones .boton-secundario { margin-right: auto; }
+.vf-paso-resumen { display: grid; gap: 12px; }
+.vf-resumen-bloque { border: 1px solid var(--borde); border-radius: 10px; padding: 10px 14px; background: var(--superficie); }
+.vf-resumen-cabecera { display: flex; justify-content: space-between; align-items: baseline; }
+.vf-resumen-cabecera h4 { margin: 0 0 6px; font-size: 14px; }
+.vf-resumen-bloque dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
+.vf-resumen-bloque dt { font-size: 12px; color: var(--suave); }
+.vf-resumen-bloque dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+@container (max-width: 640px) {
+  .vf-pasos-lateral { grid-template-columns: 1fr; }
+  .vf-pasos-lateral .vf-pasos-indicador { flex-direction: row; border-right: 0; position: static; }
+  .vf-pasos-numeros .vf-pasos-item { flex: none; }
+  .vf-pasos-numeros .vf-pasos-item.actual { flex: 1 1 auto; }
+  .vf-pasos-numeros .vf-pasos-nombre { display: none; }
+  .vf-pasos-numeros .vf-pasos-item.actual .vf-pasos-nombre { display: inline-flex; }
+}
+.vf-etiquetas-izquierda .campo { grid-template-columns: minmax(7rem, 32%) 1fr; align-items: center; column-gap: 12px; }
+.vf-etiquetas-izquierda .campo > label, .vf-etiquetas-izquierda .campo > .campo-etiqueta { grid-column: 1; text-align: right; }
+.vf-etiquetas-izquierda .campo > :not(label):not(.campo-etiqueta) { grid-column: 2; }
+@container (max-width: 640px) {
+  .vf-etiquetas-izquierda .campo { grid-template-columns: 1fr; }
+  .vf-etiquetas-izquierda .campo > label, .vf-etiquetas-izquierda .campo > .campo-etiqueta { text-align: left; }
+  .vf-etiquetas-izquierda .campo > :not(label):not(.campo-etiqueta) { grid-column: 1; }
+}

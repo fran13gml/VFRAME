@@ -1256,7 +1256,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       if (n.tamano?.columnas && tipoPadre && tipoPadre !== "rejilla") aviso(`${donde} › tamano`, `${n.id}: «columnas que ocupa» solo vale en un layout de rejilla`);
       (n.hijos ?? []).forEach((h, i) => maquetacion(h, n, `${donde} › hijos[${i}]`, n.tipo === "formulario" ? n : ficha));
     };
-    maquetacion(p.raiz, null, base);
+    // Un formulario reutilizable con tabla es el contenido de una ficha de esa tabla.
+    maquetacion(p.raiz, null, base, esFormulario(p) && p.tabla ? p.raiz : null);
     validarManejadores();
   }
 

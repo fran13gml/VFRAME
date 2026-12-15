@@ -24,7 +24,7 @@ export const esFormulario = (p: { tipo?: string | undefined }) => p.tipo === "fo
 /** Fichero donde se guarda: `formularios/<id>.json` o `paginas/<id>.json`. */
 export const ficheroDe = (p: { id?: unknown; tipo?: unknown }) => `${p.tipo === "formulario" ? "formularios" : "paginas"}/${String(p.id ?? "")}.json`;
 
-export const CONTENEDORES_FORMULARIO = new Set(["subvista", "pestana", "elementoPila", "seccionAcordeon"]);
+export const CONTENEDORES_FORMULARIO = new Set(["subvista", "pestana", "elementoPila", "seccionAcordeon", "paso"]);
 
 export interface ProblemaUso {
   /** Componente que usa el formulario. */

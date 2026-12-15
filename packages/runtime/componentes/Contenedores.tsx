@@ -252,3 +252,357 @@ export function AcordeonCliente(p: {
     </div>
   );
 }
+
+// ---------------------------------------------------------------- pasos
+
+export interface PasoCliente {
+  id: string;
+  titulo: string;
+  descripcion: string | null;
+  icono: ReactNode;
+  /** «Incluir si» (fórmula de la ficha): se recalcula al escribir. null = siempre. */
+  incluirSi: string | null;
+  /** Lo que dio «Incluir si» con el registro cargado. */
+  incluido: boolean;
+  resumen: boolean;
+  activo: boolean;
+  oculto?: boolean;
+}
+
+/** Lo escrito en un campo de la ficha, como se lee (para el resumen). */
+function valorVisible(c: HTMLElement): string {
+  const fecha = (v: string, t: string) => {
+    if (!v) return "";
+    const d = new Date(t === "time" ? `1970-01-01T${v}` : v);
+    if (Number.isNaN(d.getTime())) return v;
+    return t === "date" ? d.toLocaleDateString("es-ES") : t === "time" ? d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
+  };
+  const radios = [...c.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+  if (radios.length) {
+    const r = radios.find((x) => x.checked);
+    return r ? (r.closest("label")?.textContent ?? r.value).trim() : "";
+  }
+  const sel = c.querySelector("select");
+  if (sel) return sel.selectedOptions[0]?.value ? (sel.selectedOptions[0].textContent ?? "").trim() : "";
+  const casilla = c.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  if (casilla) return casilla.checked ? "Sí" : "No";
+  const combo = c.querySelector<HTMLInputElement>('input[role="combobox"]');
+  if (combo) return combo.value.trim();
+  const e = c.querySelector<HTMLInputElement | HTMLTextAreaElement>('input:not([type="hidden"]), textarea');
+  if (e) return ["date", "time", "datetime-local"].includes(e.type) ? fecha(e.value, e.type) : e.value.trim();
+  return (c.querySelector("output")?.textContent ?? "").trim();
+}
+
+function camposDe(panel: HTMLElement): { etiqueta: string; valor: string }[] {
+  return [...panel.querySelectorAll<HTMLElement>(".campo")].map((c) => ({
+    etiqueta: (c.querySelector("label, .campo-etiqueta")?.textContent ?? "").replace(/\s*\*\s*$/, "").trim(),
+    valor: valorVisible(c),
+  }));
+}
+
+const CAMPOS_FORM = "input:not([type=hidden]), select, textarea";
+
+/**
+ * Formulario por pasos (ASISTENTE-FORMULARIOS.md §3). Todos los pasos están pintados (lo escrito no se pierde) y se
+ * ve uno. Dentro de una ficha: «Siguiente» valida los campos del paso y «Finalizar» envía la ficha (un solo
+ * guardado, al final). El paso va en la URL con historial: «atrás» vuelve al anterior. Con validación, una URL a un
+ * paso posterior lleva al primer paso con errores.
+ */
+export function PasosCliente(p: {
+  id: string;
+  activa: string;
+  pasos: PasoCliente[];
+  paneles: Record<string, ReactNode>;
+  enFicha: boolean;
+  valores: ContextoValores | null;
+  indicador: string;
+  validar: boolean;
+  permitirSaltar: boolean;
+  textos: { anterior: string; siguiente: string; finalizar: string };
+  className: string;
+  diseno: boolean;
+}) {
+  const ev = useEventos();
+  const ficha = useFicha();
+  const ruta = usePathname();
+  const sp = useSearchParams();
+  const raiz = useRef<HTMLDivElement>(null);
+  const base = useId();
+  const param = `${p.id}.t`;
+  const [local, setLocal] = useState(p.activa);
+  const [incluidos, setIncluidos] = useState<Record<string, boolean>>(() => Object.fromEntries(p.pasos.map((x) => [x.id, x.incluido])));
+  const [hechos, setHechos] = useState<Set<string>>(new Set());
+  const [resumen, setResumen] = useState<{ paso: string; titulo: string; campos: { etiqueta: string; valor: string }[] }[]>([]);
+  const [anuncio, setAnuncio] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => setLocal(p.activa), [p.activa]);
+
+  // El paso de la URL manda («atrás» y «adelante» del navegador); ir() lo pone en los dos sitios.
+  const desdeUrl = sp.get(param);
+  useEffect(() => {
+    if (!p.diseno && desdeUrl) setLocal(desdeUrl);
+  }, [desdeUrl, p.diseno]);
+  const lista = p.pasos.filter((x) => incluidos[x.id] !== false);
+  const pedido = local;
+  const actual = lista.find((x) => x.id === pedido)?.id ?? lista[0]?.id ?? "";
+  const indice = lista.findIndex((x) => x.id === actual);
+  const ultimo = indice === lista.length - 1;
+
+  const panel = (id: string) => raiz.current?.querySelector<HTMLElement>(`[data-panel-de="${p.id}"][data-paso="${id}"]`) ?? null;
+  const valido = (id: string, avisar: boolean) => {
+    if (!p.validar) return true;
+    const campos = [...(panel(id)?.querySelectorAll<HTMLInputElement>(CAMPOS_FORM) ?? [])];
+    const malo = campos.find((c) => !c.disabled && !c.checkValidity());
+    if (malo && avisar) {
+      malo.reportValidity();
+      malo.focus();
+    }
+    return !malo;
+  };
+
+  const ir = useCallback(
+    (id: string, como: "push" | "replace" = "push") => {
+      setLocal(id);
+      if (p.diseno) return;
+      const q = new URLSearchParams(window.location.search);
+      q.set(param, id);
+      const url = `${ruta}?${q.toString()}`;
+      if (como === "push") window.history.pushState(null, "", url);
+      else window.history.replaceState(null, "", url);
+    },
+    [p.diseno, param, ruta],
+  );
+
+  // Cambio de paso: anunciarlo, llevar el foco al título, la señal y, si es el resumen, leer lo escrito.
+  const previo = useRef(actual);
+  useEffect(() => {
+    if (previo.current === actual) return;
+    previo.current = actual;
+    const paso = lista[indice];
+    if (!paso) return;
+    setAnuncio(`Paso ${indice + 1} de ${lista.length}: ${paso.titulo}`);
+    if (!p.diseno) panel(actual)?.querySelector<HTMLElement>(".vf-paso-titulo")?.focus();
+    const s = { control: p.id, senal: "alCambiar" };
+    if (!p.diseno && ev?.tiene(s)) void ev.disparar(s, null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actual]);
+
+  // El resumen se calcula al verse (con lo escrito en los pasos incluidos anteriores).
+  useEffect(() => {
+    const paso = lista[indice];
+    if (!paso?.resumen) return;
+    setResumen(
+      lista
+        .slice(0, indice)
+        .filter((x) => !x.resumen)
+        .map((x) => ({ paso: x.id, titulo: x.titulo, campos: panel(x.id) ? camposDe(panel(x.id)!) : [] }))
+        .filter((x) => x.campos.length),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actual, incluidos]);
+
+  // Con validación no se llega por la URL a un paso posterior: al primero con errores.
+  useEffect(() => {
+    if (p.diseno || !p.validar) return;
+    for (const x of lista.slice(0, indice)) if (!valido(x.id, false)) return ir(x.id, "replace");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actual]);
+
+  // «Incluir si» con lo que se escribe en la ficha (mismo registro): pasos que aparecen y desaparecen.
+  useEffect(() => {
+    const conCondicion = p.pasos.filter((x) => x.incluirSi);
+    if (!conCondicion.length || !ficha || !p.valores) return;
+    const el = raiz.current?.closest("form") ?? raiz.current;
+    if (!el) return;
+    const recalcular = () => {
+      const ctx = { ...p.valores!, fila: ficha.leer() ?? {} } as ContextoValores;
+      const n: Record<string, boolean> = {};
+      for (const x of conCondicion) {
+        try {
+          const v = evaluarValor(x.incluirSi!, ctx);
+          n[x.id] = v !== null && v !== false && v !== 0 && v !== "" && v !== "0";
+        } catch {
+          n[x.id] = true;
+        }
+      }
+      setIncluidos((a) => (Object.entries(n).every(([k, v]) => a[k] === v) ? a : { ...a, ...n }));
+    };
+    el.addEventListener("input", recalcular);
+    el.addEventListener("change", recalcular);
+    return () => {
+      el.removeEventListener("input", recalcular);
+      el.removeEventListener("change", recalcular);
+    };
+  }, [p.pasos, p.valores, ficha]);
+
+  const siguiente = async () => {
+    if (p.diseno || ultimo) return;
+    if (!valido(actual, true)) return;
+    const s = { control: p.id, senal: "antesDeAvanzar" };
+    if (ev?.tiene(s)) {
+      const r = await ev.disparar(s, ficha?.leer() ?? null);
+      if (!r || r.cancelado || r.error) return;
+    }
+    setHechos((h) => new Set(h).add(actual));
+    ir(lista[indice + 1]!.id);
+  };
+  const anterior = () => !p.diseno && indice > 0 && ir(lista[indice - 1]!.id);
+  const saltar = (destino: number) => {
+    if (p.diseno || destino === indice) return;
+    if (destino > indice) {
+      // Hacia delante, solo a pasos ya alcanzados y pasando por los de en medio (validados).
+      for (let i = indice; i < destino; i++) if (!valido(lista[i]!.id, i === indice)) return i === indice ? undefined : ir(lista[i]!.id);
+    }
+    ir(lista[destino]!.id);
+  };
+  const alcanzable = (i: number) => p.permitirSaltar && (i < indice || lista.slice(0, i).every((x) => hechos.has(x.id)));
+  useActivar(p.id, (hijo) => lista.some((x) => x.id === hijo) && ir(hijo));
+
+  // Si el navegador rechaza el envío por un campo de otro paso, se va a ese paso.
+  const irRef = useRef(ir);
+  irRef.current = ir;
+  useEffect(() => {
+    const el = raiz.current;
+    if (!el) return;
+    const invalido = (e: Event) => {
+      const pn = (e.target as HTMLElement).closest<HTMLElement>(`[data-panel-de="${p.id}"]`);
+      if (pn?.hidden) irRef.current(pn.dataset.paso!);
+    };
+    el.addEventListener("invalid", invalido, true);
+    return () => el.removeEventListener("invalid", invalido, true);
+  }, [p.id]);
+
+  const finalizar = async () => {
+    if (p.diseno || enviando) return;
+    if (!valido(actual, true)) return;
+    if (p.enFicha) return raiz.current?.closest("form")?.requestSubmit();
+    const s = { control: p.id, senal: "alFinalizar" };
+    if (!ev?.tiene(s)) return;
+    setEnviando(true);
+    try {
+      await ev.disparar(s, null);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const ocupado = enviando || !!ficha?.ocupado;
+  return (
+    <div
+      ref={raiz}
+      className={`${p.className} vf-pasos-${p.indicador}`}
+      onKeyDown={(e) => {
+        // Intro en un campo avanza (no envía la ficha hasta el último paso).
+        if (e.key !== "Enter" || e.defaultPrevented || ultimo) return;
+        const t = e.target as HTMLElement;
+        if (t.tagName !== "INPUT" || ["button", "submit", "checkbox", "radio"].includes((t as HTMLInputElement).type)) return;
+        e.preventDefault();
+        void siguiente();
+      }}
+    >
+      <div className="sr-only" aria-live="polite">
+        {anuncio}
+      </div>
+      {p.indicador === "barra" ? (
+        <div className="vf-pasos-barra">
+          <div className="vf-pasos-barra-texto">
+            Paso {indice + 1} de {lista.length}
+            {lista[indice] ? ` · ${lista[indice]!.titulo}` : ""}
+          </div>
+          <div className="vf-pasos-progreso" role="progressbar" aria-valuemin={1} aria-valuemax={lista.length} aria-valuenow={indice + 1} aria-label="Progreso">
+            <span style={{ width: `${lista.length ? ((indice + 1) / lista.length) * 100 : 0}%` }} />
+          </div>
+        </div>
+      ) : (
+        <ol className="vf-pasos-indicador" aria-label="Pasos">
+          {lista.map((x, i) => {
+            const estado = i === indice ? "actual" : i < indice || hechos.has(x.id) ? "hecho" : "pendiente";
+            const contenido = (
+              <>
+                <span className="vf-pasos-numero" aria-hidden="true">
+                  {estado === "hecho" ? "✓" : i + 1}
+                </span>
+                <span className="vf-pasos-nombre">
+                  {x.icono}
+                  {x.titulo}
+                </span>
+              </>
+            );
+            return (
+              <li key={x.id} className={`vf-pasos-item ${estado} ${x.oculto ? "vf-oculto-diseno" : ""}`} aria-current={i === indice ? "step" : undefined}>
+                {alcanzable(i) && i !== indice && !p.diseno ? (
+                  <button type="button" onClick={() => saltar(i)} aria-label={`Ir al paso ${i + 1}: ${x.titulo}`}>
+                    {contenido}
+                  </button>
+                ) : (
+                  <span className="vf-pasos-fijo">{contenido}</span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <div className="vf-pasos-cuerpo">
+        {p.pasos.map((x) => {
+          const sel = x.id === actual;
+          const incluido = incluidos[x.id] !== false;
+          return (
+            <fieldset key={x.id} className="vf-paso-panel" data-panel-de={p.id} data-paso={x.id} hidden={!sel} disabled={!incluido || undefined} aria-labelledby={`${base}-${x.id}`}>
+              <div className="vf-paso-cabecera">
+                <h3 className="vf-paso-titulo" id={`${base}-${x.id}`} tabIndex={-1}>
+                  {x.titulo}
+                </h3>
+                {x.descripcion && <p className="vf-paso-descripcion">{x.descripcion}</p>}
+              </div>
+              {x.resumen && (
+                <div className="vf-paso-resumen">
+                  {p.diseno ? (
+                    <p className="nota">Aquí sale lo escrito en los pasos anteriores, con «Cambiar» para volver a cada uno.</p>
+                  ) : resumen.length === 0 ? (
+                    <p className="nota">No hay datos que revisar.</p>
+                  ) : (
+                    resumen.map((r) => (
+                      <section key={r.paso} className="vf-resumen-bloque">
+                        <div className="vf-resumen-cabecera">
+                          <h4>{r.titulo}</h4>
+                          <button type="button" className="enlace" onClick={() => ir(r.paso)}>
+                            Cambiar<span className="sr-only"> {r.titulo}</span>
+                          </button>
+                        </div>
+                        <dl>
+                          {r.campos.map((c, i) => (
+                            <div key={i}>
+                              <dt>{c.etiqueta}</dt>
+                              <dd>{c.valor || "—"}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </section>
+                    ))
+                  )}
+                </div>
+              )}
+              {p.paneles[x.id]}
+            </fieldset>
+          );
+        })}
+        <div className="vf-pasos-botones">
+          {indice > 0 && (
+            <button type="button" className="boton boton-secundario" onClick={anterior} disabled={ocupado}>
+              {p.textos.anterior}
+            </button>
+          )}
+          {!ultimo ? (
+            <button type="button" className="boton" onClick={() => void siguiente()} disabled={ocupado}>
+              {p.textos.siguiente}
+            </button>
+          ) : (
+            <button type="button" className="boton" onClick={() => void finalizar()} disabled={ocupado || (!p.enFicha && !ev?.tiene({ control: p.id, senal: "alFinalizar" }))}>
+              {ocupado ? "Guardando…" : p.textos.finalizar}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

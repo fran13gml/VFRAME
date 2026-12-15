@@ -38,6 +38,8 @@ export interface PropsLayout {
   apilarEnMovil?: boolean;
   /** Alto del contenedor libre (px). */
   alto?: number;
+  /** Etiquetas de los campos de dentro: arriba (por defecto) o a la izquierda. */
+  etiquetas?: "arriba" | "izquierda";
 }
 
 type Estilo = Record<string, string | number>;
@@ -83,7 +85,7 @@ export function estiloLayout(p: PropsLayout): Estilo {
 /** Clases del contenedor (para el paso a una columna con container queries). */
 export function clasesLayout(p: PropsLayout): string {
   const tipo = p.tipo ?? "vertical";
-  return `vf-layout vf-${tipo}${p.apilarEnMovil !== false && (tipo === "horizontal" || tipo === "rejilla" || tipo === "libre") ? " vf-apilar" : ""}`;
+  return `vf-layout vf-${tipo}${p.apilarEnMovil !== false && (tipo === "horizontal" || tipo === "rejilla" || tipo === "libre") ? " vf-apilar" : ""}${p.etiquetas === "izquierda" ? " vf-etiquetas-izquierda" : ""}`;
 }
 
 /** Estilo de un hijo según el layout que lo contiene (su «ancho/alto en layout»). */

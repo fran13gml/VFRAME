@@ -2,7 +2,8 @@
 /** Lo escrito en la ficha, como registro (#CAMPO) para las señales de sus controles. */
 import { createContext, useContext } from "react";
 
-export const FichaCtx = createContext<{ leer(): Record<string, unknown> } | null>(null);
+/** `ocupado`: guardando o eliminando (p. ej. «Finalizar» de unos pasos no se pulsa dos veces). */
+export const FichaCtx = createContext<{ leer(): Record<string, unknown>; ocupado?: boolean } | null>(null);
 export const useFicha = () => useContext(FichaCtx);
 
 /** FormData de la ficha → registro: lo escrito encima del registro cargado, con números y sí/no convertidos. */

@@ -24,7 +24,8 @@ import {
   propVisible,
 } from "@velneo-builder/modelo";
 import { esFormulario, operacionesDesvincular, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
-import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2 } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2, WandSparkles } from "lucide-react";
+import { Asistente } from "./asistente";
 import { useState, type ReactNode } from "react";
 import { datosDeNodo, operacionesAnadirCampos, tabla, tablaDeFuente, tablaFicha, type ProblemaUbicado } from "@/lib/contexto";
 import { GrupoEventos, VariablesPagina } from "./eventos";
@@ -207,6 +208,7 @@ const AYUDA_DATOS = {
 function DatosTabla(p: { pagina: Pagina; nodo: Nodo }) {
   const { esquema, hacer, avisar, seleccionar } = useEditor();
   const [filtro, setFiltro] = useState("");
+  const [asistente, setAsistente] = useState(false);
   const d = datosDeNodo(p.pagina, p.nodo, esquema);
   if (!d) return null;
   const { tabla: t, modo, usados } = d;
@@ -242,6 +244,12 @@ function DatosTabla(p: { pagina: Pagina; nodo: Nodo }) {
         <span className="datos-tabla">
           <Database size={13} /> {t.nombre}
         </span>
+        {modo === "fichaCampo" && (
+          <button type="button" className="enlace" title="Añade campos organizados en grupos, pestañas, acordeón o pasos" onClick={() => setAsistente(true)}>
+            <WandSparkles size={13} /> Asistente
+          </button>
+        )}
+        {asistente && <Asistente origen={{ tipo: "ficha", pagina: p.pagina.id, nodo: p.nodo.id, tabla: t.id }} alCerrar={() => setAsistente(false)} />}
         {modo === "fichaCampo" && faltan.length > 0 && (
           <button
             type="button"

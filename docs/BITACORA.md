@@ -5,6 +5,56 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-15 — Asistente de formularios y formulario por pasos
+
+**Decisiones de Frankie:**
+- se hacen los dos (asistente del editor y componente de pasos);
+- reparto en tablero arrastrando, con propuesta automática;
+- guarda solo al finalizar;
+- resumen final por defecto;
+- los plurales esperan al inspector;
+- el asistente se genera una vez y se retoca a mano.
+
+Ficha completa en `claude/ASISTENTE-FORMULARIOS.md`.
+
+**Hecho**
+- **`pasos` + `paso`:**
+  - indicador de números, barra o lateral;
+  - valida cada paso al avanzar; Intro avanza;
+  - el paso va en la URL con historial («atrás» vuelve);
+  - una URL a un paso posterior lleva al primer paso con errores;
+  - pasos condicionales (`incluirSi`, recalculado al escribir; sus campos se desactivan);
+  - paso de **resumen** con lo escrito y «Cambiar»;
+  - señales «Antes de avanzar» (cancelable), «Al cambiar de paso» y «Al finalizar» (fuera de una ficha);
+  - **dentro de una ficha, un solo guardado al finalizar**: la ficha no pinta «Guardar» y, si un campo de otro paso está mal, va a ese paso;
+  - accesibilidad: `aria-current`, anuncio del paso y foco en el título;
+  - «Activar subcontrol» también va a un paso;
+  - un paso puede ser un formulario reutilizable.
+- **Layout:** `etiquetas` (arriba | izquierda).
+- **Asistente** (`modelo/src/asistente.ts` + `editor/lib/asistente.ts` + `editor/componentes/asistente.tsx`):
+  - 5 pasos: qué y dónde, campos, organización, distribución y botones, con vista previa;
+  - campos: propuesta de campos y controles por tipo (punteros y estáticas cuando haya inspector);
+  - organización: forma (ficha, grupos, pestañas, acordeón o pasos), reparto por tipo o por prefijo, y tablero arrastrable con botones de teclado;
+  - distribución: columnas, etiquetas y ancho por la longitud en Velneo;
+  - destinos: formulario reutilizable (ids únicos en la app), página nueva (edición, solo alta o solo consulta) o la ficha elegida (sin repetir los campos que ya tiene);
+  - se abre desde Formularios, desde Páginas y desde el panel de una ficha;
+  - todo es una operación: Ctrl+Z lo deshace.
+- **Arreglos:**
+  - una imagen de un campo dentro de un formulario reutilizable con tabla daba error;
+  - pasos, pestañas, acordeón y pila ocupan toda la fila de la ficha.
+
+**Pruebas:**
+- tests: modelo 254 (15 nuevos; generación válida en las 5 formas), editor 54 (4 nuevos), runtime 28;
+- e2e en la app: `/pasos/1` (validación, Intro, paso condicional, resumen, atrás, saltar; Finalizar → un PATCH con NAME, PVP y PVP_TPV);
+- e2e en el editor: asistente desde Formularios (arrastrar entre pasos, crear y deshacer), desde una ficha y desde Páginas;
+- sin errores de consola; regresión de formularios, pestañas, registro, controles y barra.
+
+**Pendiente:**
+- plurales y punteros en el asistente (inspector);
+- formulario sin tabla (falta un «campo de variable»).
+
+---
+
 ## 2026-12-15 — Lote v1, tanda F: formularios reutilizables, subvista, pila y acordeón
 
 **Decisiones de Frankie:** «Dale caña» con las 11 recomendaciones; el asistente, madurarlo antes. Fichas en `claude/FORMULARIOS-REUTILIZABLES.md`; la propuesta del asistente, en `claude/ASISTENTE-FORMULARIOS.md`.

@@ -148,6 +148,7 @@ export const Layout = definirComponente({
     margen: prop.numero({ etiqueta: "Margen (px)", min: 0, max: 96, entero: true, defecto: 0, grupo: "Layout" }),
     apilarEnMovil: prop.booleano({ etiqueta: "Una columna en el móvil", ayuda: "Horizontal, rejilla y libre pasan a una sola columna en pantallas estrechas.", defecto: true, grupo: "Layout" }),
     alto: prop.numero({ etiqueta: "Alto (px)", ayuda: "Solo en libre.", min: 40, max: 4000, entero: true, grupo: "Layout" }),
+    etiquetas: prop.opciones({ etiqueta: "Etiquetas de los campos", ayuda: "Dónde van las etiquetas de los campos de dentro. En el móvil, siempre arriba.", opciones: ["arriba", "izquierda"], etiquetas: { arriba: "Arriba", izquierda: "A la izquierda" }, defecto: "arriba", grupo: "Layout", avanzada: true }),
   }),
   plantilla: () => ({ tipo: "horizontal" }),
 });
@@ -322,6 +323,55 @@ export const SeccionAcordeon = definirComponente({
     ...usoFormulario(),
   }),
   plantilla: () => ({ titulo: "Sección" }),
+});
+
+/**
+ * Formulario por pasos (asistente para el usuario, ASISTENTE-FORMULARIOS.md §3). Dentro de una ficha es UN
+ * registro y UN «Guardar»: «Finalizar» lo graba (solo al finalizar). Todos los pasos están pintados (lo escrito no
+ * se pierde); se ve uno. El paso va en la URL (`?<id>.t=`) y, con validación, no se salta a un paso posterior.
+ */
+export const Pasos = definirComponente({
+  tipo: "pasos",
+  nombre: "Pasos",
+  categoria: "estructura",
+  descripcion: "Formulario por pasos (asistente): Anterior, Siguiente y Finalizar. En una ficha, valida cada paso y graba al finalizar.",
+  icono: "pasos",
+  hijos: true,
+  hijosPermitidos: ["paso"],
+  hijosIniciales: () => [{ tipo: "paso", props: { titulo: "Paso 1" } }, { tipo: "paso", props: { titulo: "Paso 2" } }],
+  senales: [
+    { id: "antesDeAvanzar", nombre: "Antes de avanzar", descripcion: "Al pulsar «Siguiente», con el paso ya validado. «Cancelar» lo deja en el paso (p. ej. comprobar con un proceso).", registro: "ficha", cancelable: true },
+    { id: "alCambiar", nombre: "Al cambiar de paso", descripcion: "Cuando pasa a verse otro paso.", registro: "ninguno" },
+    { id: "alFinalizar", nombre: "Al finalizar", descripcion: "Al pulsar «Finalizar» fuera de una ficha. Dentro de una ficha, «Finalizar» guarda: usa «Al guardar» de la ficha.", registro: "ninguno" },
+  ],
+  propiedades: z.object({
+    indicador: prop.opciones({ etiqueta: "Indicador", opciones: ["numeros", "barra", "lateral"], etiquetas: { numeros: "Números con títulos (arriba)", barra: "Barra de progreso", lateral: "Lista lateral" }, defecto: "numeros" }),
+    validarAlAvanzar: prop.booleano({ etiqueta: "Validar al avanzar", ayuda: "No deja pasar con campos del paso mal (obligatorios, formatos).", defecto: true, grupo: "Comportamiento" }),
+    permitirSaltar: prop.booleano({ etiqueta: "Volver pulsando el indicador", ayuda: "Ir a un paso ya hecho pulsando en él.", defecto: true, grupo: "Comportamiento" }),
+    textoAnterior: prop.texto({ etiqueta: "Texto de Anterior", defecto: "Anterior", min: 1, grupo: "Botones" }),
+    textoSiguiente: prop.texto({ etiqueta: "Texto de Siguiente", defecto: "Siguiente", min: 1, grupo: "Botones" }),
+    textoFinalizar: prop.texto({ etiqueta: "Texto de Finalizar", defecto: "Finalizar", min: 1, grupo: "Botones" }),
+  }),
+  plantilla: () => ({}),
+});
+
+export const Paso = definirComponente({
+  tipo: "paso",
+  nombre: "Paso",
+  categoria: "estructura",
+  descripcion: "Un paso de unos Pasos: título, descripción e icono; dentro, sus campos (o un formulario reutilizable). Puede ser el resumen final.",
+  icono: "paso",
+  hijos: true,
+  padresPermitidos: ["pasos"],
+  propiedades: z.object({
+    titulo: prop.texto({ etiqueta: "Título", requerida: true, min: 1 }),
+    descripcion: prop.texto({ etiqueta: "Descripción", ayuda: "Texto pequeño bajo el título." }),
+    icono: prop.icono({ etiqueta: "Icono" }),
+    incluirSi: prop.formula({ etiqueta: "Incluir si", ayuda: "Paso condicional (p. ej. #EMPRESA): se recalcula mientras se escribe. Vacío: siempre. Para seguridad usa los roles.", contexto: "ficha" }),
+    resumen: prop.booleano({ etiqueta: "Resumen de lo anterior", ayuda: "Enseña lo escrito en los pasos anteriores, con «Cambiar» para volver a cada uno.", defecto: false }),
+    ...usoFormulario(),
+  }),
+  plantilla: () => ({ titulo: "Paso" }),
 });
 
 /** Caja de grupo de Velneo: agrupa controles con un título; tarjeta, marco o plano; plegable y recordado por usuario. */

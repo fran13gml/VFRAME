@@ -13,7 +13,10 @@ import { rolesEfectivos, rolPermitido } from "./visibilidad.js";
 export const paramPestana = (pestanas: string) => `${pestanas}.t`;
 
 /** Contenedores con hijos que se abren y se cierran: los hijos de cada uno. */
-export const HIJOS_ABRIBLES: Record<string, string> = { pestanas: "pestana", pila: "elementoPila", acordeon: "seccionAcordeon" };
+export const HIJOS_ABRIBLES: Record<string, string> = { pestanas: "pestana", pila: "elementoPila", acordeon: "seccionAcordeon", pasos: "paso" };
+
+/** Contenedores que nunca difieren datos: los pasos son un solo formulario (lo escrito en cada paso no se pierde). */
+const NUNCA_DIFIEREN = new Set(["pasos"]);
 
 /** Una fórmula que necesita datos (`#CAMPO` o `fuentes.x`) no se puede decidir antes de pedirlos. */
 export const dependeDeDatos = (f: unknown) => typeof f === "string" && /#|\bfuentes\./.test(f);
@@ -49,8 +52,8 @@ export function pestanasActivas(pagina: Pagina, query: Record<string, string>, r
   const ver = (n: Nodo, heredados: string[] | undefined) => {
     const roles = rolesEfectivos(n.roles, heredados);
     if (rol !== null && !rolPermitido(roles, rol)) return;
-    if (n.tipo === "pestanas") {
-      const vis = pestanasVisibles(n, rol, heredados, visible);
+    if (n.tipo === "pestanas" || n.tipo === "pasos") {
+      const vis = n.tipo === "pestanas" ? pestanasVisibles(n, rol, heredados, visible) : (n.hijos ?? []).filter((h) => h.tipo === "paso" && (rol === null || rolPermitido(rolesEfectivos(h.roles, roles), rol)) && (!visible || visible(h)));
       const pedida = query[paramPestana(n.id)];
       const activa = vis.find((p) => p.id === pedida) ?? vis[0];
       if (activa) r.set(n.id, activa.id);
@@ -142,7 +145,7 @@ export function fuentesDiferidas(pagina: Pagina, query: Record<string, string>, 
       for (const f of t) totales.add(f);
     }
     // Dentro de una ficha, pestañas, pilas y acordeones son el mismo registro: no difieren nada (ver Renderizador).
-    const diferida = n.tipo in HIJOS_ABRIBLES && !enFicha && (pr.cargaDiferida ?? true) !== false;
+    const diferida = n.tipo in HIJOS_ABRIBLES && !NUNCA_DIFIEREN.has(n.tipo) && !enFicha && (pr.cargaDiferida ?? true) !== false;
     const ficha = enFicha || n.tipo === "formulario";
     for (const h of n.hijos ?? []) {
       // El título, contador y aviso de una pestaña (o sección) cerrada se ven; su contenido, no.

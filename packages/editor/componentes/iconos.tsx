@@ -1,6 +1,6 @@
 "use client";
 /** Iconos del editor por nombre (los declara cada componente en su `icono`). */
-import { AppWindow, Database, FileText, FormInput, LayoutPanelTop, MousePointerClick, Rows3, SquareDashed, TextCursorInput, Type, type LucideProps, LayoutGrid, Group, MoveHorizontal, TriangleAlert, Tag, Smile, Image, PanelsTopLeft, PanelTop, ChevronsUpDown, ListChecks, ToggleRight, SearchCheck, TableProperties, ChartColumnBig, Gauge, LayoutDashboard, ListFilter, SquareStack, Square, ListCollapse, PictureInPicture2, LayoutTemplate } from "lucide-react";
+import { AppWindow, Database, FileText, FormInput, LayoutPanelTop, MousePointerClick, Rows3, SquareDashed, TextCursorInput, Type, type LucideProps, LayoutGrid, Group, MoveHorizontal, TriangleAlert, Tag, Smile, Image, PanelsTopLeft, PanelTop, ChevronsUpDown, ListChecks, ToggleRight, SearchCheck, TableProperties, ChartColumnBig, Gauge, LayoutDashboard, ListFilter, SquareStack, Square, ListCollapse, PictureInPicture2, LayoutTemplate, Footprints, CircleDot, WandSparkles } from "lucide-react";
 
 const ICONOS: Record<string, React.ComponentType<LucideProps>> = {
   app: AppWindow,
@@ -32,6 +32,9 @@ const ICONOS: Record<string, React.ComponentType<LucideProps>> = {
   acordeon: ListCollapse,
   seccionAcordeon: Rows3,
   formularioReutilizable: LayoutTemplate,
+  pasos: Footprints,
+  paso: CircleDot,
+  asistente: WandSparkles,
   espaciador: MoveHorizontal,
   aviso: TriangleAlert,
   etiquetaValor: Tag,

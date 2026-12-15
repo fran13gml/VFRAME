@@ -20,6 +20,8 @@ interface Props {
   textoGuardar: string;
   eliminar: { texto: string; confirmar: string } | null;
   soloLectura: boolean;
+  /** Con unos Pasos dentro: «Finalizar» del último paso es el que guarda (no se pinta «Guardar»). */
+  conPasos?: boolean;
   children: ReactNode;
 }
 
@@ -31,7 +33,7 @@ export function FormularioCliente(p: Props) {
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [ocupado, setOcupado] = useState<"guardar" | "eliminar" | null>(null);
   const senal = (s: string) => ({ control: p.nodo, senal: s });
-  const ficha = useMemo(() => ({ leer: () => (form.current ? leerFicha(form.current, p.registro, p.tipos) : { ...(p.registro ?? {}) }) }), [p.registro, p.tipos]);
+  const ficha = useMemo(() => ({ leer: () => (form.current ? leerFicha(form.current, p.registro, p.tipos) : { ...(p.registro ?? {}) }), ocupado: ocupado !== null }), [p.registro, p.tipos, ocupado]);
 
   const datos = () => {
     const d = new FormData(form.current!);
@@ -80,7 +82,7 @@ export function FormularioCliente(p: Props) {
             </div>
           ))}
           <div className="ficha-botones">
-            {!p.soloLectura && (
+            {!p.soloLectura && !p.conPasos && (
               <button type="submit" className="boton" disabled={ocupado !== null}>
                 {ocupado === "guardar" ? "Guardando…" : p.alta ? `${p.textoGuardar} (alta)` : p.textoGuardar}
               </button>

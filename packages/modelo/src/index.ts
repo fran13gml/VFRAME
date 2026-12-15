@@ -23,3 +23,4 @@ export * from "./graficos.js";
 export * from "./busqueda/formulario.js";
 export * from "./rejilla/personalizacion.js";
 export * from "./maquetacion.js";
+export * from "./asistente.js";
