@@ -509,6 +509,112 @@ export const Campo = definirComponente({
   plantilla: () => ({ campo: "NAME" }),
 });
 
+// ---------------------------------------------------------------- lote v1, tanda C: controles de ficha
+
+export const ORIGENES_OPCIONES = ["estatica", "lista", "maestro", "busqueda"] as const;
+export type OrigenOpciones = (typeof ORIGENES_OPCIONES)[number];
+const ETIQUETAS_ORIGEN = { estatica: "Tabla estática de Velneo", lista: "Lista fija", maestro: "Tabla maestra", busqueda: "Búsqueda de Velneo" } as const;
+
+/**
+ * De dónde salen las opciones de un combo o de unas opciones (COMPONENTES-LOTE-V1.md §2 ter). El valor que se
+ * graba es el de la opción (id del elemento estático, valor de la lista o `campoValor` del registro); se ve su
+ * texto. Los filtros y variables son fórmulas: con #CAMPO dependen de la ficha (combos encadenados).
+ */
+const origenOpciones = (sinBusqueda = false) => ({
+  origen: prop.opciones({
+    etiqueta: "Opciones de",
+    opciones: sinBusqueda ? (["estatica", "lista", "maestro"] as const) : ORIGENES_OPCIONES,
+    etiquetas: ETIQUETAS_ORIGEN,
+    defecto: "estatica",
+    grupo: "Opciones",
+  }),
+  estatica: prop.tablaEstatica({ etiqueta: "Tabla estática", grupo: "Opciones", soloSi: { prop: "origen", en: ["estatica"] } }),
+  opciones: prop.lista({
+    etiqueta: "Opciones",
+    grupo: "Opciones",
+    soloSi: { prop: "origen", en: ["lista"] },
+    titulo: "texto",
+    elemento: {
+      valor: prop.texto({ etiqueta: "Valor (se graba)", requerida: true, min: 1 }),
+      texto: prop.texto({ etiqueta: "Texto (se ve)", requerida: true, min: 1 }),
+    },
+    nuevo: () => ({ valor: "", texto: "" }),
+  }),
+  busqueda: prop.busqueda({ etiqueta: "Búsqueda", grupo: "Opciones", soloSi: { prop: "origen", en: ["busqueda"] } }),
+  variables: prop.argumentos({ etiqueta: "Variables de la búsqueda", propProceso: "busqueda", de: "busqueda", grupo: "Opciones", soloSi: { prop: "origen", en: ["busqueda"] } }),
+  tabla: prop.tabla({ etiqueta: "Tabla", ayuda: "La de los registros que se ofrecen.", grupo: "Opciones", soloSi: { prop: "origen", en: ["maestro", "busqueda"] } }),
+  campoValor: prop.campo({ etiqueta: "Campo que se graba", ayuda: "Por defecto, la clave (ID).", de: { propTabla: "tabla" }, grupo: "Opciones", soloSi: { prop: "origen", en: ["maestro", "busqueda"] } }),
+  campoTexto: prop.campo({ etiqueta: "Campo que se ve", ayuda: "Por defecto, el nombre (NAME). Al escribir se busca en él.", de: { propTabla: "tabla" }, grupo: "Opciones", soloSi: { prop: "origen", en: ["maestro", "busqueda"] } }),
+  campoDetalle: prop.campo({ etiqueta: "Campo de detalle", ayuda: "Texto pequeño a la derecha (p. ej. el código).", de: { propTabla: "tabla" }, grupo: "Opciones", soloSi: { prop: "origen", en: ["maestro", "busqueda"] } }),
+  filtros: prop.valoresTabla({ etiqueta: "Filtros fijos", ayuda: "Campo = fórmula. Con #CAMPO depende de la ficha (p. ej. PROVINCIA de #PAIS): al cambiar, se vuelven a pedir.", propTabla: "tabla", grupo: "Opciones", soloSi: { prop: "origen", en: ["maestro"] } }),
+});
+
+/** Combo (Velneo: combobox / lista desplegable): elegir UNA opción. Con muchas, se busca escribiendo. */
+export const Combo = definirComponente({
+  tipo: "combo",
+  nombre: "Combo",
+  categoria: "campos",
+  descripcion: "Elegir una opción de una tabla estática, una lista fija, una tabla maestra o una búsqueda. Se escribe para buscar; los maestros grandes buscan en Velneo.",
+  icono: "combo",
+  hijos: false,
+  editable: true,
+  senales: [{ id: "alCambiar", nombre: "Al cambiar", velneo: "Cambio de valor", descripcion: "Al elegir otra opción. #CAMPO es lo que hay en la ficha (ya con el valor nuevo).", registro: "ficha" }],
+  propiedades: z.object({
+    campo: prop.campo({ etiqueta: "Campo", ayuda: "El de la ficha donde se graba lo elegido.", de: "ficha" }),
+    etiqueta: prop.texto({ etiqueta: "Etiqueta", ayuda: "Por defecto, el nombre del campo en Velneo." }),
+    ayuda: prop.texto({ etiqueta: "Ayuda" }),
+    marcador: prop.texto({ etiqueta: "Texto si está vacío", defecto: "Elige…" }),
+    permitirVacio: prop.booleano({ etiqueta: "Se puede dejar vacío", ayuda: "Ofrece «(ninguno)». Si es obligatorio, no.", defecto: true }),
+    ...origenOpciones(),
+  }),
+  plantilla: () => ({ origen: "lista", opciones: [{ valor: "1", texto: "Opción 1" }, { valor: "2", texto: "Opción 2" }] }),
+});
+
+/** Opciones (botones de radio): pocas opciones, todas a la vista. */
+export const Opciones = definirComponente({
+  tipo: "opciones",
+  nombre: "Opciones",
+  categoria: "campos",
+  descripcion: "Elegir una opción entre pocas, todas a la vista (botones de opción o segmentos).",
+  icono: "opciones",
+  hijos: false,
+  editable: true,
+  senales: [{ id: "alCambiar", nombre: "Al cambiar", velneo: "Cambio de valor", descripcion: "Al elegir otra opción.", registro: "ficha" }],
+  propiedades: z.object({
+    campo: prop.campo({ etiqueta: "Campo", ayuda: "El de la ficha donde se graba lo elegido.", de: "ficha" }),
+    etiqueta: prop.texto({ etiqueta: "Etiqueta" }),
+    ayuda: prop.texto({ etiqueta: "Ayuda" }),
+    estilo: prop.opciones({ etiqueta: "Estilo", opciones: ["radio", "segmentos"], etiquetas: { radio: "Botones de opción", segmentos: "Segmentos" }, defecto: "radio" }),
+    disposicion: prop.opciones({ etiqueta: "Disposición", opciones: ["vertical", "horizontal"], etiquetas: { vertical: "Vertical", horizontal: "Horizontal" }, defecto: "vertical" }),
+    ...origenOpciones(true),
+  }),
+  plantilla: () => ({ origen: "lista", opciones: [{ valor: "1", texto: "Sí" }, { valor: "0", texto: "No" }] }),
+});
+
+/** Interruptor o casilla (Velneo: casilla de verificación) de un campo booleano. */
+export const Interruptor = definirComponente({
+  tipo: "interruptor",
+  nombre: "Interruptor",
+  categoria: "campos",
+  descripcion: "Sí / no de un campo booleano: interruptor o casilla.",
+  icono: "interruptor",
+  hijos: false,
+  editable: true,
+  senales: [{ id: "alCambiar", nombre: "Al cambiar", velneo: "Cambio de valor", descripcion: "Al marcarlo o desmarcarlo.", registro: "ficha" }],
+  propiedades: z.object({
+    campo: prop.campo({ etiqueta: "Campo", ayuda: "El de la ficha donde se graba lo elegido.", de: "ficha" }),
+    etiqueta: prop.texto({ etiqueta: "Etiqueta" }),
+    ayuda: prop.texto({ etiqueta: "Ayuda" }),
+    estilo: prop.opciones({ etiqueta: "Estilo", opciones: ["interruptor", "casilla"], etiquetas: { interruptor: "Interruptor", casilla: "Casilla" }, defecto: "interruptor" }),
+    textoSi: prop.texto({ etiqueta: "Texto si está activo", ayuda: "Opcional, al lado (p. ej. «Visible en la web»)." }),
+    textoNo: prop.texto({ etiqueta: "Texto si no" }),
+  }),
+  plantilla: () => ({}),
+});
+
+/** Componentes que editan un campo de la ficha (se graban con ella). */
+export const COMPONENTES_CAMPO = new Set(["campo", "combo", "opciones", "interruptor"]);
+
 // ---------------------------------------------------------------- acciones
 
 /** Botón: al pulsarlo dispara la señal «Al pulsar»; lo que hace es el manejador conectado. */

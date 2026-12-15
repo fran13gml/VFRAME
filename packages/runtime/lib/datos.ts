@@ -1,7 +1,7 @@
 /** Carga de las fuentes de datos de una página. */
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
+import { COMPONENTES_CAMPO, camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
 import { columnasVisiblesFiltrables } from "./personalizacion";
@@ -67,7 +67,7 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
   };
   /** Dentro de un formulario: sus campos y los #CAMPO de las condiciones de todo lo que contiene. */
   const recogerFormulario = (fuente: string, n: Nodo) => {
-    if (n.tipo === "campo" && typeof n.props?.campo === "string") anadir(fuente, n.props.campo);
+    if (COMPONENTES_CAMPO.has(n.tipo) && typeof n.props?.campo === "string") anadir(fuente, n.props.campo);
     for (const t of [n.visibleSi, n.activoSi, n.soloLecturaSi, n.obligatorioSi, ...(n.estiloSi ?? []).map((e) => e.condicion)]) camposFormula(fuente, t);
     for (const h of n.hijos ?? []) recogerFormulario(fuente, h);
   };

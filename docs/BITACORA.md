@@ -5,6 +5,52 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-15 — Lote v1, tanda C: combo, opciones e interruptor
+
+**Decisión de Frankie (combo):** todos los orígenes posibles (antes, en Velneo, solo tablas estáticas) y **una sola opción**. Para elegir varias se usa otro objeto (localizador, lanzador de objetos). Ficha en `claude/COMPONENTES-LOTE-V1.md` §2 ter.
+
+**Hecho**
+- **modelo:**
+  - componentes `combo`, `opciones` (radio o segmentos) e `interruptor` (interruptor o casilla, solo booleanos), todos con señal «Al cambiar»;
+  - orígenes de las opciones: tabla estática, lista fija, tabla maestra (campo que se graba, campo que se ve, detalle y filtros fijos con fórmula) y búsqueda (con sus variables). `opciones` no admite búsqueda;
+  - `COMPONENTES_CAMPO`: los controles de campo se tratan igual que `campo` (validador, campos que se piden, grabación, árbol, «solo dentro de una ficha»);
+  - controles nuevos del panel: `tabla`, `tablaEstatica`, `campo` de una tabla, `valoresCampos` de una tabla y variables de una búsqueda; `MetaProp.soloSi` y `propVisible`, para que una propiedad solo salga cuando aplica;
+  - validador: que el origen exista y encaje, valores repetidos, campos de la tabla maestra, variables de la búsqueda e interruptor solo con booleanos;
+  - 3 tests nuevos (205 en total).
+- **runtime:**
+  - `lib/opciones.ts`: opciones en el servidor. Una tabla estática se ofrece solo si el rol tiene acceso. En la tabla maestra, los filtros se evalúan con la ficha; un filtro sin valor no ofrece nada (así no salen todas). Al escribir se busca en Velneo con «contiene» y sin tildes. La búsqueda se filtra por lo escrito;
+  - acción `opcionesControl`: del navegador solo llegan lo escrito y los valores de la ficha, filtrados a los campos de su tabla y convertidos a su tipo;
+  - **al guardar, lo elegido se comprueba con el mismo origen**: un valor trucado se rechaza;
+  - en un campo numérico, 0 es «sin elegir» (puntero vacío);
+  - **combo** (patrón combobox de WAI-ARIA):
+    - se escribe para filtrar y se busca en el servidor si hay más opciones; se abre hacia arriba si no cabe;
+    - «(ninguno)» si se puede dejar vacío;
+    - un obligatorio vacío no deja guardar (y abre su pestaña si está en una cerrada);
+  - **combos encadenados**: si los filtros usan #CAMPO, al cambiar ese campo se vuelven a pedir las opciones y, si lo elegido ya no está, se vacía;
+  - opciones en radio o segmentos; interruptor con texto de sí y de no.
+- **editor:**
+  - las propiedades del origen salen según el origen elegido;
+  - las tablas estáticas se ven con sus elementos;
+  - los filtros de una tabla maestra proponen `#CAMPO`;
+  - iconos nuevos y edición de la etiqueta en el sitio;
+  - **«Añadir» un control de campo lo mete en una ficha** (la de lo elegido o la primera de la página).
+- **e2e:**
+  - estática con teclado (R);
+  - lista filtrando «sum» y disparando «Al cambiar»;
+  - maestro dependiente de FAM: con SUM ofrece SUMINSR; al cambiar a VTA se vacía y ofrece POLLO1 y POLLO2;
+  - un obligatorio vacío no deja guardar;
+  - en el maestro, escribir «pollo» busca;
+  - segmentos e interruptor;
+  - guardar hace PATCH; un valor trucado se rechaza con «lo elegido no es una de las opciones»;
+  - en el editor, las propiedades cambian según el origen y un interruptor añadido va a la ficha;
+  - siguen en verde las pruebas de pestañas, objetos y validación.
+
+**[VALIDAR] con Velneo real:**
+- `contains` sin tildes sobre el campo que se ve, en tablas grandes;
+- ítems de tablas estáticas reales en el esquema.
+
+---
+
 ## 2026-12-14 — Pestañas y fichas: siempre el mismo registro; avisos cerrados en el lienzo
 
 **Frankie:**

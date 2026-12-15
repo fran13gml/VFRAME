@@ -12,6 +12,8 @@ import { camposDeFormulario, prepararGrabacion, valoresFijos } from "@/lib/ficha
 import { sesionActual, type SesionActual } from "@/lib/sesion";
 import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
 import { camposUsados } from "@/lib/datos";
+import { convertir } from "@/lib/fichas";
+import { buscarOpciones, propsOpciones, valorPermitido, type Opcion } from "@/lib/opciones";
 
 /** Al navegador solo vuelve lo que la página usa del registro (más su clave). */
 function recortar(c: Contexto, fuente: string, tabla: string, r: Registro | null): Registro | null {
@@ -46,14 +48,14 @@ interface Contexto {
 }
 
 /** Localiza página y nodo, comprueba la sesión y reconstruye los parámetros de la página desde su URL. */
-async function contexto(datos: FormData, tipo: string): Promise<Contexto | string> {
+async function contexto(datos: FormData, tipo: string | readonly string[]): Promise<Contexto | string> {
   const carga = cargarApp();
   if (!carga.ok) return "La app tiene errores de definición";
   const app = carga.app;
   const pagina = app.paginas.find((p) => p.id === datos.get("pagina"));
   const camino = pagina ? caminoA(pagina.raiz, String(datos.get("nodo"))) : null;
   const nodo = camino?.at(-1);
-  if (!pagina || !camino || !nodo || nodo.tipo !== tipo) return "Acción no encontrada";
+  if (!pagina || !camino || !nodo || !(typeof tipo === "string" ? nodo.tipo === tipo : tipo.includes(nodo.tipo))) return "Acción no encontrada";
   const sesion = await sesionActual(app);
   if (!sesion) return "Tu sesión ha caducado. Vuelve a entrar";
   const param = encajarRuta(pagina.ruta, String(datos.get("camino") ?? "")) ?? {};
@@ -118,6 +120,16 @@ export async function guardarFormulario(datos: FormData): Promise<RespuestaFicha
     };
     const g = prepararGrabacion(campos, leer, (campo) => datos.get(`p:${campo}`) === "1", actual);
     if (g.errores.length) return { ok: false, avisos: g.errores.map((texto) => ({ tipo: "error" as const, texto })) };
+    // Combos y opciones: lo elegido tiene que ser una de las opciones que se ofrecen (con lo que queda en la ficha).
+    const fila = { ...(actual ?? {}), ...g.cambios };
+    for (const cf of campos) {
+      if ((cf.nodo.tipo !== "combo" && cf.nodo.tipo !== "opciones") || !(cf.campo in g.cambios)) continue;
+      const v = g.cambios[cf.campo];
+      // En un número, 0 es «sin elegir» (puntero vacío).
+      const elegido = v === null || v === undefined || (cf.def?.tipo === "numero" && v === 0) ? "" : String(v);
+      const ok = await valorPermitido(c.app, propsOpciones(c.app, cf.nodo), c.rol, { ...c.valores, fila }, elegido);
+      if (!ok) return fallo(`${cf.etiqueta}: lo elegido no es una de las opciones`);
+    }
 
     if (ficha.clave && Object.keys(g.cambios).length === 0) return { ok: true, registro: recortar(c, String(c.nodo.props?.fuente), ficha.fuente.tabla, actual), sinCambios: true };
     // Valores que pone el servidor (quién da el alta o modifica, empresa…): ganan a lo escrito por el usuario.
@@ -160,5 +172,42 @@ export async function eliminarFormulario(datos: FormData): Promise<RespuestaFich
     return { ok: true, registro: recortar(c, String(c.nodo.props?.fuente), ficha.fuente.tabla, registro) };
   } catch (e) {
     return fallo(mensajeVelneo(e, "No se pudo eliminar"));
+  }
+}
+
+// ---------------------------------------------------------------- combos y opciones
+
+export type RespuestaOpciones = { ok: true; opciones: Opcion[]; hayMas: boolean } | { ok: false; mensaje: string };
+
+/**
+ * Opciones de un combo (al escribir, o cuando cambia un campo de la ficha del que dependen). Del navegador solo
+ * llegan lo escrito y los valores de la ficha (de los campos de su tabla, convertidos a su tipo); el origen, los
+ * filtros y la tabla salen de la definición.
+ */
+export async function opcionesControl(e: { pagina: string; nodo: string; camino: string; texto?: string; valor?: string; ficha?: Record<string, unknown> }): Promise<RespuestaOpciones> {
+  const datos = new FormData();
+  datos.set("pagina", String(e.pagina));
+  datos.set("nodo", String(e.nodo));
+  datos.set("camino", String(e.camino ?? ""));
+  const c = await contexto(datos, ["combo", "opciones"]);
+  if (typeof c === "string") return { ok: false, mensaje: c };
+  if (!estadoDelCamino(c)) return { ok: false, mensaje: "No tienes permiso" };
+  // La ficha que lo contiene: su tabla dice qué valores del navegador se aceptan.
+  const form = [...c.camino].reverse().find((n) => n.tipo === "formulario");
+  const fuente = form ? c.pagina.fuentes[String(form.props?.fuente)] : undefined;
+  const tabla = fuente && fuente.tipo === "registro" ? tablaEsquema(c.app, fuente.tabla) : undefined;
+  const fila: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(e.ficha ?? {})) {
+    const def = tabla?.campos.find((x) => x.id === k);
+    if (!def) continue;
+    const r = convertir(def, v === null || v === undefined ? null : String(v));
+    if (r.ok) fila[k] = r.valor;
+  }
+  const texto = typeof e.texto === "string" ? e.texto.slice(0, 100) : "";
+  try {
+    const r = await buscarOpciones(c.app, propsOpciones(c.app, c.nodo), c.rol, { ...c.valores, fila }, e.valor !== undefined ? { valor: String(e.valor) } : { texto });
+    return { ok: true, ...r };
+  } catch (x) {
+    return { ok: false, mensaje: mensajeVelneo(x, "No se pudieron cargar las opciones") };
   }
 }

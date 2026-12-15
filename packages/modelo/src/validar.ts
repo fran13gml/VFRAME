@@ -6,7 +6,7 @@ import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { controlPorTipo } from "./rejilla/filtros.js";
 import { camposDe, formularioBusqueda, PARECE_SEGURIDAD } from "./busqueda/formulario.js";
 import type { z } from "zod";
-import { declaracion, motivoNoContiene } from "./componentes.js";
+import { COMPONENTES_CAMPO, declaracion, motivoNoContiene } from "./componentes.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
 import { buscarComando, subramasDe } from "./eventos/catalogo.js";
 import { interfazObjeto, manejadoresObjeto, objetoDe, propAplica, SALIDAS_ESPECIALES } from "./eventos/objetos.js";
@@ -238,8 +238,9 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         hijo = { ...hijo, formulario: validarFormulario(props.data as FormularioProps, donde, ctx, roles, n.id) };
         info.tabla = hijo.formulario?.tabla ?? null;
         info.permitirEliminar = (props.data as FormularioProps).permitirEliminar;
-      } else if (n.tipo === "campo") {
-        validarCampo(props.data as { campo: string }, donde, ctx);
+      } else if (COMPONENTES_CAMPO.has(n.tipo)) {
+        validarCampo({ campo: String((props.data as { campo?: string }).campo ?? "") }, donde, ctx, n.tipo);
+        if (n.tipo !== "campo") validarControlFicha(n.tipo, props.data as PropsControlFicha, donde, ctx);
       }
       if (n.hijos?.length && !decl.hijos) err(donde, `"${n.tipo}" no admite hijos`);
       // Componentes compuestos (pestañas → pestaña): quién va dentro de quién.
@@ -287,17 +288,89 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       return { id, tabla: t };
     }
 
-    function validarCampo(pr: { campo: string }, donde: string, ctx: Contexto) {
+    function validarCampo(pr: { campo: string }, donde: string, ctx: Contexto, tipo = "campo") {
       if (!ctx.formulario) {
-        err(donde, "Un campo tiene que ir dentro de un formulario");
+        err(donde, `${tipo === "campo" ? "Un campo" : (declaracion(tipo)?.nombre ?? tipo)} tiene que ir dentro de un formulario`);
         return;
       }
       const t = ctx.formulario.tabla;
       if (!t) return;
       const c = t.campos.find((x) => x.id === pr.campo);
-      if (!c) err(`${donde} › props › campo`, `${t.id}.${pr.campo} no existe`);
+      if (!pr.campo) err(`${donde} › props › campo`, "Elige el campo de la ficha");
+      else if (!c) err(`${donde} › props › campo`, `${t.id}.${pr.campo} no existe`);
+      else if (tipo === "interruptor" && c.tipo !== "booleano") err(`${donde} › props › campo`, `${t.id}.${pr.campo} es de tipo ${c.tipo}: un interruptor necesita un campo booleano`);
+      else if ((tipo === "combo" || tipo === "opciones") && (c.tipo === "objeto" || c.tipo === "imagen")) err(`${donde} › props › campo`, `${t.id}.${pr.campo} es de tipo ${c.tipo}: no se elige de una lista`);
       else if (c.calculado) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} es calculado: se muestra pero no se graba`);
       else if (TIPOS_SOLO_LECTURA.has(c.tipo)) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} es de tipo ${c.tipo}: de momento se muestra sin editar`);
+    }
+
+    interface PropsControlFicha {
+      origen?: string;
+      estatica?: string;
+      opciones?: { valor: string; texto: string }[];
+      busqueda?: string;
+      variables?: Record<string, unknown>;
+      tabla?: string;
+      campoValor?: string;
+      campoTexto?: string;
+      campoDetalle?: string;
+      filtros?: Record<string, unknown>;
+    }
+    /** Combo y opciones: que su origen de opciones exista y encaje (COMPONENTES-LOTE-V1.md §2 ter). */
+    function validarControlFicha(tipo: string, pr: PropsControlFicha, donde: string, ctx: Contexto) {
+      if (tipo === "interruptor") return;
+      const d = `${donde} › props`;
+      const tablaFicha = ctx.formulario?.tabla ?? null;
+      switch (pr.origen ?? "estatica") {
+        case "estatica":
+          if (!pr.estatica) err(`${d} › estatica`, "Elige la tabla estática");
+          else if (esquema && !esquema.tablasEstaticas.some((t) => t.id === pr.estatica)) err(`${d} › estatica`, `La tabla estática ${pr.estatica} no existe o no tiene acceso web`);
+          break;
+        case "lista": {
+          const l = pr.opciones ?? [];
+          if (!l.length) err(`${d} › opciones`, "Añade al menos una opción");
+          const vistos = new Set<string>();
+          for (const o of l) {
+            if (vistos.has(o.valor)) err(`${d} › opciones`, `Valor repetido: ${o.valor}`);
+            vistos.add(o.valor);
+          }
+          break;
+        }
+        case "maestro":
+        case "busqueda": {
+          if (pr.origen === "busqueda") {
+            if (!pr.busqueda) err(`${d} › busqueda`, "Elige la búsqueda");
+            else if (esquema) {
+              const b = esquema.busquedas.find((x) => x.id === pr.busqueda);
+              if (!b) err(`${d} › busqueda`, `La búsqueda ${pr.busqueda} no existe o no tiene acceso web`);
+              else for (const k of Object.keys(pr.variables ?? {})) if (!b.variables.some((v) => v.id === k)) err(`${d} › variables › ${k}`, `${pr.busqueda} no tiene la variable ${k}`);
+            }
+            for (const [k, v] of Object.entries(pr.variables ?? {})) validarValor(v, `${d} › variables › ${k}`, tablaFicha, new Set());
+          }
+          if (!pr.tabla) {
+            err(`${d} › tabla`, pr.origen === "busqueda" ? "Indica la tabla de los registros que devuelve la búsqueda" : "Elige la tabla maestra");
+            break;
+          }
+          const t = esquema?.tablas.find((x) => x.id === pr.tabla);
+          if (esquema && !t) {
+            err(`${d} › tabla`, `La tabla ${pr.tabla} no existe o no tiene acceso web`);
+            break;
+          }
+          if (!t) break;
+          const valor = pr.campoValor || (t.campos.some((c) => c.id === "ID") ? "ID" : "");
+          const texto = pr.campoTexto || (t.campos.some((c) => c.id === "NAME") ? "NAME" : "");
+          if (!valor) err(`${d} › campoValor`, `${t.id} no tiene ID: elige el campo que se graba`);
+          else if (!t.campos.some((c) => c.id === valor)) err(`${d} › campoValor`, `${t.id}.${valor} no existe`);
+          if (!texto) err(`${d} › campoTexto`, `${t.id} no tiene NAME: elige el campo que se ve`);
+          else if (!t.campos.some((c) => c.id === texto)) err(`${d} › campoTexto`, `${t.id}.${texto} no existe`);
+          if (pr.campoDetalle && !t.campos.some((c) => c.id === pr.campoDetalle)) err(`${d} › campoDetalle`, `${t.id}.${pr.campoDetalle} no existe`);
+          for (const [k, v] of Object.entries(pr.filtros ?? {})) {
+            if (!t.campos.some((c) => c.id === k)) err(`${d} › filtros › ${k}`, `${t.id}.${k} no existe`);
+            validarValor(v, `${d} › filtros › ${k}`, tablaFicha, new Set());
+          }
+          break;
+        }
+      }
     }
 
     interface RejillaProps {

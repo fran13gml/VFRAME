@@ -2,7 +2,7 @@
  * Lógica pura del lienzo (LIENZO.md, tanda 2): dónde cae lo que se arrastra, si puede caer ahí, envolver en un
  * layout, quitarlo y pegar con ids nuevos. Todo devuelve OPERACIONES normales (deshacer/rehacer incluidos).
  */
-import { buscarNodo, declaracion, idLibre, idsDe, motivoNoContiene, type Nodo, type Operacion, type Pagina, type TipoLayout } from "@velneo-builder/modelo";
+import { buscarNodo, declaracion, idLibre, idsDe, motivoNoContiene, COMPONENTES_CAMPO, type Nodo, type Operacion, type Pagina, type TipoLayout } from "@velneo-builder/modelo";
 
 export interface Caja {
   x: number;
@@ -65,7 +65,7 @@ export function puedeCaer(pagina: Pagina, tipo: string, padre: string, moviendo?
     const m = buscarNodo(pagina.raiz, moviendo);
     if (m && idsDe(m.nodo).includes(padre)) return { ok: false, motivo: "No se puede meter un componente dentro de sí mismo" };
   }
-  if (tipo === "campo" && !dentroDeFormulario(pagina, padre)) return { ok: false, motivo: "Un campo va dentro de un formulario (ficha): suéltalo dentro de una ficha" };
+  if (COMPONENTES_CAMPO.has(tipo) && !dentroDeFormulario(pagina, padre)) return { ok: false, motivo: `${declaracion(tipo)?.nombre ?? "Un campo"} va dentro de un formulario (ficha): suéltalo dentro de una ficha` };
   return { ok: true };
 }
 
@@ -313,7 +313,7 @@ export function operacionAnchoColumna(pagina: Pagina, rejilla: string, i: number
 export function camposDeFicha(ficha: Nodo): Set<string> {
   const r = new Set<string>();
   const ver = (n: Nodo) => {
-    if (n.tipo === "campo") r.add(String(((n.props ?? {}) as { campo?: string }).campo ?? ""));
+    if (COMPONENTES_CAMPO.has(n.tipo)) r.add(String(((n.props ?? {}) as { campo?: string }).campo ?? ""));
     (n.hijos ?? []).forEach(ver);
   };
   ver(ficha);

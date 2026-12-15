@@ -109,7 +109,12 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
         </Fila>
       );
     case "campo": {
-      const tabla = ed.de === "ficha" ? entorno.tabla : tablaDeFuente(entorno.pagina, entorno.hermanas[ed.de.propFuente], esquema);
+      const tabla =
+        ed.de === "ficha"
+          ? entorno.tabla
+          : "propTabla" in ed.de
+            ? (esquema?.tablas.find((t) => t.id === entorno.hermanas[(ed.de as { propTabla: string }).propTabla]) ?? null)
+            : tablaDeFuente(entorno.pagina, entorno.hermanas[ed.de.propFuente], esquema);
       return (
         <Fila {...comun}>
           <SelectorCampo tabla={tabla} valor={valor as string | undefined} alCambiar={(c) => alCambiar(c)} />
@@ -179,6 +184,32 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
           {!esquema && <div className="prop-ayuda">Sin esquema no se pueden listar los procesos.</div>}
         </Fila>
       );
+    case "tabla":
+      return (
+        <Fila {...comun}>
+          <Selector opciones={(esquema?.tablas ?? []).map((t) => ({ valor: t.id, etiqueta: `${t.id} · ${t.nombre}` }))} valor={(valor as string | undefined) || undefined} vacio="Elige una tabla…" alCambiar={(v) => alCambiar(v ?? "")} />
+          {!esquema && <div className="prop-ayuda">Sin esquema no se pueden listar las tablas.</div>}
+        </Fila>
+      );
+    case "tablaEstatica": {
+      const t = esquema?.tablasEstaticas.find((x) => x.id === valor);
+      return (
+        <Fila {...comun}>
+          <Selector opciones={(esquema?.tablasEstaticas ?? []).map((x) => ({ valor: x.id, etiqueta: `${x.id} · ${x.nombre} (${x.items.length})` }))} valor={(valor as string | undefined) || undefined} vacio="Elige una tabla estática…" alCambiar={(v) => alCambiar(v ?? "")} />
+          {t && (
+            <div className="chips chips-estatica" aria-label="Elementos">
+              {t.items.slice(0, 12).map((i) => (
+                <span key={i.id} className="chip-mini" title={i.id}>
+                  {i.nombre}
+                </span>
+              ))}
+              {t.items.length > 12 && <span className="chip-mini">+{t.items.length - 12}</span>}
+            </div>
+          )}
+          {esquema && !esquema.tablasEstaticas.length && <div className="prop-ayuda">La instancia no tiene tablas estáticas con acceso web.</div>}
+        </Fila>
+      );
+    }
     case "busqueda":
       return (
         <Fila {...comun}>
@@ -195,14 +226,14 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
     case "variableObjeto":
       return <SelectorVariableObjeto valor={valor} sentido={ed.sentido} entorno={entorno} comun={comun} alCambiar={alCambiar} />;
     case "argumentos": {
-      const proc = esquema?.procesos.find((x) => x.id === entorno.hermanas[ed.propProceso]);
+      const proc = (ed.de === "busqueda" ? esquema?.busquedas : esquema?.procesos)?.find((x) => x.id === entorno.hermanas[ed.propProceso]);
       const vars = (proc?.variables ?? []).filter((v) => v.id !== VARIABLE_USUARIO);
       const actual = (valor as Record<string, unknown> | undefined) ?? {};
       if (!proc) return null;
       return (
         <Fila {...comun} ancho>
           {proc.variables.some((v) => v.id === VARIABLE_USUARIO) && <div className="prop-ayuda">{VARIABLE_USUARIO} se rellena sola con el usuario de la sesión.</div>}
-          {vars.length === 0 && <div className="prop-ayuda">El proceso no tiene variables de entrada.</div>}
+          {vars.length === 0 && <div className="prop-ayuda">{ed.de === "busqueda" ? "La búsqueda" : "El proceso"} no tiene variables de entrada.</div>}
           {vars.map((v) => (
             <div key={v.id} className="argumento">
               <span className="argumento-nombre" title={v.tipo}>
@@ -310,7 +341,13 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
     case "valoresCampos":
       return (
         <Fila {...comun} ancho>
-          <EditorValoresCampos valor={(valor as Record<string, unknown> | undefined) ?? {}} tabla={entorno.tabla} pagina={entorno.pagina} alCambiar={(m) => alCambiar(Object.keys(m).length ? m : undefined)} />
+          <EditorValoresCampos
+            valor={(valor as Record<string, unknown> | undefined) ?? {}}
+            tabla={entorno.tabla}
+            pagina={entorno.pagina}
+            {...(ed.de !== "ficha" ? { tablaCampos: esquema?.tablas.find((t) => t.id === entorno.hermanas[(ed.de as { propTabla: string }).propTabla]) ?? null, nuevo: (campo: string) => `#${campo}` } : {})}
+            alCambiar={(m) => alCambiar(Object.keys(m).length ? m : undefined)}
+          />
         </Fila>
       );
     case "lista":
@@ -491,7 +528,8 @@ function EditorCampos(p: { valor: string[]; tabla: TablaEsquema | null; solo: "t
   );
 }
 
-function EditorValoresCampos(p: { valor: Record<string, unknown>; tabla: TablaEsquema | null; pagina: Pagina; alCambiar: (m: Record<string, unknown>) => void }) {
+function EditorValoresCampos(p: { valor: Record<string, unknown>; tabla: TablaEsquema | null; tablaCampos?: TablaEsquema | null; nuevo?: (campo: string) => string; pagina: Pagina; alCambiar: (m: Record<string, unknown>) => void }) {
+  const deCampos = p.tablaCampos === undefined ? p.tabla : p.tablaCampos;
   const entradas = Object.entries(p.valor);
   return (
     <div className="lista-editable">
@@ -506,10 +544,10 @@ function EditorValoresCampos(p: { valor: Record<string, unknown>; tabla: TablaEs
         </div>
       ))}
       <SelectorCampo
-        tabla={p.tabla ? { ...p.tabla, campos: p.tabla.campos.filter((c) => !(c.id in p.valor) && !c.calculado) } : null}
+        tabla={deCampos ? { ...deCampos, campos: deCampos.campos.filter((c) => !(c.id in p.valor) && (p.tablaCampos !== undefined || !c.calculado)) } : null}
         valor={undefined}
         vacio="+ Añadir campo…"
-        alCambiar={(c) => c && p.alCambiar({ ...p.valor, [c]: "usuario.id" })}
+        alCambiar={(c) => c && p.alCambiar({ ...p.valor, [c]: p.nuevo ? p.nuevo(c) : "usuario.id" })}
       />
     </div>
   );

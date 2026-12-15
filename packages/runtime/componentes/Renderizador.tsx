@@ -28,6 +28,8 @@ import { construirRuta, cumpleCondicion, evaluarValor } from "@velneo-builder/mo
 import { IconoVf } from "./IconoVf";
 import { AvisoCliente, BotonCopiar, GrupoPlegable, ImagenCliente } from "./TandaA";
 import { PestanasCliente, type ElementoPestana } from "./Pestanas";
+import { ComboCliente, InterruptorCliente, OpcionesCliente, type OpcionCliente } from "./ControlesFicha";
+import { buscarOpciones, dependenciasOpciones, opcionesFijas, propsOpciones } from "@/lib/opciones";
 
 export interface ContextoRender {
   app: AppEnEjecucion;
@@ -72,6 +74,9 @@ const componentes: Record<string, ComponenteRuntime> = {
   boton: Boton,
   grupo: Grupo,
   pestanas: Pestanas,
+  combo: Combo,
+  opciones: OpcionesFicha,
+  interruptor: InterruptorFicha,
   pestana: Pestana,
   espaciador: Espaciador,
   aviso: Aviso,
@@ -558,6 +563,172 @@ function Campo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado:
         </small>
       )}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- lote v1, tanda C: controles de ficha
+
+/** Lo común de los controles de ficha: campo, etiqueta, si se puede editar, valor actual. */
+function baseControl(nodo: Nodo, ctx: ContextoRender, estado: EstadoNodo) {
+  const f = ctx.formulario;
+  const campo = String(nodo.props?.campo ?? "");
+  const def: CampoEsquema | undefined = f?.tabla?.campos.find((c) => c.id === campo);
+  const etiqueta = (nodo.props?.etiqueta as string | undefined) || def?.nombre || campo;
+  const ayuda = nodo.props?.ayuda as string | undefined;
+  const valor = f?.registro ? f.registro[campo] : undefined;
+  const editable = !!def && !def.calculado && TIPOS_EDITABLES.has(def.tipo) && estado.activo && !estado.soloLectura;
+  return { f, campo, def, etiqueta, ayuda, valor, editable, id: `c-${nodo.id}` };
+}
+
+function EnvolturaCampo(p: { nodo: Nodo; tipo: string; estado: EstadoNodo; id: string; etiqueta: string; ayuda?: string | undefined; editable: boolean; children: ReactNode; sinLabel?: boolean }) {
+  return (
+    <div className={clases(`campo campo-${p.tipo}`, p.estado)} data-nodo={p.nodo.id}>
+      {p.sinLabel ? (
+        <span className="campo-etiqueta" id={`${p.id}-etq`}>
+          {p.etiqueta}
+          {p.editable && p.estado.obligatorio && <span className="obligatorio"> *</span>}
+        </span>
+      ) : (
+        <label htmlFor={p.id}>
+          {p.etiqueta}
+          {p.editable && p.estado.obligatorio && <span className="obligatorio"> *</span>}
+        </label>
+      )}
+      {p.children}
+      {p.ayuda && (
+        <small id={`${p.id}-ayuda`} className="nota">
+          {p.ayuda}
+        </small>
+      )}
+    </div>
+  );
+}
+
+/** Opciones iniciales (en el servidor) y el texto de lo elegido, aunque no esté entre las primeras. */
+async function opcionesIniciales(nodo: Nodo, ctx: ContextoRender, valor: string) {
+  const pr = propsOpciones(ctx.app, nodo);
+  const fila = (ctx.formulario?.registro ?? {}) as Record<string, unknown>;
+  const cx = { ...ctx.valores, fila };
+  const fijas = opcionesFijas(ctx.app, pr, ctx.valores.usuario.rol);
+  let opciones: OpcionCliente[] = fijas ?? [];
+  let hayMas = false;
+  let error: string | null = null;
+  if (!fijas) {
+    try {
+      const r = await buscarOpciones(ctx.app, pr, ctx.valores.usuario.rol, cx);
+      opciones = r.opciones;
+      hayMas = r.hayMas;
+    } catch (e) {
+      error = e instanceof Error ? e.message : "No se pudieron cargar las opciones";
+    }
+  }
+  let textoValor = opciones.find((o) => o.valor === valor)?.texto ?? "";
+  if (valor && !textoValor && !fijas && !error) {
+    try {
+      textoValor = (await buscarOpciones(ctx.app, pr, ctx.valores.usuario.rol, cx, { valor })).opciones[0]?.texto ?? "";
+    } catch {
+      /* se ve el valor */
+    }
+  }
+  return { pr, opciones, hayMas, error, textoValor: textoValor || valor, deDatos: !fijas };
+}
+
+const textoDe = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
+/** Valor de un campo para un combo: en un número, 0 es «sin elegir» (puntero vacío en Velneo). */
+const valorEleccion = (v: unknown, def: CampoEsquema | undefined) => (def?.tipo === "numero" && (v === 0 || v === "0") ? "" : textoDe(v));
+
+async function Combo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const b = baseControl(nodo, ctx, estado);
+  if (!b.f) return <div className="aviso aviso-error">El combo {b.campo} no está dentro de un formulario</div>;
+  const valor = valorEleccion(b.valor, b.def);
+  const o = await opcionesIniciales(nodo, ctx, valor);
+  const p = (nodo.props ?? {}) as { marcador?: string; permitirVacio?: boolean };
+  return (
+    <EnvolturaCampo nodo={nodo} tipo="combo" estado={estado} id={b.id} etiqueta={b.etiqueta} ayuda={b.ayuda} editable={b.editable}>
+      {b.editable ? (
+        <ComboCliente
+          id={b.id}
+          pagina={ctx.pagina.id}
+          nodo={nodo.id}
+          camino={ctx.camino}
+          campo={b.campo}
+          valor={valor}
+          textoValor={o.textoValor}
+          opciones={o.opciones}
+          hayMas={o.hayMas}
+          deDatos={o.deDatos}
+          dependencias={dependenciasOpciones(o.pr)}
+          obligatorio={estado.obligatorio}
+          permitirVacio={p.permitirVacio !== false}
+          marcador={p.marcador ?? "Elige…"}
+          {...(b.ayuda ? { describedBy: `${b.id}-ayuda` } : {})}
+        />
+      ) : (
+        <output id={b.id} className="campo-valor">
+          {o.textoValor || "—"}
+        </output>
+      )}
+      {o.error && <small className="nota error">{o.error}</small>}
+    </EnvolturaCampo>
+  );
+}
+
+async function OpcionesFicha({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const b = baseControl(nodo, ctx, estado);
+  if (!b.f) return <div className="aviso aviso-error">Las opciones {b.campo} no están dentro de un formulario</div>;
+  const valor = valorEleccion(b.valor, b.def);
+  const o = await opcionesIniciales(nodo, ctx, valor);
+  const p = (nodo.props ?? {}) as { estilo?: string; disposicion?: string };
+  return (
+    <EnvolturaCampo nodo={nodo} tipo="opciones" estado={estado} id={b.id} etiqueta={b.etiqueta} ayuda={b.ayuda} editable={b.editable} sinLabel>
+      {b.editable ? (
+        <OpcionesCliente
+          pagina={ctx.pagina.id}
+          nodo={nodo.id}
+          camino={ctx.camino}
+          campo={b.campo}
+          valor={valor}
+          opciones={o.opciones}
+          dependencias={dependenciasOpciones(o.pr)}
+          obligatorio={estado.obligatorio}
+          estilo={p.estilo ?? "radio"}
+          disposicion={p.disposicion ?? "vertical"}
+          etiqueta={b.etiqueta}
+          {...(b.ayuda ? { describedBy: `${b.id}-ayuda` } : {})}
+        />
+      ) : (
+        <output className="campo-valor">{o.textoValor || "—"}</output>
+      )}
+      {o.error && <small className="nota error">{o.error}</small>}
+    </EnvolturaCampo>
+  );
+}
+
+function InterruptorFicha({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const b = baseControl(nodo, ctx, estado);
+  if (!b.f) return <div className="aviso aviso-error">El interruptor {b.campo} no está dentro de un formulario</div>;
+  const p = (nodo.props ?? {}) as { estilo?: string; textoSi?: string; textoNo?: string };
+  const activo = Boolean(b.valor);
+  return (
+    <EnvolturaCampo nodo={nodo} tipo="interruptor" estado={estado} id={b.id} etiqueta={b.etiqueta} ayuda={b.ayuda} editable={b.editable}>
+      {b.editable ? (
+        <InterruptorCliente
+          id={b.id}
+          nodo={nodo.id}
+          campo={b.campo}
+          valor={activo}
+          estilo={p.estilo ?? "interruptor"}
+          {...(p.textoSi ? { textoSi: p.textoSi } : {})}
+          {...(p.textoNo ? { textoNo: p.textoNo } : {})}
+          obligatorio={estado.obligatorio}
+          {...(b.ayuda ? { describedBy: `${b.id}-ayuda` } : {})}
+        />
+      ) : (
+        <output id={b.id} className="campo-valor">
+          {(activo ? p.textoSi : p.textoNo) || (activo ? "Sí" : "No")}
+        </output>
+      )}
+    </EnvolturaCampo>
   );
 }
 

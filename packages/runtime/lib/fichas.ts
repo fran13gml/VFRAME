@@ -6,7 +6,7 @@
  * son obligatorios lo decide el servidor con la definición, el esquema y el registro real.
  */
 import type { CampoEsquema, CamposGrabar, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { aTexto, esVerdadero, estadoNodo, evaluarValor, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type ValorExpresion } from "@velneo-builder/modelo";
+import { COMPONENTES_CAMPO, aTexto, esVerdadero, estadoNodo, evaluarValor, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type ValorExpresion } from "@velneo-builder/modelo";
 
 /** Tipos que la ficha sabe editar (el resto se muestra sin editar). */
 export const TIPOS_EDITABLES = new Set(["texto", "numero", "booleano", "fecha", "fechaHora", "hora"]);
@@ -30,7 +30,7 @@ export function camposDeFormulario(formulario: Nodo, padre: EstadoPadre, tabla: 
   const visitar = (n: Nodo, p: EstadoPadre) => {
     const e = estadoNodo(n, p, ctx);
     if (!e.permitido || !e.visible) return;
-    if (n.tipo === "campo") {
+    if (COMPONENTES_CAMPO.has(n.tipo)) {
       const campo = String(n.props?.campo ?? "");
       const def = tabla?.campos.find((c) => c.id === campo);
       const editable = !!def && !def.calculado && TIPOS_EDITABLES.has(def.tipo) && e.activo && !e.soloLectura;

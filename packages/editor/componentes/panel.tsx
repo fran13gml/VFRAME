@@ -21,6 +21,7 @@ import {
   type Pagina,
   subramasDe,
   usosDeObjeto,
+  propVisible,
 } from "@velneo-builder/modelo";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -81,8 +82,11 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
 
   if (!decl) return <div className="panel-vacio">Componente desconocido: {nodo.tipo}</div>;
   const lista = propiedadesDe(decl.propiedades);
+  const metas = new Map(lista.map(([k, , m]) => [k, m] as const));
   const grupos = new Map<string, [string, MetaProp][]>();
   for (const [k, , m] of lista) {
+    // Las que dependen de otra (el origen de un combo…) solo salen cuando aplican.
+    if (!propVisible(m, props as Record<string, unknown>, metas)) continue;
     const g = m.grupo ?? "General";
     if (!grupos.has(g)) grupos.set(g, []);
     grupos.get(g)!.push([k, m]);

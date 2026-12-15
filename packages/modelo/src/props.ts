@@ -28,7 +28,7 @@ export type Control =
   | { control: "opciones"; opciones: readonly { valor: string; etiqueta: string }[] }
   | { control: "formula"; contexto: ContextoDatos }
   /** Campo de una tabla: la del formulario que lo contiene (`ficha`) o la de la fuente indicada en la prop hermana. */
-  | { control: "campo"; de: "ficha" | { propFuente: string } }
+  | { control: "campo"; de: "ficha" | { propFuente: string } | { propTabla: string } }
   | { control: "fuente"; tipos?: readonly ("lista" | "registro" | "busqueda")[] }
   | { control: "pagina" }
   /** Nombre de un icono del catálogo (el editor ofrece un buscador con todos). */
@@ -40,6 +40,10 @@ export type Control =
   | { control: "variable"; ambito: "local" | "sesion" }
   | { control: "proceso" }
   | { control: "busqueda" }
+  /** Una tabla de Velneo (del esquema). */
+  | { control: "tabla" }
+  /** Una tabla estática de Velneo (del esquema, con sus elementos). */
+  | { control: "tablaEstatica" }
   /** Entradas de un objeto (página, proceso o búsqueda de las props hermanas): nombre → fórmula. */
   | { control: "entradasObjeto" }
   /** Salidas de un objeto: variable del objeto → variable local donde se guarda. */
@@ -49,7 +53,7 @@ export type Control =
   /** Una variable del objeto del manejador de la prop hermana `manejador`: sus entradas (Set) o sus salidas (Get). */
   | { control: "variableObjeto"; sentido: "entrada" | "salida" }
   /** Variables del proceso de la prop hermana → fórmula. */
-  | { control: "argumentos"; propProceso: string }
+  | { control: "argumentos"; propProceso: string; de?: "proceso" | "busqueda" }
   /** Parámetros de la ruta de la página de la prop hermana → fórmula. */
   | { control: "parametrosRuta"; propPagina: string }
   | { control: "fuentesPagina" }
@@ -59,7 +63,7 @@ export type Control =
   /** Columnas de una rejilla: campos de la fuente de la prop hermana, con título y ancho. */
   | { control: "columnas"; propFuente: string }
   /** Mapa campo → fórmula (p. ej. valoresAlta): claves = campos de la tabla del formulario. */
-  | { control: "valoresCampos"; de: "ficha" }
+  | { control: "valoresCampos"; de: "ficha" | { propTabla: string } }
   /** Lista de objetos con sus propias propiedades (p. ej. acciones de fila). `titulo` = prop que da nombre a cada uno. */
   | { control: "lista"; elemento: Record<string, z.ZodType>; titulo: string; nuevo: () => Record<string, unknown> };
 
@@ -70,12 +74,21 @@ export interface MetaProp {
   grupo?: string;
   /** Si es avanzada, el panel la muestra plegada. */
   avanzada?: boolean;
+  /** Solo cuenta (se pinta y se valida) si la prop hermana `prop` vale uno de `en` (p. ej. el origen de un combo). */
+  soloSi?: { prop: string; en: readonly string[] };
   defecto?: unknown;
   requerida: boolean;
   editor: Control;
 }
 
 const CLAVE = "vframe";
+
+/** ¿Cuenta esta propiedad con estas hermanas? (`soloSi`: p. ej. «Tabla estática» solo si el origen es estático). */
+export function propVisible(m: MetaProp, hermanas: Record<string, unknown>, metas?: ReadonlyMap<string, MetaProp>): boolean {
+  if (!m.soloSi) return true;
+  const v = hermanas[m.soloSi.prop] ?? metas?.get(m.soloSi.prop)?.defecto;
+  return m.soloSi.en.includes(String(v ?? ""));
+}
 
 function conMeta<T extends z.ZodType>(s: T, m: MetaProp): T {
   return s.meta({ [CLAVE]: m }) as T;
@@ -100,6 +113,7 @@ interface Base {
   ayuda?: string;
   grupo?: string;
   avanzada?: boolean;
+  soloSi?: { prop: string; en: readonly string[] };
 }
 
 /** Aplica obligatoriedad / valor por defecto y la meta (siempre en la capa exterior). */
@@ -110,6 +124,7 @@ function cerrar<T extends z.ZodType>(s: T, o: Base & { requerida?: boolean; defe
   if (o.ayuda !== undefined) meta.ayuda = o.ayuda;
   if (o.grupo !== undefined) meta.grupo = o.grupo;
   if (o.avanzada !== undefined) meta.avanzada = o.avanzada;
+  if (o.soloSi !== undefined) meta.soloSi = o.soloSi;
   if (o.defecto !== undefined) meta.defecto = o.defecto;
   return conMeta(capa, meta);
 }
@@ -148,7 +163,7 @@ export const prop = {
   valor(o: Base & { contexto: ContextoDatos; requerida?: boolean }) {
     return cerrar(ValorExpresion, o, { control: "formula", contexto: o.contexto });
   },
-  campo(o: Base & { de: "ficha" | { propFuente: string }; requerida?: boolean }) {
+  campo(o: Base & { de: "ficha" | { propFuente: string } | { propTabla: string }; requerida?: boolean }) {
     return cerrar(idVelneo, o, { control: "campo", de: o.de });
   },
   fuente(o: Base & { tipos?: readonly ("lista" | "registro" | "busqueda")[]; requerida?: boolean }) {
@@ -198,8 +213,20 @@ export const prop = {
   variableObjeto(o: Base & { requerida?: boolean; sentido: "entrada" | "salida" }) {
     return cerrar(z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/, "Nombre de variable no válido"), o, { control: "variableObjeto", sentido: o.sentido });
   },
-  argumentos(o: Base & { propProceso: string }) {
-    return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "argumentos", propProceso: o.propProceso });
+  argumentos(o: Base & { propProceso: string; de?: "proceso" | "busqueda" }) {
+    return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "argumentos", propProceso: o.propProceso, ...(o.de ? { de: o.de } : {}) });
+  },
+  /** Tabla de Velneo. */
+  tabla(o: Base & { requerida?: boolean }) {
+    return cerrar(z.union([idVelneo, z.literal("")]), o, { control: "tabla" });
+  },
+  /** Tabla estática de Velneo. */
+  tablaEstatica(o: Base & { requerida?: boolean }) {
+    return cerrar(z.union([idVelneo, z.literal("")]), o, { control: "tablaEstatica" });
+  },
+  /** Campo de la tabla de la prop hermana → fórmula (filtros fijos de un maestro: igual a). */
+  valoresTabla(o: Base & { propTabla: string }) {
+    return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "valoresCampos", de: { propTabla: o.propTabla } });
   },
   parametrosRuta(o: Base & { propPagina: string }) {
     return cerrar(z.record(z.string(), ValorExpresion), { ...o, defecto: {} }, { control: "parametrosRuta", propPagina: o.propPagina });

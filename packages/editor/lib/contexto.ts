@@ -7,6 +7,8 @@ import {
   buscarNodo,
   declaracion,
   motivoNoContiene,
+  caminoA,
+  COMPONENTES_CAMPO,
   idLibre,
   idsDe,
   type AppCargada,
@@ -119,6 +121,26 @@ export function resumenNodo(n: Nodo): string {
 
 /** Dónde va un componente nuevo: dentro del seleccionado si admite hijos; si no, detrás de él. */
 export function destinoInsercion(pagina: Pagina, seleccionado: string | null, tipo?: string): { padre: string; posicion: number } {
+  const d = destinoBase(pagina, seleccionado, tipo);
+  // Un control de campo (campo, combo, opciones, interruptor) va en una ficha: si el sitio no está en una, a la
+  // primera ficha de lo elegido o, si no hay, a la primera de la página.
+  if (!tipo || !COMPONENTES_CAMPO.has(tipo)) return d;
+  const camino = caminoA(pagina.raiz, d.padre) ?? [];
+  if (camino.some((n) => n.tipo === "formulario")) return d;
+  const primera = (n: Nodo | undefined): Nodo | null => {
+    if (!n) return null;
+    if (n.tipo === "formulario") return n;
+    for (const h of n.hijos ?? []) {
+      const f = primera(h);
+      if (f) return f;
+    }
+    return null;
+  };
+  const f = primera(seleccionado ? buscarNodo(pagina.raiz, seleccionado)?.nodo : undefined) ?? primera(pagina.raiz);
+  return f ? { padre: f.id, posicion: (f.hijos ?? []).length } : d;
+}
+
+function destinoBase(pagina: Pagina, seleccionado: string | null, tipo?: string): { padre: string; posicion: number } {
   const b = seleccionado ? buscarNodo(pagina.raiz, seleccionado) : null;
   const cabe = (padre: Nodo) => !!declaracion(padre.tipo)?.hijos && (!tipo || motivoNoContiene(padre.tipo, tipo) === null);
   if (b && cabe(b.nodo)) return { padre: b.nodo.id, posicion: (b.nodo.hijos ?? []).length };
@@ -188,7 +210,7 @@ export function datosDeNodo(pagina: Pagina, nodo: Nodo, esquema: EsquemaLock | n
     const t = tablaDeFuente(pagina, nodo.props?.fuente, esquema);
     const usados = new Set<string>();
     const visitar = (n: Nodo) => {
-      if (n.tipo === "campo" && typeof n.props?.campo === "string") usados.add(n.props.campo);
+      if (COMPONENTES_CAMPO.has(n.tipo) && typeof n.props?.campo === "string") usados.add(n.props.campo);
       (n.hijos ?? []).forEach(visitar);
     };
     visitar(nodo);
@@ -196,7 +218,7 @@ export function datosDeNodo(pagina: Pagina, nodo: Nodo, esquema: EsquemaLock | n
   }
   const t = tablaFicha(pagina, nodo.id, esquema);
   if (!t) return null;
-  if (nodo.tipo === "campo") return { tabla: t, modo: "enlazar", usados: new Set(typeof nodo.props?.campo === "string" ? [nodo.props.campo] : []) };
+  if (COMPONENTES_CAMPO.has(nodo.tipo)) return { tabla: t, modo: "enlazar", usados: new Set(typeof nodo.props?.campo === "string" ? [nodo.props.campo] : []) };
   return { tabla: t, modo: "consulta", usados: new Set() };
 }
 
