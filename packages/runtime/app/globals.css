@@ -667,3 +667,24 @@ html.vf-modo-diseno .vf-espaciador { min-height: 12px; min-width: 12px; backgrou
   .vf-filtro .entrada-filtro { width: 100%; }
 }
 .vf-filtro .vf-combo-entrada { padding: 7px 30px 7px 10px; border-radius: 6px; font-size: 14px; background: #fff; }
+
+/* ── Subvista, pila y acordeón (formularios reutilizables) ── */
+.vf-subvista { min-width: 0; }
+.vf-pila { min-width: 0; }
+.vf-pila.cargando, .vf-acordeon.cargando { opacity: .7; transition: opacity .2s; }
+.vf-acordeon { display: grid; gap: 8px; margin: 8px 0; }
+.vf-acordeon-seccion { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; }
+.vf-acordeon-lineas { gap: 0; }
+.vf-acordeon-lineas .vf-acordeon-seccion { border-radius: 0; border-width: 0 0 1px; background: transparent; }
+.vf-acordeon-titulo { margin: 0; font-size: 15px; }
+.vf-acordeon-titulo button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: transparent; border: 0; font: inherit; font-weight: 600; color: var(--texto); cursor: pointer; text-align: left; }
+.vf-acordeon-titulo button:hover { background: #f6f7f9; }
+.vf-acordeon-titulo button:focus-visible { outline: 2px solid var(--principal); outline-offset: -2px; }
+.vf-acordeon-titulo button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
+.vf-acordeon-flecha { display: inline-block; transition: transform .15s; color: var(--suave); font-size: 18px; line-height: 1; width: 12px; }
+.vf-acordeon-seccion.abierta .vf-acordeon-flecha { transform: rotate(90deg); }
+.vf-acordeon-texto { flex: 1; }
+.vf-acordeon-panel { padding: 4px 14px 14px; }
+.vf-acordeon-lineas .vf-acordeon-panel { padding: 4px 4px 14px; }
+@media (prefers-reduced-motion: reduce) { .vf-acordeon-flecha { transition: none; } }
+.vf-vacio-diseno { padding: 18px; text-align: center; color: var(--suave); border: 1px dashed var(--borde); border-radius: 8px; font-size: 13px; }

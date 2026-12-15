@@ -207,6 +207,16 @@ export const Pestanas = definirComponente({
 });
 
 /** Una pestaña: su título (con contador y punto de aviso opcionales) y su contenido. */
+/**
+ * Uso de un formulario reutilizable (subvista, pestaña, elemento de pila, sección de acordeón): cuál, sus entradas y,
+ * si tiene tabla y no está dentro de una ficha de esa tabla, la clave del registro (LOTE-V1 §2 septies).
+ */
+const usoFormulario = (grupo = "Formulario") => ({
+  formulario: prop.formularioApp({ etiqueta: "Formulario reutilizable", ayuda: "Vacío: lo que pongas dentro. Con formulario, se pinta el formulario (y se actualiza en todas partes al cambiarlo).", grupo }),
+  entradas: prop.entradasFormulario({ etiqueta: "Entradas", ayuda: "Valor de cada variable de entrada del formulario (param, sesión, filtros, entradas de la página).", propFormulario: "formulario", grupo, soloSi: { prop: "formulario", no: [""] } }),
+  clave: prop.formula({ etiqueta: "Clave del registro", ayuda: "Si el formulario tiene tabla y no está dentro de una ficha de esa tabla: qué registro (p. ej. param.clave).", contexto: "pagina", grupo, soloSi: { prop: "formulario", no: [""] } }),
+});
+
 export const Pestana = definirComponente({
   tipo: "pestana",
   nombre: "Pestaña",
@@ -221,8 +231,97 @@ export const Pestana = definirComponente({
     icono: prop.icono({ etiqueta: "Icono" }),
     contador: prop.formula({ etiqueta: "Contador", ayuda: "Número junto al título. Ej.: fuentes.lineas.total (solo se pide el total, no las filas).", contexto: "ficha" }),
     avisoSi: prop.formula({ etiqueta: "Punto de aviso si", ayuda: "Condición: muestra un punto en la pestaña (p. ej. hay vencidas). Además, sale solo si dentro hay campos con errores.", contexto: "ficha" }),
+    ...usoFormulario(),
   }),
   plantilla: () => ({ titulo: "Pestaña" }),
+});
+
+/** Subvista: incrusta un formulario reutilizable en la página (en el servidor, con sus datos y sus señales). */
+export const Subvista = definirComponente({
+  tipo: "subvista",
+  nombre: "Subvista",
+  categoria: "estructura",
+  descripcion: "Incrusta un formulario reutilizable: dentro de una ficha de su tabla es el mismo registro y el mismo «Guardar»; fuera, su propia ficha.",
+  icono: "subvista",
+  hijos: false,
+  senales: [],
+  propiedades: z.object({ ...usoFormulario("Datos") }),
+  plantilla: () => ({ formulario: "" }),
+});
+
+/** Pila de formularios: enseña uno de sus elementos según una fórmula (o el comando «Activar subcontrol»). */
+export const Pila = definirComponente({
+  tipo: "pila",
+  nombre: "Pila",
+  categoria: "estructura",
+  descripcion: "Pila de formularios: enseña un elemento según una fórmula (p. ej. #TIPO) o el que active un manejador.",
+  icono: "pila",
+  hijos: true,
+  hijosPermitidos: ["elementoPila"],
+  hijosIniciales: () => [{ tipo: "elementoPila", props: { valor: "'A'", titulo: "A" } }, { tipo: "elementoPila", props: { valor: "'B'", titulo: "B" } }],
+  senales: [{ id: "alCambiar", nombre: "Al cambiar de elemento", descripcion: "Cuando pasa a verse otro elemento.", registro: "ninguno" }],
+  propiedades: z.object({
+    mostrarSegun: prop.formula({ etiqueta: "Mostrar según", ayuda: "Fórmula cuyo valor elige el elemento (p. ej. #TIPO). Vacío: el primero, o el que active un manejador.", contexto: "ficha" }),
+    cargaDiferida: prop.booleano({ etiqueta: "Pedir solo los datos del visible", ayuda: "Fuera de una ficha. Dentro, todos van con el mismo registro y se cambia al momento.", defecto: true }),
+  }),
+  plantilla: () => ({}),
+});
+
+export const ElementoPila = definirComponente({
+  tipo: "elementoPila",
+  nombre: "Elemento de pila",
+  categoria: "estructura",
+  descripcion: "Un elemento de una pila: se ve cuando «Mostrar según» da su valor.",
+  icono: "elementoPila",
+  hijos: true,
+  padresPermitidos: ["pila"],
+  propiedades: z.object({
+    titulo: prop.texto({ etiqueta: "Nombre", ayuda: "Para el editor." }),
+    valor: prop.formula({ etiqueta: "Se ve cuando vale", ayuda: "Valor con el que se ve (p. ej. 'C').", contexto: "ficha" }),
+    porDefecto: prop.booleano({ etiqueta: "Se ve si no coincide ninguno", defecto: false }),
+    ...usoFormulario(),
+  }),
+  plantilla: () => ({ titulo: "Elemento", valor: "''" }),
+});
+
+/** Caja de formularios de Velneo: secciones plegables, con carga diferida y estado recordado. */
+export const Acordeon = definirComponente({
+  tipo: "acordeon",
+  nombre: "Acordeón",
+  categoria: "estructura",
+  descripcion: "Caja de formularios: secciones plegables (varias o una abierta), con contador y aviso; las cerradas no piden datos.",
+  icono: "acordeon",
+  hijos: true,
+  hijosPermitidos: ["seccionAcordeon"],
+  hijosIniciales: () => [{ tipo: "seccionAcordeon", props: { titulo: "Sección 1", abierta: true } }, { tipo: "seccionAcordeon", props: { titulo: "Sección 2" } }],
+  senales: [{ id: "alCambiar", nombre: "Al abrir o cerrar una sección", descripcion: "Cuando se abre o se cierra una sección.", registro: "ninguno" }],
+  propiedades: z.object({
+    soloUna: prop.booleano({ etiqueta: "Solo una abierta", defecto: false }),
+    cargaDiferida: prop.booleano({ etiqueta: "Las cerradas no piden datos", ayuda: "Fuera de una ficha. Dentro, todo va con el mismo registro.", defecto: true }),
+    recordar: prop.booleano({ etiqueta: "Recordar por usuario", ayuda: "Cada usuario lo encuentra como lo dejó.", defecto: false }),
+    estilo: prop.opciones({ etiqueta: "Estilo", opciones: ["tarjetas", "lineas"], etiquetas: { tarjetas: "Tarjetas separadas", lineas: "Líneas" }, defecto: "tarjetas" }),
+  }),
+  plantilla: () => ({}),
+});
+
+export const SeccionAcordeon = definirComponente({
+  tipo: "seccionAcordeon",
+  nombre: "Sección de acordeón",
+  categoria: "estructura",
+  descripcion: "Una sección plegable: título, icono, contador y aviso; dentro, contenido o un formulario reutilizable.",
+  icono: "seccionAcordeon",
+  hijos: true,
+  padresPermitidos: ["acordeon"],
+  propiedades: z.object({
+    titulo: prop.texto({ etiqueta: "Título", requerida: true, min: 1 }),
+    tituloDatos: prop.formula({ etiqueta: "Título con datos", contexto: "ficha", avanzada: true }),
+    icono: prop.icono({ etiqueta: "Icono" }),
+    abierta: prop.booleano({ etiqueta: "Abierta al inicio", defecto: false }),
+    contador: prop.formula({ etiqueta: "Contador", ayuda: "Ej.: fuentes.lineas.total (solo se pide el total).", contexto: "ficha" }),
+    avisoSi: prop.formula({ etiqueta: "Punto de aviso si", contexto: "ficha" }),
+    ...usoFormulario(),
+  }),
+  plantilla: () => ({ titulo: "Sección" }),
 });
 
 /** Caja de grupo de Velneo: agrupa controles con un título; tarjeta, marco o plano; plegable y recordado por usuario. */

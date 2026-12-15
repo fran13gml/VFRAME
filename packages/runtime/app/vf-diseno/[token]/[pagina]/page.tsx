@@ -8,7 +8,7 @@ import { Marco } from "@/componentes/Marco";
 import { PuenteDiseno } from "@/componentes/PuenteDiseno";
 import { Renderizar } from "@/componentes/Renderizador";
 import type { DatosDiseno } from "@/lib/app";
-import { variablesDeEntrada } from "@/lib/objetos";
+import { variablesDeEntrada, variablesIncluidas } from "@/lib/objetos";
 import { cargarFuentes, filtrosUsuarioDePagina, panelDePagina, valoresDeFuentes } from "@/lib/datos";
 import { appDeBorrador, disenoActivo } from "@/lib/diseno";
 import { camposExtraDePagina, limitesDePagina } from "@/lib/personalizacion";
@@ -42,9 +42,11 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
   // Entradas de la página como objeto: en el lienzo, su valor inicial (o el vacío de su tipo).
   const deEntrada = variablesDeEntrada(pagina, valores, null);
   if (deEntrada) valores.variables = deEntrada;
+  const incluidas = variablesIncluidas(app, pagina, valores);
+  if (Object.keys(incluidas).length) valores.variables = { ...(valores.variables ?? {}), ...incluidas };
   // Pestañas (pestanas.ts): la abierta de cada una, una sola vez para los datos y el dibujo; con carga
   // diferida, lo de las cerradas no se pide (y de sus contadores, solo el total).
-  const pestanas = pestanasActivas(pagina, query, rol.id, (n) => query.ocultos === "1" || cumpleCondicion(n.visibleSi, valores, true));
+  const pestanas = pestanasActivas(pagina, query, rol.id, (n) => query.ocultos === "1" || cumpleCondicion(n.visibleSi, valores, true), { todoAbierto: true });
   const diferidas = fuentesDiferidas(pagina, query, rol.id, pestanas);
   // Paneles de filtros: sus valores se ven en las fórmulas (filtros.fecha.desde) antes de pedir las fuentes.
   const panel = panelDePagina(app, pagina, query, rol.id);

@@ -177,3 +177,21 @@ export async function guardarPreferenciaGrupo(entrada: { pagina: string; nodo: s
   almacenPreferencias().guardar(app.dir, sesion.usuario.id, `grupo:${pagina.id}/${nodo.id}`, { abierto: entrada.abierto === true });
   return { ok: true };
 }
+
+/** Acordeón con «Recordar por usuario»: secciones que dejó abiertas (solo ids de sus secciones). */
+export async function guardarPreferenciaAcordeon(entrada: { pagina: string; nodo: string; abiertas: string[] }): Promise<{ ok: boolean }> {
+  const carga = cargarApp();
+  if (!carga.ok) return { ok: false };
+  const app = carga.app;
+  const pagina = app.paginas.find((p) => p.id === entrada.pagina);
+  if (!pagina) return { ok: false };
+  const sesion = await sesionActual(app);
+  if (!sesion) return { ok: false };
+  const camino = caminoA(pagina.raiz, String(entrada.nodo));
+  const nodo = camino?.at(-1);
+  if (!camino || nodo?.tipo !== "acordeon" || !(nodo.props as { recordar?: boolean } | undefined)?.recordar || !rolPermitido(rolesDelCamino(pagina, camino), sesion.usuario.rol)) return { ok: false };
+  const ids = new Set((nodo.hijos ?? []).filter((h) => h.tipo === "seccionAcordeon").map((h) => h.id));
+  const abiertas = (Array.isArray(entrada.abiertas) ? entrada.abiertas : []).map(String).filter((x) => ids.has(x)).slice(0, 50);
+  almacenPreferencias().guardar(app.dir, sesion.usuario.id, `acordeon:${pagina.id}/${nodo.id}`, { abiertas });
+  return { ok: true };
+}

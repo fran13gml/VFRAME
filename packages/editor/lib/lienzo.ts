@@ -3,6 +3,7 @@
  * layout, quitarlo y pegar con ids nuevos. Todo devuelve OPERACIONES normales (deshacer/rehacer incluidos).
  */
 import { buscarNodo, declaracion, idLibre, idsDe, motivoNoContiene, COMPONENTES_CAMPO, type Nodo, type Operacion, type Pagina, type TipoLayout } from "@velneo-builder/modelo";
+import { idsOcupados } from "./contexto";
 
 export interface Caja {
   x: number;
@@ -97,7 +98,7 @@ export function operacionMover(pagina: Pagina, nodo: string, padre: string, indi
 export function operacionesEnvolver(pagina: Pagina, nodo: string, tipo: TipoLayout): { ops: Operacion[]; id: string } | null {
   const b = buscarNodo(pagina.raiz, nodo);
   if (!b?.padre) return null;
-  const id = idLibre("layout", idsDe(pagina.raiz));
+  const id = idLibre("layout", idsOcupados(pagina));
   const { tamano, posicion, ...resto } = b.nodo;
   const layout: Nodo = { id, tipo: "layout", props: { tipo }, hijos: [resto] };
   if (tamano) layout.tamano = tamano;
@@ -127,7 +128,7 @@ export function operacionesQuitarLayout(pagina: Pagina, layout: string): Operaci
 
 /** Pegar una copia (con ids nuevos) en un sitio. */
 export function operacionPegar(pagina: Pagina, copia: Nodo, padre: string, posicion: number): { op: Operacion; id: string } {
-  const usados = new Set(idsDe(pagina.raiz));
+  const usados = new Set(idsOcupados(pagina));
   const nodo = JSON.parse(JSON.stringify(copia)) as Nodo;
   const renombrar = (n: Nodo) => {
     n.id = idLibre(n.id.replace(/_\d+$/, ""), usados);
@@ -331,7 +332,7 @@ export function operacionesSoltarCampos(pagina: Pagina, contenedor: string, indi
   const repetidos = campos.filter((c) => ya.has(c));
   const nuevos = campos.filter((c) => !ya.has(c));
   if (!nuevos.length) return { ops: [], seleccion: null, repetidos };
-  const usados = new Set(idsDe(pagina.raiz));
+  const usados = new Set(idsOcupados(pagina));
   const nodos: Nodo[] = nuevos.map((c) => {
     const id = idLibre(`campo_${c.toLowerCase()}`, usados);
     usados.add(id);

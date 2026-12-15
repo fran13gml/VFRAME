@@ -115,6 +115,8 @@ export function AnfitrionEventos(p: Props) {
     [],
   );
 
+  // Para que un manejador dispare otra señal (la propia de un formulario reutilizable).
+  const dispararRef = useRef<((s: Senal, registro: Record<string, unknown> | null) => Promise<ResultadoManejador | null>) | null>(null);
   const disparar = useCallback(
     async (s: Senal, registro: Record<string, unknown> | null): Promise<ResultadoManejador | null> => {
       const cx = p.conexiones.find((c) => mismaSenal(c, s));
@@ -191,6 +193,10 @@ export function AnfitrionEventos(p: Props) {
         abrirPagina: (spec, alRecibir) => abrirPaginaComoObjeto(spec, alRecibir),
         // «Abrir pestaña»: la abre el componente Pestañas (que está escuchando).
         abrirPestana: (control, pestana) => window.dispatchEvent(new CustomEvent("vframe:abrir-pestana", { detail: { control, pestana } })),
+        // Señal propia de un formulario reutilizable: le llega al componente que lo usa (subvista, pestaña…).
+        emitirSenal: async (control, senal) => {
+          await dispararRef.current?.({ control, senal }, null);
+        },
         objetoServidor: async (q, entradas) => {
           const r = await servidor(q.cadena, q.ruta, { argumentos: entradas });
           return { valor: r.valor, variables: r.variables, ...(r.registros ? { registros: r.registros } : {}), ...(r.total !== undefined ? { total: r.total } : {}) };
@@ -250,6 +256,7 @@ export function AnfitrionEventos(p: Props) {
     };
   }, [p.ventana, p.pagina, p.variables, disparar, router]);
 
+  dispararRef.current = disparar;
   const ponerVariable = useCallback(
     (id: string, valor: unknown) => {
       const decl = p.variables[id];

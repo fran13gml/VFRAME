@@ -23,6 +23,7 @@ import {
   usosDeObjeto,
   propVisible,
 } from "@velneo-builder/modelo";
+import { esFormulario, operacionesDesvincular, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { datosDeNodo, operacionesAnadirCampos, tabla, tablaDeFuente, tablaFicha, type ProblemaUbicado } from "@/lib/contexto";
@@ -181,7 +182,9 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
         <EditorEstilos nodo={nodo} pagina={pagina} tablaFicha={ficha} alCambiar={(v) => cambiar(["estiloSi"], v, "Estilo si")} />
       </Grupo>
 
-      {(decl.senales?.length ?? 0) > 0 && (
+      {typeof nodo.props?.formulario === "string" && nodo.props.formulario && <UsoFormulario pagina={pagina} nodo={nodo} />}
+
+      {((decl.senales?.length ?? 0) > 0 || typeof nodo.props?.formulario === "string") && (
         <Grupo titulo="Eventos" contador={p.pagina.conexiones.filter((c) => c.control === nodo.id).length}>
           <GrupoEventos pagina={pagina} control={nodo.id} />
         </Grupo>
@@ -306,31 +309,77 @@ function EditorEstilos(p: { nodo: Nodo; pagina: Pagina; tablaFicha: ReturnType<t
 // ---------------------------------------------------------------- página
 
 function PanelPagina(p: { pagina: Pagina }) {
-  const { problemas, hacer, app, avisar } = useEditor();
+  const { problemas, hacer, app, avisar, esquema, seleccionar } = useEditor();
   const { pagina } = p;
+  const formulario = esFormulario(pagina);
+  const usos = formulario ? (usosDeFormularios(app.paginas).get(pagina.id) ?? []) : [];
+  const enMenu = (app.app.navegacion?.menu ?? []).some((m) => m.pagina === pagina.id);
+  /** Página ↔ formulario: cambia el tipo y la ruta (un formulario la tiene interna); se deshace con Ctrl+Z. */
+  const convertir = () => {
+    if (formulario) {
+      if (usos.length && !confirm(`Se usa en ${usos.map((u) => `${u.pagina} › ${u.nodo}`).join(", ")}: esos sitios se quedarán vacíos. ¿Convertirlo en página?`)) return;
+      const ruta = `/${pagina.id.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}${pagina.tabla ? "/:clave?" : ""}`;
+      hacer([{ op: "cambiarPagina", pagina: pagina.id, ruta: ["tipo"], valor: undefined }, { op: "cambiarPagina", pagina: pagina.id, ruta: ["ruta"], valor: ruta }], `Convertir ${pagina.id} en página`);
+    } else {
+      hacer([{ op: "cambiarPagina", pagina: pagina.id, ruta: ["tipo"], valor: "formulario" }, { op: "cambiarPagina", pagina: pagina.id, ruta: ["ruta"], valor: rutaFormulario(pagina.id, !!pagina.tabla) }], `Convertir ${pagina.id} en formulario reutilizable`);
+    }
+  };
   const mios = problemas.filter((x) => x.pagina === pagina.id && x.nodo === null);
   const cambiar = (ruta: (string | number)[], valor: unknown, etiqueta: string) => hacer({ op: "cambiarPagina", pagina: pagina.id, ruta, valor }, `${etiqueta} (${pagina.id})`);
   const de = (k: string) => mios.filter((x) => x.ruta[0] === k);
   return (
     <div className="panel">
       <header className="panel-cabecera">
-        <Icono nombre="pagina" />
+        <Icono nombre={formulario ? "formularioReutilizable" : "pagina"} />
         <div>
           <div className="panel-titulo">{pagina.titulo ?? pagina.id}</div>
           <div className="panel-sub">
-            Página <code>{pagina.id}</code>
+            {formulario ? "Formulario reutilizable" : "Página"} <code>{pagina.id}</code>
             {app.app.inicio === pagina.id && " · página de inicio"}
           </div>
         </div>
       </header>
-      <Grupo titulo="Página">
+      {formulario && (
+        <Grupo titulo="Formulario reutilizable">
+          <Fila etiqueta="Tabla asociada" ayuda="Dentro de una ficha de esta tabla trabaja con el mismo registro y el mismo «Guardar». Fuera, cada uso dice la clave del registro." problemas={de("tabla")}>
+            <Selector
+              opciones={(esquema?.tablas ?? []).map((t) => ({ valor: t.id, etiqueta: `${t.id} · ${t.nombre}` }))}
+              valor={pagina.tabla}
+              vacio="(sin tabla: variables, filtros, asistentes)"
+              alCambiar={(t) => hacer([{ op: "cambiarPagina", pagina: pagina.id, ruta: ["tabla"], valor: t }, { op: "cambiarPagina", pagina: pagina.id, ruta: ["ruta"], valor: rutaFormulario(pagina.id, !!t) }], `Tabla de ${pagina.id}`)}
+            />
+          </Fila>
+          <Fila etiqueta="Para qué sirve" ayuda="Lo ve quien lo usa al elegirlo.">
+            <input className="entrada" value={pagina.descripcion ?? ""} onChange={(e) => cambiar(["descripcion"], e.target.value || undefined, "Descripción")} />
+          </Fila>
+          <Fila etiqueta="Señales propias" ayuda="Las emite con «Emitir señal» y quien lo usa las conecta a sus manejadores (p. ej. «Al elegir»)." problemas={de("senales")}>
+            <EditorSenalesFormulario pagina={pagina} cambiar={cambiar} />
+          </Fila>
+          <Fila etiqueta="¿Quién lo usa?">
+            {usos.length ? (
+              <ul className="lista-usos">
+                {usos.map((u) => (
+                  <li key={`${u.pagina}/${u.nodo}`}>
+                    <button type="button" className="enlace" onClick={() => seleccionar({ tipo: "nodo", pagina: u.pagina, nodo: u.nodo })}>
+                      {app.paginas.find((x) => x.id === u.pagina)?.titulo ?? u.pagina} › {u.nodo}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="prop-ayuda">Nadie todavía: ponlo en una subvista, una pestaña, una pila o un acordeón.</span>
+            )}
+          </Fila>
+        </Grupo>
+      )}
+      <Grupo titulo={formulario ? "Datos" : "Página"}>
         <Fila etiqueta="Título" problemas={de("titulo")}>
           <input className="entrada" value={pagina.titulo ?? ""} onChange={(e) => cambiar(["titulo"], e.target.value || undefined, "Título")} />
         </Fila>
-        <Fila etiqueta="Ruta" ayuda="Dirección en el navegador: /clientes · /cliente/:clave (parámetro) · /cliente/:clave? (parámetro opcional)" requerida problemas={de("ruta")}>
+        {!formulario && <Fila etiqueta="Ruta" ayuda="Dirección en el navegador: /clientes · /cliente/:clave (parámetro) · /cliente/:clave? (parámetro opcional)" requerida problemas={de("ruta")}>
           <input className="entrada entrada-mono" value={pagina.ruta} onChange={(e) => cambiar(["ruta"], e.target.value, "Ruta")} />
-        </Fila>
-        <Fila etiqueta="Carpeta" ayuda="Solo organiza el editor (como en vDevelop): no cambia la ruta ni el menú.">
+        </Fila>}
+        {!formulario && <Fila etiqueta="Carpeta" ayuda="Solo organiza el editor (como en vDevelop): no cambia la ruta ni el menú.">
           <Selector
             opciones={todasLasCarpetas(app).map((c) => ({ valor: c, etiqueta: c.replace(/\//g, " › ") }))}
             valor={pagina.carpeta}
@@ -345,7 +394,7 @@ function PanelPagina(p: { pagina: Pagina }) {
               }
             }}
           />
-        </Fila>
+        </Fila>}
         <Fila etiqueta="Roles que la ven" ayuda="Seguridad: el resto ve «No tienes permiso» y no se piden sus datos." problemas={de("roles")}>
           <SelectorRoles valor={pagina.roles} alCambiar={(r) => cambiar(["roles"], r.length ? r : undefined, "Roles")} />
         </Fila>
@@ -361,7 +410,66 @@ function PanelPagina(p: { pagina: Pagina }) {
         <GrupoEventos pagina={pagina} control="" />
       </Grupo>
       <QuienUsa pagina={pagina} />
-      <ProblemasGenerales problemas={mios.filter((x) => !["titulo", "ruta", "roles", "fuentes", "manejadores", "variables"].includes(x.ruta[0] ?? ""))} />
+      {app.app.inicio !== pagina.id && !enMenu && (
+        <div className="panel-acciones-pie">
+          <button type="button" className="boton-secundario" onClick={convertir} title={formulario ? "Pasa a ser una página con su ruta" : "Pasa a ser un formulario reutilizable: sin ruta, para ponerlo dentro de otras páginas"}>
+            {formulario ? "Convertir en página" : "Convertir en formulario reutilizable"}
+          </button>
+        </div>
+      )}
+      <ProblemasGenerales problemas={mios.filter((x) => !["titulo", "ruta", "roles", "fuentes", "manejadores", "variables", "tabla", "senales"].includes(x.ruta[0] ?? ""))} />
+    </div>
+  );
+}
+
+/** Componente que usa un formulario reutilizable: abrirlo para editarlo, o desvincular (copiarlo aquí). */
+function UsoFormulario(p: { pagina: Pagina; nodo: Nodo }) {
+  const { app, hacer, avisar, seleccionar } = useEditor();
+  const fid = String(p.nodo.props?.formulario ?? "");
+  const f = app.paginas.find((x) => x.id === fid && esFormulario(x));
+  if (!f) return null;
+  return (
+    <div className="panel-acciones-pie uso-formulario">
+      <span className="prop-ayuda">
+        Usa <strong>{f.titulo ?? f.id}</strong>: al cambiarlo, cambia aquí y en sus otros usos.
+      </span>
+      <button type="button" className="boton-secundario" onClick={() => seleccionar({ tipo: "pagina", pagina: f.id })}>
+        Abrir el formulario
+      </button>
+      <button
+        type="button"
+        className="boton-secundario"
+        title="Copia el formulario aquí: deja de cambiar con él y se puede retocar"
+        onClick={() => {
+          const r = operacionesDesvincular(app.paginas, p.pagina.id, p.nodo.id);
+          if ("error" in r) return avisar({ tipo: "error", texto: r.error });
+          if (confirm(`Se copia «${f.titulo ?? f.id}» en ${p.nodo.id}: sus componentes, fuentes, variables y manejadores pasan a esta página y ya no cambiarán con el formulario. ¿Seguir?`)) hacer(r.ops, `Desvincular ${p.nodo.id} de ${f.id}`);
+        }}
+      >
+        Desvincular (copiar aquí)
+      </button>
+    </div>
+  );
+}
+
+/** Señales propias de un formulario reutilizable: id (para «Emitir señal») y nombre (lo ve quien lo usa). */
+function EditorSenalesFormulario(p: { pagina: Pagina; cambiar: (ruta: (string | number)[], valor: unknown, etiqueta: string) => void }) {
+  const lista = p.pagina.senales ?? [];
+  const poner = (l: typeof lista) => p.cambiar(["senales"], l.length ? l : undefined, "Señales");
+  return (
+    <div className="lista-editable">
+      {lista.map((s, i) => (
+        <div key={i} className="fila-senal">
+          <input className="entrada entrada-mono" value={s.id} aria-label="Id" onChange={(e) => poner(lista.map((x, j) => (j === i ? { ...x, id: e.target.value.replace(/[^A-Za-z0-9]/g, "") } : x)))} />
+          <input className="entrada" value={s.nombre} aria-label="Nombre" onChange={(e) => poner(lista.map((x, j) => (j === i ? { ...x, nombre: e.target.value } : x)))} />
+          <button type="button" className="boton-icono peligro" aria-label="Quitar" onClick={() => poner(lista.filter((_, j) => j !== i))}>
+            <Trash2 size={13} />
+          </button>
+        </div>
+      ))}
+      <button type="button" className="boton-secundario" onClick={() => poner([...lista, { id: `alSenal${lista.length + 1}`, nombre: `Señal ${lista.length + 1}` }])}>
+        <Plus size={14} /> Añadir señal
+      </button>
     </div>
   );
 }

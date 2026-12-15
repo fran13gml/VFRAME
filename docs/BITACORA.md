@@ -5,6 +5,48 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-15 — Lote v1, tanda F: formularios reutilizables, subvista, pila y acordeón
+
+**Decisiones de Frankie:** «Dale caña» con las 11 recomendaciones; el asistente, madurarlo antes. Fichas en `claude/FORMULARIOS-REUTILIZABLES.md`; la propuesta del asistente, en `claude/ASISTENTE-FORMULARIOS.md`.
+
+**Hecho**
+- **Formulario reutilizable:** `formularios/<id>.json`, una página con `tipo: "formulario"`.
+  - Lleva tabla opcional, señales propias y descripción; ruta interna `/_formulario/<id>` (y `/:clave?` si tiene tabla).
+  - Solo se abre como objeto o en el lienzo.
+  - Si tiene tabla, su contenido se valida como el de una ficha.
+- **Expansión** (`formularios.ts`, `expandirPagina`): cada uso (subvista, pestaña, elemento de pila, sección de acordeón) mete el contenido del formulario en la página y suma sus fuentes, variables, manejadores y conexiones. Así todo funciona sin código especial.
+  - **Registro:** con tabla dentro de una ficha de esa tabla, mismo registro y un solo «Guardar»; fuera, su propia ficha con la clave del uso; en una ficha de otra tabla, error.
+  - **Entradas y señales:** las entradas toman el valor de las fórmulas del uso; las señales propias («Emitir señal») llegan al componente que lo usa.
+  - **Límites:** cada formulario, una vez por página. Los nombres repetidos dan un error con la lista.
+- **`subvista`, `pila` + `elementoPila`, `acordeon` + `seccionAcordeon`:**
+  - las pestañas también aceptan un formulario;
+  - pila y acordeón tienen carga diferida y estado en la URL (`.t`);
+  - la pila elige por «Mostrar según» (decidido antes de pedir datos cuando se puede) y, dentro de una ficha, cambia al escribir;
+  - el acordeón recuerda por usuario y abre la sección de un campo con error.
+- **Comandos:** «Activar subcontrol» (antes «Abrir pestaña») para pestañas, pila y acordeón; «Emitir señal del formulario».
+- **Datos:** cualquier fórmula dentro de una ficha pide sus `#CAMPO`; antes, una etiqueta y valor no los pedía.
+- **Ficha sin campos:** una ficha sin campos editables no enseña «Guardar».
+- **Editor:**
+  - sección «Formularios reutilizables» (crear con tabla, usos, borrar);
+  - panel del formulario: tabla, descripción, señales, «¿Quién lo usa?», convertir página ↔ formulario;
+  - panel del uso: formulario, entradas, abrir y **desvincular**;
+  - las señales propias salen en los eventos;
+  - el elemento de pila elegido se ve en el lienzo;
+  - ids libres entre los formularios relacionados (`idsReservados`).
+- **Ficheros:** el almacén del editor y el runtime leen y escriben `formularios/`.
+
+**Pruebas:**
+- tests: modelo 239 (11 nuevos), runtime 28, editor 50;
+- e2e de la app y del editor (ver §9 de la ficha), sin errores de consola;
+- siguen pasando los e2e de pestañas, registro, controles, cuadro de mando y barra de acciones.
+
+**Pendiente:**
+- asistente (preguntas abiertas);
+- usar el mismo formulario dos veces en una página;
+- **[VALIDAR]** con Velneo real: mismo registro y un «Guardar» con campos de un formulario.
+
+---
+
 ## 2026-12-15 — Lote v1, tanda E (cierre): barra de acciones y panel de filtros
 
 **Decisión de Frankie:** «OK» a la propuesta en bloque (sin parada). Ficha en `claude/COMPONENTES-LOTE-V1.md` §2 sexies.

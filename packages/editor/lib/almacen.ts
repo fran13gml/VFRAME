@@ -9,7 +9,7 @@ import "server-only";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { migrarApp, type AppCruda } from "@velneo-builder/modelo";
+import { ficheroDe, migrarApp, rutaFormulario, type AppCruda } from "@velneo-builder/modelo";
 import { carpetaDe } from "./apps";
 
 export interface Definicion {
@@ -35,11 +35,18 @@ export class AlmacenFicheros implements Almacen {
     const avisos: string[] = [];
     const leer = (f: string) => JSON.parse(readFileSync(join(this.dir, f), "utf8")) as unknown;
     if (!existsSync(join(this.dir, "app.json"))) throw new Error(`No hay app.json en ${this.dir}`);
-    const dirPaginas = join(this.dir, "paginas");
-    const ficheros = existsSync(dirPaginas) ? readdirSync(dirPaginas).filter((f) => f.endsWith(".json")).sort() : [];
+    const carpeta = (c: string) => {
+      const d = join(this.dir, c);
+      const ficheros = existsSync(d) ? readdirSync(d).filter((f) => f.endsWith(".json")).sort() : [];
+      // Los formularios reutilizables llevan su tipo en memoria (y la ruta interna la pone la validación).
+      return ficheros.map((f) => {
+        const d = leer(join(c, f)) as Record<string, unknown>;
+        return { fichero: `${c}/${f}`, datos: c === "formularios" ? { ...d, tipo: "formulario", ruta: rutaFormulario(String(d.id ?? ""), !!d.tabla) } : d };
+      });
+    };
     const cruda: AppCruda = {
       app: leer("app.json") as Record<string, unknown>,
-      paginas: ficheros.map((f) => ({ fichero: `paginas/${f}`, datos: leer(join("paginas", f)) })),
+      paginas: [...carpeta("paginas"), ...carpeta("formularios")],
     };
     const m = migrarApp(cruda);
     if (m.error) throw new Error(m.error);
@@ -64,18 +71,20 @@ export class AlmacenFicheros implements Almacen {
       writeFileSync(tmp, `${JSON.stringify(datos, null, 2)}\n`, "utf8");
       renameSync(tmp, destino); // sustitución atómica: el runtime nunca lee un fichero a medias
     };
-    const dirPaginas = join(this.dir, "paginas");
-    mkdirSync(dirPaginas, { recursive: true });
     const nombres = new Set<string>();
+    for (const c of ["paginas", "formularios"]) mkdirSync(join(this.dir, c), { recursive: true });
     for (const p of paginas) {
       const id = String(p.id ?? "");
       if (!/^[a-z][a-zA-Z0-9_]*$/.test(id)) throw new Error(`Id de página no válido: "${id}"`);
-      nombres.add(`${id}.json`);
-      escribir(join("paginas", `${id}.json`), p);
+      const fichero = ficheroDe(p);
+      nombres.add(fichero);
+      // Un formulario no guarda su ruta (es interna: /_formulario/<id>).
+      const { ruta: _r, ...sinRuta } = p;
+      escribir(fichero, p.tipo === "formulario" ? sinRuta : p);
     }
     escribir("app.json", app);
-    // Páginas borradas en el editor.
-    for (const f of readdirSync(dirPaginas)) if (f.endsWith(".json") && !nombres.has(f)) rmSync(join(dirPaginas, f));
+    // Páginas y formularios borrados (o convertidos) en el editor.
+    for (const c of ["paginas", "formularios"]) for (const f of readdirSync(join(this.dir, c))) if (f.endsWith(".json") && !nombres.has(`${c}/${f}`)) rmSync(join(this.dir, c, f));
   }
 }
 

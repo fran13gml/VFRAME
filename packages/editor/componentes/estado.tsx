@@ -9,13 +9,14 @@ import {
   Historial,
   validarApp,
   validarEstructura,
+  ficheroDe,
   type AppCargada,
   type Operacion,
   type Pagina,
   type Problema,
 } from "@velneo-builder/modelo";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
-import { ubicarProblemas, type ProblemaUbicado, type Seleccion } from "@/lib/contexto";
+import { ubicarProblemas, type ProblemaUbicado, type Seleccion, registrarPaginas } from "@/lib/contexto";
 
 interface Estado {
   app: AppCargada;
@@ -136,7 +137,7 @@ export function useEditor(): ContextoEditor {
 
 /** Problemas del validador: estructura (Zod) y, si la estructura es válida, contra el esquema de Velneo. */
 export function validar(app: AppCargada, esquema: EsquemaLock | null): Problema[] {
-  const r = validarEstructura(app.app, app.paginas.map((p) => ({ fichero: `paginas/${p.id}.json`, datos: p })));
+  const r = validarEstructura(app.app, app.paginas.map((p) => ({ fichero: ficheroDe(p), datos: p })));
   if (!r.cargada) return r.problemas;
   return [...r.problemas, ...validarApp(r.cargada, esquema)];
 }
@@ -151,6 +152,8 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     mensaje: null,
   }));
 
+  // Ids de los formularios relacionados (al añadir componentes no se repiten): siempre con la app al día.
+  registrarPaginas(s.app.paginas);
   const problemas = useMemo(() => ubicarProblemas(s.app, validar(s.app, props.esquema)), [s.app, props.esquema]);
   const pagina = s.seleccion.tipo === "app" ? null : (s.app.paginas.find((p) => p.id === (s.seleccion as { pagina: string }).pagina) ?? null);
 

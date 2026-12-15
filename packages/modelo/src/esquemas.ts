@@ -243,8 +243,28 @@ export const Nodo: z.ZodType<Nodo> = z.lazy(() =>
   }),
 ) as z.ZodType<Nodo>;
 
+/** Señal propia de un formulario reutilizable: la emite su código y la conecta quien lo usa. */
+export const SenalFormulario = z.object({
+  id: z.string().regex(/^[a-z][a-zA-Z0-9]*$/, "Empieza por minúscula; solo letras y cifras"),
+  nombre: z.string().min(1),
+  descripcion: z.string().optional(),
+});
+export type SenalFormulario = z.infer<typeof SenalFormulario>;
+
 export const Pagina = z.object({
   id: idNodo,
+  /**
+   * `formulario`: formulario reutilizable (LIENZO.md §4, COMPONENTES-LOTE-V1.md §2 septies). Se guarda en
+   * `formularios/<id>.json`, sin ruta (en memoria lleva `/_formulario/<id>`), no sale en el menú y se usa dentro
+   * de páginas (subvista, pestaña, pila, acordeón) o se abre como objeto.
+   */
+  tipo: z.enum(["pagina", "formulario"]).optional(),
+  /** Formulario: tabla asociada (opcional). Dentro de una ficha de esa tabla trabaja sobre el mismo registro. */
+  tabla: z.string().optional(),
+  /** Formulario: señales propias que emite («Al guardar», «Al elegir»…). */
+  senales: z.array(SenalFormulario).optional(),
+  /** Formulario: para qué sirve (lo ve quien lo usa). */
+  descripcion: z.string().optional(),
   ruta: z
     .string()
     .regex(/^\/[a-z0-9\-/:_]*(\?)?$/, "ruta: empieza por / (p. ej. /articulos, /articulos/:clave o /articulo/:clave? con el parámetro opcional al final)"),

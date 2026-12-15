@@ -9,6 +9,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { convertirA, evaluarValor, segmentosRuta, valorPorDefecto, type ContextoValores, type Pagina, type ValorFormula } from "@velneo-builder/modelo";
+import type { AppEnEjecucion } from "./app";
 
 interface Paso {
   usuario: string;
@@ -77,4 +78,27 @@ export function variablesDeEntrada(pagina: Pagina, valores: ContextoValores, ent
   return Object.fromEntries(
     deEntrada.map(([k, d]) => [k, entradas && k in entradas ? entradas[k] : d.inicial === undefined ? valorPorDefecto(d) : convertirA(d, evaluarValor(d.inicial, valores) as ValorFormula)]),
   );
+}
+
+/**
+ * Variables de entrada de los formularios reutilizables usados en la página: el valor que da cada uso (una
+ * fórmula con los valores de la página), o su valor inicial. Se ven en las fórmulas del servidor como las de
+ * entrada, y el navegador empieza con ellas.
+ */
+export function variablesIncluidas(app: AppEnEjecucion, pagina: Pagina, valores: ContextoValores): Record<string, unknown> {
+  const incl = app.entradasIncluidas.get(pagina.id);
+  if (!incl) return {};
+  const out: Record<string, unknown> = {};
+  for (const [k, e] of Object.entries(incl)) {
+    const d = pagina.variables[k];
+    if (!d) continue;
+    let v: unknown;
+    try {
+      v = e.formula !== null ? evaluarValor(e.formula, { ...valores, variables: { ...(valores.variables ?? {}), ...out } }) : e.inicial !== undefined ? evaluarValor(e.inicial, valores) : valorPorDefecto(d);
+    } catch {
+      v = valorPorDefecto(d);
+    }
+    out[k] = convertirA(d, v as ValorFormula);
+  }
+  return out;
 }

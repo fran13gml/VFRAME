@@ -17,14 +17,17 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { encajarRuta, prepararApp, validarApp, type App, type Pagina, type Problema } from "@velneo-builder/modelo";
+import { encajarRuta, esFormulario, expandirPagina, formulariosDe, prepararApp, validarApp, type App, type AppCargada, type Pagina, type PaginaExpandida, type Problema } from "@velneo-builder/modelo";
 
 export interface AppEnEjecucion {
   dir: string;
   /** Variables del .env de la app (VELNEO_URL, claves). Solo servidor; cada app las suyas. */
   env: Record<string, string>;
   app: App;
+  /** Páginas y formularios con los usos de formularios reutilizables ya EXPANDIDOS (formularios.ts del modelo). */
   paginas: Pagina[];
+  /** Variables de entrada de los formularios usados en cada página → fórmula del uso. */
+  entradasIncluidas: Map<string, PaginaExpandida["entradas"]>;
   esquema: EsquemaLock | null;
   problemas: Problema[];
   /** Solo en el lienzo del editor (modo diseño): qué datos se ven. Fuera del lienzo, ausente. */
@@ -52,6 +55,28 @@ export function carpetaApp(): { dir: string } | { problema: string } {
   // Solo el nombre de una carpeta dentro de la de trabajo (nada de rutas que salgan de ella).
   if (!/^[a-z0-9][a-z0-9-]*$/.test(nombre)) return { problema: `${FICHERO_ACTIVA} no es válido` };
   return { dir: join(resolve(apps), nombre) };
+}
+
+/**
+ * Expande los usos de formularios reutilizables de todas las páginas (y formularios): su contenido pasa a ser
+ * parte de la página que lo usa, así datos, fichas, eventos, permisos y acciones funcionan como siempre.
+ */
+export function expandirApp(c: AppCargada): Pick<AppEnEjecucion, "paginas" | "entradasIncluidas"> {
+  const formularios = formulariosDe(c.paginas);
+  const entradasIncluidas = new Map<string, PaginaExpandida["entradas"]>();
+  const paginas = c.paginas.map((p) => {
+    const e = expandirPagina(p, formularios);
+    if (Object.keys(e.entradas).length) entradasIncluidas.set(p.id, e.entradas);
+    return e.pagina;
+  });
+  return { paginas, entradasIncluidas };
+}
+
+/** Lee los JSON de una carpeta de la app (paginas/ o formularios/). */
+function leerCarpeta(dir: string, carpeta: string): { fichero: string; datos: unknown }[] {
+  const d = join(dir, carpeta);
+  const ficheros = existsSync(d) ? readdirSync(d).filter((f) => f.endsWith(".json")).sort() : [];
+  return ficheros.map((f) => ({ fichero: `${carpeta}/${f}`, datos: leerJson(join(d, f)) }));
 }
 
 function leerJson(ruta: string): unknown {
@@ -111,12 +136,10 @@ function cargar(): ResultadoCarga {
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
   try {
-    const dirPaginas = join(dir, "paginas");
-    const ficheros = existsSync(dirPaginas) ? readdirSync(dirPaginas).filter((f) => f.endsWith(".json")).sort() : [];
     // Migra en memoria a la versión actual del formato y valida la estructura (VERSIONADO.md §4.2).
     const { cargada, problemas } = prepararApp({
       app: leerJson(join(dir, "app.json")) as Record<string, unknown>,
-      paginas: ficheros.map((f) => ({ fichero: `paginas/${f}`, datos: leerJson(join(dirPaginas, f)) })),
+      paginas: [...leerCarpeta(dir, "paginas"), ...leerCarpeta(dir, "formularios")],
     });
     if (!cargada) return { ok: false, dir, problemas };
 
@@ -124,7 +147,7 @@ function cargar(): ResultadoCarga {
     const esquema = existsSync(rutaEsquema) ? (leerJson(rutaEsquema) as EsquemaLock) : null;
     const todos = [...problemas, ...validarApp(cargada, esquema)];
     if (todos.some((p) => p.nivel === "error")) return { ok: false, dir, problemas: todos };
-    return { ok: true, app: { dir, env, ...cargada, esquema, problemas: todos } };
+    return { ok: true, app: { dir, env, ...cargada, ...expandirApp(cargada), esquema, problemas: todos } };
   } catch (e) {
     return { ok: false, dir, problemas: [{ nivel: "error", donde: dir, mensaje: e instanceof Error ? e.message : String(e) }] };
   }
@@ -132,6 +155,7 @@ function cargar(): ResultadoCarga {
 
 /** Busca la página cuya ruta encaja ("/articulos/:clave", "/articulo/:clave?") y devuelve sus parámetros. */
 export function buscarPagina(app: AppEnEjecucion, ruta: string): { pagina: Pagina; param: Record<string, string> } | null {
+  // Los formularios reutilizables (/_formulario/…) también encajan: quien llama decide si se pueden servir.
   for (const p of app.paginas) {
     const param = encajarRuta(p.ruta, ruta);
     if (param) return { pagina: p, param };

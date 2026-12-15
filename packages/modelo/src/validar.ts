@@ -20,12 +20,14 @@ import { propiedadesDe } from "./props.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
 import { segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
+import { CONTENEDORES_FORMULARIO, esFormulario, expandirPagina, formulariosDe, rutaFormulario } from "./formularios.js";
 import { buscarNodo } from "./operaciones.js";
 import { ATAJOS_PANEL, type FiltroPanel } from "./props.js";
 import { formula, PROPIEDADES_FILTRO_PANEL, RAICES_CONTEXTO } from "./valores.js";
 
 /** Primeros tramos de ruta que usa el propio runtime. */
-export const RUTAS_RESERVADAS = ["entrar", "salir", "api", "_next"];
+export const RUTAS_RESERVADAS = ["entrar", "salir", "api", "_next", "_formulario"];
+
 
 /** Variable que VFRAME rellena en los procesos con el usuario de la sesión. */
 export const VARIABLE_USUARIO = "FWK_USUARIO";
@@ -55,7 +57,12 @@ export function validarEstructura(appCruda: unknown, paginasCrudas: { fichero: s
   if (!a.success) zodAProblemas("app.json", a.error);
   const paginas: Pagina[] = [];
   for (const p of paginasCrudas) {
-    const r = Pagina.safeParse(p.datos);
+    // Formularios reutilizables: en `formularios/`, sin ruta en el fichero (en memoria, /_formulario/<id>).
+    const datos =
+      (p.fichero.startsWith("formularios/") || (p.datos as { tipo?: unknown } | null)?.tipo === "formulario") && p.datos && typeof p.datos === "object"
+        ? { ...(p.datos as Record<string, unknown>), tipo: "formulario", ruta: rutaFormulario(String((p.datos as { id?: unknown }).id ?? ""), !!(p.datos as { tabla?: unknown }).tabla) }
+        : p.datos;
+    const r = Pagina.safeParse(datos);
     if (r.success) paginas.push(r.data);
     else zodAProblemas(p.fichero, r.error);
   }
@@ -105,11 +112,15 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     if (idsPagina.has(p.id)) err(`paginas/${p.id}.json`, `id de página repetido: ${p.id}`);
     idsPagina.add(p.id);
   }
+  const formularios = formulariosDe(c.paginas);
   if (!idsPagina.has(c.app.inicio)) err("app.json › inicio", `La página de inicio "${c.app.inicio}" no existe`);
+  else if (formularios.has(c.app.inicio)) err("app.json › inicio", `"${c.app.inicio}" es un formulario reutilizable: la de inicio tiene que ser una página`);
   for (const m of c.app.navegacion?.menu ?? []) {
     if (!idsPagina.has(m.pagina)) err(`app.json › menú › ${m.id}`, `La página "${m.pagina}" no existe`);
+    else if (formularios.has(m.pagina)) err(`app.json › menú › ${m.id}`, `"${m.pagina}" es un formulario reutilizable: en el menú van páginas`);
   }
   for (const p of c.paginas) {
+    if (esFormulario(p)) continue;
     const primera = p.ruta.split("/")[1];
     if (primera && RUTAS_RESERVADAS.includes(primera)) err(`paginas/${p.id}.json › ruta`, `La ruta /${primera} la usa VFRAME (${RUTAS_RESERVADAS.map((r) => "/" + r).join(", ")})`);
   }
@@ -144,9 +155,52 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   /** Formularios que graban: tabla, si borran y qué roles los ven. */
   const escrituras: { tabla: string; eliminar: boolean; roles: string[] | undefined; donde: string }[] = [];
 
-  for (const p of c.paginas) {
-    const base = `paginas/${p.id}.json`;
-    comprobarRoles(p.roles, `${base} › roles`);
+  for (const pOriginal of c.paginas) {
+    const base = `${esFormulario(pOriginal) ? "formularios" : "paginas"}/${pOriginal.id}.json`;
+    comprobarRoles(pOriginal.roles, `${base} › roles`);
+    // Usos de formularios reutilizables: se validan sus reglas (entradas, clave, tabla, nombres repetidos) y la
+    // página se valida EXPANDIDA (así las conexiones a señales propias y las fuentes de los formularios cuentan).
+    // Lo que está dentro de un formulario se valida en el propio formulario, no en cada uso.
+    const expandida = expandirPagina(pOriginal, formularios);
+    for (const pr of expandida.problemas) (pr.nivel === "error" ? err : aviso)(`${base} › ${pr.nodo}`, pr.mensaje);
+    const incluidos = new Set<string>();
+    const marcarIncluidos = (n: Nodo, dentro: boolean) => {
+      if (dentro) incluidos.add(n.id);
+      for (const h of n.hijos ?? []) marcarIncluidos(h, dentro || (CONTENEDORES_FORMULARIO.has(n.tipo) && !!n.props?.formulario));
+    };
+    marcarIncluidos(expandida.pagina.raiz, false);
+    const p = { ...pOriginal, fuentes: expandida.pagina.fuentes, variables: expandida.pagina.variables, manejadores: expandida.pagina.manejadores, conexiones: expandida.pagina.conexiones } as Pagina;
+    const senalesFormulario = new Map<string, DeclaracionSenal[]>();
+    const recogerUsos = (n: Nodo) => {
+      const fid = n.props?.formulario;
+      if (CONTENEDORES_FORMULARIO.has(n.tipo) && typeof fid === "string" && formularios.get(fid)?.senales?.length)
+        senalesFormulario.set(n.id, formularios.get(fid)!.senales!.map((s) => ({ id: s.id, nombre: s.nombre, descripcion: s.descripcion ?? "", registro: "ninguno" }) as DeclaracionSenal));
+      for (const h of n.hijos ?? []) recogerUsos(h);
+    };
+    recogerUsos(p.raiz);
+    if (esFormulario(p)) {
+      if (p.tabla && esquema && !esquema.tablas.some((t) => t.id === p.tabla)) err(`${base} › tabla`, `La tabla ${p.tabla} no está en el esquema`);
+      const ids = new Set<string>();
+      for (const s of p.senales ?? []) {
+        if (ids.has(s.id)) err(`${base} › senales`, `Señal repetida: ${s.id}`);
+        if (["alPulsar", "alCambiar", "alCargar"].includes(s.id)) aviso(`${base} › senales`, `«${s.id}» se confunde con las señales de serie: mejor un nombre propio (p. ej. alGuardarCliente)`);
+        ids.add(s.id);
+      }
+    }
+    // «Emitir señal»: solo en formularios y con una señal declarada.
+    {
+      const propias = new Set((p.senales ?? []).map((s) => s.id));
+      const revisar = (lista: unknown, donde: string) => {
+        for (const i of (Array.isArray(lista) ? lista : []) as Record<string, unknown>[]) {
+          if (i.cmd === "emitirSenal") {
+            if (!esFormulario(p)) err(donde, "«Emitir señal» solo se usa en un formulario reutilizable");
+            else if (!propias.has(String(i.senal ?? ""))) err(donde, `El formulario no declara la señal "${String(i.senal ?? "")}"`);
+          }
+          for (const v of Object.values(i)) if (Array.isArray(v)) revisar(v, donde);
+        }
+      };
+      for (const [k, m] of Object.entries(pOriginal.manejadores ?? {})) revisar(m.instrucciones, `${base} › manejadores › ${k}`);
+    }
     // Ids de los filtros de los paneles de la página (para `filtros.x` en las fórmulas).
     const filtrosPanel = new Set<string>();
     const barrasConRejilla = new Set<string>();
@@ -243,7 +297,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       const tablaCtx = ctx.formulario?.tabla ?? null;
       validarComunes(n, donde, decl.editable === true, tablaCtx);
       let hijo: Contexto = { ...ctx, roles };
-      const info = { tipo: n.tipo, senales: decl.senales ?? [], tabla: tablaCtx, subcontroles: new Set<string>(), donde } as NonNullable<ReturnType<typeof infoNodo.get>>;
+      const info = { tipo: n.tipo, senales: [...(decl.senales ?? []), ...(senalesFormulario.get(n.id) ?? [])], tabla: tablaCtx, subcontroles: new Set<string>(), donde } as NonNullable<ReturnType<typeof infoNodo.get>>;
       infoNodo.set(n.id, info);
       const props = decl.propiedades.safeParse(n.props ?? {});
       if (!props.success) {
@@ -849,7 +903,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     function validarManejadores() {
       const dm = (id: string) => `${base} › manejadores › ${id}`;
       const variablesPagina = new Set(Object.keys(p.variables));
-      for (const [v, def] of Object.entries(p.variables)) {
+      // Lo que trae un formulario usado se valida en el formulario; aquí, solo lo propio de la página.
+      for (const [v, def] of Object.entries(pOriginal.variables ?? {})) {
         validarDeclaracion(def, `${base} › variables › ${v}`);
         if (def.inicial !== undefined) {
           validarValor(def.inicial, `${base} › variables › ${v}`, null, new Set());
@@ -862,7 +917,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       interface Origen { tabla: TablaEsquema | null; cancelable: boolean; texto: string }
       const origenes = new Map<string, Origen[]>();
       const vistas = new Set<string>();
-      p.conexiones.forEach((cx, i) => {
+      pOriginal.conexiones.forEach((cx, i) => {
         const d = `${base} › conexiones › ${i + 1}`;
         const clave = `${cx.control}|${cx.subcontrol ?? ""}|${cx.senal}`;
         if (vistas.has(clave)) err(d, `Ya hay otra conexión para ${cx.control || "la página"}${cx.subcontrol ? ` (${cx.subcontrol})` : ""} › ${cx.senal}: une los dos manejadores en uno o llama a uno desde el otro con «Ejecutar manejador»`);
@@ -898,7 +953,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
 
       // Manejadores que llaman a otros con «Ejecutar manejador»: heredan el contexto de quien los llama.
       const llamadas = new Map<string, Set<string>>();
-      for (const [id, m] of Object.entries(p.manejadores)) {
+      for (const [id, m] of Object.entries(pOriginal.manejadores ?? {})) {
         const a = new Set<string>();
         const ver = (l: readonly Instruccion[]) => l.forEach((i) => {
           if (i.cmd === "ejecutarManejador" && typeof i.manejador === "string" && !i.desactivada) a.add(i.manejador);
@@ -920,7 +975,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         }
       }
 
-      for (const [id, m] of Object.entries(p.manejadores)) {
+      for (const [id, m] of Object.entries(pOriginal.manejadores ?? {})) {
         const os = origenes.get(id) ?? [];
         if (os.length === 0) aviso(dm(id), "No está conectado a ninguna señal ni lo llama otro manejador: no se ejecuta nunca");
         const tablasDistintas = new Set(os.map((o) => o.tabla?.id ?? ""));
@@ -1142,7 +1197,17 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       });
     }
 
-    visitar(p.raiz, base, { formulario: null, roles: p.roles });
+    const tablaFormulario = esFormulario(p) && p.tabla ? (esquema?.tablas.find((t) => t.id === p.tabla) ?? null) : null;
+    visitar(p.raiz, base, { formulario: esFormulario(p) && p.tabla ? { id: p.id, tabla: tablaFormulario } : null, roles: p.roles });
+    // Lo que trae un formulario usado: sus nodos existen (para conexiones), pero se validan en el formulario.
+    const registrarIncluidos = (n: Nodo) => {
+      if (incluidos.has(n.id) && !infoNodo.has(n.id)) {
+        const d = declaracion(n.tipo);
+        infoNodo.set(n.id, { tipo: n.tipo, senales: d?.senales ?? [], tabla: null, subcontroles: new Set<string>(), donde: `${base} › ${n.id}` } as NonNullable<ReturnType<typeof infoNodo.get>>);
+      }
+      for (const h of n.hijos ?? []) registrarIncluidos(h);
+    };
+    registrarIncluidos(expandida.pagina.raiz);
     // Fichas del mismo registro repartidas en pestañas distintas: funciona (es el mismo registro y lo escrito se
     // conserva al cambiar de pestaña), pero cada ficha guarda lo suyo. Con un solo «Guardar» se pone la ficha fuera.
     {

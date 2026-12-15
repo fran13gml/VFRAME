@@ -1,6 +1,6 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
 import { notFound, redirect } from "next/navigation";
-import { construirRuta, CSS_MAQUETACION, cumpleCondicion, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores } from "@velneo-builder/modelo";
+import { construirRuta, CSS_MAQUETACION, cumpleCondicion, esFormulario, evaluarValor, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores } from "@velneo-builder/modelo";
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
@@ -9,7 +9,7 @@ import { Marco } from "@/componentes/Marco";
 import { sesionActual } from "@/lib/sesion";
 import { camposExtraDePagina, consultaConVistaPorDefecto, limitesDePagina, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
-import { leerPaso, variablesDeEntrada } from "@/lib/objetos";
+import { leerPaso, variablesDeEntrada, variablesIncluidas } from "@/lib/objetos";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +58,8 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   // Preferencias del usuario (rejillas personalizadas): una lectura por página.
   const preferencias = almacenPreferencias().leerTodas(app.dir, sesion.usuario.id);
   const sp = await searchParams;
+  // Un formulario reutilizable no es una página: solo se abre como objeto (en una ventana, con su token).
+  if (esFormulario(pagina) && typeof sp._o !== "string") notFound();
   const query = Object.fromEntries(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string" && !e[0].startsWith("_")));
   // Vista por defecto del usuario en sus rejillas: se aplica a la URL (así se ve, se comparte y «atrás» funciona).
   const compartidas = almacenPreferencias().leerTodas(app.dir, USUARIO_COMPARTIDAS);
@@ -78,9 +80,21 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   // Las variables de ENTRADA se ven en las fórmulas del servidor (fuentes, condiciones, textos).
   const deEntrada = variablesDeEntrada(pagina, valores, entradas);
   if (deEntrada) valores.variables = deEntrada;
+  // Formularios reutilizables usados en la página: sus entradas, con lo que dé cada uso.
+  const incluidas = variablesIncluidas(app, pagina, valores);
+  if (Object.keys(incluidas).length) valores.variables = { ...(valores.variables ?? {}), ...incluidas };
   // Pestañas (pestanas.ts): la abierta de cada una, una sola vez para los datos y el dibujo; con carga
   // diferida, lo de las cerradas no se pide (y de sus contadores, solo el total).
-  const pestanas = pestanasActivas(pagina, query, rol.id, (n) => cumpleCondicion(n.visibleSi, valores, true));
+  const pestanas = pestanasActivas(pagina, query, rol.id, (n) => cumpleCondicion(n.visibleSi, valores, true), {
+    evaluar: (f) => {
+      try {
+        return evaluarValor(f, valores);
+      } catch {
+        return undefined;
+      }
+    },
+    recordado: (id) => (preferencias[`acordeon:${pagina.id}/${id}`] as { abiertas?: string[] } | undefined)?.abiertas,
+  });
   const diferidas = fuentesDiferidas(pagina, query, rol.id, pestanas);
   // Paneles de filtros: sus valores se ven en las fórmulas (filtros.fecha.desde) antes de pedir las fuentes.
   const panel = panelDePagina(app, pagina, query, rol.id);
@@ -117,7 +131,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
       valores={valores}
       origenEditor={process.env.NODE_ENV !== "production" ? (process.env.VFRAME_EDITOR_ORIGIN ?? null) : null}
       ventana={ventana}
-      entradas={entradas ?? {}}
+      entradas={{ ...incluidas, ...(entradas ?? {}) }}
     >
       <style>{CSS_MAQUETACION}</style>
       <div className="vf-pagina">

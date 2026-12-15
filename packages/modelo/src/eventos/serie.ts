@@ -391,13 +391,13 @@ definirComando({
 
 definirComando({
   id: "abrirPestana",
-  nombre: "Abrir pestaña",
+  nombre: "Activar subcontrol",
   velneo: "Interfaz: activar subcontrol",
   carpeta: CONTROL,
-  descripcion: "Abre una pestaña de unas Pestañas (como si el usuario la pulsara). Queda en la dirección.",
+  descripcion: "Abre una pestaña, enseña un elemento de una pila o abre una sección de un acordeón (como si el usuario lo eligiera). Queda en la dirección.",
   parametros: z.object({
-    control: prop.control({ etiqueta: "Pestañas", requerida: true, tipos: ["pestanas"] }),
-    pestana: prop.control({ etiqueta: "Pestaña", requerida: true, tipos: ["pestana"], propPadre: "control" }),
+    control: prop.control({ etiqueta: "Pestañas, pila o acordeón", requerida: true, tipos: ["pestanas", "pila", "acordeon"] }),
+    pestana: prop.control({ etiqueta: "Pestaña, elemento o sección", requerida: true, tipos: ["pestana", "elementoPila", "seccionAcordeon"], propPadre: "control" }),
   }),
   corre: "navegador",
   implementacion: "vf.ui.abrirPestana",

@@ -14,6 +14,10 @@ import {
   operacionesCrearCarpeta,
   operacionesMoverPagina,
   padreDe,
+  esFormulario,
+  idLibre,
+  rutaFormulario,
+  usosDeFormularios,
   type NodoCarpeta,
   type Operacion,
   type Pagina,
@@ -42,7 +46,8 @@ export function PaginasYCarpetas() {
   const [renombrando, setRenombrando] = useState<string | null>(null);
   const [nuevaPagina, setNuevaPagina] = useState<{ carpeta: string } | null>(null);
   const [sobre, setSobre] = useState<string | null>(null); // carpeta bajo el ratón al arrastrar ("" = raíz)
-  const raiz = arbolCarpetas(app);
+  // Los formularios reutilizables van aparte (no tienen ruta ni salen en el menú).
+  const raiz = arbolCarpetas({ ...app, paginas: app.paginas.filter((p) => !esFormulario(p)) });
 
   // Carpeta «activa»: la de la página abierta (para crear dentro de ella por defecto).
   const paginaAbierta = seleccion.tipo === "app" ? null : app.paginas.find((p) => p.id === seleccion.pagina);
@@ -212,6 +217,107 @@ export function PaginasYCarpetas() {
       {contenido(raiz, 0)}
       {app.paginas.length > 0 && raiz.carpetas.length === 0 && <div className="arbol-pista">Organiza las páginas en carpetas con el botón de la carpeta. Solo te ordenan el trabajo: no cambian direcciones ni menú.</div>}
       {nuevaPagina && <NuevaPagina carpeta={nuevaPagina.carpeta} alCerrar={() => setNuevaPagina(null)} />}
+      <Formularios />
+    </div>
+  );
+}
+
+/**
+ * Formularios reutilizables (como los objetos formulario de vDevelop): se diseñan como una página y se usan dentro
+ * de otras (subvista, pestaña, elemento de pila, sección de acordeón).
+ */
+function Formularios() {
+  const { app, esquema, hacer, seleccion, seleccionar } = useEditor();
+  const [nuevo, setNuevo] = useState(false);
+  const [titulo, setTitulo] = useState("");
+  const [tabla, setTabla] = useState("");
+  const formularios = app.paginas.filter(esFormulario);
+  const usos = usosDeFormularios(app.paginas);
+  const crear = () => {
+    const t = titulo.trim() || "Formulario";
+    const id = idLibre(t, app.paginas.map((p) => p.id));
+    const pagina: Pagina = {
+      id,
+      tipo: "formulario",
+      ruta: rutaFormulario(id, !!tabla),
+      titulo: t,
+      ...(tabla ? { tabla } : {}),
+      fuentes: {},
+      variables: {},
+      manejadores: {},
+      conexiones: [],
+      raiz: { id: `${id}Raiz`, tipo: "layout", props: { tipo: "vertical" }, hijos: [] },
+    };
+    hacer({ op: "crearPagina", pagina }, `Nuevo formulario ${id}`, { tipo: "pagina", pagina: id });
+    setNuevo(false);
+    setTitulo("");
+    setTabla("");
+  };
+  return (
+    <div className="formularios-reutilizables">
+      <div className="arbol-titulo">
+        <span>Formularios reutilizables</span>
+        <span className="arbol-titulo-acciones">
+          <button type="button" className="boton-icono" title="Nuevo formulario reutilizable" onClick={() => setNuevo((x) => !x)} aria-expanded={nuevo}>
+            <FilePlus2 size={14} />
+          </button>
+        </span>
+      </div>
+      {nuevo && (
+        <form
+          className="nuevo-formulario"
+          onSubmit={(e) => {
+            e.preventDefault();
+            crear();
+          }}
+        >
+          <input className="entrada" autoFocus placeholder="Nombre (p. ej. Datos fiscales)" value={titulo} onChange={(e) => setTitulo(e.target.value)} aria-label="Nombre del formulario" />
+          <select className="entrada" value={tabla} onChange={(e) => setTabla(e.target.value)} aria-label="Tabla asociada">
+            <option value="">Sin tabla (variables, filtros, asistentes)</option>
+            {(esquema?.tablas ?? []).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.id} · {t.nombre}
+              </option>
+            ))}
+          </select>
+          <div className="nuevo-formulario-botones">
+            <button type="submit" className="boton-primario">
+              Crear
+            </button>
+            <button type="button" className="boton-secundario" onClick={() => setNuevo(false)}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+      {formularios.map((f) => {
+        const n = usos.get(f.id)?.length ?? 0;
+        const sel = seleccion.tipo !== "app" && seleccion.pagina === f.id;
+        return (
+          <div key={f.id} className={`arbol-fila nivel-0 fila-pagina ${sel ? "sel" : ""}`} style={{ paddingLeft: 6 }}>
+            <span className="arbol-flecha" />
+            <button type="button" className="arbol-principal" onClick={() => seleccionar({ tipo: "pagina", pagina: f.id })} title={f.descripcion ?? (f.tabla ? `Tabla ${f.tabla}` : "Sin tabla")}>
+              <Icono nombre="formularioReutilizable" />
+              <span className="arbol-nombre">{f.titulo ?? f.id}</span>
+              <span className="arbol-detalle">{[f.tabla, n ? `${n} uso${n === 1 ? "" : "s"}` : "sin usar"].filter(Boolean).join(" · ")}</span>
+            </button>
+            <span className="arbol-acciones">
+              <button
+                type="button"
+                className="boton-icono peligro"
+                title="Borrar formulario"
+                onClick={() => {
+                  const donde = (usos.get(f.id) ?? []).map((u) => `${u.pagina} › ${u.nodo}`).join(", ");
+                  if (confirm(n ? `«${f.titulo ?? f.id}» se usa en ${donde}. Esos sitios se quedarán vacíos (y el validador lo marcará). ¿Borrarlo?` : `¿Borrar el formulario «${f.titulo ?? f.id}»? Se puede deshacer con Ctrl+Z.`)) hacer({ op: "borrarPagina", pagina: f.id }, `Borrar formulario ${f.id}`, { tipo: "app" });
+                }}
+              >
+                <Trash2 size={13} />
+              </button>
+            </span>
+          </div>
+        );
+      })}
+      {formularios.length === 0 && !nuevo && <div className="arbol-pista">Un formulario reutilizable se diseña una vez y se pone en varias páginas (subvista, pestaña, pila o acordeón). Al cambiarlo, cambia en todas.</div>}
     </div>
   );
 }

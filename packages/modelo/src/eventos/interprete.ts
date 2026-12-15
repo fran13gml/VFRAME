@@ -28,8 +28,10 @@ export interface Anfitrion {
   cargando<T>(texto: string, f: () => Promise<T>): Promise<T>;
   control(accion: "mostrar" | "ocultar" | "habilitar" | "deshabilitar" | "foco", control: string): void;
   soloLectura(control: string, valor: boolean): void;
-  /** Abre una pestaña de unas Pestañas (va en la URL). */
+  /** Abre una pestaña, un elemento de una pila o una sección de un acordeón (va en la URL). */
   abrirPestana?(control: string, pestana: string): void;
+  /** Formulario reutilizable: dispara su señal propia en el componente que lo usa (`control`). */
+  emitirSenal?(control: string, senal: string): Promise<void>;
   refrescar(fuentes: string[]): Promise<void>;
   navegar(pagina: string, parametros: Record<string, string>, reemplazar: boolean): void;
   volver(): void;
@@ -519,6 +521,12 @@ async function uno(
       return;
     case "soloLectura":
       a.soloLectura(s("control"), i.valor === undefined ? true : verdadero(i.valor, m, e));
+      return;
+    case "emitirSenal":
+      // `control` lo pone la expansión de formularios (el componente que lo usa); sin él, no se está usando.
+      if (!s("control")) throw new ErrorManejador(`El formulario no está dentro de ninguna página: la señal ${s("senal")} no llega a nadie`);
+      if (!a.emitirSenal) throw new ErrorManejador("Aquí no se pueden emitir señales");
+      await a.emitirSenal(s("control"), s("senal"));
       return;
     case "abrirPestana":
       if (!a.abrirPestana) throw new ErrorManejador("Aquí no hay pestañas que abrir");

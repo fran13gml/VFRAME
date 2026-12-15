@@ -24,8 +24,9 @@ import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
-import { construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
+import { COMPONENTES_CAMPO, construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
 import { FiltrosPanelCliente, type FiltroCliente } from "./FiltrosPanel";
+import { AcordeonCliente, PilaCliente, type ElementoPilaCliente, type SeccionCliente } from "./Contenedores";
 import { BarraAccionesCliente, type ElementoBarra } from "./BarraAcciones";
 import { IconoVf } from "./IconoVf";
 import { AvisoCliente, BotonCopiar, GrupoPlegable, ImagenCliente } from "./TandaA";
@@ -92,6 +93,11 @@ const componentes: Record<string, ComponenteRuntime> = {
   kpi: Kpi,
   tarjetas: Tarjetas,
   filtros: FiltrosPanel,
+  subvista: Subvista,
+  pila: Pila,
+  elementoPila: ContenidoDe,
+  acordeon: Acordeon,
+  seccionAcordeon: ContenidoDe,
   barraAcciones: BarraAcciones,
   opciones: OpcionesFicha,
   interruptor: InterruptorFicha,
@@ -497,6 +503,9 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
 
 // ---------------------------------------------------------------- fichas
 
+/** ¿Hay algo que escribir en la ficha? */
+const conCampos = (n: Nodo): boolean => (n.hijos ?? []).some((h) => COMPONENTES_CAMPO.has(h.tipo) || conCampos(h));
+
 function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
   const p = nodo.props as { fuente: string; textoGuardar?: string; permitirEliminar?: boolean; textoEliminar?: string; confirmarEliminar?: string };
   const datos = ctx.datos[p.fuente];
@@ -521,7 +530,8 @@ function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; es
       tipos={Object.fromEntries((tabla?.campos ?? []).map((c) => [c.id, c.tipo]))}
       textoGuardar={p.textoGuardar ?? "Guardar"}
       eliminar={p.permitirEliminar ? { texto: p.textoEliminar ?? "Eliminar", confirmar: p.confirmarEliminar ?? "¿Seguro?" } : null}
-      soloLectura={estado.soloLectura || !estado.activo}
+      // Una ficha sin nada que escribir (p. ej. un formulario reutilizable que solo enseña datos) no lleva «Guardar».
+      soloLectura={estado.soloLectura || !estado.activo || !conCampos(nodo)}
     >
       <Hijos nodo={nodo} ctx={hijo} />
     </FormularioCliente>
@@ -1376,6 +1386,129 @@ function Pestanas({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; esta
   return (
     <div data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
       <PestanasCliente id={nodo.id} estilo={p.estilo ?? "subrayado"} diferida={diferida} ocupaAlto={p.ocupaAlto === true} elementos={elementos} activa={activa} paneles={paneles} className={clases("vf-pestanas", estado)} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- formularios reutilizables: subvista, pila, acordeón
+
+/** Contenido de un elemento de pila o una sección de acordeón (el panel lo pone su contenedor). */
+function ContenidoDe({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
+  return (
+    <div className={`vf-${nodo.tipo}-contenido`} data-nodo={nodo.id}>
+      <Hijos nodo={nodo} ctx={ctx} />
+    </div>
+  );
+}
+
+/** Subvista: un formulario reutilizable incrustado (su contenido ya viene expandido en la página). */
+function Subvista({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const f = String(nodo.props?.formulario ?? "");
+  return (
+    <div className={clases("vf-subvista", estado)} data-nodo={nodo.id} data-formulario={f || undefined}>
+      {nodo.hijos?.length ? <Hijos nodo={nodo} ctx={ctx} /> : ctx.diseno ? <div className="vf-vacio-diseno">{f ? `El formulario «${f}» no se puede pintar (mira Problemas)` : "Elige un formulario reutilizable"}</div> : null}
+    </div>
+  );
+}
+
+/** Pila: se ve el elemento que dé «Mostrar según» (o el de la URL / el comando). */
+function Pila({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { mostrarSegun?: string; cargaDiferida?: boolean };
+  const enFicha = !!ctx.formulario;
+  const fila = (ctx.formulario?.registro ?? {}) as Record<string, unknown>;
+  const conFila = { ...ctx.valores, fila };
+  const visibles = (nodo.hijos ?? [])
+    .filter((h) => h.tipo === "elementoPila")
+    .map((h) => ({ h, e: estadoNodo(h, ctx.padre, ctx.valores) }))
+    .filter((x) => x.e.permitido && (x.e.visible || ctx.diseno?.ocultos));
+  const valorDe = (h: Nodo) => {
+    const f = (h.props as { valor?: string } | undefined)?.valor;
+    if (!f) return null;
+    try {
+      return evaluarValor(f, conFila);
+    } catch {
+      return null;
+    }
+  };
+  const elementos: ElementoPilaCliente[] = visibles.map(({ h }) => ({ id: h.id, valor: valorDe(h), formula: (h.props as { valor?: string } | undefined)?.valor ?? null, porDefecto: !!(h.props as { porDefecto?: boolean } | undefined)?.porDefecto }));
+  let activa = ctx.pestanas?.get(nodo.id);
+  if (activa === undefined) {
+    // Según datos (o en el lienzo): se decide ahora, con el registro.
+    if (p.mostrarSegun && !ctx.diseno) {
+      let v: unknown = null;
+      try {
+        v = evaluarValor(p.mostrarSegun, conFila);
+      } catch {
+        v = null;
+      }
+      activa = (elementos.find((e) => e.valor !== null && String(e.valor) === String(v)) ?? elementos.find((e) => e.porDefecto))?.id ?? "";
+    } else activa = (ctx.query[`${nodo.id}.t`] && elementos.some((e) => e.id === ctx.query[`${nodo.id}.t`]) ? ctx.query[`${nodo.id}.t`] : elementos[0]?.id) ?? "";
+  }
+  // Todo pintado (cambio al momento) dentro de una ficha, sin carga diferida y en el lienzo.
+  const local = enFicha || p.cargaDiferida === false || !!ctx.diseno;
+  const paneles: Record<string, ReactNode> = {};
+  for (const { h } of visibles) if (local || h.id === activa) paneles[h.id] = <Renderizar nodo={h} ctx={ctx} />;
+  return (
+    <div data-nodo={nodo.id}>
+      <PilaCliente
+        id={nodo.id}
+        activa={activa}
+        elementos={elementos}
+        paneles={paneles}
+        local={local}
+        segun={enFicha && p.mostrarSegun ? p.mostrarSegun : null}
+        valores={enFicha && p.mostrarSegun ? (ctx.valores as ContextoValores) : null}
+        className={clases("vf-pila", estado)}
+        diseno={!!ctx.diseno}
+      />
+    </div>
+  );
+}
+
+/** Acordeón (caja de formularios): secciones plegables; las cerradas no piden datos (fuera de una ficha). */
+function Acordeon({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { soloUna?: boolean; cargaDiferida?: boolean; recordar?: boolean; estilo?: string };
+  const visibles = (nodo.hijos ?? [])
+    .filter((h) => h.tipo === "seccionAcordeon")
+    .map((h) => ({ h, e: estadoNodo(h, ctx.padre, ctx.valores) }))
+    .filter((x) => x.e.permitido && (x.e.visible || ctx.diseno?.ocultos));
+  const abiertas = ctx.diseno ? visibles.map((x) => x.h.id) : (ctx.pestanas?.get(nodo.id) ?? "").split(",").filter(Boolean);
+  const secciones: SeccionCliente[] = visibles.map(({ h, e }) => {
+    const pp = (h.props ?? {}) as { titulo?: string; tituloDatos?: string; icono?: string; contador?: string; avisoSi?: string };
+    let contador: string | null = null;
+    if (pp.contador) {
+      const v = evaluarValor(pp.contador, ctx.valores);
+      if (v !== null && v !== undefined && v !== "") contador = typeof v === "number" ? v.toLocaleString("es-ES") : String(v);
+    }
+    return {
+      id: h.id,
+      titulo: textoConDatos(pp.titulo, pp.tituloDatos, ctx),
+      icono: pp.icono ? <IconoVf nombre={pp.icono} tamano={16} className="vf-pestana-icono" /> : null,
+      contador,
+      aviso: pp.avisoSi ? cumpleCondicion(pp.avisoSi, ctx.valores, false) : false,
+      activo: e.activo,
+      ...(e.visible ? {} : { oculto: true }),
+    };
+  });
+  // Dentro de una ficha, todas pintadas: sus campos se validan y se envían con el mismo «Guardar».
+  const local = !!ctx.formulario || p.cargaDiferida === false || !!ctx.diseno;
+  const paneles: Record<string, ReactNode> = {};
+  for (const { h } of visibles) if (local || abiertas.includes(h.id)) paneles[h.id] = <Renderizar nodo={h} ctx={ctx} />;
+  return (
+    <div data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
+      <AcordeonCliente
+        pagina={ctx.pagina.id}
+        id={nodo.id}
+        abiertas={abiertas}
+        secciones={secciones}
+        paneles={paneles}
+        local={local}
+        soloUna={!!p.soloUna}
+        recordar={!!p.recordar}
+        estilo={p.estilo ?? "tarjetas"}
+        className={clases("vf-acordeon", estado)}
+        diseno={!!ctx.diseno}
+      />
     </div>
   );
 }

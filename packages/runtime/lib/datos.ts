@@ -1,7 +1,7 @@
 /** Carga de las fuentes de datos de una página. */
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { filtrosDePanel, rolesEfectivos, rolPermitido, type FiltroPanel, type ResultadoPanel, COMPONENTES_CAMPO, camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
+import { declaracion, propiedadesDe, filtrosDePanel, rolesEfectivos, rolPermitido, type FiltroPanel, type ResultadoPanel, COMPONENTES_CAMPO, camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
 import { columnasVisiblesFiltrables } from "./personalizacion";
@@ -101,6 +101,10 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
     for (const t of [n.visibleSi, n.activoSi, n.soloLecturaSi, n.obligatorioSi, ...(n.estiloSi ?? []).map((e) => e.condicion)]) camposFormula(fuente, t);
     // Fórmulas con #CAMPO de la cabecera: filtros y variables de combos y buscadores; enlace, valores y totales de las líneas.
     const pr = (n.props ?? {}) as Record<string, unknown>;
+    // Cualquier propiedad que es una fórmula (etiqueta y valor, textos con datos, contadores…) puede leer #CAMPO.
+    const decl = declaracion(n.tipo);
+    for (const [k, , meta] of decl ? propiedadesDe(decl.propiedades) : []) if (meta.editor.control === "formula" && typeof pr[k] === "string") camposFormula(fuente, pr[k] as string);
+    if (n.tipo === "imagen" && pr.origen !== "recurso" && typeof pr.campo === "string") anadir(fuente, pr.campo);
     const deMapa = (m: unknown) => {
       for (const v of Object.values((m as Record<string, unknown>) ?? {})) if (typeof v === "string") camposFormula(fuente, v);
     };

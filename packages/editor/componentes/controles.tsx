@@ -143,7 +143,49 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
     case "pagina": {
       return (
         <Fila {...comun}>
-          <Selector opciones={app.paginas.map((p) => ({ valor: p.id, etiqueta: `${p.titulo ?? p.id} · ${p.ruta}` }))} valor={valor as string | undefined} vacio="Elige una página…" alCambiar={alCambiar} />
+          <Selector opciones={app.paginas.filter((p) => p.tipo !== "formulario").map((p) => ({ valor: p.id, etiqueta: `${p.titulo ?? p.id} · ${p.ruta}` }))} valor={valor as string | undefined} vacio="Elige una página…" alCambiar={alCambiar} />
+        </Fila>
+      );
+    }
+    case "formularioApp": {
+      // Formularios reutilizables de la app (no el propio: no se puede usar dentro de sí mismo).
+      const lista = app.paginas.filter((p) => p.tipo === "formulario" && p.id !== entorno.pagina.id);
+      const elegido = lista.find((p) => p.id === valor);
+      return (
+        <Fila {...comun}>
+          <Selector opciones={lista.map((p) => ({ valor: p.id, etiqueta: `${p.titulo ?? p.id}${p.tabla ? ` · ${p.tabla}` : ""}` }))} valor={(valor as string | undefined) || undefined} vacio="(contenido puesto aquí)" alCambiar={(v) => alCambiar(v ?? "")} />
+          {elegido?.descripcion && <div className="prop-ayuda">{elegido.descripcion}</div>}
+        </Fila>
+      );
+    }
+    case "entradasFormulario": {
+      const f = app.paginas.find((x) => x.id === entorno.hermanas[ed.propFormulario] && x.tipo === "formulario");
+      const entradas = Object.entries(f?.variables ?? {}).filter(([, d]) => d.entrada);
+      const actual = (valor as Record<string, unknown> | undefined) ?? {};
+      if (!entradas.length) return null;
+      return (
+        <Fila {...comun} ancho>
+          {entradas.map(([k, d]) => (
+            <div key={k} className="argumento">
+              <span className="argumento-nombre" title={`${d.tipo}${d.obligatoria ? " · obligatoria" : ""}${d.inicial !== undefined ? ` · si no: ${d.inicial}` : ""}`}>
+                {k}
+                {d.obligatoria && <span className="prop-requerida">*</span>}
+              </span>
+              <EntradaFormula
+                titulo={`Entrada ${k}`}
+                valor={typeof actual[k] === "string" ? (actual[k] as string) : actual[k] === undefined ? "" : String(actual[k])}
+                tabla={null}
+                pagina={entorno.pagina}
+                {...(entorno.extra ? { extra: entorno.extra } : {})}
+                alCambiar={(t) => {
+                  const n = { ...actual };
+                  if (t === "") delete n[k];
+                  else n[k] = t;
+                  alCambiar(n);
+                }}
+              />
+            </div>
+          ))}
         </Fila>
       );
     }

@@ -239,6 +239,21 @@ definirComando({
   ts: () => "vf.ventana.emitir();",
 });
 
+definirComando({
+  id: "emitirSenal",
+  nombre: "Emitir señal del formulario",
+  velneo: null,
+  carpeta: VENTANA,
+  descripcion: "En un formulario reutilizable: dispara una de sus señales propias («Al guardar», «Al elegir»…); quien lo usa la conecta a sus manejadores.",
+  parametros: z.object({
+    senal: prop.texto({ etiqueta: "Señal", requerida: true, min: 1, ayuda: "Id de una señal declarada en el formulario." }),
+  }),
+  corre: "navegador",
+  implementacion: "vf.formulario.emitir",
+  texto: (i) => `Emitir señal ( ${String(i.senal ?? "")} )`,
+  ts: (i, e) => `vf.formulario.emitir(${e.cadena(String(i.senal ?? ""))});`,
+});
+
 // ---------------------------------------------------------------- interfaz de los objetos (validador, editor, IA)
 
 export interface PaginaInterfaz {

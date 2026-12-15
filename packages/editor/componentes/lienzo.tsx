@@ -342,7 +342,8 @@ export function Lienzo() {
     const camino = caminoA(pagina.raiz, sel) ?? [];
     const n: Record<string, string> = {};
     camino.forEach((x, i) => {
-      if (x.tipo === "pestana" && camino[i - 1]?.tipo === "pestanas") n[camino[i - 1]!.id] = x.id;
+      // Una pestaña o un elemento de pila: se enseña en el lienzo el de lo elegido.
+      if ((x.tipo === "pestana" && camino[i - 1]?.tipo === "pestanas") || (x.tipo === "elementoPila" && camino[i - 1]?.tipo === "pila")) n[camino[i - 1]!.id] = x.id;
     });
     if (Object.entries(n).some(([k, v]) => abiertas[k] !== v)) setAbiertas({ ...abiertas, ...n });
   }, [sel, pagina, abiertas]);

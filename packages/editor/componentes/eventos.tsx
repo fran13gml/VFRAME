@@ -1139,8 +1139,9 @@ function Consola(p: { pagina: Pagina }) {
  * manejador (Abrir lleva al código, en el centro) o con «Conectar», que crea el manejador y lo abre.
  */
 export function GrupoEventos(p: { pagina: Pagina; control: string }) {
-  const { hacer, setCentro, abrirManejador } = useEditor();
-  const senales = senalesDe(p.pagina, p.control);
+  const { hacer, setCentro, abrirManejador, app } = useEditor();
+  // Con las señales propias del formulario reutilizable que use el componente.
+  const senales = senalesDe(p.pagina, p.control, app.paginas);
   if (!senales.length) return null;
   const abrir = (id: string) => {
     abrirManejador(id);

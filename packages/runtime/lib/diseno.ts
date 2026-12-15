@@ -13,7 +13,7 @@ import "server-only";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { basename } from "node:path";
 import { prepararApp, validarApp } from "@velneo-builder/modelo";
-import { baseApp, type AppEnEjecucion, type DatosDiseno } from "./app";
+import { baseApp, expandirApp, type AppEnEjecucion, type DatosDiseno } from "./app";
 
 interface Borrador {
   appId: string;
@@ -63,8 +63,8 @@ export function appDeBorrador(token: string, datos: DatosDiseno): { ok: true; ap
   if (!base.ok) return { ok: false, mensaje: base.problema };
   // El borrador tiene que ser de la app que tiene abierta el runtime (la carpeta activa del editor).
   if (basename(base.dir) !== b.appId) return { ok: false, mensaje: `El runtime tiene abierta otra app (${basename(base.dir)}); abre «${b.appId}» en el editor` };
-  const { cargada, problemas } = prepararApp({ app: b.app, paginas: b.paginas.map((p) => ({ fichero: `paginas/${String(p.id)}.json`, datos: p })) });
+  const { cargada, problemas } = prepararApp({ app: b.app, paginas: b.paginas.map((p) => ({ fichero: `${p.tipo === "formulario" ? "formularios" : "paginas"}/${String(p.id)}.json`, datos: p })) });
   if (!cargada) return { ok: false, mensaje: problemas.map((p: { donde: string; mensaje: string }) => `${p.donde}: ${p.mensaje}`).join(" · ") };
   // Con errores de esquema se pinta igual (el editor ya los enseña en Problemas): es un borrador.
-  return { ok: true, app: { dir: base.dir, env: base.env, ...cargada, esquema: base.esquema, problemas: [...problemas, ...validarApp(cargada, base.esquema)], diseno: { datos } } };
+  return { ok: true, app: { dir: base.dir, env: base.env, ...cargada, ...expandirApp(cargada), esquema: base.esquema, problemas: [...problemas, ...validarApp(cargada, base.esquema)], diseno: { datos } } };
 }

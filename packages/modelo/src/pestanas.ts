@@ -9,7 +9,30 @@ import type { Nodo, Pagina } from "./esquemas.js";
 import { vistaActiva, type PropsVistas } from "./rejilla/vistas.js";
 import { rolesEfectivos, rolPermitido } from "./visibilidad.js";
 
+/** En la URL: la pestaña abierta, el elemento de la pila o las secciones abiertas del acordeón (separadas por comas; `-` = ninguna). */
 export const paramPestana = (pestanas: string) => `${pestanas}.t`;
+
+/** Contenedores con hijos que se abren y se cierran: los hijos de cada uno. */
+export const HIJOS_ABRIBLES: Record<string, string> = { pestanas: "pestana", pila: "elementoPila", acordeon: "seccionAcordeon" };
+
+/** Una fórmula que necesita datos (`#CAMPO` o `fuentes.x`) no se puede decidir antes de pedirlos. */
+export const dependeDeDatos = (f: unknown) => typeof f === "string" && /#|\bfuentes\./.test(f);
+
+export interface OpcionesActivas {
+  /** Evalúa una fórmula con los valores de antes de pedir datos (param, sesión, entradas, filtros). */
+  evaluar?: (formula: string) => unknown;
+  /** Secciones de un acordeón que el usuario dejó abiertas (si recuerda). */
+  recordado?: (acordeon: string) => string[] | undefined;
+  /** Lienzo: acordeones desplegados y pilas con todos sus datos (se elige el elemento al diseñar). */
+  todoAbierto?: boolean;
+}
+
+/** ¿Está abierto (se pinta) este hijo? Sin decisión (pila según datos), todos. */
+export function hijoAbierto(activas: Map<string, string>, contenedor: Nodo, hijo: string): boolean {
+  const v = activas.get(contenedor.id);
+  if (v === undefined) return true;
+  return contenedor.tipo === "acordeon" ? v.split(",").includes(hijo) : v === hijo;
+}
 
 /** Pestañas que ve el rol (y que pasan `visible`, p. ej. su «Visible si»). */
 export function pestanasVisibles(n: Nodo, rol: string | null, heredados: string[] | undefined, visible: (n: Nodo) => boolean = () => true): Nodo[] {
@@ -21,7 +44,7 @@ export function pestanasVisibles(n: Nodo, rol: string | null, heredados: string[
  * Pestaña abierta de cada componente Pestañas de la página: id de las pestañas → id de la pestaña.
  * Se calcula una vez por petición y lo usan igual la carga de datos y el dibujo (nunca discrepan).
  */
-export function pestanasActivas(pagina: Pagina, query: Record<string, string>, rol: string | null, visible?: (n: Nodo) => boolean): Map<string, string> {
+export function pestanasActivas(pagina: Pagina, query: Record<string, string>, rol: string | null, visible?: (n: Nodo) => boolean, opciones: OpcionesActivas = {}): Map<string, string> {
   const r = new Map<string, string>();
   const ver = (n: Nodo, heredados: string[] | undefined) => {
     const roles = rolesEfectivos(n.roles, heredados);
@@ -32,10 +55,46 @@ export function pestanasActivas(pagina: Pagina, query: Record<string, string>, r
       const activa = vis.find((p) => p.id === pedida) ?? vis[0];
       if (activa) r.set(n.id, activa.id);
     }
+    if (n.tipo === "pila" && !opciones.todoAbierto) {
+      const els = (n.hijos ?? []).filter((h) => h.tipo === "elementoPila" && (rol === null || rolPermitido(rolesEfectivos(h.roles, roles), rol)) && (!visible || visible(h)));
+      const pedida = query[paramPestana(n.id)];
+      const segun = (n.props as { mostrarSegun?: string } | undefined)?.mostrarSegun;
+      const porDefecto = () => els.find((e) => (e.props as { porDefecto?: boolean } | undefined)?.porDefecto);
+      const pedido = els.find((e) => e.id === pedida);
+      if (pedido) r.set(n.id, pedido.id);
+      else if (!segun) {
+        if (els[0]) r.set(n.id, els[0].id);
+      } else if (!dependeDeDatos(segun) && opciones.evaluar && !els.some((e) => dependeDeDatos((e.props as { valor?: unknown } | undefined)?.valor))) {
+        const v = opciones.evaluar(segun);
+        const e = els.find((x) => igual(opciones.evaluar!(String((x.props as { valor?: unknown } | undefined)?.valor ?? "")), v)) ?? porDefecto();
+        r.set(n.id, e?.id ?? "");
+      }
+      // Según datos (#CAMPO, fuentes.x): se decide al pintar y se piden los datos de todos.
+    }
+    if (n.tipo === "acordeon") {
+      const pr = (n.props ?? {}) as { soloUna?: boolean };
+      const secs = (n.hijos ?? []).filter((h) => h.tipo === "seccionAcordeon" && (rol === null || rolPermitido(rolesEfectivos(h.roles, roles), rol)) && (!visible || visible(h)));
+      const ids = new Set(secs.map((s) => s.id));
+      const pedida = query[paramPestana(n.id)];
+      let abiertas =
+        pedida !== undefined
+          ? pedida.split(",").filter((x) => ids.has(x))
+          : (opciones.recordado?.(n.id)?.filter((x) => ids.has(x)) ?? secs.filter((s) => (s.props as { abierta?: boolean } | undefined)?.abierta).map((s) => s.id));
+      if (pr.soloUna) abiertas = abiertas.slice(0, 1);
+      if (opciones.todoAbierto) abiertas = [...ids];
+      r.set(n.id, abiertas.join(","));
+    }
     for (const h of n.hijos ?? []) ver(h, roles);
   };
   ver(pagina.raiz, pagina.roles);
   return r;
+}
+
+/** Como compara Velneo: números y textos numéricos iguales, sin distinguir tipo. */
+function igual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || a === undefined || b === undefined) return false;
+  return String(a) === String(b);
 }
 
 const REF = /\bfuentes\.([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?/g;
@@ -82,12 +141,12 @@ export function fuentesDiferidas(pagina: Pagina, query: Record<string, string>, 
       for (const f of c) completas.add(f);
       for (const f of t) totales.add(f);
     }
-    // Dentro de una ficha, las pestañas son el mismo registro: no difieren nada (ver Renderizador).
-    const diferida = n.tipo === "pestanas" && !enFicha && (pr.cargaDiferida ?? true) !== false;
+    // Dentro de una ficha, pestañas, pilas y acordeones son el mismo registro: no difieren nada (ver Renderizador).
+    const diferida = n.tipo in HIJOS_ABRIBLES && !enFicha && (pr.cargaDiferida ?? true) !== false;
     const ficha = enFicha || n.tipo === "formulario";
     for (const h of n.hijos ?? []) {
-      // El título, contador y aviso de una pestaña cerrada se ven; su contenido, no.
-      if (diferida && h.tipo === "pestana" && activas.get(n.id) !== h.id) {
+      // El título, contador y aviso de una pestaña (o sección) cerrada se ven; su contenido, no.
+      if (diferida && h.tipo === HIJOS_ABRIBLES[n.tipo] && !hijoAbierto(activas, n, h.id)) {
         const pp = (h.props ?? {}) as Record<string, unknown>;
         referencias(pp, fuentes, completas, totales);
         referencias(h.visibleSi, fuentes, completas, totales, false);

@@ -874,3 +874,11 @@ select.entrada { padding-right: 26px; }
 .filtro-aplica { border: 1px solid var(--borde, #e4e7ec); border-radius: 8px; padding: 6px 10px; display: grid; gap: 6px; }
 .filtro-aplica legend { font-size: 12px; padding: 0 4px; }
 .filtro-aplica-fila { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: center; }
+/* Formularios reutilizables */
+.formularios-reutilizables { margin-top: 10px; border-top: 1px solid var(--borde, #e4e7ec); padding-top: 6px; }
+.nuevo-formulario { display: grid; gap: 6px; padding: 8px 10px; background: #f7f8fa; border-radius: 8px; margin: 4px 6px 8px; }
+.nuevo-formulario-botones { display: flex; gap: 6px; }
+.lista-usos { margin: 0; padding-left: 16px; display: grid; gap: 2px; font-size: 13px; }
+.fila-senal { display: grid; grid-template-columns: 120px 1fr auto; gap: 6px; align-items: center; margin-bottom: 4px; }
+.panel-acciones-pie { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--borde, #e4e7ec); }
+.uso-formulario .prop-ayuda { flex-basis: 100%; }

@@ -32,6 +32,10 @@ export type Control =
   | { control: "campo"; de: "ficha" | { propFuente: string } | { propTabla: string } }
   | { control: "fuente"; tipos?: readonly ("lista" | "registro" | "busqueda")[] }
   | { control: "pagina" }
+  /** Un formulario reutilizable de la app. */
+  | { control: "formularioApp" }
+  /** Entradas de un formulario reutilizable: su variable de entrada → fórmula (de quien lo usa). */
+  | { control: "entradasFormulario"; propFormulario: string }
   /** Nombre de un icono del catálogo (el editor ofrece un buscador con todos). */
   | { control: "icono" }
   | { control: "roles" }
@@ -95,10 +99,11 @@ export interface MetaProp {
 
 const CLAVE = "vframe";
 
-/** Una propiedad solo cuenta si la hermana `prop` vale uno de `en`. */
+/** Una propiedad solo cuenta si la hermana `prop` vale uno de `en` (o, con `no`, ninguno de esos). */
 export interface CondicionProp {
   prop: string;
-  en: readonly string[];
+  en?: readonly string[];
+  no?: readonly string[];
 }
 
 export const TOTALES_COLUMNA = ["suma", "media", "cuenta", "minimo", "maximo", "formula"] as const;
@@ -162,7 +167,10 @@ export type FiltroPanel = z.infer<typeof FiltroPanel>;
 export function propVisible(m: MetaProp, hermanas: Record<string, unknown>, metas?: ReadonlyMap<string, MetaProp>): boolean {
   if (!m.soloSi) return true;
   const conds = Array.isArray(m.soloSi) ? m.soloSi : [m.soloSi as CondicionProp];
-  return conds.every((c) => c.en.includes(String(hermanas[c.prop] ?? metas?.get(c.prop)?.defecto ?? "")));
+  return conds.every((c) => {
+    const v = String(hermanas[c.prop] ?? metas?.get(c.prop)?.defecto ?? "");
+    return (!c.en || c.en.includes(v)) && (!c.no || !c.no.includes(v));
+  });
 }
 
 function conMeta<T extends z.ZodType>(s: T, m: MetaProp): T {
@@ -256,6 +264,12 @@ export const prop = {
   },
   roles(o: Base) {
     return cerrar(z.array(idNodo), o, { control: "roles" });
+  },
+  formularioApp(o: Base & { requerida?: boolean }) {
+    return cerrar(z.union([idNodo, z.literal("")]), o, { control: "formularioApp" });
+  },
+  entradasFormulario(o: Base & { propFormulario: string }) {
+    return cerrar(z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), ValorExpresion), { ...o, defecto: {} }, { control: "entradasFormulario", propFormulario: o.propFormulario });
   },
   /** Id de un componente de la página (Mostrar, Ocultar, Foco…). */
   control(o: Base & { requerida?: boolean; tipos?: readonly string[]; propPadre?: string }) {

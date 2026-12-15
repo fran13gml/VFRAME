@@ -11,6 +11,7 @@ import {
   COMPONENTES_CAMPO,
   idLibre,
   idsDe,
+  idsReservados,
   type AppCargada,
   type ContextoDatos,
   type Nodo,
@@ -77,7 +78,7 @@ export interface ProblemaUbicado extends Problema {
 export function ubicarProblemas(app: AppCargada, problemas: readonly Problema[]): ProblemaUbicado[] {
   return problemas.map((p) => {
     const partes = p.donde.split(" › ").map((s) => s.trim());
-    const m = /^paginas\/([^/]+)\.json$/.exec(partes[0] ?? "");
+    const m = /^(?:paginas|formularios)\/([^/]+)\.json$/.exec(partes[0] ?? "");
     if (!m) return { ...p, pagina: null, nodo: null, ruta: partes };
     const pagina = app.paginas.find((x) => x.id === m[1]);
     if (!pagina) return { ...p, pagina: m[1]!, nodo: null, ruta: partes.slice(1) };
@@ -156,11 +157,24 @@ function destinoBase(pagina: Pagina, seleccionado: string | null, tipo?: string)
   return { padre: pagina.raiz.id, posicion: (pagina.raiz.hijos ?? []).length };
 }
 
+// Páginas y formularios de la app abierta: un componente nuevo no puede repetir id con los formularios que usa
+// la página (ni con las páginas que usan el formulario), porque al expandir comparten página.
+let paginasApp: readonly Pagina[] = [];
+export const registrarPaginas = (p: readonly Pagina[]) => {
+  paginasApp = p;
+};
+/** Ids ocupados al añadir algo en esta página (los suyos y los de las que se juntan con ella). */
+export function idsOcupados(pagina: Pagina): string[] {
+  const r = idsReservados(paginasApp.some((x) => x.id === pagina.id) ? paginasApp.map((x) => (x.id === pagina.id ? pagina : x)) : [...paginasApp, pagina], pagina.id);
+  for (const k of idsDe(pagina.raiz)) r.add(k);
+  return [...r];
+}
+
 /** Operación para añadir un componente del catálogo, con id libre y su plantilla. */
 export function operacionAnadir(pagina: Pagina, tipo: string, seleccionado: string | null, extra?: Record<string, unknown>): { op: Operacion; id: string } {
   const d = declaracion(tipo);
   if (!d) throw new Error(`Componente desconocido: ${tipo}`);
-  const usados = idsDe(pagina.raiz);
+  const usados = idsOcupados(pagina);
   const id = idLibre(tipo, usados);
   const destino = destinoInsercion(pagina, seleccionado, tipo);
   const nodo: Nodo = { id, tipo, props: { ...(d.plantilla?.() ?? {}), ...extra } };
@@ -226,7 +240,7 @@ export function datosDeNodo(pagina: Pagina, nodo: Nodo, esquema: EsquemaLock | n
 export function operacionesAnadirCampos(pagina: Pagina, formulario: string, campos: readonly string[]): { ops: Operacion[]; ids: string[] } {
   const f = buscarNodo(pagina.raiz, formulario)?.nodo;
   if (!f) throw new Error(`No existe el nodo ${formulario}`);
-  const existentes = idsDe(pagina.raiz);
+  const existentes = idsOcupados(pagina);
   const base = (f.hijos ?? []).length;
   const ids: string[] = [];
   const ops: Operacion[] = campos.map((campo, i) => {

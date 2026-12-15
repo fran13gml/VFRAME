@@ -97,12 +97,18 @@ export function alternarDesactivada(lista: readonly Instruccion[], ruta: RutaIns
 // ---------------------------------------------------------------- señales y conexiones
 
 /** Señales que puede emitir un control de la página ("" = la página), con su subcontrol si lo tienen. */
-export function senalesDe(pagina: Pagina, control: string): { senal: DeclaracionSenal; subcontrol?: string; etiquetaSub?: string }[] {
+export function senalesDe(pagina: Pagina, control: string, paginas: readonly Pagina[] = []): { senal: DeclaracionSenal; subcontrol?: string; etiquetaSub?: string }[] {
   if (control === "") return SENALES_PAGINA.map((senal) => ({ senal }));
   const nodo = buscar(pagina.raiz, control);
   if (!nodo) return [];
   const decl = declaracion(nodo.tipo);
-  return (decl?.senales ?? []).flatMap((senal) => {
+  // Un componente que usa un formulario reutilizable también emite las señales propias del formulario.
+  const fid = nodo.props?.formulario;
+  const propias: DeclaracionSenal[] =
+    typeof fid === "string" && fid
+      ? (paginas.find((x) => x.id === fid && x.tipo === "formulario")?.senales ?? []).map((s) => ({ id: s.id, nombre: s.nombre, descripcion: s.descripcion ?? `Señal del formulario ${fid}`, registro: "ninguno" }) as DeclaracionSenal)
+      : [];
+  return [...(decl?.senales ?? []), ...propias].flatMap((senal) => {
     if (!senal.subcontrol) return [{ senal }];
     const subs = (nodo.props?.[senal.subcontrol] as { id: string; texto?: string }[] | undefined) ?? [];
     return subs.map((s) => ({ senal, subcontrol: s.id, etiquetaSub: s.texto ?? s.id }));

@@ -16,6 +16,7 @@ export * from "./migracion-0.3.js";
 export * from "./rejilla/filtros.js";
 export * from "./filtrosPanel.js";
 export * from "./atajos.js";
+export * from "./formularios.js";
 export * from "./rejilla/vistas.js";
 export * from "./pestanas.js";
 export * from "./graficos.js";
