@@ -5,6 +5,65 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-15 — Lote v1, tanda D: buscador de maestro y líneas de la ficha
+
+**Decisiones de Frankie:**
+- **Buscador de maestro:** se busca por código o por nombre; sin altas desde él; resultados en columnas.
+- **Líneas:**
+  - columnas editables en la propia rejilla;
+  - botones en cada fila para editar y borrar sin entrar en la ficha;
+  - totales a elegir por columna: suma, valor fijo o lo que tenga sentido.
+
+Ficha en `claude/COMPONENTES-LOTE-V1.md` §2 quater.
+
+**Hecho**
+- **modelo:**
+  - componentes `buscadorMaestro` (control de campo; código, nombre, columnas, filtros) y `subrejilla` («Líneas (plural)»: tabla, campo de enlace, valor de la cabecera, columnas, orden, máximo, permisos de alta, edición y baja, pregunta al eliminar, valores al añadir; señal «Al cambiar las líneas»);
+  - `ColumnaLinea`: editable, total (`suma`, `media`, `cuenta`, `minimo`, `maximo`, `formula`) y `buscarEn` (puntero a un maestro);
+  - controles `camposTabla` y `columnasLinea`;
+  - validador: dentro de una ficha, tabla, enlace, columnas, columnas no editables, totales no numéricos, fórmula del total, maestro de cada columna, valores al añadir; para el buscador, código y columnas;
+  - 4 tests nuevos (209 en total).
+- **runtime:**
+  - **buscador:** dos consultas, por código (igual si es numérico, «contiene» si es texto) y por nombre («contiene», sin tildes); se juntan sin repetir, primero lo que coincide por código. Lista en columnas con cabecera;
+  - `lib/lineas.ts`: carga las líneas de esta cabecera (filtro de enlace), los textos de los punteros (uno por valor distinto) y los totales;
+  - acciones `guardarLinea` y `eliminarLinea`:
+    - la cabecera se lee en el servidor;
+    - una línea que no es de esta cabecera no se toca;
+    - del navegador solo cuentan las columnas editables, convertidas a su tipo;
+    - el puntero tiene que existir en su maestro;
+    - el enlace y los «valores al añadir» los pone el servidor;
+    - cada cambio se graba al momento;
+  - `LineasCliente`:
+    - lápiz o doble clic en una celda: edición en la fila (Intro guarda sin enviar la ficha, Esc cancela);
+    - papelera con confirmación en la propia fila; «+ Añadir línea»;
+    - buscador en las columnas que son punteros;
+    - pie con los totales;
+    - tras cada cambio refresca (totales y triggers de Velneo) y dispara «Al cambiar las líneas»;
+    - con la cabecera aún sin guardar, avisa;
+  - en el lienzo, como mucho 6 líneas de muestra;
+  - números hasta sus decimales sin ceros de relleno más allá de 2.
+- **editor:**
+  - editor de columnas de las líneas (campo, título, editable, total con fórmula, «busca en» con sus campos);
+  - iconos; edición en el sitio de la etiqueta del buscador y del título de las líneas.
+- **simulador:** altas, modificaciones y bajas reales, con registro de los cuerpos.
+- **e2e:**
+  - buscador por código «3» → POLLO2 y por nombre «poll» → POLLO1 y POLLO2, con columnas;
+  - alta de línea eligiendo el material por código «4» (SUMINSR) y precio «12,5»: el POST lleva el enlace PRV=1 y FAM=LIN; dispara «Al cambiar las líneas»;
+  - con dos líneas, la cuenta da 2 y la suma 20; tras modificar a 20 (PATCH solo con PVP), la suma da 27,50; el total por fórmula da el PVP de la cabecera, 100;
+  - doble clic pone el foco en la celda; Esc cancela; «abc» da «Precio: no es un número»;
+  - un material demasiado largo para el campo se rechaza («máximo 4 caracteres»);
+  - eliminar con confirmación en la fila;
+  - en el editor, las propiedades y columnas de las líneas y del buscador;
+  - siguen en verde las pruebas de controles, pestañas, objetos y registro.
+
+**[VALIDAR] con Velneo real:**
+- leer líneas por el campo de enlace en tablas grandes (índice);
+- texto de los punteros (¿admite la API campos del maestro en la misma consulta, `PRV.NAME`?, para ahorrar consultas).
+
+**Siguiente:** tanda E, con parada en tarjetas, kpi y gráfico.
+
+---
+
 ## 2026-12-15 — Lote v1, tanda C: combo, opciones e interruptor
 
 **Decisión de Frankie (combo):** todos los orígenes posibles (antes, en Velneo, solo tablas estáticas) y **una sola opción**. Para elegir varias se usa otro objeto (localizador, lanzador de objetos). Ficha en `claude/COMPONENTES-LOTE-V1.md` §2 ter.

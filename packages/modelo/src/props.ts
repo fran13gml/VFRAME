@@ -59,7 +59,10 @@ export type Control =
   | { control: "fuentesPagina" }
   | { control: "manejador" }
   /** Lista de campos de la fuente de la prop hermana (búsqueda rápida, orden). `solo` limita los tipos que se ofrecen. */
-  | { control: "campos"; propFuente: string; solo?: "texto" | "filtrables" }
+  /** `deTabla`: `propFuente` nombra una prop con una TABLA (no una fuente). */
+  | { control: "campos"; propFuente: string; solo?: "texto" | "filtrables"; deTabla?: boolean }
+  /** Columnas de unas líneas (subrejilla): campo, título, ancho, editable, total y dónde se busca un puntero. */
+  | { control: "columnasLinea"; propTabla: string }
   /** Columnas de una rejilla: campos de la fuente de la prop hermana, con título y ancho. */
   | { control: "columnas"; propFuente: string }
   /** Mapa campo → fórmula (p. ej. valoresAlta): claves = campos de la tabla del formulario. */
@@ -82,6 +85,30 @@ export interface MetaProp {
 }
 
 const CLAVE = "vframe";
+
+export const TOTALES_COLUMNA = ["suma", "media", "cuenta", "minimo", "maximo", "formula"] as const;
+export type TotalColumna = (typeof TOTALES_COLUMNA)[number];
+/** Una columna de unas líneas (COMPONENTES-LOTE-V1.md §2 quater). */
+export const ColumnaLinea = z.object({
+  campo: z.string().regex(/^[A-Za-z0-9_]+$/),
+  titulo: z.string().optional(),
+  ancho: z.number().int().min(40).max(800).optional(),
+  /** Se escribe en la propia fila. */
+  editable: z.boolean().optional(),
+  /** Pie de la columna: suma, media, cuenta, mínimo, máximo o una fórmula (p. ej. #TOTAL de la cabecera). */
+  total: z.enum(TOTALES_COLUMNA).optional(),
+  totalFormula: z.string().optional(),
+  /** Puntero a un maestro: se ve su texto y se elige con el buscador (código o nombre). */
+  buscarEn: z
+    .object({
+      tabla: z.string().regex(/^[A-Za-z0-9_]+$/),
+      campoValor: z.string().optional(),
+      campoCodigo: z.string().optional(),
+      campoTexto: z.string().optional(),
+    })
+    .optional(),
+});
+export type ColumnaLinea = z.infer<typeof ColumnaLinea>;
 
 /** ¿Cuenta esta propiedad con estas hermanas? (`soloSi`: p. ej. «Tabla estática» solo si el origen es estático). */
 export function propVisible(m: MetaProp, hermanas: Record<string, unknown>, metas?: ReadonlyMap<string, MetaProp>): boolean {
@@ -245,6 +272,14 @@ export const prop = {
     const ed: Control = { control: "campos", propFuente: o.propFuente };
     if (o.solo) ed.solo = o.solo;
     return cerrar(z.array(idVelneo), o, ed);
+  },
+  /** Campos de la tabla de la prop hermana `propTabla`. */
+  camposTabla(o: Base & { propTabla: string; defecto?: string[] }) {
+    return cerrar(z.array(idVelneo), o, { control: "campos", propFuente: o.propTabla, deTabla: true });
+  },
+  /** Columnas de unas líneas (subrejilla), de la tabla de `propTabla`. */
+  columnasLinea(o: Base & { propTabla: string }) {
+    return cerrar(z.array(ColumnaLinea), { ...o, defecto: [] }, { control: "columnasLinea", propTabla: o.propTabla });
   },
   /** Como `columnas` (campo o {campo, titulo}), sin mínimo: los filtros que el usuario puede usar. */
   filtrosCampos(o: Base & { propFuente: string }) {

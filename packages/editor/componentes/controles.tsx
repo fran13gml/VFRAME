@@ -5,7 +5,7 @@
  */
 import { SelectorIcono } from "./selector-icono";
 import type { TablaEsquema } from "@velneo-builder/conector";
-import { controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
+import { controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
@@ -322,8 +322,16 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
           <EditorColumnas valor={(valor as Columna[] | undefined) ?? []} tabla={tablaDeFuente(entorno.pagina, entorno.hermanas[ed.propFuente], esquema)} alCambiar={alCambiar} />
         </Fila>
       );
+    case "columnasLinea": {
+      const tabla = esquema?.tablas.find((t) => t.id === entorno.hermanas[ed.propTabla]) ?? null;
+      return (
+        <Fila {...comun} ancho>
+          <EditorColumnasLinea valor={(valor as ColumnaLinea[] | undefined) ?? []} tabla={tabla} tablas={esquema?.tablas ?? []} pagina={entorno.pagina} tablaFicha={entorno.tabla} alCambiar={(v) => alCambiar(v)} />
+        </Fila>
+      );
+    }
     case "campos": {
-      const tabla = tablaDeFuente(entorno.pagina, entorno.hermanas[ed.propFuente], esquema);
+      const tabla = ed.deTabla ? (esquema?.tablas.find((t) => t.id === entorno.hermanas[ed.propFuente]) ?? null) : tablaDeFuente(entorno.pagina, entorno.hermanas[ed.propFuente], esquema);
       const fuente = entorno.pagina.fuentes?.[entorno.hermanas[ed.propFuente] as string];
       if (fuente?.tipo === "busqueda") {
         return (
@@ -491,6 +499,117 @@ function EditorColumnas(p: { valor: Columna[]; tabla: TablaEsquema | null; alCam
         valor={undefined}
         vacio="+ Añadir columna…"
         alCambiar={(v) => v && p.alCambiar([...p.valor, v])}
+      />
+    </div>
+  );
+}
+
+const ETIQUETAS_TOTAL: Record<string, string> = { suma: "Suma", media: "Media", cuenta: "Cuenta", minimo: "Mínimo", maximo: "Máximo", formula: "Fórmula (valor)" };
+
+/**
+ * Columnas de unas líneas: campo y título; si se escribe en la fila; su total (suma, media… o una fórmula, p. ej.
+ * el total que calcula Velneo en la cabecera); y, para un puntero, en qué maestro se busca (código o nombre).
+ */
+function EditorColumnasLinea(p: { valor: ColumnaLinea[]; tabla: TablaEsquema | null; tablas: TablaEsquema[]; tablaFicha: TablaEsquema | null; pagina: Pagina; alCambiar: (v: ColumnaLinea[]) => void }) {
+  const [abierta, setAbierta] = useState<number | null>(null);
+  const usados = new Set(p.valor.map((c) => c.campo));
+  const poner = (i: number, c: ColumnaLinea) => p.alCambiar(p.valor.map((x, j) => (j === i ? c : x)));
+  const sin = <K extends keyof ColumnaLinea>(c: ColumnaLinea, k: K) => {
+    const n = { ...c };
+    delete n[k];
+    return n;
+  };
+  return (
+    <div className="lista-editable">
+      {p.valor.map((c, i) => {
+        const def = p.tabla?.campos.find((x) => x.id === c.campo);
+        const m = c.buscarEn ? p.tablas.find((t) => t.id === c.buscarEn!.tabla) ?? null : null;
+        return (
+          <div className="tarjeta-lista" key={`${c.campo}-${i}`}>
+            <div className="tarjeta-cabecera">
+              <button type="button" className="boton-plegar" onClick={() => setAbierta(abierta === i ? null : i)} aria-expanded={abierta === i}>
+                {abierta === i ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                <span>{c.titulo || def?.nombre || c.campo}</span>
+                <span className="chips-mini">
+                  {c.editable && <span className="chip-mini">editable</span>}
+                  {c.total && <span className="chip-mini">{ETIQUETAS_TOTAL[c.total]}</span>}
+                  {c.buscarEn && <span className="chip-mini">busca en {c.buscarEn.tabla}</span>}
+                </span>
+              </button>
+              <BotonesFila indice={i} total={p.valor.length} mover={(a, b) => p.alCambiar(mover(p.valor, a, b))} quitar={() => p.alCambiar(p.valor.filter((_, j) => j !== i))} />
+            </div>
+            {abierta === i && (
+              <div className="tarjeta-cuerpo columna-linea">
+                <label>
+                  Campo
+                  <SelectorCampo tabla={p.tabla} valor={c.campo} alCambiar={(v) => v && poner(i, { ...c, campo: v })} />
+                </label>
+                <label>
+                  Título
+                  <input className="entrada" placeholder={def?.nombre ?? ""} value={c.titulo ?? ""} onChange={(e) => poner(i, e.target.value ? { ...c, titulo: e.target.value } : sin(c, "titulo"))} />
+                </label>
+                <label className="en-linea">
+                  <Interruptor activo={!!c.editable} alCambiar={(b) => poner(i, b ? { ...c, editable: true } : sin(c, "editable"))} etiqueta="Editable en la fila" />
+                  Se escribe en la fila
+                </label>
+                <label>
+                  Total
+                  <select className="entrada" value={c.total ?? ""} onChange={(e) => poner(i, e.target.value ? { ...c, total: e.target.value as ColumnaLinea["total"] } : sin(sin(c, "total"), "totalFormula"))}>
+                    <option value="">Sin total</option>
+                    {Object.entries(ETIQUETAS_TOTAL).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {c.total === "formula" && (
+                  <label>
+                    Valor del total
+                    <EntradaFormula titulo={`Total de ${c.campo}`} valor={c.totalFormula ?? ""} tabla={p.tablaFicha} pagina={p.pagina} placeholder="p. ej. #TOTAL (de la cabecera)" alCambiar={(t) => poner(i, t ? { ...c, totalFormula: t } : sin(c, "totalFormula"))} />
+                  </label>
+                )}
+                <label>
+                  Busca en (puntero)
+                  <select className="entrada" value={c.buscarEn?.tabla ?? ""} onChange={(e) => poner(i, e.target.value ? { ...c, buscarEn: { tabla: e.target.value } } : sin(c, "buscarEn"))}>
+                    <option value="">No es un puntero</option>
+                    {p.tablas.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.id} · {t.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {c.buscarEn && (
+                  <>
+                    {(["campoValor", "campoCodigo", "campoTexto"] as const).map((k) => (
+                      <label key={k}>
+                        {{ campoValor: "Se graba", campoCodigo: "Código (se busca)", campoTexto: "Nombre (se busca y se ve)" }[k]}
+                        <SelectorCampo
+                          tabla={m}
+                          valor={c.buscarEn![k]}
+                          vacio={{ campoValor: "ID", campoCodigo: "el que se graba", campoTexto: "NAME" }[k]}
+                          alCambiar={(v) => {
+                            const b = { ...c.buscarEn! };
+                            if (v) b[k] = v;
+                            else delete b[k];
+                            poner(i, { ...c, buscarEn: b });
+                          }}
+                        />
+                      </label>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <SelectorCampo
+        tabla={p.tabla ? { ...p.tabla, campos: p.tabla.campos.filter((c) => !usados.has(c.id)) } : null}
+        valor={undefined}
+        vacio={p.tabla ? "+ Añadir columna…" : "Elige antes la tabla de las líneas"}
+        alCambiar={(v) => v && p.alCambiar([...p.valor, { campo: v }])}
       />
     </div>
   );

@@ -7,6 +7,7 @@ import { controlPorTipo } from "./rejilla/filtros.js";
 import { camposDe, formularioBusqueda, PARECE_SEGURIDAD } from "./busqueda/formulario.js";
 import type { z } from "zod";
 import { COMPONENTES_CAMPO, declaracion, motivoNoContiene } from "./componentes.js";
+import type { ColumnaLinea } from "./props.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
 import { buscarComando, subramasDe } from "./eventos/catalogo.js";
 import { interfazObjeto, manejadoresObjeto, objetoDe, propAplica, SALIDAS_ESPECIALES } from "./eventos/objetos.js";
@@ -240,7 +241,10 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         info.permitirEliminar = (props.data as FormularioProps).permitirEliminar;
       } else if (COMPONENTES_CAMPO.has(n.tipo)) {
         validarCampo({ campo: String((props.data as { campo?: string }).campo ?? "") }, donde, ctx, n.tipo);
-        if (n.tipo !== "campo") validarControlFicha(n.tipo, props.data as PropsControlFicha, donde, ctx);
+        if (n.tipo === "buscadorMaestro") validarControlFicha(n.tipo, { ...(props.data as PropsControlFicha), origen: "maestro" }, donde, ctx);
+        else if (n.tipo !== "campo") validarControlFicha(n.tipo, props.data as PropsControlFicha, donde, ctx);
+      } else if (n.tipo === "subrejilla") {
+        validarSubrejilla(props.data as PropsSubrejilla, donde, ctx);
       }
       if (n.hijos?.length && !decl.hijos) err(donde, `"${n.tipo}" no admite hijos`);
       // Componentes compuestos (pestañas → pestaña): quién va dentro de quién.
@@ -357,6 +361,11 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
             break;
           }
           if (!t) break;
+          if (tipo === "buscadorMaestro") {
+            const ex = pr as PropsControlFicha & { campoCodigo?: string; columnas?: string[] };
+            if (ex.campoCodigo && !t.campos.some((c) => c.id === ex.campoCodigo)) err(`${d} › campoCodigo`, `${t.id}.${ex.campoCodigo} no existe`);
+            for (const c of ex.columnas ?? []) if (!t.campos.some((x) => x.id === c)) err(`${d} › columnas`, `${t.id}.${c} no existe`);
+          }
           const valor = pr.campoValor || (t.campos.some((c) => c.id === "ID") ? "ID" : "");
           const texto = pr.campoTexto || (t.campos.some((c) => c.id === "NAME") ? "NAME" : "");
           if (!valor) err(`${d} › campoValor`, `${t.id} no tiene ID: elige el campo que se graba`);
@@ -370,6 +379,52 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
           }
           break;
         }
+      }
+    }
+
+    interface PropsSubrejilla {
+      tabla?: string;
+      campoEnlace?: string;
+      valorEnlace?: string;
+      columnas: ColumnaLinea[];
+      orden?: string[];
+      valoresAlta?: Record<string, unknown>;
+    }
+    /** Líneas (plural de la ficha): dentro de una ficha, con la tabla, el enlace y las columnas que existen. */
+    function validarSubrejilla(pr: PropsSubrejilla, donde: string, ctx: Contexto) {
+      const d = `${donde} › props`;
+      if (!ctx.formulario) return err(donde, "Las líneas van dentro de una ficha (su cabecera)");
+      const tablaFicha = ctx.formulario.tabla ?? null;
+      validarValor(pr.valorEnlace ?? "#ID", `${d} › valorEnlace`, tablaFicha, new Set());
+      if (!pr.tabla) return err(`${d} › tabla`, "Elige la tabla de las líneas");
+      if (!pr.columnas.length) err(`${d} › columnas`, "Añade al menos una columna");
+      const t = esquema?.tablas.find((x) => x.id === pr.tabla);
+      if (!esquema) return;
+      if (!t) return err(`${d} › tabla`, `La tabla ${pr.tabla} no existe o no tiene acceso web`);
+      const campo = (c: string | undefined) => (c ? t.campos.find((x) => x.id === c) : undefined);
+      if (!pr.campoEnlace) err(`${d} › campoEnlace`, "Elige el campo de la línea que apunta a la cabecera");
+      else if (!campo(pr.campoEnlace)) err(`${d} › campoEnlace`, `${t.id}.${pr.campoEnlace} no existe`);
+      for (const o of pr.orden ?? []) if (!campo(o)) err(`${d} › orden`, `${t.id}.${o} no existe`);
+      pr.columnas.forEach((c, i) => {
+        const dc = `${d} › columnas › ${i}`;
+        const def = campo(c.campo);
+        if (!def) return err(dc, `${t.id}.${c.campo} no existe`);
+        if (c.editable && (def.calculado || TIPOS_SOLO_LECTURA.has(def.tipo))) err(dc, `${t.id}.${c.campo} no se puede editar (${def.calculado ? "es calculado" : def.tipo})`);
+        if (c.editable && c.campo === pr.campoEnlace) err(dc, "El campo de enlace no se edita: lo pone la cabecera");
+        if ((c.total === "suma" || c.total === "media") && def.tipo !== "numero" && def.tipo !== "formula") aviso(dc, `Total «${c.total}» de ${c.campo}, que no es numérico`);
+        if (c.total === "formula") {
+          if (!c.totalFormula) err(dc, "Escribe la fórmula del total (p. ej. #TOTAL de la cabecera)");
+          else validarValor(c.totalFormula, `${dc} › totalFormula`, tablaFicha, new Set());
+        }
+        if (c.buscarEn) {
+          const m = esquema!.tablas.find((x) => x.id === c.buscarEn!.tabla);
+          if (!m) err(dc, `La tabla ${c.buscarEn.tabla} no existe o no tiene acceso web`);
+          else for (const k of [c.buscarEn.campoValor, c.buscarEn.campoCodigo, c.buscarEn.campoTexto]) if (k && !m.campos.some((x) => x.id === k)) err(dc, `${m.id}.${k} no existe`);
+        }
+      });
+      for (const [k, v] of Object.entries(pr.valoresAlta ?? {})) {
+        if (!campo(k)) err(`${d} › valoresAlta › ${k}`, `${t.id}.${k} no existe`);
+        validarValor(v, `${d} › valoresAlta › ${k}`, tablaFicha, new Set());
       }
     }
 

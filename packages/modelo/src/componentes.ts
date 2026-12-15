@@ -612,8 +612,68 @@ export const Interruptor = definirComponente({
   plantilla: () => ({}),
 });
 
+// ---------------------------------------------------------------- lote v1, tanda D: relaciones
+
+/**
+ * Buscador de maestro (localizador de Velneo): para un puntero a otra tabla. Se escribe el código o el nombre
+ * y se elige de una lista con columnas. Sin altas desde él (decisión de Frankie).
+ */
+export const BuscadorMaestro = definirComponente({
+  tipo: "buscadorMaestro",
+  nombre: "Buscador de maestro",
+  categoria: "relaciones",
+  descripcion: "Elegir un registro de otra tabla (cliente, artículo…) escribiendo su código o su nombre; los resultados salen en columnas.",
+  icono: "buscadorMaestro",
+  hijos: false,
+  editable: true,
+  senales: [{ id: "alCambiar", nombre: "Al cambiar", velneo: "Cambio de valor", descripcion: "Al elegir otro registro. #CAMPO es lo que hay en la ficha (ya con el nuevo).", registro: "ficha" }],
+  propiedades: z.object({
+    campo: prop.campo({ etiqueta: "Campo", ayuda: "El puntero de la ficha donde se graba lo elegido.", de: "ficha" }),
+    etiqueta: prop.texto({ etiqueta: "Etiqueta" }),
+    ayuda: prop.texto({ etiqueta: "Ayuda" }),
+    marcador: prop.texto({ etiqueta: "Texto si está vacío", defecto: "Código o nombre…" }),
+    tabla: prop.tabla({ etiqueta: "Tabla maestra", grupo: "Búsqueda" }),
+    campoValor: prop.campo({ etiqueta: "Campo que se graba", ayuda: "Por defecto, la clave (ID).", de: { propTabla: "tabla" }, grupo: "Búsqueda" }),
+    campoCodigo: prop.campo({ etiqueta: "Campo de código", ayuda: "Se busca por él (igual, o «empieza» si es texto). Por defecto, el que se graba.", de: { propTabla: "tabla" }, grupo: "Búsqueda" }),
+    campoTexto: prop.campo({ etiqueta: "Campo de nombre", ayuda: "Se busca por él («contiene», sin tildes). Por defecto, NAME.", de: { propTabla: "tabla" }, grupo: "Búsqueda" }),
+    columnas: prop.camposTabla({ etiqueta: "Columnas de los resultados", ayuda: "Por defecto, código y nombre.", propTabla: "tabla", grupo: "Búsqueda" }),
+    filtros: prop.valoresTabla({ etiqueta: "Filtros fijos", ayuda: "Campo = fórmula (p. ej. EMP = $EMPRESA, o #FAM de la ficha).", propTabla: "tabla", grupo: "Búsqueda" }),
+  }),
+  plantilla: () => ({}),
+});
+
+/**
+ * Plural de la ficha (líneas de un pedido…): registros de otra tabla enlazados con la cabecera. Columnas
+ * editables en la propia fila, botones para editar y borrar cada línea sin entrar en su ficha, alta de línea y
+ * totales por columna. Cada cambio se graba en Velneo al momento (no espera al «Guardar» de la cabecera).
+ */
+export const Subrejilla = definirComponente({
+  tipo: "subrejilla",
+  nombre: "Líneas (plural)",
+  categoria: "relaciones",
+  descripcion: "Las líneas de la ficha (plural): se editan en la propia rejilla, con totales. Cada cambio se graba al momento.",
+  icono: "subrejilla",
+  hijos: false,
+  senales: [{ id: "alCambiarLineas", nombre: "Al cambiar las líneas", descripcion: "Tras añadir, modificar o eliminar una línea (p. ej. para refrescar totales calculados por Velneo).", registro: "ficha" }],
+  propiedades: z.object({
+    titulo: prop.texto({ etiqueta: "Título" }),
+    tabla: prop.tabla({ etiqueta: "Tabla de las líneas", grupo: "Datos" }),
+    campoEnlace: prop.campo({ etiqueta: "Campo de enlace", ayuda: "El de la línea que apunta a la cabecera (p. ej. PED).", de: { propTabla: "tabla" }, grupo: "Datos" }),
+    valorEnlace: prop.formula({ etiqueta: "Valor de la cabecera", ayuda: "Lo que vale el enlace en las líneas de esta ficha. Por defecto, #ID.", contexto: "ficha", defecto: "#ID", grupo: "Datos" }),
+    columnas: prop.columnasLinea({ etiqueta: "Columnas", propTabla: "tabla", grupo: "Datos" }),
+    orden: prop.camposTabla({ etiqueta: "Orden", ayuda: "Campos por los que se ordenan (de menor a mayor).", propTabla: "tabla", grupo: "Datos" }),
+    maximo: prop.numero({ etiqueta: "Máximo de líneas", min: 1, max: 1000, entero: true, defecto: 300, grupo: "Datos", avanzada: true }),
+    permitirAlta: prop.booleano({ etiqueta: "Añadir líneas", defecto: true, grupo: "Edición" }),
+    permitirEditar: prop.booleano({ etiqueta: "Editar líneas", defecto: true, grupo: "Edición" }),
+    permitirEliminar: prop.booleano({ etiqueta: "Eliminar líneas", defecto: true, grupo: "Edición" }),
+    confirmarEliminar: prop.texto({ etiqueta: "Pregunta al eliminar", defecto: "¿Eliminar esta línea?", grupo: "Edición" }),
+    valoresAlta: prop.valoresTabla({ etiqueta: "Valores al añadir", ayuda: "Campo de la línea = fórmula (con #CAMPO de la cabecera). El enlace lo pone solo.", propTabla: "tabla", grupo: "Edición", avanzada: true }),
+  }),
+  plantilla: () => ({ valorEnlace: "#ID" }),
+});
+
 /** Componentes que editan un campo de la ficha (se graban con ella). */
-export const COMPONENTES_CAMPO = new Set(["campo", "combo", "opciones", "interruptor"]);
+export const COMPONENTES_CAMPO = new Set(["campo", "combo", "opciones", "interruptor", "buscadorMaestro"]);
 
 // ---------------------------------------------------------------- acciones
 

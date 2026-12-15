@@ -16,6 +16,7 @@ export interface OpcionCliente {
   valor: string;
   texto: string;
   detalle?: string;
+  columnas?: string[];
 }
 
 interface Comun {
@@ -77,6 +78,14 @@ export function ComboCliente(
     permitirVacio: boolean;
     marcador: string;
     describedBy?: string;
+    /** Buscador de maestro: cabeceras de las columnas de los resultados. */
+    columnas?: string[];
+    /** Unas líneas: columna del buscador (las opciones se piden con ella). */
+    columna?: number;
+    /** Sin etiqueta ni campo propio (dentro de unas líneas): avisa del valor elegido. */
+    alElegir?: (valor: string, texto: string) => void;
+    sinNombre?: boolean;
+    autoFocus?: boolean;
   },
 ) {
   const lista = useId();
@@ -109,7 +118,7 @@ export function ComboCliente(
     async (q: string) => {
       const n = ++pedido.current;
       setCargando(true);
-      const r = await opcionesControl({ pagina: p.pagina, nodo: p.nodo, camino: p.camino, texto: q, ficha: valoresFicha(raiz.current) }).catch(() => ({ ok: false as const, mensaje: "No se pudieron cargar las opciones" }));
+      const r = await opcionesControl({ pagina: p.pagina, nodo: p.nodo, camino: p.camino, texto: q, ficha: valoresFicha(raiz.current), ...(p.columna !== undefined ? { columna: p.columna } : {}) }).catch(() => ({ ok: false as const, mensaje: "No se pudieron cargar las opciones" }));
       if (n !== pedido.current) return null;
       setCargando(false);
       if (!r.ok) {
@@ -121,7 +130,7 @@ export function ComboCliente(
       setHayMas(r.hayMas);
       return r.opciones;
     },
-    [p.pagina, p.nodo, p.camino],
+    [p.pagina, p.nodo, p.camino, p.columna],
   );
 
   const elegir = (o: OpcionCliente | null) => {
@@ -131,6 +140,7 @@ export function ComboCliente(
     setTexto(o?.texto ?? "");
     setAbierto(false);
     escrito.current = false;
+    p.alElegir?.(v, o?.texto ?? "");
     if (v !== valor) {
       // Que la ficha (y quien dependa de este campo) se entere, como con cualquier control.
       queueMicrotask(() => raiz.current?.querySelector<HTMLInputElement>('input[type="hidden"]')?.dispatchEvent(new Event("change", { bubbles: true })));
@@ -203,9 +213,10 @@ export function ComboCliente(
 
   return (
     <div ref={raiz} className={`vf-combo ${abierto ? "abierto" : ""} ${arriba ? "arriba" : ""}`}>
-      <input type="hidden" name={`c:${p.campo}`} value={valor} />
+      {!p.sinNombre && <input type="hidden" name={`c:${p.campo}`} value={valor} />}
       <input
         ref={entrada}
+        autoFocus={p.autoFocus}
         id={p.id}
         role="combobox"
         aria-expanded={abierto}
@@ -252,7 +263,14 @@ export function ComboCliente(
         ▾
       </button>
       {abierto && (
-        <ul id={lista} role="listbox" className="vf-combo-lista" aria-label="Opciones">
+        <ul id={lista} role="listbox" className={`vf-combo-lista ${p.columnas ? "con-columnas" : ""}`} aria-label="Opciones" style={p.columnas ? { ["--cols" as string]: p.columnas.length } : undefined}>
+          {p.columnas && (
+            <li role="presentation" className="vf-combo-cabecera">
+              {p.columnas.map((c, i) => (
+                <span key={i}>{c}</span>
+              ))}
+            </li>
+          )}
           {elementos.map((o, i) => (
             <li
               key={o?.valor ?? "\u0000vacio"}
@@ -264,8 +282,14 @@ export function ComboCliente(
               onMouseEnter={() => setMarcada(i)}
               onClick={() => elegir(o)}
             >
-              <span>{o ? o.texto || o.valor : "(ninguno)"}</span>
-              {o?.detalle && <small>{o.detalle}</small>}
+              {o && p.columnas && o.columnas ? (
+                o.columnas.map((v, k) => <span key={k}>{v}</span>)
+              ) : (
+                <>
+                  <span>{o ? o.texto || o.valor : "(ninguno)"}</span>
+                  {o?.detalle && <small>{o.detalle}</small>}
+                </>
+              )}
             </li>
           ))}
           {cargando && <li className="vf-combo-nota">Buscando…</li>}

@@ -13,7 +13,8 @@ import { sesionActual, type SesionActual } from "@/lib/sesion";
 import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
 import { camposUsados } from "@/lib/datos";
 import { convertir } from "@/lib/fichas";
-import { buscarOpciones, propsOpciones, valorPermitido, type Opcion } from "@/lib/opciones";
+import { buscarOpciones, propsBuscador, propsDeNodo, valorPermitido, type Opcion } from "@/lib/opciones";
+import { columnasVista, propsLineas, valorEnlaceDe } from "@/lib/lineas";
 
 /** Al navegador solo vuelve lo que la página usa del registro (más su clave). */
 function recortar(c: Contexto, fuente: string, tabla: string, r: Registro | null): Registro | null {
@@ -123,11 +124,12 @@ export async function guardarFormulario(datos: FormData): Promise<RespuestaFicha
     // Combos y opciones: lo elegido tiene que ser una de las opciones que se ofrecen (con lo que queda en la ficha).
     const fila = { ...(actual ?? {}), ...g.cambios };
     for (const cf of campos) {
-      if ((cf.nodo.tipo !== "combo" && cf.nodo.tipo !== "opciones") || !(cf.campo in g.cambios)) continue;
+      const prOp = propsDeNodo(c.app, cf.nodo);
+      if (!prOp || !(cf.campo in g.cambios)) continue;
       const v = g.cambios[cf.campo];
       // En un número, 0 es «sin elegir» (puntero vacío).
       const elegido = v === null || v === undefined || (cf.def?.tipo === "numero" && v === 0) ? "" : String(v);
-      const ok = await valorPermitido(c.app, propsOpciones(c.app, cf.nodo), c.rol, { ...c.valores, fila }, elegido);
+      const ok = await valorPermitido(c.app, prOp, c.rol, { ...c.valores, fila }, elegido);
       if (!ok) return fallo(`${cf.etiqueta}: lo elegido no es una de las opciones`);
     }
 
@@ -184,12 +186,12 @@ export type RespuestaOpciones = { ok: true; opciones: Opcion[]; hayMas: boolean 
  * llegan lo escrito y los valores de la ficha (de los campos de su tabla, convertidos a su tipo); el origen, los
  * filtros y la tabla salen de la definición.
  */
-export async function opcionesControl(e: { pagina: string; nodo: string; camino: string; texto?: string; valor?: string; ficha?: Record<string, unknown> }): Promise<RespuestaOpciones> {
+export async function opcionesControl(e: { pagina: string; nodo: string; camino: string; texto?: string; valor?: string; ficha?: Record<string, unknown>; columna?: number }): Promise<RespuestaOpciones> {
   const datos = new FormData();
   datos.set("pagina", String(e.pagina));
   datos.set("nodo", String(e.nodo));
   datos.set("camino", String(e.camino ?? ""));
-  const c = await contexto(datos, ["combo", "opciones"]);
+  const c = await contexto(datos, ["combo", "opciones", "buscadorMaestro", "subrejilla"]);
   if (typeof c === "string") return { ok: false, mensaje: c };
   if (!estadoDelCamino(c)) return { ok: false, mensaje: "No tienes permiso" };
   // La ficha que lo contiene: su tabla dice qué valores del navegador se aceptan.
@@ -205,9 +207,119 @@ export async function opcionesControl(e: { pagina: string; nodo: string; camino:
   }
   const texto = typeof e.texto === "string" ? e.texto.slice(0, 100) : "";
   try {
-    const r = await buscarOpciones(c.app, propsOpciones(c.app, c.nodo), c.rol, { ...c.valores, fila }, e.valor !== undefined ? { valor: String(e.valor) } : { texto });
+    const pr = propsDeNodo(c.app, c.nodo, typeof e.columna === "number" ? e.columna : undefined);
+    if (!pr) return { ok: false, mensaje: "Ese control no ofrece opciones" };
+    const r = await buscarOpciones(c.app, pr, c.rol, { ...c.valores, fila }, e.valor !== undefined ? { valor: String(e.valor) } : { texto });
     return { ok: true, ...r };
   } catch (x) {
     return { ok: false, mensaje: mensajeVelneo(x, "No se pudieron cargar las opciones") };
+  }
+}
+
+// ---------------------------------------------------------------- líneas (subrejilla)
+
+export type RespuestaLinea = { ok: true } | { ok: false; mensaje: string };
+
+/** Contexto de unas líneas: el nodo, su estado (permisos) y la cabecera leída en el servidor. */
+async function contextoLineas(e: { pagina: string; nodo: string; camino: string }) {
+  const datos = new FormData();
+  datos.set("pagina", String(e.pagina));
+  datos.set("nodo", String(e.nodo));
+  datos.set("camino", String(e.camino ?? ""));
+  const c = await contexto(datos, "subrejilla");
+  if (typeof c === "string") return c;
+  const estado = estadoDelCamino(c);
+  if (!estado) return "No tienes permiso para estas líneas";
+  if (estado.soloLectura || !estado.activo) return "Estas líneas son de solo lectura";
+  const form = [...c.camino].reverse().find((n) => n.tipo === "formulario");
+  if (!form) return "Las líneas no están dentro de una ficha";
+  const ficha = fichaDe({ ...c, nodo: form });
+  if (typeof ficha === "string") return ficha;
+  if (!ficha.clave) return "Guarda la ficha antes de añadir líneas";
+  const velneo = clienteVelneo(c.app, c.rol);
+  const cabecera = await velneo.tablas.leer(ficha.fuente.tabla, ficha.clave);
+  const pr = propsLineas(c.nodo);
+  const ctx = { ...c.valores, fila: cabecera };
+  const enlace = valorEnlaceDe(pr, ctx);
+  if (enlace === null) return "Guarda la ficha antes de añadir líneas";
+  const tabla = tablaEsquema(c.app, pr.tabla);
+  const clave = campoClave(tabla) ?? "ID";
+  return { c, pr, ctx, enlace, tabla, clave, velneo };
+}
+
+/** Lee una línea y comprueba que es de ESTA cabecera (seguridad: no se tocan líneas ajenas). */
+async function lineaPropia(x: Exclude<Awaited<ReturnType<typeof contextoLineas>>, string>, claveLinea: string) {
+  const def = x.tabla?.campos.find((f) => f.id === x.clave);
+  const valor = def?.tipo === "numero" ? Number(claveLinea) : claveLinea;
+  const partes = { partes: { [x.clave]: valor as string | number } };
+  const l = await x.velneo.tablas.leer(x.pr.tabla, partes);
+  if (String(l[x.pr.campoEnlace] ?? "") !== String(x.enlace)) return null;
+  return { l, partes };
+}
+
+/**
+ * Guarda una línea (alta si no trae clave). Del navegador solo cuentan los valores de las columnas editables;
+ * el enlace con la cabecera y los «valores al añadir» los pone el servidor.
+ */
+export async function guardarLinea(e: { pagina: string; nodo: string; camino: string; clave?: string | null; valores: Record<string, string> }): Promise<RespuestaLinea> {
+  try {
+    const x = await contextoLineas(e);
+    if (typeof x === "string") return { ok: false, mensaje: x };
+    const alta = !e.clave;
+    if (alta && !x.pr.permitirAlta) return { ok: false, mensaje: "Estas líneas no permiten añadir" };
+    if (!alta && !x.pr.permitirEditar) return { ok: false, mensaje: "Estas líneas no se pueden editar" };
+    const cambios: Record<string, string | number | boolean | null> = {};
+    const errores: string[] = [];
+    let actual: Registro | null = null;
+    let partes: { partes: Record<string, string | number> } | null = null;
+    if (!alta) {
+      const p = await lineaPropia(x, String(e.clave));
+      if (!p) return { ok: false, mensaje: "Esa línea no es de esta ficha" };
+      actual = p.l;
+      partes = p.partes;
+    }
+    for (const col of columnasVista(x.tabla, x.pr)) {
+      if (!col.editable || !(col.campo in (e.valores ?? {}))) continue;
+      const def = x.tabla?.campos.find((f) => f.id === col.campo);
+      if (!def) continue;
+      const r = convertir(def, String(e.valores[col.campo] ?? ""));
+      if (!r.ok) {
+        errores.push(`${col.titulo}: ${r.mensaje}`);
+        continue;
+      }
+      // Puntero a un maestro: tiene que existir (y el 0 de un número es «vacío»).
+      const cfg = x.pr.columnas.find((c) => c.campo === col.campo);
+      if (cfg?.buscarEn && r.valor !== null && r.valor !== "" && r.valor !== 0) {
+        const ok = await valorPermitido(x.c.app, propsBuscador(x.c.app, { props: cfg.buscarEn }), x.c.rol, x.ctx, String(r.valor));
+        if (!ok) {
+          errores.push(`${col.titulo}: no existe`);
+          continue;
+        }
+      }
+      if (alta ? r.valor !== null && r.valor !== "" : String(r.valor ?? "") !== String(actual?.[col.campo] ?? "")) cambios[col.campo] = r.valor;
+    }
+    if (errores.length) return { ok: false, mensaje: errores.join(" · ") };
+    if (alta) {
+      const fijos = valoresFijos(x.pr.valoresAlta, x.tabla, x.ctx);
+      if (fijos.errores.length) return { ok: false, mensaje: fijos.errores.join(" · ") };
+      await x.velneo.tablas.crear(x.pr.tabla, { ...cambios, ...fijos.cambios, [x.pr.campoEnlace]: x.enlace });
+    } else if (Object.keys(cambios).length) await x.velneo.tablas.modificar(x.pr.tabla, partes!, cambios);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, mensaje: mensajeVelneo(err, "No se pudo guardar la línea") };
+  }
+}
+
+export async function eliminarLinea(e: { pagina: string; nodo: string; camino: string; clave: string }): Promise<RespuestaLinea> {
+  try {
+    const x = await contextoLineas(e);
+    if (typeof x === "string") return { ok: false, mensaje: x };
+    if (!x.pr.permitirEliminar) return { ok: false, mensaje: "Estas líneas no permiten eliminar" };
+    const p = await lineaPropia(x, String(e.clave));
+    if (!p) return { ok: false, mensaje: "Esa línea no es de esta ficha" };
+    await x.velneo.tablas.eliminar(x.pr.tabla, p.partes);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, mensaje: mensajeVelneo(err, "No se pudo eliminar la línea") };
   }
 }

@@ -471,3 +471,41 @@ html.vf-modo-diseno .vf-espaciador { min-height: 12px; min-width: 12px; backgrou
 .vf-interruptor-texto { font-size: 14px; color: var(--suave); }
 .vf-interruptor.activo .vf-interruptor-texto { color: var(--texto); }
 @media (prefers-reduced-motion: reduce) { .vf-interruptor-interruptor input, .vf-interruptor-interruptor input::after { transition: none; } }
+
+/* ── Buscador de maestro (resultados en columnas) ── */
+.vf-combo-lista.con-columnas { min-width: min(560px, 90vw); right: auto; }
+.vf-combo-lista.con-columnas [role="option"], .vf-combo-cabecera { display: grid; grid-template-columns: minmax(70px, auto) minmax(160px, 1fr) repeat(calc(var(--cols, 2) - 2), minmax(70px, auto)); gap: 12px; align-items: baseline; }
+.vf-combo-cabecera { padding: 6px 10px; font-size: 11.5px; color: var(--suave); text-transform: uppercase; letter-spacing: .03em; border-bottom: 1px solid var(--borde); position: sticky; top: -4px; background: var(--superficie); }
+.vf-combo-lista.con-columnas [role="option"] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Líneas (plural de la ficha) ── */
+.vf-lineas { grid-column: 1 / -1; min-width: 0; }
+.vf-lineas-titulo { margin: 0 0 8px; font-size: 15px; }
+.vf-lineas-scroll { overflow-x: auto; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie); }
+.vf-lineas-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
+.vf-lineas-tabla th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--suave); padding: 9px 10px; border-bottom: 1px solid var(--borde); background: #f8f9fb; white-space: nowrap; }
+.vf-lineas-tabla td { padding: 7px 10px; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
+.vf-lineas-tabla .numero { text-align: right; font-variant-numeric: tabular-nums; }
+.vf-lineas-tabla tbody tr:hover:not(.editando):not(.vacia) { background: #fafbfc; }
+.vf-lineas-tabla tr.editando { background: #f3f7fd; }
+.vf-lineas-tabla tr.editando td { padding: 4px 6px; }
+.vf-lineas-tabla tr.editando input[type="text"], .vf-lineas-tabla tr.editando input[type="date"], .vf-lineas-tabla tr.editando input[type="datetime-local"], .vf-lineas-tabla tr.editando input[type="time"], .vf-lineas-tabla tr.editando .vf-combo-entrada { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #c9d3e0; border-radius: 6px; font: inherit; background: #fff; }
+.vf-lineas-tabla tr.editando input.numero { text-align: right; }
+.vf-lineas-tabla tr.borrando { background: #fff5f4; }
+.vf-lineas-tabla tr.vacia td { color: var(--suave); text-align: center; padding: 18px; }
+.vf-lineas-tabla tfoot td { font-weight: 600; border-top: 2px solid var(--borde); border-bottom: 0; background: #f8f9fb; }
+.vf-lineas-total-etq { color: var(--suave); font-weight: 600; }
+.vf-linea-acciones { width: 1%; white-space: nowrap; text-align: right; }
+.vf-linea-boton { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--suave); cursor: pointer; font: inherit; font-size: 13px; }
+.vf-linea-boton:hover:not(:disabled) { background: #eef0f3; color: var(--texto); }
+.vf-linea-boton:disabled { opacity: .4; cursor: default; }
+.vf-linea-boton.ok { color: var(--exito); }
+.vf-linea-boton.peligro { color: #fff; background: var(--error); }
+.vf-linea-confirmar { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--error); }
+.vf-lineas-pie { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.vf-lineas-anadir { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed #b9c3d0; background: transparent; color: var(--principal); padding: 6px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13.5px; }
+.vf-lineas-anadir:hover:not(:disabled) { background: #eef3fa; }
+.vf-lineas-anadir:disabled { opacity: .5; cursor: default; }
+.vf-lineas-nota { color: var(--suave); font-size: 12.5px; }
+.vf-lineas-error { color: var(--error); font-size: 13px; margin: 6px 0 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

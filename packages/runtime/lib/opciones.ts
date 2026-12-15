@@ -17,6 +17,8 @@ export interface Opcion {
   valor: string;
   texto: string;
   detalle?: string;
+  /** Buscador de maestro: los valores de sus columnas. */
+  columnas?: string[];
 }
 
 export interface PropsOpciones {
@@ -30,6 +32,9 @@ export interface PropsOpciones {
   campoTexto: string;
   campoDetalle: string;
   filtros: Record<string, ValorExpresion>;
+  /** Buscador de maestro: se busca por código O por nombre, y los resultados llevan columnas. */
+  campoCodigo: string;
+  columnas: string[];
 }
 
 /** Cuántas opciones se traen de una vez de un maestro (después, se busca escribiendo). */
@@ -37,7 +42,7 @@ export const OPCIONES_POR_PAGINA = 50;
 const MAXIMO_BUSQUEDA = 500;
 
 export function propsOpciones(app: AppEnEjecucion, n: Nodo): PropsOpciones {
-  const p = (n.props ?? {}) as Record<string, unknown>;
+  const p: Record<string, unknown> = { ...((n.props ?? {}) as Record<string, unknown>), ...(n.tipo === "buscadorMaestro" ? { origen: "maestro" } : {}) };
   const tabla = typeof p.tabla === "string" ? p.tabla : "";
   const t = app.esquema?.tablas.find((x) => x.id === tabla);
   const hay = (c: string) => !!t?.campos.some((x) => x.id === c);
@@ -52,7 +57,33 @@ export function propsOpciones(app: AppEnEjecucion, n: Nodo): PropsOpciones {
     campoTexto: typeof p.campoTexto === "string" && p.campoTexto ? p.campoTexto : hay("NAME") ? "NAME" : "",
     campoDetalle: typeof p.campoDetalle === "string" ? p.campoDetalle : "",
     filtros: (p.filtros as Record<string, ValorExpresion>) ?? {},
+    campoCodigo: "",
+    columnas: [],
   };
+}
+
+/** Lo propio del buscador de maestro: código (por defecto, el que se graba) y columnas (código y nombre). */
+export function propsBuscador(app: AppEnEjecucion, n: Nodo | { props: Record<string, unknown>; tipo?: string }): PropsOpciones {
+  const pr = propsOpciones(app, { id: "x", tipo: "buscadorMaestro", props: n.props ?? {} } as Nodo);
+  const p = (n.props ?? {}) as Record<string, unknown>;
+  pr.campoCodigo = typeof p.campoCodigo === "string" && p.campoCodigo ? p.campoCodigo : pr.campoValor;
+  const cols = Array.isArray(p.columnas) ? (p.columnas as string[]).filter((c) => typeof c === "string") : [];
+  pr.columnas = cols.length ? cols : [...new Set([pr.campoCodigo, pr.campoTexto])];
+  return pr;
+}
+
+/**
+ * Props de opciones de un nodo: combo u opciones; buscador de maestro; o la columna `columna` de unas líneas
+ * que busca en un maestro (`buscarEn`). null si ese nodo o columna no ofrece opciones.
+ */
+export function propsDeNodo(app: AppEnEjecucion, n: Nodo, columna?: number): PropsOpciones | null {
+  if (n.tipo === "combo" || n.tipo === "opciones") return propsOpciones(app, n);
+  if (n.tipo === "buscadorMaestro") return propsBuscador(app, n);
+  if (n.tipo === "subrejilla" && columna !== undefined) {
+    const c = ((n.props?.columnas as { buscarEn?: Record<string, unknown> }[] | undefined) ?? [])[columna];
+    return c?.buscarEn ? propsBuscador(app, { props: c.buscarEn }) : null;
+  }
+  return null;
 }
 
 /** Campos de la ficha de los que dependen las opciones (#CAMPO en filtros o variables): al cambiar, se piden otra vez. */
@@ -67,11 +98,12 @@ export function dependenciasOpciones(pr: PropsOpciones): string[] {
   return [...r];
 }
 
-const txt = (v: unknown) => (v === null || v === undefined ? "" : aTexto(v as never));
+const txt = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "Sí" : "No") : aTexto(v as never));
 const opcionDe = (pr: PropsOpciones, r: Registro): Opcion => {
   const o: Opcion = { valor: txt(r[pr.campoValor]), texto: txt(r[pr.campoTexto]) };
-  const d = pr.campoDetalle ? txt(r[pr.campoDetalle]) : "";
+  const d = pr.campoDetalle ? txt(r[pr.campoDetalle]) : pr.campoCodigo && pr.campoCodigo !== pr.campoTexto ? txt(r[pr.campoCodigo]) : "";
   if (d) o.detalle = d;
+  if (pr.columnas.length) o.columnas = pr.columnas.map((c) => txt(r[c]));
   return o;
 };
 
@@ -104,7 +136,7 @@ export async function buscarOpciones(app: AppEnEjecucion, pr: PropsOpciones, rol
   }
   if (!pr.tabla || !pr.campoValor || !pr.campoTexto) return { opciones: [], hayMas: false };
   const velneo = clienteVelneo(app, rol);
-  const campos = [...new Set([pr.campoValor, pr.campoTexto, ...(pr.campoDetalle ? [pr.campoDetalle] : [])])];
+  const campos = [...new Set([pr.campoValor, pr.campoTexto, ...(pr.campoDetalle ? [pr.campoDetalle] : []), ...(pr.campoCodigo ? [pr.campoCodigo] : []), ...pr.columnas])];
   if (pr.origen === "maestro") {
     const filtros: Filtro[] = [];
     for (const [campo, expr] of Object.entries(pr.filtros)) {
@@ -113,9 +145,30 @@ export async function buscarOpciones(app: AppEnEjecucion, pr: PropsOpciones, rol
       if (v === null || v === undefined || v === "") return { opciones: [], hayMas: false };
       filtros.push({ campo, op: "eq", valor: typeof v === "number" || typeof v === "boolean" ? v : aTexto(v) });
     }
-    if (op.valor !== undefined) filtros.push({ campo: pr.campoValor, op: "eq", valor: op.valor });
-    else if (op.texto?.trim()) filtros.push({ campo: pr.campoTexto, op: "contains", valor: sinTildes(op.texto.trim()) });
-    const p = await velneo.tablas.listar(pr.tabla, { campos, filtros, orden: [pr.campoTexto], limite: op.valor !== undefined ? 1 : (op.limite ?? OPCIONES_POR_PAGINA) });
+    const limite = op.limite ?? OPCIONES_POR_PAGINA;
+    const pedir = (extra: Filtro[], lim: number) => velneo.tablas.listar(pr.tabla, { campos, filtros: [...filtros, ...extra], orden: [pr.campoTexto], limite: lim });
+    if (op.valor !== undefined) {
+      const p = await pedir([{ campo: pr.campoValor, op: "eq", valor: op.valor }], 1);
+      return { opciones: p.registros.map((r) => opcionDe(pr, r)), hayMas: false };
+    }
+    const q = op.texto?.trim() ?? "";
+    // Buscador de maestro: por código O por nombre (dos consultas; primero lo que coincide por código).
+    if (q && pr.campoCodigo) {
+      const defCodigo = app.esquema?.tablas.find((t) => t.id === pr.tabla)?.campos.find((c) => c.id === pr.campoCodigo);
+      const numerico = defCodigo?.tipo === "numero";
+      const porCodigo = numerico ? (/^\d+$/.test(q) ? pedir([{ campo: pr.campoCodigo, op: "eq", valor: Number(q) }], limite) : null) : pedir([{ campo: pr.campoCodigo, op: "contains", valor: sinTildes(q) }], limite);
+      const [a, b] = await Promise.all([porCodigo, pedir([{ campo: pr.campoTexto, op: "contains", valor: sinTildes(q) }], limite)]);
+      const vistos = new Set<string>();
+      const l: Opcion[] = [];
+      for (const r of [...(a?.registros ?? []), ...b.registros]) {
+        const o = opcionDe(pr, r);
+        if (vistos.has(o.valor)) continue;
+        vistos.add(o.valor);
+        l.push(o);
+      }
+      return { opciones: l.slice(0, limite), hayMas: l.length > limite || !!a?.hayMas || b.hayMas };
+    }
+    const p = await pedir(q ? [{ campo: pr.campoTexto, op: "contains", valor: sinTildes(q) }] : [], limite);
     return { opciones: p.registros.map((r) => opcionDe(pr, r)), hayMas: p.hayMas };
   }
   // Búsqueda: con sus variables evaluadas aquí; lo escrito filtra el resultado.

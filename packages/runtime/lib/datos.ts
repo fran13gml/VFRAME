@@ -69,6 +69,20 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
   const recogerFormulario = (fuente: string, n: Nodo) => {
     if (COMPONENTES_CAMPO.has(n.tipo) && typeof n.props?.campo === "string") anadir(fuente, n.props.campo);
     for (const t of [n.visibleSi, n.activoSi, n.soloLecturaSi, n.obligatorioSi, ...(n.estiloSi ?? []).map((e) => e.condicion)]) camposFormula(fuente, t);
+    // Fórmulas con #CAMPO de la cabecera: filtros y variables de combos y buscadores; enlace, valores y totales de las líneas.
+    const pr = (n.props ?? {}) as Record<string, unknown>;
+    const deMapa = (m: unknown) => {
+      for (const v of Object.values((m as Record<string, unknown>) ?? {})) if (typeof v === "string") camposFormula(fuente, v);
+    };
+    if (n.tipo === "combo" || n.tipo === "opciones" || n.tipo === "buscadorMaestro") {
+      deMapa(pr.filtros);
+      deMapa(pr.variables);
+    }
+    if (n.tipo === "subrejilla") {
+      camposFormula(fuente, typeof pr.valorEnlace === "string" ? pr.valorEnlace : "#ID");
+      deMapa(pr.valoresAlta);
+      for (const c of (pr.columnas as { totalFormula?: string }[] | undefined) ?? []) camposFormula(fuente, c.totalFormula);
+    }
     for (const h of n.hijos ?? []) recogerFormulario(fuente, h);
   };
   /** Fuente cuyo registro ve cada control en sus señales (#CAMPO): la de la ficha que lo contiene o la de la rejilla. */

@@ -29,7 +29,9 @@ import { IconoVf } from "./IconoVf";
 import { AvisoCliente, BotonCopiar, GrupoPlegable, ImagenCliente } from "./TandaA";
 import { PestanasCliente, type ElementoPestana } from "./Pestanas";
 import { ComboCliente, InterruptorCliente, OpcionesCliente, type OpcionCliente } from "./ControlesFicha";
-import { buscarOpciones, dependenciasOpciones, opcionesFijas, propsOpciones } from "@/lib/opciones";
+import { buscarOpciones, dependenciasOpciones, opcionesFijas, propsBuscador, propsOpciones } from "@/lib/opciones";
+import { cargarLineas, propsLineas } from "@/lib/lineas";
+import { LineasCliente } from "./Lineas";
 
 export interface ContextoRender {
   app: AppEnEjecucion;
@@ -75,6 +77,8 @@ const componentes: Record<string, ComponenteRuntime> = {
   grupo: Grupo,
   pestanas: Pestanas,
   combo: Combo,
+  buscadorMaestro: Combo,
+  subrejilla: Subrejilla,
   opciones: OpcionesFicha,
   interruptor: InterruptorFicha,
   pestana: Pestana,
@@ -606,7 +610,7 @@ function EnvolturaCampo(p: { nodo: Nodo; tipo: string; estado: EstadoNodo; id: s
 
 /** Opciones iniciales (en el servidor) y el texto de lo elegido, aunque no esté entre las primeras. */
 async function opcionesIniciales(nodo: Nodo, ctx: ContextoRender, valor: string) {
-  const pr = propsOpciones(ctx.app, nodo);
+  const pr = nodo.tipo === "buscadorMaestro" ? propsBuscador(ctx.app, nodo) : propsOpciones(ctx.app, nodo);
   const fila = (ctx.formulario?.registro ?? {}) as Record<string, unknown>;
   const cx = { ...ctx.valores, fila };
   const fijas = opcionesFijas(ctx.app, pr, ctx.valores.usuario.rol);
@@ -643,8 +647,11 @@ async function Combo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; e
   const valor = valorEleccion(b.valor, b.def);
   const o = await opcionesIniciales(nodo, ctx, valor);
   const p = (nodo.props ?? {}) as { marcador?: string; permitirVacio?: boolean };
+  const buscador = nodo.tipo === "buscadorMaestro";
+  const tablaM = buscador ? ctx.app.esquema?.tablas.find((t) => t.id === o.pr.tabla) : undefined;
+  const cabeceras = buscador ? o.pr.columnas.map((c) => tablaM?.campos.find((x) => x.id === c)?.nombre ?? c) : undefined;
   return (
-    <EnvolturaCampo nodo={nodo} tipo="combo" estado={estado} id={b.id} etiqueta={b.etiqueta} ayuda={b.ayuda} editable={b.editable}>
+    <EnvolturaCampo nodo={nodo} tipo={buscador ? "buscador" : "combo"} estado={estado} id={b.id} etiqueta={b.etiqueta} ayuda={b.ayuda} editable={b.editable}>
       {b.editable ? (
         <ComboCliente
           id={b.id}
@@ -660,7 +667,8 @@ async function Combo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; e
           dependencias={dependenciasOpciones(o.pr)}
           obligatorio={estado.obligatorio}
           permitirVacio={p.permitirVacio !== false}
-          marcador={p.marcador ?? "Elige…"}
+          marcador={p.marcador ?? (buscador ? "Código o nombre…" : "Elige…")}
+          {...(cabeceras ? { columnas: cabeceras } : {})}
           {...(b.ayuda ? { describedBy: `${b.id}-ayuda` } : {})}
         />
       ) : (
@@ -670,6 +678,35 @@ async function Combo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; e
       )}
       {o.error && <small className="nota error">{o.error}</small>}
     </EnvolturaCampo>
+  );
+}
+
+/**
+ * Líneas (plural de la ficha): se cargan aquí con la cabecera de la ficha y se editan en el navegador; cada cambio
+ * va a una acción que lo comprueba todo y graba al momento.
+ */
+async function Subrejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  if (!ctx.formulario) return <div className="aviso aviso-error">Las líneas van dentro de una ficha</div>;
+  const pr = propsLineas(nodo);
+  // En el lienzo bastan unas pocas líneas de muestra.
+  if (ctx.diseno) pr.maximo = Math.min(pr.maximo, 6);
+  const datos = await cargarLineas(ctx.app, ctx.valores.usuario.rol, pr, { ...ctx.valores, fila: (ctx.formulario.registro ?? {}) as Record<string, unknown> });
+  const editable = estado.activo && !estado.soloLectura;
+  return (
+    <section className={clases("vf-lineas", estado)} data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
+      <LineasCliente
+        pagina={ctx.pagina.id}
+        nodo={nodo.id}
+        camino={ctx.camino}
+        titulo={pr.titulo}
+        datos={datos}
+        permitirAlta={editable && pr.permitirAlta}
+        permitirEditar={editable && pr.permitirEditar}
+        permitirEliminar={editable && pr.permitirEliminar}
+        confirmarEliminar={pr.confirmarEliminar}
+        diseno={!!ctx.diseno}
+      />
+    </section>
   );
 }
 

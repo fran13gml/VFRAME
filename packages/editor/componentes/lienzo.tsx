@@ -105,6 +105,8 @@ const EDITABLE: Record<string, { prop: string; zona: "todo" | "arriba" }> = {
   combo: { prop: "etiqueta", zona: "arriba" },
   opciones: { prop: "etiqueta", zona: "arriba" },
   interruptor: { prop: "etiqueta", zona: "arriba" },
+  buscadorMaestro: { prop: "etiqueta", zona: "arriba" },
+  subrejilla: { prop: "titulo", zona: "arriba" },
   grupo: { prop: "titulo", zona: "arriba" },
   aviso: { prop: "texto", zona: "todo" },
   etiquetaValor: { prop: "etiqueta", zona: "arriba" },
