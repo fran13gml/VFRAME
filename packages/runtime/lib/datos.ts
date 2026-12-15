@@ -1,7 +1,7 @@
 /** Carga de las fuentes de datos de una página. */
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { COMPONENTES_CAMPO, camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
+import { filtrosDePanel, rolesEfectivos, rolPermitido, type FiltroPanel, type ResultadoPanel, COMPONENTES_CAMPO, camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
 import { columnasVisiblesFiltrables } from "./personalizacion";
@@ -14,8 +14,38 @@ export interface DatosFuente {
   error?: string;
   /** Filtros, búsqueda y orden que ha puesto el usuario en la rejilla (para los chips). */
   usuario?: ResultadoFiltrosRejilla;
+  /**
+   * Filtros que se suman a los fijos (los del usuario en la rejilla y los de los paneles): los gráficos y los
+   * indicadores, que leen la fuente entera, los aplican igual. `extraAnterior`: con el periodo anterior del panel.
+   */
+  extra?: Filtro[];
+  extraAnterior?: Filtro[] | null;
   /** Formulario de búsqueda: variables que se preguntan, lo escrito, las obligatorias que faltan. */
   busqueda?: Pick<EstadoBusqueda, "elementos" | "valores" | "faltan" | "avisos" | "buscar">;
+}
+
+/**
+ * Paneles de filtros de la página (componente `filtros`): solo los que el rol puede ver. Lo que llega de la URL
+ * se reduce a los filtros declarados (filtrosPanel.ts).
+ */
+export function panelDePagina(app: AppEnEjecucion, pagina: Pagina, query: Record<string, string>, rol: string): ResultadoPanel {
+  const paneles: { id: string; filtros: FiltroPanel[] }[] = [];
+  const visitar = (n: Nodo, roles: string[] | undefined) => {
+    const r = rolesEfectivos(n.roles, roles);
+    if (!rolPermitido(r, rol)) return;
+    if (n.tipo === "filtros") paneles.push({ id: n.id, filtros: ((n.props?.filtros as FiltroPanel[] | undefined) ?? []) });
+    for (const h of n.hijos ?? []) visitar(h, r);
+  };
+  visitar(pagina.raiz, pagina.roles);
+  return filtrosDePanel(
+    paneles,
+    (fu) => {
+      const f = pagina.fuentes[fu];
+      return f && f.tipo === "lista" ? tablaEsquema(app, f.tabla) : undefined;
+    },
+    query,
+    { zonaHoraria: app.app.zonaHoraria, ahora: new Date() },
+  );
 }
 
 /**
@@ -192,6 +222,8 @@ export async function cargarFuentes(
   limites: Map<string, number> = new Map(),
   /** Fuentes de las que solo hace falta el total (contador de una pestaña cerrada): se pide una fila. */
   soloTotal: Set<string> = new Set(),
+  /** Paneles de filtros de la página. */
+  panel: ResultadoPanel | null = null,
 ): Promise<Record<string, DatosFuente>> {
   const velneo = clienteVelneo(app, ctx.usuario?.rol ?? app.app.roles[0]!.id);
   const usados = camposUsados(pagina);
@@ -212,11 +244,14 @@ export async function cargarFuentes(
           const porPagina = total ? 1 : (limites.get(nombre) ?? f.pagina);
           const u = usuario.get(nombre);
           if (u) datos.usuario = u;
+          const p = panel?.porFuente.get(nombre);
+          datos.extra = [...((u?.filtros ?? []) as Filtro[]), ...((p?.actual ?? []) as Filtro[])];
+          datos.extraAnterior = panel?.periodoAnterior ? [...((u?.filtros ?? []) as Filtro[]), ...((p?.anterior ?? []) as Filtro[])] : null;
           datos.pagina = await velneo.tablas.listar(f.tabla, {
             campos: [...campos],
             orden: u?.orden ?? f.orden,
-            // Los del usuario se SUMAN a los fijos: un filtro fijo puede ser seguridad (EMP = $EMPRESA).
-            filtros: [...f.filtros.map((x) => filtroDe(x, ctx)).filter((x): x is Filtro => x !== null), ...((u?.filtros ?? []) as Filtro[])],
+            // Los del usuario y los del panel se SUMAN a los fijos: un filtro fijo puede ser seguridad (EMP = $EMPRESA).
+            filtros: [...f.filtros.map((x) => filtroDe(x, ctx)).filter((x): x is Filtro => x !== null), ...datos.extra],
             limite: porPagina,
             offset: (n - 1) * porPagina,
           });

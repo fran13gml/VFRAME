@@ -70,6 +70,8 @@ export type Control =
   | { control: "json"; propTipo?: string }
   /** Columnas de unas líneas (subrejilla): campo, título, ancho, editable, total y dónde se busca un puntero. */
   | { control: "columnasLinea"; propTabla: string }
+  /** Filtros de un panel (componente `filtros`): a qué fuentes y campos afecta cada uno. */
+  | { control: "filtrosPanel" }
   /** Columnas de una rejilla: campos de la fuente de la prop hermana, con título y ancho. */
   | { control: "columnas"; propFuente: string }
   /** Mapa campo → fórmula (p. ej. valoresAlta): claves = campos de la tabla del formulario. */
@@ -122,6 +124,39 @@ export const ColumnaLinea = z.object({
     .optional(),
 });
 export type ColumnaLinea = z.infer<typeof ColumnaLinea>;
+
+export const CONTROLES_PANEL = ["auto", "texto", "rango", "fechas", "sino", "opciones"] as const;
+export const ATAJOS_PANEL = ["hoy", "ayer", "semana", "mes", "mesAnterior", "trimestre", "anio", "anioAnterior", "30d", "90d"] as const;
+export type AtajoPanel = (typeof ATAJOS_PANEL)[number];
+export const COMPARACIONES_PANEL = ["ninguna", "anterior", "anioAnterior"] as const;
+/** Un filtro de un panel de filtros (COMPONENTES-LOTE-V1.md §2 sexies). */
+export const FiltroPanel = z.object({
+  /** En la URL (`<panel>.<id>`) y en las fórmulas (`filtros.<id>.desde`). */
+  id: z.string().regex(/^[a-z][a-zA-Z0-9]*$/, "Empieza por minúscula; solo letras y cifras"),
+  titulo: z.string().min(1),
+  /** auto = según el tipo del campo; opciones = una lista para elegir (estática, lista, maestro o búsqueda). */
+  control: z.enum(CONTROLES_PANEL).optional(),
+  /** Fuente → campo al que afecta. El campo puede llamarse distinto en cada fuente. */
+  aplicaA: z.record(z.string(), idVelneo),
+  /** Valor inicial: un atajo de fecha (mes, anio…), un texto, si/no o el valor de una opción. */
+  defecto: z.string().optional(),
+  /** Fechas: periodo con el que comparan los indicadores («Periodo anterior del panel»). */
+  comparacion: z.enum(COMPARACIONES_PANEL).optional(),
+  /** Fechas: atajos que se ofrecen (por defecto, todos). */
+  atajos: z.array(z.enum(ATAJOS_PANEL)).optional(),
+  /** Opciones: de dónde salen (como el combo). */
+  origen: z.enum(["estatica", "lista", "maestro", "busqueda"]).optional(),
+  estatica: z.string().optional(),
+  opciones: z.array(z.object({ valor: z.string(), texto: z.string() })).optional(),
+  tabla: z.string().optional(),
+  campoValor: z.string().optional(),
+  campoTexto: z.string().optional(),
+  campoDetalle: z.string().optional(),
+  filtros: z.record(idVelneo, ValorExpresion).optional(),
+  busqueda: z.string().optional(),
+  variables: z.record(z.string(), ValorExpresion).optional(),
+});
+export type FiltroPanel = z.infer<typeof FiltroPanel>;
 
 /** ¿Cuenta esta propiedad con estas hermanas? (`soloSi`: p. ej. «Tabla estática» solo si el origen es estático). */
 export function propVisible(m: MetaProp, hermanas: Record<string, unknown>, metas?: ReadonlyMap<string, MetaProp>): boolean {
@@ -312,6 +347,10 @@ export const prop = {
   /** Columnas de unas líneas (subrejilla), de la tabla de `propTabla`. */
   columnasLinea(o: Base & { propTabla: string }) {
     return cerrar(z.array(ColumnaLinea), { ...o, defecto: [] }, { control: "columnasLinea", propTabla: o.propTabla });
+  },
+  /** Filtros de un panel de filtros. */
+  filtrosPanel(o: Base) {
+    return cerrar(z.array(FiltroPanel), { ...o, defecto: [] }, { control: "filtrosPanel" });
   },
   /** Como `columnas` (campo o {campo, titulo}), sin mínimo: los filtros que el usuario puede usar. */
   filtrosCampos(o: Base & { propFuente: string }) {

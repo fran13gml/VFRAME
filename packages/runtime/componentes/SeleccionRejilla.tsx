@@ -8,8 +8,9 @@
  * - Si la rejilla declara una variable de selección (Lista de la página), recibe las claves; después se dispara la
  *   señal «Al cambiar la selección».
  */
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEventos } from "./eventos/Anfitrion";
+import { busSeleccion } from "./busSeleccion";
 
 type Clave = string | number;
 interface Api {
@@ -22,7 +23,7 @@ interface Api {
 }
 const Ctx = createContext<Api | null>(null);
 
-export function SeleccionRejilla(p: { control: string; modo: "ninguna" | "una" | "varias"; variable: string | null; claves: Clave[]; children: ReactNode }) {
+export function SeleccionRejilla(p: { control: string; modo: "ninguna" | "una" | "varias"; variable: string | null; claves: Clave[]; children: ReactNode; /** Una barra de acciones enseña la cuenta. */ sinAviso?: boolean }) {
   const ev = useEventos();
   const [sel, setSel] = useState<Map<string, Clave>>(new Map());
   const ultimo = useRef<number | null>(null);
@@ -30,6 +31,7 @@ export function SeleccionRejilla(p: { control: string; modo: "ninguna" | "una" |
   const aplicar = useCallback(
     (nueva: Map<string, Clave>) => {
       setSel(nueva);
+      busSeleccion.publicar(p.control, [...nueva.values()]);
       if (!ev) return;
       if (p.variable) ev.ponerVariable(p.variable, [...nueva.values()]);
       const senal = { control: p.control, senal: "alCambiarSeleccion" };
@@ -37,6 +39,11 @@ export function SeleccionRejilla(p: { control: string; modo: "ninguna" | "una" |
     },
     [ev, p.control, p.variable],
   );
+
+  // La barra de acciones enlazada puede pedir «Quitar selección».
+  const aplicarRef = useRef(aplicar);
+  aplicarRef.current = aplicar;
+  useEffect(() => busSeleccion.alQuitar(p.control, () => aplicarRef.current(new Map())), [p.control]);
 
   if (p.modo === "ninguna") return <>{p.children}</>;
   const modo = p.modo;
@@ -71,7 +78,7 @@ export function SeleccionRejilla(p: { control: string; modo: "ninguna" | "una" |
   };
   return (
     <Ctx.Provider value={api}>
-      {sel.size > 0 && (
+      {sel.size > 0 && !p.sinAviso && (
         <div className="barra-seleccion" role="status">
           <strong>{sel.size === 1 ? "1 seleccionada" : `${sel.size} seleccionadas`}</strong>
           {sel.size > enPagina && <span> ({sel.size - enPagina} en otras páginas o vistas)</span>}

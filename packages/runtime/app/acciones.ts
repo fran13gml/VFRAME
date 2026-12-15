@@ -191,7 +191,7 @@ export async function opcionesControl(e: { pagina: string; nodo: string; camino:
   datos.set("pagina", String(e.pagina));
   datos.set("nodo", String(e.nodo));
   datos.set("camino", String(e.camino ?? ""));
-  const c = await contexto(datos, ["combo", "opciones", "buscadorMaestro", "subrejilla"]);
+  const c = await contexto(datos, ["combo", "opciones", "buscadorMaestro", "subrejilla", "filtros"]);
   if (typeof c === "string") return { ok: false, mensaje: c };
   if (!estadoDelCamino(c)) return { ok: false, mensaje: "No tienes permiso" };
   // La ficha que lo contiene: su tabla dice qué valores del navegador se aceptan.

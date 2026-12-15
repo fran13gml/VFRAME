@@ -5,6 +5,43 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-15 — Lote v1, tanda E (cierre): barra de acciones y panel de filtros
+
+**Decisión de Frankie:** «OK» a la propuesta en bloque (sin parada). Ficha en `claude/COMPONENTES-LOTE-V1.md` §2 sexies.
+
+**Hecho — barra de acciones (`barraAcciones`)**
+- Solo admite botones y espaciadores: un espaciador expandible separa izquierda y derecha; uno fijo hace grupos. Nace con «Nuevo · ⟷ · Exportar».
+- Props: `fijar` (no, arriba, abajo: sticky), `rejilla` (selección), `titulo`, `estilo` (plana, caja), `tamano`.
+- **Lo que no cabe va a «⋯ Más»:** primero los de prioridad baja y luego los normales, de derecha a izquierda; los de prioridad alta no se esconden. Por debajo de 480 px solo quedan los de prioridad alta. Se mide en el navegador con ResizeObserver; el menú se cierra con Esc, al pulsar fuera o al elegir.
+- **Selección:** enlazada a una rejilla, enseña «N seleccionadas · Quitar selección» (y la rejilla deja de enseñar su aviso). Los botones con `seleccion` = `una` o `alMenosUna` se desactivan si no se cumple, con el motivo en la ayuda. Las claves llegan al manejador en la variable de selección de la rejilla. Rejilla y barra se hablan por un bus en el navegador (`busSeleccion`), solo con claves.
+- **Botón** (sirve en cualquier sitio): `icono`, `soloIcono`, `seleccion`, `prioridad` y `atajo` (Ctrl+S, Alt+N, Supr, F2, Mayús+Supr…; Ctrl vale también con ⌘). El atajo funciona mientras el botón se ve y está activo; dentro de un campo, solo con Ctrl, Alt o una tecla de función. Se enseña en la ayuda («Supr») y en `aria-keyshortcuts`.
+- **Validador:** la rejilla enlazada existe y deja elegir filas (y tiene variable de selección); atajos válidos y sin repetir en la barra; aviso si un botón pide filas fuera de una barra enlazada. El espaciador expandible ya no avisa dentro de una barra.
+
+**Hecho — panel de filtros (`filtros`)**
+- **Cada filtro** (`FiltroPanel`): `id`, `titulo`, `aplicaA` (fuente → campo; el campo puede llamarse distinto en cada fuente), `control` (según el campo, texto, rango, fechas, sí/no u opciones), `defecto`, `comparacion` (fechas: periodo anterior, mismo del año pasado o ninguna), `atajos` y, para opciones, el origen como el combo (lista, tabla estática, maestro o búsqueda).
+- **Fechas:** atajos hoy, ayer, esta semana, este mes, el mes pasado, este trimestre, este año, el año pasado, últimos 30 y 90 días, o «Entre fechas…». En fecha-hora, un día va de 00:00 a 23:59:59.999.
+- **Periodo anterior:** el inmediatamente anterior de la misma forma (mes → mes anterior completo, trimestre → trimestre anterior, rango a mano → los mismos días justo antes) o el mismo del año pasado (29 de febrero → 28). El panel enseña «Comparando con 1/11/2026 – 30/11/2026».
+- **Indicador:** nueva comparación «El periodo anterior (panel de filtros)». Con origen total o agregado de una fuente, vuelve a leerla con el periodo anterior; con fórmula, tabla o proceso, `filtros.x.desde` y `.hasta` pasan a ser los del periodo anterior. Una suma sin registros vale 0.
+- **Fórmulas:** nueva raíz `filtros.<id>.valor | desde | hasta | anteriorDesde | anteriorHasta | activo | texto` (el validador comprueba el id y la propiedad). Sirve para pasar el periodo a procesos y búsquedas de Velneo, que no admiten filtros.
+- **Dónde se aplica:** a las listas afectadas (rejillas, tarjetas), a los gráficos y a los indicadores (que leen la fuente entera con los mismos filtros: `DatosFuente.extra`) y a la exportación de la rejilla. La tendencia del indicador no se recorta por su propio campo de fecha.
+- **URL:** `<panel>.<filtro>`, `.d`, `.h` (y `.t`, solo el texto que se ve de un maestro). Sin parámetro vale el defecto; `*` = todos. Al cambiar, las fuentes afectadas vuelven a la página 1.
+- **Seguridad:** del navegador solo cuentan los filtros declarados de los paneles que el rol ve; el campo lo pone la definición, el valor se convierte al tipo del campo de cada fuente y se suma a los filtros fijos. Probado: `pf.PVP=30` o `pf.otro.d=1` no filtran.
+- **Interfaz:** barra horizontal o panel lateral plegable; al momento (texto y números al dejar de escribir) o con «Aplicar»; chips con ✕ y «Limpiar»; en el móvil, un botón «Filtros (n)». El maestro usa el combo con búsqueda en el servidor. Señal «Al cambiar los filtros».
+- **Validador:** ids únicos, al menos una fuente, fuentes de lista (una búsqueda o un registro dan error, con la alternativa), campos que existen y se pueden filtrar, tipos compatibles entre fuentes, defecto válido, origen de las opciones completo; un indicador que compara con el periodo anterior necesita un panel.
+- **Editor:** editor de filtros (título, id, «afecta a» con un campo por fuente, control, defecto, comparación y opciones); iconos.
+
+**Pruebas**
+- modelo: 228 tests (8 nuevos: atajos y periodos, panel con varias fuentes y tipos, URL no declarada, validadores); runtime 28; editor 50.
+- e2e del cuadro de mando: defecto «este mes» con comparación; familia (lista), rango de fechas a mano con su periodo anterior, chips, «Limpiar», maestro con búsqueda («poll» → POLLO1, POLLO2), texto, parámetros no declarados ignorados; indicadores con su variación; señal al cambiar.
+- e2e de la barra: botones desactivados sin filas, «una» frente a «al menos una», F2, Supr con confirmación, Alt+N, «Quitar selección» desde la barra; a 760 px «Imprimir» pasa a «Más» y funciona desde el menú; a 400 px solo queda «Nuevo». Sin errores de consola.
+- Siguen pasando los e2e de tarjetas, gráficos, líneas y controles.
+
+**[VALIDAR] con Velneo real:** `between` con fechas y fecha-hora en el formato de la API con tablas grandes; el coste de releer una fuente con el periodo anterior (con volumen, mejor un proceso que devuelva los dos valores).
+
+**Pendiente:** guardar combinaciones de filtros del cuadro de mando como «Mis vistas».
+
+---
+
 ## 2026-12-15 — Lote v1, tanda E: gráficos, indicadores (KPI) y tarjetas
 
 **Decisiones de Frankie:**

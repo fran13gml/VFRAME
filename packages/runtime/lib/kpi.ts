@@ -26,7 +26,7 @@ const numero = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-async function valorDe(app: AppEnEjecucion, pagina: Pagina, pr: Record<string, unknown>, pre: "" | "comp", ctx: ContextoValores, query: Record<string, string>, datos: Record<string, DatosFuente>, diseno: boolean): Promise<number | null> {
+async function valorDe(app: AppEnEjecucion, pagina: Pagina, pr: Record<string, unknown>, pre: "" | "comp", ctx: ContextoValores, query: Record<string, string>, datos: Record<string, DatosFuente>, diseno: boolean, anterior = false): Promise<number | null> {
   const k = (n: string) => (pre ? `${pre}${n[0]!.toUpperCase()}${n.slice(1)}` : n);
   const s = (n: string) => (typeof pr[k(n)] === "string" ? (pr[k(n)] as string) : "");
   const origen = s("origen") || (pre ? "ninguna" : "formula");
@@ -45,16 +45,23 @@ async function valorDe(app: AppEnEjecucion, pagina: Pagina, pr: Record<string, u
       const nombre = s("fuente");
       const f = pagina.fuentes[nombre];
       if (!f || f.tipo === "registro") return null;
+      // Los filtros de la rejilla y del panel cuentan igual que en lo que se ve; con «anterior», los del periodo anterior.
+      const d = datos[nombre];
+      if (anterior && !d?.extraAnterior) return null;
+      const extra = (anterior ? d?.extraAnterior : d?.extra) ?? [];
       if (origen === "totalFuente" || ag === "cuenta") {
-        // Solo el total: una fila (con los filtros de la fuente).
+        // Ya cargada con los mismos filtros: su total. Si no, solo el total (una fila).
+        if (!anterior && d?.pagina && d.pagina.total !== null && d.pagina.total !== undefined) return d.pagina.total;
         if (f.tipo === "lista") {
-          const filtros = f.filtros.map((x) => filtroDe(x, ctx)).filter((x): x is Filtro => x !== null);
+          const filtros = [...f.filtros.map((x) => filtroDe(x, ctx)).filter((x): x is Filtro => x !== null), ...extra];
           return (await velneo.tablas.listar(f.tabla, { filtros, limite: 1 })).total ?? null;
         }
         const { registros } = await leerTodos(app, pagina, nombre, [], ctx, query, 50000);
         return registros.length;
       }
-      const { registros } = await leerTodos(app, pagina, nombre, [s("campo")], ctx, query, 50000);
+      const { registros } = await leerTodos(app, pagina, nombre, [s("campo")], ctx, query, 50000, extra);
+      // Sin registros, la suma es 0 (no «sin dato»): así un periodo vacío también se compara.
+      if (!registros.length && ag === "suma") return 0;
       return agregar(registros.map((r) => r[s("campo")]), ag);
     }
     case "tabla": {
@@ -96,7 +103,14 @@ export async function valoresKpi(app: AppEnEjecucion, pagina: Pagina, nodo: Nodo
   const pr = (nodo.props ?? {}) as Record<string, unknown>;
   const r: ValoresKpi = { valor: null, anterior: null, objetivo: null, serie: null };
   try {
-    const [valor, anterior] = await Promise.all([valorDe(app, pagina, pr, "", ctx, query, datos, diseno), valorDe(app, pagina, pr, "comp", ctx, query, datos, diseno)]);
+    // «El periodo anterior»: el mismo cálculo del valor con el periodo anterior del panel (en las fórmulas,
+    // filtros.x.desde y .hasta pasan a ser los del periodo anterior).
+    const comparaPeriodo = pr.compOrigen === "periodoAnterior";
+    const ctxAnterior: ContextoValores = { ...ctx, filtros: ctx.filtrosAnteriores ?? ctx.filtros };
+    const [valor, anterior] = await Promise.all([
+      valorDe(app, pagina, pr, "", ctx, query, datos, diseno),
+      comparaPeriodo ? (ctx.filtrosAnteriores ? valorDe(app, pagina, pr, "", ctxAnterior, query, datos, diseno, true) : Promise.resolve(null)) : valorDe(app, pagina, pr, "comp", ctx, query, datos, diseno),
+    ]);
     r.valor = valor;
     r.anterior = anterior;
     if (typeof pr.objetivo === "string" && pr.objetivo) r.objetivo = numero(evaluarValor(pr.objetivo, ctx));
@@ -104,7 +118,7 @@ export async function valoresKpi(app: AppEnEjecucion, pagina: Pagina, nodo: Nodo
     const fecha = typeof pr.tendenciaFecha === "string" ? pr.tendenciaFecha : "";
     if (tf && fecha) {
       const campo = typeof pr.tendenciaCampo === "string" ? pr.tendenciaCampo : "";
-      const { registros } = await leerTodos(app, pagina, tf, [fecha, ...(campo ? [campo] : [])], ctx, query, 20000);
+      const { registros } = await leerTodos(app, pagina, tf, [fecha, ...(campo ? [campo] : [])], ctx, query, 20000, (datos[tf]?.extra ?? []).filter((x) => x.campo !== fecha));
       const d = agregarParaGrafico("lineas", registros, { dimension: fecha, agruparFecha: (pr.tendenciaAgrupar as "mes") ?? "mes", series: [campo ? { campo, agregacion: "suma" } : { agregacion: "cuenta" }] }, () => true) as { categorias: string[]; series: { datos: (number | null)[] }[] } | null;
       if (d && d.categorias.length) r.serie = { etiquetas: d.categorias.slice(-12), valores: d.series[0]!.datos.slice(-12) };
     }

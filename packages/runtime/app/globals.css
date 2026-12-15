@@ -610,3 +610,60 @@ html.vf-modo-diseno .vf-espaciador { min-height: 12px; min-width: 12px; backgrou
 @media (prefers-reduced-motion: reduce) { .vf-tarjeta.pulsable { transition: none; } }
 .seccion + .seccion { margin-top: 12px; }
 .vf-tarjeta--galeria .vf-tarjeta-galeria { flex: 1; }
+
+/* ── Botón con icono y atajo ── */
+.boton.con-icono { display: inline-flex; align-items: center; gap: 6px; }
+.boton.solo-icono { padding: 8px 10px; }
+
+/* ── Barra de acciones ── */
+.vf-barra-acciones { margin: 8px 0; }
+.vf-barra-acciones.caja { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 6px 8px; }
+.vf-barra-acciones.fija-arriba, .vf-barra-acciones.fija-abajo { position: sticky; z-index: 20; background: var(--superficie); }
+.vf-barra-acciones.fija-arriba { top: 0; box-shadow: 0 1px 0 var(--borde); }
+.vf-barra-acciones.fija-abajo { bottom: 0; box-shadow: 0 -1px 0 var(--borde); padding: 8px 0; }
+.vf-barra { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vf-barra .boton-pagina { margin: 0; }
+.vf-barra-elemento { flex: none; }
+.vf-barra-titulo { font-size: 15px; white-space: nowrap; margin-right: 4px; }
+.vf-barra-espacio { flex: none; }
+.vf-barra-espacio.expandible { flex: 1 1 0; min-width: 0; }
+.vf-barra-seleccion { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.compacta .vf-barra .boton { padding: 5px 10px; font-size: 13px; }
+.vf-barra-menu { position: relative; flex: none; }
+.vf-barra-mas { min-width: 40px; font-weight: 700; letter-spacing: 1px; }
+.vf-barra-desplegable { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 200px; background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 8px 24px rgba(16, 24, 40, .14); padding: 6px; display: grid; gap: 2px; }
+.fija-abajo .vf-barra-desplegable { top: auto; bottom: calc(100% + 4px); }
+.vf-barra-opcion .boton-pagina { margin: 0; }
+.vf-barra-opcion .boton { width: 100%; justify-content: flex-start; text-align: left; background: transparent; color: var(--texto); border: 0; box-shadow: none; }
+.vf-barra-opcion .boton:hover:not(:disabled) { background: #f2f4f7; }
+.vf-barra-opcion .boton.boton-peligro { color: var(--error); }
+
+/* ── Panel de filtros ── */
+.vf-filtros { display: grid; gap: 8px; margin: 8px 0 12px; }
+.vf-filtros.lateral { background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; align-content: start; }
+.vf-filtros-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vf-filtros-cabecera:empty { display: none; }
+.vf-filtros-titulo { font-size: 14px; }
+.vf-filtros-plegar { border: 0; background: transparent; font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; color: var(--texto); }
+.vf-filtros-cuenta { background: var(--principal); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 7px; }
+.vf-filtros-movil { display: none; }
+.vf-filtros-cuerpo { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.vf-filtros.lateral .vf-filtros-cuerpo { flex-direction: column; align-items: stretch; }
+.vf-filtro { display: grid; gap: 4px; min-width: 0; }
+.vf-filtro-etiqueta { font-size: 12px; font-weight: 600; color: var(--suave); }
+.vf-filtro .entrada-filtro { min-width: 150px; }
+.vf-filtro .entrada-filtro.corta { width: 96px; min-width: 0; }
+.vf-filtro-fechas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vf-filtro-rango { display: inline-flex; align-items: center; gap: 6px; }
+.vf-filtro-rango input[type="date"] { min-width: 0; }
+.vf-filtro .vf-combo { min-width: 200px; }
+.vf-filtros-aplicar { display: flex; align-items: center; gap: 8px; }
+.vf-filtros-aplicar small { color: var(--suave); }
+.vf-filtros-periodo { font-size: 12px; color: var(--suave); margin-left: auto; }
+@media (max-width: 640px) {
+  .vf-filtros-movil { display: inline-flex; }
+  .vf-filtros:not(.movil-abierto) .vf-filtros-cuerpo { display: none; }
+  .vf-filtros-cuerpo { flex-direction: column; align-items: stretch; }
+  .vf-filtro .entrada-filtro { width: 100%; }
+}
+.vf-filtro .vf-combo-entrada { padding: 7px 30px 7px 10px; border-radius: 6px; font-size: 14px; background: #fff; }

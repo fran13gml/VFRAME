@@ -4,7 +4,7 @@ import { construirRuta, CSS_MAQUETACION, cumpleCondicion, fuentesDiferidas, pest
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
-import { cargarFuentes, filtrosUsuarioDePagina, valoresDeFuentes } from "@/lib/datos";
+import { cargarFuentes, filtrosUsuarioDePagina, panelDePagina, valoresDeFuentes } from "@/lib/datos";
 import { Marco } from "@/componentes/Marco";
 import { sesionActual } from "@/lib/sesion";
 import { camposExtraDePagina, consultaConVistaPorDefecto, limitesDePagina, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
@@ -82,6 +82,10 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   // diferida, lo de las cerradas no se pide (y de sus contadores, solo el total).
   const pestanas = pestanasActivas(pagina, query, rol.id, (n) => cumpleCondicion(n.visibleSi, valores, true));
   const diferidas = fuentesDiferidas(pagina, query, rol.id, pestanas);
+  // Paneles de filtros: sus valores se ven en las fórmulas (filtros.fecha.desde) antes de pedir las fuentes.
+  const panel = panelDePagina(app, pagina, query, rol.id);
+  valores.filtros = panel.valores as Record<string, unknown>;
+  valores.filtrosAnteriores = panel.valoresAnterior as Record<string, unknown>;
   const datos = await cargarFuentes(
     app,
     pagina,
@@ -93,6 +97,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     camposExtraDePagina(app, pagina, query, rol.id, preferencias),
     limitesDePagina(app, pagina, query, rol.id, preferencias),
     diferidas.soloTotal,
+    panel,
   );
   // Los componentes ven las fuentes en sus fórmulas: fuentes.lista.total, fuentes.pedido.NUM.
   valores.fuentes = valoresDeFuentes(datos);
@@ -116,7 +121,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     >
       <style>{CSS_MAQUETACION}</style>
       <div className="vf-pagina">
-        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias, compartidas }} />
+        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, panel, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias, compartidas }} />
       </div>
     </AnfitrionEventos>
   );

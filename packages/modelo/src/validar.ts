@@ -19,7 +19,10 @@ import { describirTipo, ETIQUETAS_TIPO, type DeclaracionVariable } from "./event
 import { propiedadesDe } from "./props.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
 import { segmentosRuta } from "./rutas.js";
-import { formula, RAICES_CONTEXTO } from "./valores.js";
+import { atajoValido, normalizarAtajo } from "./atajos.js";
+import { buscarNodo } from "./operaciones.js";
+import { ATAJOS_PANEL, type FiltroPanel } from "./props.js";
+import { formula, PROPIEDADES_FILTRO_PANEL, RAICES_CONTEXTO } from "./valores.js";
 
 /** Primeros tramos de ruta que usa el propio runtime. */
 export const RUTAS_RESERVADAS = ["entrar", "salir", "api", "_next"];
@@ -144,6 +147,15 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   for (const p of c.paginas) {
     const base = `paginas/${p.id}.json`;
     comprobarRoles(p.roles, `${base} › roles`);
+    // Ids de los filtros de los paneles de la página (para `filtros.x` en las fórmulas).
+    const filtrosPanel = new Set<string>();
+    const barrasConRejilla = new Set<string>();
+    const recogerFiltros = (n: Nodo) => {
+      if (n.tipo === "barraAcciones" && n.props?.rejilla) for (const h of n.hijos ?? []) barrasConRejilla.add(h.id);
+      if (n.tipo === "filtros") for (const f of ((n.props?.filtros as { id?: string }[] | undefined) ?? [])) if (typeof f.id === "string") filtrosPanel.add(f.id);
+      for (const h of n.hijos ?? []) recogerFiltros(h);
+    };
+    recogerFiltros(p.raiz);
     const tablaDeFuente = new Map<string, TablaEsquema | undefined>();
 
     // Fuentes
@@ -252,6 +264,14 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         validarGrafico(props.data as PropsGrafico, donde, ctx);
         // «Al pulsar un punto»: #CATEGORIA, #SERIE y #VALOR.
         info.tabla = TABLA_PUNTO_GRAFICO;
+      } else if (n.tipo === "barraAcciones") {
+        validarBarra(props.data as Record<string, unknown>, donde, n);
+      } else if (n.tipo === "filtros") {
+        validarPanelFiltros(props.data as Record<string, unknown>, donde);
+      } else if (n.tipo === "boton") {
+        const pr = props.data as { seleccion?: string; atajo?: string };
+        if (pr.atajo && !atajoValido(pr.atajo)) err(`${donde} › props › atajo`, `«${pr.atajo}» no es un atajo: usa p. ej. Ctrl+S, Alt+N, Supr, F2 o Mayús+Supr`);
+        if (pr.seleccion && pr.seleccion !== "no" && !barrasConRejilla.has(n.id)) aviso(`${donde} › props › seleccion`, "Solo cuenta en una barra de acciones enlazada a una rejilla");
       } else if (n.tipo === "tarjetas") {
         const t = validarTarjetas(props.data as Record<string, unknown>, donde, n);
         info.tabla = t;
@@ -470,6 +490,70 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     }
 
     /** Indicador: su valor (y la comparación) salen de algo que existe. */
+    /** Barra de acciones: la rejilla enlazada existe y elige filas; atajos sin repetir. */
+    function validarBarra(pr: Record<string, unknown>, donde: string, n: Nodo) {
+      const d = `${donde} › props`;
+      const rj = typeof pr.rejilla === "string" ? pr.rejilla : "";
+      if (rj) {
+        const r = buscarNodo(p.raiz, rj)?.nodo;
+        if (!r || r.tipo !== "rejilla") err(`${d} › rejilla`, `"${rj}" no es una rejilla de esta página`);
+        else if (!["una", "varias"].includes(String((r.props as { seleccion?: string } | undefined)?.seleccion ?? "ninguna"))) aviso(`${d} › rejilla`, `La rejilla ${rj} no deja elegir filas: ponle «Selección» una o varias`);
+        else if (!(r.props as { variableSeleccion?: string } | undefined)?.variableSeleccion) aviso(`${d} › rejilla`, `Para que los botones sepan qué filas hay elegidas, dale a la rejilla ${rj} una variable de selección`);
+      }
+      const atajos = new Map<string, string>();
+      for (const h of n.hijos ?? []) {
+        const a = h.tipo === "boton" ? (h.props as { atajo?: string } | undefined)?.atajo : undefined;
+        if (!a || !atajoValido(a)) continue;
+        const k = normalizarAtajo(a);
+        if (atajos.has(k)) err(`${donde} › ${h.id}`, `El atajo ${a} ya lo usa ${atajos.get(k)}`);
+        else atajos.set(k, h.id);
+      }
+    }
+
+    /** Panel de filtros: ids únicos, fuentes y campos que existen, control compatible, defecto y origen de las opciones. */
+    function validarPanelFiltros(pr: Record<string, unknown>, donde: string) {
+      const d = `${donde} › props › filtros`;
+      const lista = (pr.filtros as FiltroPanel[] | undefined) ?? [];
+      if (!lista.length) aviso(d, "El panel no tiene filtros");
+      const ids = new Set<string>();
+      lista.forEach((f, i) => {
+        const df = `${d} › ${f.id || i}`;
+        if (ids.has(f.id)) err(df, `Hay dos filtros "${f.id}"`);
+        ids.add(f.id);
+        const entradas = Object.entries(f.aplicaA ?? {});
+        if (!entradas.length) err(df, `${f.titulo}: elige al menos una fuente a la que afecte`);
+        const tipos = new Set<string>();
+        for (const [fu, campo] of entradas) {
+          const fuente = p.fuentes[fu];
+          if (!fuente) {
+            err(df, `${f.titulo}: la fuente "${fu}" no existe en la página`);
+            continue;
+          }
+          if (fuente.tipo === "registro") err(df, `${f.titulo}: «${fu}» es un registro; un filtro afecta a listas`);
+          if (fuente.tipo === "busqueda") err(df, `${f.titulo}: una búsqueda de Velneo no admite filtros; pasa filtros.${f.id}.desde (o .valor) a sus variables`);
+          const t = esquema?.tablas.find((x) => x.id === (fuente as { tabla?: string }).tabla);
+          const def = t?.campos.find((c) => c.id === campo);
+          if (t && !def) err(df, `${f.titulo}: ${t.id}.${campo} no existe`);
+          if (def) tipos.add(controlPorTipo(def.tipo) ?? "no");
+        }
+        if (tipos.has("no")) err(df, `${f.titulo}: hay un campo que no se puede filtrar (objeto o imagen)`);
+        const control = f.control && f.control !== "auto" ? f.control : f.origen ? "opciones" : [...tipos][0];
+        if (tipos.size > 1 && !f.origen && (!f.control || f.control === "auto")) err(df, `${f.titulo}: los campos son de tipos distintos (${[...tipos].join(", ")}); elige el control`);
+        if (f.control && !["auto", "opciones"].includes(f.control) && tipos.size && ![...tipos].every((x) => x === f.control)) err(df, `${f.titulo}: el control «${f.control}» no sirve para un campo de tipo ${[...tipos].join(", ")}`);
+        if (control === "fechas" && f.defecto && !(ATAJOS_PANEL as readonly string[]).includes(f.defecto)) err(df, `${f.titulo}: el defecto de unas fechas es un atajo (${ATAJOS_PANEL.join(", ")})`);
+        if (control === "sino" && f.defecto && !["si", "no"].includes(f.defecto)) err(df, `${f.titulo}: el defecto de un sí/no es «si» o «no»`);
+        if (control !== "fechas" && f.comparacion && f.comparacion !== "ninguna") aviso(df, `${f.titulo}: la comparación solo cuenta en un filtro de fechas`);
+        if (control === "opciones") {
+          const o = f.origen ?? "lista";
+          if (o === "lista" && !f.opciones?.length) err(df, `${f.titulo}: escribe las opciones`);
+          if (o === "estatica" && !esquema?.tablasEstaticas.some((x) => x.id === f.estatica)) err(df, `${f.titulo}: elige una tabla estática del esquema`);
+          if (o === "maestro" && !esquema?.tablas.some((x) => x.id === f.tabla)) err(df, `${f.titulo}: elige la tabla del maestro`);
+          if (o === "busqueda" && !esquema?.busquedas.some((x) => x.id === f.busqueda)) err(df, `${f.titulo}: elige la búsqueda`);
+          for (const [k, v] of Object.entries({ ...(f.filtros ?? {}), ...(f.variables ?? {}) })) validarValor(v, `${df} › ${k}`, null, new Set());
+        }
+      });
+    }
+
     /** Tarjetas: fuente de lista o búsqueda; huecos con #CAMPO de su tabla; agrupar e imagen, campos suyos. */
     function validarTarjetas(pr: Record<string, unknown>, donde: string, n: Nodo): TablaEsquema | null {
       const d = `${donde} › props`;
@@ -522,6 +606,10 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         const etq = pre ? "La comparación" : "El valor";
         switch (origen) {
           case "ninguna":
+            break;
+          case "periodoAnterior":
+            if (!filtrosPanel.size) err(dk("origen"), "Comparar con el periodo anterior necesita un panel de filtros con un filtro de fechas en la página");
+            else if (!["totalFuente", "agregado"].includes(s("origen") || "formula")) aviso(dk("origen"), "Con una fórmula, una tabla o un proceso, el periodo anterior llega en filtros.x.desde y filtros.x.hasta: úsalos ahí");
             break;
           case "formula":
             if (!s(k("formula"))) err(dk("formula"), `${etq}: escribe la fórmula`);
@@ -748,6 +836,9 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         } else if (raiz === "resultado") {
           if (!primero || !resultados.has(primero)) err(donde, `No hay ningún proceso anterior con resultado "${primero ?? ""}"`);
           else if (segundo !== "variables" && segundo !== "valor") err(donde, `Usa resultado.${primero}.variables.X o resultado.${primero}.valor`);
+        } else if (raiz === "filtros") {
+          if (!primero || !filtrosPanel.has(primero)) err(donde, `No hay ningún filtro "${primero ?? ""}" en los paneles de filtros de la página`);
+          else if (!segundo || !(PROPIEDADES_FILTRO_PANEL as readonly string[]).includes(segundo)) err(donde, `Usa filtros.${primero}.${PROPIEDADES_FILTRO_PANEL.join(" | ")}`);
         } else if (raiz === "param") {
           const nombres = [...p.ruta.matchAll(/:([a-z0-9_]+)/gi)].map((m) => m[1]);
           if (!primero || !nombres.includes(primero)) err(donde, `La ruta ${p.ruta} no tiene el parámetro :${primero ?? ""}`);
@@ -1080,7 +1171,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       // Tanda A (COMPONENTES-LOTE-V1.md): dónde tienen sentido el espaciador y la imagen de un campo.
       if (n.tipo === "espaciador") {
         if (tipoPadre === "rejilla" || tipoPadre === "libre") aviso(donde, `${n.id}: un espaciador no tiene efecto en un layout ${tipoPadre} (como en Velneo, solo en horizontales y verticales)`);
-        else if (!tipoPadre && pr.tipo !== "fijo") aviso(donde, `${n.id}: un espaciador expandible solo empuja dentro de un layout horizontal o vertical`);
+        else if (!tipoPadre && pr.tipo !== "fijo" && padre?.tipo !== "barraAcciones") aviso(donde, `${n.id}: un espaciador expandible solo empuja dentro de un layout horizontal o vertical`);
       }
       if (n.tipo === "imagen") {
         if ((pr.origen ?? "campo") === "campo") {

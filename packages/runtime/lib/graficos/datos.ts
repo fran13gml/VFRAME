@@ -11,7 +11,7 @@ import type { Filtro, Registro } from "@velneo-builder/conector";
 import { LIMITE_MAXIMO } from "@velneo-builder/conector";
 import { agregarParaGrafico, camposDeMapa, estadoBusqueda, evaluarValor, FAMILIAS, tipoGrafico, validarDatosGrafico, type ContextoValores, type MapaGrafico, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
-import { filtroDe } from "@/lib/datos";
+import { filtroDe, type DatosFuente } from "@/lib/datos";
 import { clienteVelneo, tablaEsquema } from "@/lib/velneo";
 
 export type DatosGrafico =
@@ -44,13 +44,14 @@ interface PropsGraficoRt {
 }
 
 /** Todos los registros de una fuente (lista o búsqueda), con los campos pedidos y sus filtros. */
-export async function leerTodos(app: AppEnEjecucion, pagina: Pagina, nombre: string, campos: string[], ctx: ContextoValores, query: Record<string, string>, maximo: number): Promise<{ registros: Registro[]; truncado: boolean }> {
+export async function leerTodos(app: AppEnEjecucion, pagina: Pagina, nombre: string, campos: string[], ctx: ContextoValores, query: Record<string, string>, maximo: number, extra: Filtro[] = []): Promise<{ registros: Registro[]; truncado: boolean }> {
   const f = pagina.fuentes[nombre];
   if (!f || f.tipo === "registro") return { registros: [], truncado: false };
   const velneo = clienteVelneo(app, (ctx.usuario as { rol: string } | undefined)?.rol ?? app.app.roles[0]!.id);
   const out: Registro[] = [];
   if (f.tipo === "lista") {
-    const filtros = f.filtros.map((x) => filtroDe(x, ctx)).filter((x): x is Filtro => x !== null);
+    // Los fijos y, sumados, los del usuario y los del panel de filtros (los mismos que ve la rejilla).
+    const filtros = [...f.filtros.map((x) => filtroDe(x, ctx)).filter((x): x is Filtro => x !== null), ...extra];
     for (let offset = 0; out.length < maximo; ) {
       const lim = Math.min(LIMITE_MAXIMO, maximo - out.length);
       const p = await velneo.tablas.listar(f.tabla, { campos, filtros, ...(f.orden ? { orden: f.orden } : {}), limite: lim, offset });
@@ -79,7 +80,7 @@ export async function leerTodos(app: AppEnEjecucion, pagina: Pagina, nombre: str
   return { registros: out, truncado: true };
 }
 
-export async function datosGrafico(app: AppEnEjecucion, pagina: Pagina, nodo: Nodo, ctx: ContextoValores, query: Record<string, string>, diseno: boolean): Promise<DatosGrafico> {
+export async function datosGrafico(app: AppEnEjecucion, pagina: Pagina, nodo: Nodo, ctx: ContextoValores, query: Record<string, string>, diseno: boolean, datos: Record<string, DatosFuente> = {}): Promise<DatosGrafico> {
   const pr = (nodo.props ?? {}) as unknown as PropsGraficoRt;
   const tipo = tipoGrafico(pr.tipoGrafico ?? "barras");
   if (!tipo) return { ok: false, mensaje: `Tipo de gráfico desconocido: ${pr.tipoGrafico}`, ejemplo: null };
@@ -140,7 +141,7 @@ export async function datosGrafico(app: AppEnEjecucion, pagina: Pagina, nodo: No
           const t = tabla?.campos.find((x) => x.id === c)?.tipo;
           return t === "fecha" || t === "fechaHora";
         };
-        const { registros, truncado } = await leerTodos(app, pagina, pr.fuente, camposDeMapa(mapa), ctx, query, pr.maximoRegistros ?? 5000);
+        const { registros, truncado } = await leerTodos(app, pagina, pr.fuente, camposDeMapa(mapa), ctx, query, pr.maximoRegistros ?? 5000, datos[pr.fuente]?.extra ?? []);
         if (!registros.length) return { ok: false, mensaje: "Sin datos", ejemplo, vacio: true };
         return comprobar(agregarParaGrafico(tipo.id, registros, mapa, esFecha), truncado ? [`Solo los primeros ${registros.length} registros`] : []);
       }

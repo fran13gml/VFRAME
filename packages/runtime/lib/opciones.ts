@@ -79,6 +79,11 @@ export function propsBuscador(app: AppEnEjecucion, n: Nodo | { props: Record<str
 export function propsDeNodo(app: AppEnEjecucion, n: Nodo, columna?: number): PropsOpciones | null {
   if (n.tipo === "combo" || n.tipo === "opciones") return propsOpciones(app, n);
   if (n.tipo === "buscadorMaestro") return propsBuscador(app, n);
+  // Un filtro de un panel con opciones de un maestro o una búsqueda (`columna` = su posición en el panel).
+  if (n.tipo === "filtros" && columna !== undefined) {
+    const f = ((n.props?.filtros as Record<string, unknown>[] | undefined) ?? [])[columna];
+    return f && (f.origen === "maestro" || f.origen === "busqueda") ? propsOpciones(app, { id: n.id, tipo: "combo", props: f } as Nodo) : null;
+  }
   if (n.tipo === "subrejilla" && columna !== undefined) {
     const c = ((n.props?.columnas as { buscarEn?: Record<string, unknown> }[] | undefined) ?? [])[columna];
     return c?.buscarEn ? propsBuscador(app, { props: c.buscarEn }) : null;

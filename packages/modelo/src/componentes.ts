@@ -746,6 +746,7 @@ const ETQ_ORIGEN_VALOR = {
   campoRegistro: "Un campo de un registro",
   proceso: "Un proceso de Velneo",
   ninguna: "Sin comparación",
+  periodoAnterior: "El periodo anterior (panel de filtros)",
 } as const;
 
 /**
@@ -760,7 +761,7 @@ function especValor(pre: "" | "comp", grupo: string) {
   return {
     [origen]: prop.opciones({
       etiqueta: pre ? "Comparar con" : "Valor de",
-      opciones: pre ? (["ninguna", ...ORIGENES_VALOR] as const) : ORIGENES_VALOR,
+      opciones: pre ? (["ninguna", "periodoAnterior", ...ORIGENES_VALOR] as const) : ORIGENES_VALOR,
       etiquetas: ETQ_ORIGEN_VALOR,
       defecto: pre ? "ninguna" : "formula",
       grupo,
@@ -810,6 +811,53 @@ export const Kpi = definirComponente({
     enlaceParametros: prop.parametrosRuta({ etiqueta: "Parámetros", propPagina: "enlacePagina", grupo: "Al pulsar" }),
   }),
   plantilla: () => ({ titulo: "Indicador", origen: "formula", formula: "1234" }),
+});
+
+/**
+ * Barra de acciones (toolbar de Velneo): botones encima o debajo de una rejilla, unas tarjetas, una ficha o la
+ * página. Un espaciador expandible separa lo de la izquierda de lo de la derecha; uno fijo, grupos. Lo que no
+ * cabe va al menú «Más». Enlazada a una rejilla, sus botones pueden pedir filas elegidas.
+ */
+export const BarraAcciones = definirComponente({
+  tipo: "barraAcciones",
+  nombre: "Barra de acciones",
+  categoria: "acciones",
+  descripcion: "Fila de botones (toolbar): lo que no cabe va a «Más»; puede ir fija y actuar sobre las filas elegidas de una rejilla.",
+  icono: "barraAcciones",
+  hijos: true,
+  hijosPermitidos: ["boton", "espaciador"],
+  hijosIniciales: () => [{ tipo: "boton", props: { texto: "Nuevo", icono: "plus", prioridad: "alta" } }, { tipo: "espaciador", props: { tipo: "expandible" } }, { tipo: "boton", props: { texto: "Exportar", variante: "secundario", icono: "download" } }],
+  propiedades: z.object({
+    fijar: prop.opciones({ etiqueta: "Fija al hacer scroll", opciones: ["no", "arriba", "abajo"], etiquetas: { no: "No", arriba: "Arriba", abajo: "Abajo" }, defecto: "no" }),
+    rejilla: prop.control({ etiqueta: "Rejilla de la selección", ayuda: "Sus filas elegidas: cuenta, «Quitar selección» y botones que necesitan filas.", tipos: ["rejilla"] }),
+    titulo: prop.texto({ etiqueta: "Título", ayuda: "A la izquierda de los botones (opcional)." }),
+    estilo: prop.opciones({ etiqueta: "Estilo", opciones: ["plana", "caja"], etiquetas: { plana: "Plana", caja: "En una caja" }, defecto: "plana" }),
+    tamano: prop.opciones({ etiqueta: "Tamaño", opciones: ["normal", "compacta"], etiquetas: { normal: "Normal", compacta: "Compacta" }, defecto: "normal" }),
+  }),
+  plantilla: () => ({}),
+});
+
+/**
+ * Panel de filtros para cuadros de mando: cada filtro mueve a la vez varias fuentes de la página (indicadores,
+ * gráficos, tarjetas, rejillas), aunque el campo se llame distinto en cada una. Estado en la URL; los valores
+ * también en las fórmulas (`filtros.fecha.desde`) y el periodo anterior para los indicadores.
+ */
+export const Filtros = definirComponente({
+  tipo: "filtros",
+  nombre: "Filtros",
+  categoria: "datos",
+  descripcion: "Panel de filtros que mueve varias fuentes a la vez (fechas con atajos y comparación, rangos, texto, sí/no, opciones o maestro).",
+  icono: "filtros",
+  hijos: false,
+  senales: [{ id: "alCambiarFiltros", nombre: "Al cambiar los filtros", descripcion: "Después de aplicar los filtros (la página ya trae los datos nuevos).", registro: "ninguno" }],
+  propiedades: z.object({
+    filtros: prop.filtrosPanel({ etiqueta: "Filtros", grupo: "Datos" }),
+    disposicion: prop.opciones({ etiqueta: "Disposición", opciones: ["barra", "lateral"], etiquetas: { barra: "Barra horizontal", lateral: "Panel lateral plegable" }, defecto: "barra", grupo: "Aspecto" }),
+    aplicar: prop.opciones({ etiqueta: "Se aplican", opciones: ["alMomento", "boton"], etiquetas: { alMomento: "Al momento", boton: "Con el botón «Aplicar»" }, defecto: "alMomento", grupo: "Aspecto" }),
+    mostrarPeriodo: prop.booleano({ etiqueta: "Enseñar el periodo de comparación", defecto: true, grupo: "Aspecto" }),
+    titulo: prop.texto({ etiqueta: "Título", grupo: "Aspecto" }),
+  }),
+  plantilla: () => ({ filtros: [] }),
 });
 
 /** Huecos de una tarjeta predefinida: qué fórmula (#CAMPO de la fila) va en cada sitio. */
@@ -914,6 +962,25 @@ export const Boton = definirComponente({
       defecto: "principal",
     }),
     confirmar: prop.texto({ etiqueta: "Pedir confirmación", ayuda: "Si se indica, se pregunta antes de ejecutar.", avanzada: true }),
+    icono: prop.icono({ etiqueta: "Icono" }),
+    soloIcono: prop.booleano({ etiqueta: "Solo el icono", ayuda: "El texto queda como ayuda y para el lector de pantalla.", defecto: false, avanzada: true }),
+    seleccion: prop.opciones({
+      etiqueta: "Necesita filas elegidas",
+      ayuda: "En una barra de acciones enlazada a una rejilla: se desactiva si no se cumple. Las claves están en la variable de selección de la rejilla.",
+      opciones: ["no", "una", "alMenosUna"],
+      etiquetas: { no: "No", una: "Exactamente una", alMenosUna: "Al menos una" },
+      defecto: "no",
+      grupo: "En una barra",
+    }),
+    prioridad: prop.opciones({
+      etiqueta: "Si no cabe",
+      ayuda: "Lo que va antes al menú «Más» cuando la barra no cabe. En el móvil solo se quedan los de «siempre visible».",
+      opciones: ["alta", "normal", "baja"],
+      etiquetas: { alta: "Siempre visible", normal: "Normal", baja: "Primero al menú «Más»" },
+      defecto: "normal",
+      grupo: "En una barra",
+    }),
+    atajo: prop.texto({ etiqueta: "Atajo de teclado", ayuda: "P. ej. Ctrl+S, Supr, F2, Alt+N. Solo mientras el botón se ve.", grupo: "En una barra", avanzada: true }),
   }),
   plantilla: () => ({ texto: "Botón" }),
 });

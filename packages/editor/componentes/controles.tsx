@@ -5,13 +5,14 @@
  */
 import { SelectorIcono } from "./selector-icono";
 import type { TablaEsquema } from "@velneo-builder/conector";
-import { controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
+import { controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type FiltroPanel, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
 import { useEditor } from "./estado";
 import { EntradaFormula } from "./formula";
 import { EditorJson, EditorSeries, GaleriaGraficos } from "./controles-graficos";
+import { EditorFiltrosPanel } from "./controles-filtros";
 import { EditorEntradasObjeto, EditorSalidasObjeto, SelectorManejadorObjeto, SelectorVariableObjeto } from "./controles-objetos";
 
 export { EntradaFormula };
@@ -321,6 +322,12 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
       return (
         <Fila {...comun} ancho>
           <EditorColumnas valor={(valor as Columna[] | undefined) ?? []} tabla={tablaDeFuente(entorno.pagina, entorno.hermanas[ed.propFuente], esquema)} alCambiar={alCambiar} />
+        </Fila>
+      );
+    case "filtrosPanel":
+      return (
+        <Fila {...comun} ancho>
+          <EditorFiltrosPanel valor={(valor as FiltroPanel[] | undefined) ?? []} pagina={entorno.pagina} esquema={esquema} alCambiar={alCambiar} />
         </Fila>
       );
     case "columnasLinea": {

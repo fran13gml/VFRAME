@@ -10,19 +10,26 @@
  *   error.mensaje / error.codigo                   dentro de «Si falla»
  *   NOMBRE              variable local del manejador o de la página (MAYÚSCULAS, sin prefijo, como en Velneo)
  *   usuario.rol / usuario.id / usuario.nombre   usuario conectado
- *   fuentes.x           (reservado)
+ *   fuentes.x           total y hayMas de una lista; campos de un registro
+ *   filtros.x.desde     panel de filtros: valor, desde, hasta, anteriorDesde, anteriorHasta, activo, texto
  */
 import type { ValorExpresion } from "./esquemas.js";
 import { compilarFormula, evaluarFormula, type FormulaCompilada, type ValorFormula } from "./formulas/index.js";
 
 /** Raíces de contexto que puede usar una fórmula (sin # ni $). */
-export const RAICES_CONTEXTO = ["param", "resultado", "error", "fuentes", "usuario", "estado"] as const;
+export const RAICES_CONTEXTO = ["param", "resultado", "error", "fuentes", "usuario", "estado", "filtros"] as const;
+/** Lo que da `filtros.<id>.<x>` (panel de filtros). */
+export const PROPIEDADES_FILTRO_PANEL = ["valor", "desde", "hasta", "anteriorDesde", "anteriorHasta", "activo", "texto"] as const;
 
 export interface ContextoValores {
   fila?: Record<string, unknown>;
   param?: Record<string, unknown>;
   resultado?: Record<string, { valor: unknown; variables: Record<string, unknown> }>;
   fuentes?: Record<string, unknown>;
+  /** Paneles de filtros de la página: `filtros.fecha.desde`. */
+  filtros?: Record<string, unknown>;
+  /** Los mismos con el periodo anterior (indicadores que comparan con él). No se ve en las fórmulas. */
+  filtrosAnteriores?: Record<string, unknown>;
   /** En siError: { mensaje, codigo }. */
   error?: { mensaje: string; codigo: number | string };
   sesion?: Record<string, unknown>;
@@ -58,7 +65,7 @@ export function evaluarValor(v: ValorExpresion | undefined, ctx: ContextoValores
   return evaluarFormula(f, {
     registro: ctx.fila,
     sesion: ctx.sesion,
-    contexto: { ...ctx.variables, param: ctx.param, resultado: ctx.resultado, error: ctx.error, fuentes: ctx.fuentes, usuario: ctx.usuario },
+    contexto: { ...ctx.variables, param: ctx.param, resultado: ctx.resultado, error: ctx.error, fuentes: ctx.fuentes, filtros: ctx.filtros, usuario: ctx.usuario },
     zonaHoraria: ctx.zonaHoraria,
   });
 }

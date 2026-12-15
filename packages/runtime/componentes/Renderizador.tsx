@@ -24,7 +24,9 @@ import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
-import { construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA } from "@velneo-builder/modelo";
+import { construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
+import { FiltrosPanelCliente, type FiltroCliente } from "./FiltrosPanel";
+import { BarraAccionesCliente, type ElementoBarra } from "./BarraAcciones";
 import { IconoVf } from "./IconoVf";
 import { AvisoCliente, BotonCopiar, GrupoPlegable, ImagenCliente } from "./TandaA";
 import { PestanasCliente, type ElementoPestana } from "./Pestanas";
@@ -42,6 +44,8 @@ export interface ContextoRender {
   app: AppEnEjecucion;
   pagina: Pagina;
   datos: Record<string, DatosFuente>;
+  /** Paneles de filtros de la página: chips, avisos y periodo de comparación. */
+  panel?: ResultadoPanel;
   /** Parámetros de la URL actual (para la paginación). */
   query: Record<string, string>;
   /** Contexto de las fórmulas (param, usuario, zona horaria). */
@@ -87,6 +91,8 @@ const componentes: Record<string, ComponenteRuntime> = {
   grafico: Grafico,
   kpi: Kpi,
   tarjetas: Tarjetas,
+  filtros: FiltrosPanel,
+  barraAcciones: BarraAcciones,
   opciones: OpcionesFicha,
   interruptor: InterruptorFicha,
   pestana: Pestana,
@@ -358,6 +364,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
         control={nodo.id}
         modo={p0.seleccion ?? "ninguna"}
         variable={p0.variableSeleccion ?? null}
+        sinAviso={barraDeRejilla(ctx.pagina.raiz, nodo.id)}
         claves={datos.campoClave ? pagina.registros.map((r) => r[datos.campoClave!] as string | number) : []}
       >
       <div className="rejilla-tabla">
@@ -686,6 +693,84 @@ async function Combo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; e
       )}
       {o.error && <small className="nota error">{o.error}</small>}
     </EnvolturaCampo>
+  );
+}
+
+// ---------------------------------------------------------------- panel de filtros y barra de acciones
+
+/** ¿Hay una barra de acciones enlazada a esta rejilla? (entonces la cuenta de filas elegidas va en la barra). */
+function barraDeRejilla(n: Nodo, rejilla: string): boolean {
+  if (n.tipo === "barraAcciones" && n.props?.rejilla === rejilla) return true;
+  return (n.hijos ?? []).some((h) => barraDeRejilla(h, rejilla));
+}
+
+/** Panel de filtros: el servidor decide el control de cada filtro y las opciones fijas (con los permisos del rol). */
+function FiltrosPanel({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { filtros?: FiltroPanel[]; disposicion?: "barra" | "lateral"; aplicar?: "alMomento" | "boton"; mostrarPeriodo?: boolean; titulo?: string };
+  const rol = ctx.valores.usuario.rol;
+  const tipoDe = (fu: string, c: string) => {
+    const f = ctx.pagina.fuentes[fu];
+    return f && f.tipo === "lista" ? tablaEsquema(ctx.app, f.tabla)?.campos.find((x) => x.id === c)?.tipo : undefined;
+  };
+  const filtros: FiltroCliente[] = [];
+  (p.filtros ?? []).forEach((f, posicion) => {
+    const control = controlDeFiltro(f, tipoDe);
+    if (!control) return;
+    const primero = Object.entries(f.aplicaA).map(([fu, c]) => tipoDe(fu, c)).find(Boolean) ?? "texto";
+    const de = control === "opciones" ? propsOpciones(ctx.app, { id: nodo.id, tipo: "combo", props: { origen: "lista", ...f } } as Nodo) : null;
+    filtros.push({
+      id: f.id,
+      titulo: f.titulo,
+      control,
+      tipo: primero,
+      defecto: f.defecto ?? null,
+      atajos: (f.atajos?.length ? f.atajos : ATAJOS_PANEL).map((a) => ({ valor: a, texto: ETIQUETAS_ATAJO_PANEL[a] })),
+      opciones: de ? opcionesFijas(ctx.app, de, rol) : null,
+      posicion,
+    });
+  });
+  const mios = ctx.panel?.activos.filter((a) => a.panel === nodo.id) ?? [];
+  const fuentes = [...new Set((p.filtros ?? []).flatMap((f) => Object.keys(f.aplicaA)))];
+  const periodo = p.mostrarPeriodo !== false && (p.filtros ?? []).some((f) => controlDeFiltro(f, tipoDe) === "fechas" && f.comparacion !== "ninguna") ? (ctx.panel?.periodoAnterior?.texto ?? null) : null;
+  return (
+    <div className={clases("", estado)} data-nodo={nodo.id}>
+      <FiltrosPanelCliente
+        pagina={ctx.pagina.id}
+        nodo={nodo.id}
+        camino={ctx.camino}
+        titulo={p.titulo ?? ""}
+        disposicion={p.disposicion ?? "barra"}
+        aplicar={p.aplicar ?? "alMomento"}
+        filtros={filtros}
+        activos={mios.map((a) => ({ texto: a.texto, quitar: a.quitar }))}
+        avisos={ctx.panel?.avisos ?? []}
+        periodo={periodo}
+        fuentes={fuentes}
+        diseno={!!ctx.diseno}
+      />
+    </div>
+  );
+}
+
+/**
+ * Barra de acciones: sus botones (y espaciadores) los pinta el servidor como siempre; el cliente decide cuáles
+ * caben y manda el resto al menú «Más». Un botón sin el rol ni llega.
+ */
+function BarraAcciones({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as { fijar?: "no" | "arriba" | "abajo"; rejilla?: string; titulo?: string; estilo?: string; tamano?: string };
+  const hijoCtx: ContextoRender = { ...ctx, padre: { roles: estado.roles, activo: estado.activo, soloLectura: estado.soloLectura } };
+  const elementos: ElementoBarra[] = [];
+  for (const h of nodo.hijos ?? []) {
+    const e = estadoNodo(h, hijoCtx.padre, ctx.valores);
+    if (!e.permitido || (!e.visible && !ctx.diseno?.ocultos)) continue;
+    const hp = (h.props ?? {}) as { prioridad?: string; tipo?: string; tamano?: number };
+    if (h.tipo === "espaciador") elementos.push({ id: h.id, clase: "espaciador", expandible: hp.tipo !== "fijo", tamano: hp.tamano ?? 16 });
+    else elementos.push({ id: h.id, clase: "boton", prioridad: (hp.prioridad as "alta" | "normal" | "baja") ?? "normal", contenido: <Renderizar nodo={h} ctx={hijoCtx} /> });
+  }
+  return (
+    <div className={clases(`vf-barra-acciones ${p.estilo === "caja" ? "caja" : ""} ${p.tamano === "compacta" ? "compacta" : ""} ${p.fijar && p.fijar !== "no" && !ctx.diseno ? `fija-${p.fijar}` : ""}`, estado)} data-nodo={nodo.id}>
+      <BarraAccionesCliente titulo={p.titulo ?? ""} rejilla={p.rejilla ?? null} elementos={elementos} />
+    </div>
   );
 }
 
@@ -1098,7 +1183,7 @@ async function Kpi({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; est
 async function Grafico({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
   const p = (nodo.props ?? {}) as Record<string, unknown>;
   const fila = (ctx.formulario?.registro ?? {}) as Record<string, unknown>;
-  const resultado = await datosGrafico(ctx.app, ctx.pagina, nodo, { ...ctx.valores, fila }, ctx.query, !!ctx.diseno);
+  const resultado = await datosGrafico(ctx.app, ctx.pagina, nodo, { ...ctx.valores, fila }, ctx.query, !!ctx.diseno, ctx.datos);
   let extra: Record<string, unknown> | null = null;
   try {
     extra = typeof p.opcionesExtra === "string" && p.opcionesExtra.trim() ? (JSON.parse(p.opcionesExtra) as Record<string, unknown>) : null;
@@ -1225,13 +1310,17 @@ function InterruptorFicha({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRend
 }
 
 function Boton({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
-  const p = nodo.props as { texto: string; variante?: string; confirmar?: string };
+  const p = nodo.props as { texto: string; variante?: string; confirmar?: string; icono?: string; soloIcono?: boolean; seleccion?: "no" | "una" | "alMenosUna"; atajo?: string };
   return (
     <BotonPagina
       nodo={nodo.id}
       texto={p.texto}
       variante={p.variante ?? "principal"}
       {...(p.confirmar ? { confirmar: p.confirmar } : {})}
+      {...(p.icono ? { icono: <IconoVf nombre={p.icono} tamano={16} /> } : {})}
+      {...(p.soloIcono && p.icono ? { soloIcono: true } : {})}
+      {...(p.seleccion && p.seleccion !== "no" ? { seleccion: p.seleccion } : {})}
+      {...(p.atajo ? { atajo: p.atajo } : {})}
       activo={estado.activo}
       clases={clases("", estado)}
     />

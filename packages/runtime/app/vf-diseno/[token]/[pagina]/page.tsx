@@ -9,7 +9,7 @@ import { PuenteDiseno } from "@/componentes/PuenteDiseno";
 import { Renderizar } from "@/componentes/Renderizador";
 import type { DatosDiseno } from "@/lib/app";
 import { variablesDeEntrada } from "@/lib/objetos";
-import { cargarFuentes, filtrosUsuarioDePagina, valoresDeFuentes } from "@/lib/datos";
+import { cargarFuentes, filtrosUsuarioDePagina, panelDePagina, valoresDeFuentes } from "@/lib/datos";
 import { appDeBorrador, disenoActivo } from "@/lib/diseno";
 import { camposExtraDePagina, limitesDePagina } from "@/lib/personalizacion";
 
@@ -46,6 +46,10 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
   // diferida, lo de las cerradas no se pide (y de sus contadores, solo el total).
   const pestanas = pestanasActivas(pagina, query, rol.id, (n) => query.ocultos === "1" || cumpleCondicion(n.visibleSi, valores, true));
   const diferidas = fuentesDiferidas(pagina, query, rol.id, pestanas);
+  // Paneles de filtros: sus valores se ven en las fórmulas (filtros.fecha.desde) antes de pedir las fuentes.
+  const panel = panelDePagina(app, pagina, query, rol.id);
+  valores.filtros = panel.valores as Record<string, unknown>;
+  valores.filtrosAnteriores = panel.valoresAnterior as Record<string, unknown>;
   const datos = await cargarFuentes(
     app,
     pagina,
@@ -57,6 +61,7 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
     camposExtraDePagina(app, pagina, query, rol.id, {}),
     limitesDePagina(app, pagina, query, rol.id, {}),
     diferidas.soloTotal,
+    panel,
   );
   // Los componentes ven las fuentes en sus fórmulas: fuentes.lista.total, fuentes.pedido.NUM.
   valores.fuentes = valoresDeFuentes(datos);
@@ -66,7 +71,7 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
       <Marco nombre={app.app.nombre} menu={menu} paginas={app.paginas} actual={pagina.id} rol={rol.nombre} usuario={null} color={app.app.tema?.colorPrincipal}>
         <style>{CSS_MAQUETACION}</style>
         <div className="vf-pagina">
-          <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, padre: { ...RAIZ, roles: pagina.roles }, camino: `/vf-diseno/${token}/${id}`, preferencias: {}, compartidas: {}, diseno: { ocultos: query.ocultos === "1" } }} />
+          <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, panel, padre: { ...RAIZ, roles: pagina.roles }, camino: `/vf-diseno/${token}/${id}`, preferencias: {}, compartidas: {}, diseno: { ocultos: query.ocultos === "1" } }} />
         </div>
       </Marco>
       <PuenteDiseno origen={process.env.VFRAME_EDITOR_ORIGIN ?? null} />

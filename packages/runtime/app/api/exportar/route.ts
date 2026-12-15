@@ -19,7 +19,7 @@ import {
 } from "@velneo-builder/modelo";
 import { valorCsv } from "@/componentes/formato";
 import { buscarPagina, cargarApp } from "@/lib/app";
-import { filtroDe, filtrosUsuarioDePagina } from "@/lib/datos";
+import { filtroDe, filtrosUsuarioDePagina, panelDePagina } from "@/lib/datos";
 import { contextoPersonalizacion } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
 import { sesionActual } from "@/lib/sesion";
@@ -61,7 +61,9 @@ export async function GET(req: Request) {
     .filter((c) => !TIPOS_FUERA.has(c.def?.tipo ?? ""));
   if (!cols.length) return new Response("Nada que exportar", { status: 400 });
 
-  const valores = { param: encontrada!.param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria };
+  // Lo que se ve: también los filtros de los paneles de la página.
+  const panel = panelDePagina(app, pagina, query, rol);
+  const valores = { param: encontrada!.param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, filtros: panel.valores as Record<string, unknown> };
   const velneo = clienteVelneo(app, rol);
   const campos = [...new Set([...cols.map((c) => c.campo), ...(campoClave(tabla) ? [campoClave(tabla)!] : [])])];
   const filas: Record<string, unknown>[] = [];
@@ -69,7 +71,7 @@ export async function GET(req: Request) {
   try {
     if (f.tipo === "lista") {
       const u = filtrosUsuarioDePagina(app, pagina, query, rol, prefsTodas).get(cx.fuente);
-      const filtros = [...f.filtros.map((x) => filtroDe(x, valores)).filter((x): x is Filtro => x !== null), ...((u?.filtros ?? []) as Filtro[])];
+      const filtros = [...f.filtros.map((x) => filtroDe(x, valores)).filter((x): x is Filtro => x !== null), ...((u?.filtros ?? []) as Filtro[]), ...((panel.porFuente.get(cx.fuente)?.actual ?? []) as Filtro[])];
       for (let offset = 0; offset < MAXIMO; offset += BLOQUE) {
         const p = await velneo.tablas.listar(f.tabla, { campos, orden: u?.orden ?? f.orden, filtros, limite: BLOQUE, offset });
         filas.push(...p.registros);
