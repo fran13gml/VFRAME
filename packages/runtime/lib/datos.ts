@@ -106,7 +106,24 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
         }
       }
     }
-    for (const h of n.hijos ?? []) visitar(h, ficha);
+    if (n.tipo === "tarjetas" && n.props) {
+      const fuente = String(n.props.fuente);
+      fuenteDeControl.set(n.id, fuente);
+      recogerTarjeta(fuente, n, true);
+    }
+    for (const h of n.hijos ?? []) visitar(h, n.tipo === "tarjetas" && n.props ? String(n.props.fuente) : ficha);
+  };
+  /** Tarjetas: los #CAMPO de sus huecos, la imagen, el campo de las columnas y, desde cero, lo que pintan sus componentes. */
+  const recogerTarjeta = (fuente: string, n: Nodo, raiz: boolean) => {
+    const pr = (n.props ?? {}) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(pr)) {
+      if (typeof v !== "string" || !v) continue;
+      if (k === "campo" || (raiz && (k === "imagen" || k === "agruparPor"))) anadir(fuente, v);
+      else if (v.includes("#")) camposFormula(fuente, v);
+    }
+    for (const v of Object.values((pr.enlaceParametros as Record<string, unknown>) ?? {})) if (typeof v === "string") camposFormula(fuente, v);
+    for (const t of [n.visibleSi, n.activoSi, ...(n.estiloSi ?? []).map((e) => e.condicion)]) camposFormula(fuente, t);
+    for (const h of n.hijos ?? []) recogerTarjeta(fuente, h, false);
   };
   visitar(pagina.raiz);
 

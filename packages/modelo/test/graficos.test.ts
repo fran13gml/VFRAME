@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { agregarParaGrafico, claveFecha, FAMILIAS, TIPOS_GRAFICO, validarApp as validar, validarDatosGrafico, validarEstructura } from "../src/index.js";
+import { PLANTILLAS_TARJETA } from "../src/componentes.js";
 import { esquema } from "./apoyo.js";
 
 const regs = [
@@ -78,5 +79,45 @@ describe("gráficos: validador", () => {
     expect(comprobar({ tipoGrafico: "tarta", origen: "json", datos: '{"datos":[{"nombre":"a"}]}' })[0]).toMatch(/no tiene la forma de «Tarta».*Se espera algo como/);
     expect(comprobar({ tipoGrafico: "barras", origen: "proceso", proceso: "NADA" })).toEqual([expect.stringMatching(/NADA no existe/)]);
     expect(comprobar({ tipoGrafico: "barras", origen: "json", datos: JSON.stringify(FAMILIAS.categorias.ejemplo), opcionesExtra: "[1]" })).toEqual(["Las opciones de ECharts tienen que ser un objeto JSON"]);
+  });
+});
+
+describe("indicador: validador", () => {
+  const base = JSON.parse(readFileSync(fileURLToPath(new URL("../../../ejemplos/articulos/app.json", import.meta.url)), "utf8"));
+  const comprobar = (props: Record<string, unknown>) => {
+    const pagina = { id: "articulos", ruta: "/p", fuentes: { arts: { tipo: "lista", tabla: "ART_M" }, uno: { tipo: "registro", tabla: "ART_M", clave: "1", campoClave: "ID" } }, conexiones: [], manejadores: {}, raiz: { id: "r", tipo: "seccion", hijos: [{ id: "k", tipo: "kpi", props: { titulo: "K", ...props } }] } };
+    const r = validarEstructura(base, [{ fichero: "paginas/articulos.json", datos: pagina }]);
+    return [...r.problemas, ...(r.cargada ? validar(r.cargada, esquema()) : [])].filter((x) => x.nivel === "error").map((x) => x.mensaje);
+  };
+  it("cada origen comprueba lo suyo; la comparación también", () => {
+    expect(comprobar({ origen: "agregado", fuente: "arts", campo: "PVP", compOrigen: "tabla", compTabla: "ART_M", compAgregacion: "cuenta", compFiltros: { FAM: "'VTA'" } })).toEqual([]);
+    expect(comprobar({ origen: "campoRegistro", fuente: "arts", campo: "PVP" })).toEqual(["Un campo de un registro necesita una fuente de registro"]);
+    expect(comprobar({ origen: "tabla", compOrigen: "proceso", compProceso: "NADA" })).toEqual(expect.arrayContaining(["El valor: elige la tabla", expect.stringMatching(/El proceso NADA no existe/)]));
+    expect(comprobar({ origen: "totalFuente", fuente: "uno" })).toEqual(["Un total o un agregado necesita una lista o una búsqueda"]);
+    expect(comprobar({ origen: "formula", formula: "1", tendenciaFuente: "arts" })).toEqual(["La minigráfica necesita el campo de fecha"]);
+  });
+});
+
+describe("tarjetas: validador", () => {
+  const base = JSON.parse(readFileSync(fileURLToPath(new URL("../../../ejemplos/articulos/app.json", import.meta.url)), "utf8"));
+  const comprobar = (props: Record<string, unknown>, hijos?: unknown[]) => {
+    const pagina = { id: "articulos", ruta: "/p", fuentes: { arts: { tipo: "lista", tabla: "ART_M" }, uno: { tipo: "registro", tabla: "ART_M", clave: "1", campoClave: "ID" } }, conexiones: [], manejadores: {}, raiz: { id: "r", tipo: "seccion", hijos: [{ id: "t", tipo: "tarjetas", props: { fuente: "arts", ...props }, ...(hijos ? { hijos } : {}) }] } };
+    const r = validarEstructura(base, [{ fichero: "paginas/articulos.json", datos: pagina }]);
+    return [...r.problemas, ...(r.cargada ? validar(r.cargada, esquema()) : [])].filter((x) => x.nivel === "error").map((x) => x.mensaje);
+  };
+  it("15 plantillas, cada una con título y huecos conocidos", () => {
+    expect(PLANTILLAS_TARJETA.length).toBeGreaterThanOrEqual(15);
+    expect(new Set(PLANTILLAS_TARJETA.map((p) => p.id)).size).toBe(PLANTILLAS_TARJETA.length);
+    for (const p of PLANTILLAS_TARJETA) expect(p.ranuras).toContain("titulo");
+  });
+  it("los huecos se comprueban contra la tabla de la fuente", () => {
+    expect(comprobar({ plantilla: "producto", titulo: "#NAME", valor: "#PVP", imagen: "NAME" })).toEqual([]);
+    expect(comprobar({ plantilla: "producto", titulo: "#NOPE" })[0]).toMatch(/NOPE/);
+    expect(comprobar({ plantilla: "basica", titulo: "#NAME", agruparPor: "NOPE" })).toEqual(["ART_M.NOPE no existe"]);
+    expect(comprobar({ fuente: "uno", titulo: "#NAME" })).toEqual(["Las tarjetas necesitan una lista o una búsqueda (varios registros)"]);
+  });
+  it("desde cero: sus componentes ven #CAMPO del registro y no se edita nada", () => {
+    expect(comprobar({ modo: "libre" }, [{ id: "x", tipo: "texto", props: { texto: "=#NAME" } }])).toEqual([]);
+    expect(comprobar({ modo: "libre" }, [{ id: "c", tipo: "campo", props: { campo: "NAME" } }])[0]).toMatch(/no lo edita/);
   });
 });

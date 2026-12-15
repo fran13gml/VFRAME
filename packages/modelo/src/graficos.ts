@@ -226,7 +226,7 @@ export function claveFecha(v: unknown, modo: AgruparFecha): { clave: string; eti
   }
 }
 
-function agregar(valores: unknown[], ag: Agregacion): number | null {
+export function agregar(valores: unknown[], ag: Agregacion): number | null {
   if (ag === "cuenta") return valores.length;
   if (ag === "distintos") return new Set(valores.map(String)).size;
   const n = valores.map((v) => (typeof v === "number" ? v : typeof v === "boolean" ? Number(v) : Number(v))).filter((x) => Number.isFinite(x));

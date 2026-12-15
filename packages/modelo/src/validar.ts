@@ -6,7 +6,7 @@ import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { controlPorTipo } from "./rejilla/filtros.js";
 import { camposDe, formularioBusqueda, PARECE_SEGURIDAD } from "./busqueda/formulario.js";
 import type { z } from "zod";
-import { COMPONENTES_CAMPO, declaracion, motivoNoContiene } from "./componentes.js";
+import { COMPONENTES_CAMPO, declaracion, motivoNoContiene, PLANTILLAS_TARJETA } from "./componentes.js";
 import type { ColumnaLinea } from "./props.js";
 import { TABLA_PUNTO_GRAFICO, tipoGrafico, validarDatosGrafico } from "./graficos.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
@@ -210,6 +210,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     interface Contexto {
       formulario: { id: string; tabla: TablaEsquema | null } | null;
       roles: string[] | undefined;
+      /** Dentro de una tarjeta diseñada desde cero: se muestra, no se edita. */
+      tarjeta?: string;
     }
 
     /** Padre de cada nodo (para «Abrir pestaña»: la pestaña tiene que ser de esas pestañas). */
@@ -224,6 +226,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         return;
       }
       const roles = n.roles ?? ctx.roles;
+      if (ctx.tarjeta && (COMPONENTES_CAMPO.has(n.tipo) || ["formulario", "rejilla", "subrejilla", "tarjetas", "pestanas"].includes(n.tipo)))
+        err(donde, `Una tarjeta enseña su registro, no lo edita ni anida listas: usa texto, etiqueta y valor, imagen, icono o botón (no «${decl?.nombre ?? n.tipo}»)`);
       const tablaCtx = ctx.formulario?.tabla ?? null;
       validarComunes(n, donde, decl.editable === true, tablaCtx);
       let hijo: Contexto = { ...ctx, roles };
@@ -248,6 +252,12 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         validarGrafico(props.data as PropsGrafico, donde, ctx);
         // «Al pulsar un punto»: #CATEGORIA, #SERIE y #VALOR.
         info.tabla = TABLA_PUNTO_GRAFICO;
+      } else if (n.tipo === "tarjetas") {
+        const t = validarTarjetas(props.data as Record<string, unknown>, donde, n);
+        info.tabla = t;
+        if ((props.data as { modo?: string }).modo === "libre") hijo = { ...hijo, formulario: { id: n.id, tabla: t }, tarjeta: n.id };
+      } else if (n.tipo === "kpi") {
+        validarKpi(props.data as Record<string, unknown>, donde, ctx);
       } else if (n.tipo === "subrejilla") {
         validarSubrejilla(props.data as PropsSubrejilla, donde, ctx);
       }
@@ -457,6 +467,109 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
           if ((tipo.familia === "matriz" || tipo.familia === "flujo") && !pr.seriePor) err(`${d} › seriePor`, tipo.familia === "flujo" ? "El Sankey necesita el campo de destino («Separar en series por»)" : "El mapa de calor necesita el campo del eje Y («Separar en series por»)");
         }
       }
+    }
+
+    /** Indicador: su valor (y la comparación) salen de algo que existe. */
+    /** Tarjetas: fuente de lista o búsqueda; huecos con #CAMPO de su tabla; agrupar e imagen, campos suyos. */
+    function validarTarjetas(pr: Record<string, unknown>, donde: string, n: Nodo): TablaEsquema | null {
+      const d = `${donde} › props`;
+      const s = (k: string) => (typeof pr[k] === "string" ? (pr[k] as string) : "");
+      const fu = s("fuente");
+      const f = p.fuentes[fu];
+      if (!f) {
+        err(`${d} › fuente`, fu ? `La fuente "${fu}" no existe en la página` : "Elige la fuente de las tarjetas");
+        return null;
+      }
+      if (f.tipo === "registro") err(`${d} › fuente`, "Las tarjetas necesitan una lista o una búsqueda (varios registros)");
+      const t = esquema?.tablas.find((x) => x.id === (f as { tabla?: string }).tabla) ?? null;
+      const campoDe = (k: string) => {
+        const c = s(k);
+        if (c && t && !t.campos.some((x) => x.id === c)) err(`${d} › ${k}`, `${t.id}.${c} no existe`);
+      };
+      campoDe("agruparPor");
+      if (s("modo") !== "libre") {
+        const pl = PLANTILLAS_TARJETA.find((x) => x.id === (s("plantilla") || "basica"));
+        if (pl) {
+          for (const r of pl.ranuras) {
+            if (r === "imagen") campoDe("imagen");
+            else if (r !== "icono" && s(r)) validarValor(s(r), `${d} › ${r}`, t, new Set());
+          }
+          if (pl.ranuras.includes("titulo") && !s("titulo")) aviso(`${d} › titulo`, "La tarjeta no tiene título");
+        }
+        if (n.hijos?.length) aviso(donde, "Con una plantilla predefinida, lo que hay dentro no se pinta: pasa el diseño a «Desde cero» o quítalo");
+      } else if (!n.hijos?.length) aviso(donde, "Tarjeta desde cero vacía: añádele texto, etiqueta y valor, imagen… con #CAMPO de su registro");
+      const destino = c.paginas.find((x) => x.id === s("enlacePagina"));
+      if (s("enlacePagina") && !destino) err(`${d} › enlacePagina`, `La página "${s("enlacePagina")}" no existe`);
+      const dados = (pr.enlaceParametros as Record<string, unknown>) ?? {};
+      if (destino)
+        for (const seg of segmentosRuta(destino.ruta)) if (seg.parametro && !seg.opcional && !(seg.parametro in dados)) err(`${d} › enlaceParametros`, `La página "${destino.id}" (${destino.ruta}) necesita el parámetro "${seg.parametro}"`);
+      for (const [a, x] of Object.entries(dados)) validarValor(x, `${d} › enlaceParametros › ${a}`, t, new Set());
+      return t;
+    }
+
+    function validarKpi(pr: Record<string, unknown>, donde: string, ctx: Contexto) {
+      const d = `${donde} › props`;
+      const tablaFicha = ctx.formulario?.tabla ?? null;
+      const s = (k: string) => (typeof pr[k] === "string" ? (pr[k] as string) : "");
+      const tablaDe = (fuente: string) => {
+        const f = p.fuentes[fuente];
+        return f ? (esquema?.tablas.find((t) => t.id === (f as { tabla?: string }).tabla) ?? null) : null;
+      };
+      for (const pre of ["", "comp"]) {
+        const k = (n: string) => (pre ? `${pre}${n[0]!.toUpperCase()}${n.slice(1)}` : n);
+        const origen = s(k("origen")) || (pre ? "ninguna" : "formula");
+        const dk = (n: string) => `${d} › ${k(n)}`;
+        const etq = pre ? "La comparación" : "El valor";
+        switch (origen) {
+          case "ninguna":
+            break;
+          case "formula":
+            if (!s(k("formula"))) err(dk("formula"), `${etq}: escribe la fórmula`);
+            else validarValor(s(k("formula")), dk("formula"), tablaFicha, new Set());
+            break;
+          case "totalFuente":
+          case "agregado":
+          case "campoRegistro": {
+            const fu = s(k("fuente"));
+            const f = fu ? p.fuentes[fu] : undefined;
+            if (!f) {
+              err(dk("fuente"), fu ? `La fuente ${fu} no existe en la página` : `${etq}: elige la fuente`);
+              break;
+            }
+            if (origen === "campoRegistro" ? f.tipo !== "registro" : f.tipo === "registro") err(dk("fuente"), origen === "campoRegistro" ? "Un campo de un registro necesita una fuente de registro" : "Un total o un agregado necesita una lista o una búsqueda");
+            const campo = s(k("campo"));
+            const ag = s(k("agregacion")) || "suma";
+            if ((origen === "campoRegistro" || (origen === "agregado" && ag !== "cuenta")) && !campo) err(dk("campo"), `${etq}: indica el campo`);
+            const t = tablaDe(fu);
+            if (campo && t && !t.campos.some((c) => c.id === campo)) err(dk("campo"), `${t.id}.${campo} no existe`);
+            break;
+          }
+          case "tabla": {
+            const tb = s(k("tabla"));
+            const t = esquema?.tablas.find((x) => x.id === tb);
+            if (!tb) err(dk("tabla"), `${etq}: elige la tabla`);
+            else if (esquema && !t) err(dk("tabla"), `La tabla ${tb} no existe o no tiene acceso web`);
+            const campo = s(k("campo"));
+            const ag = s(k("agregacion")) || "suma";
+            if (ag !== "cuenta" && !campo) err(dk("campo"), `${etq}: indica el campo (o calcula «Cuenta»)`);
+            if (t && campo && !t.campos.some((c) => c.id === campo)) err(dk("campo"), `${t.id}.${campo} no existe`);
+            for (const [kf, v] of Object.entries((pr[k("filtros")] as Record<string, unknown>) ?? {})) {
+              if (t && !t.campos.some((c) => c.id === kf)) err(`${dk("filtros")} › ${kf}`, `${t.id}.${kf} no existe`);
+              validarValor(v, `${dk("filtros")} › ${kf}`, tablaFicha, new Set());
+            }
+            break;
+          }
+          case "proceso": {
+            const pc = s(k("proceso"));
+            if (!pc) err(dk("proceso"), `${etq}: elige el proceso`);
+            else if (esquema && !esquema.procesos.some((x) => x.id === pc)) err(dk("proceso"), `El proceso ${pc} no existe o no tiene acceso web`);
+            for (const [kv, v] of Object.entries((pr[k("variables")] as Record<string, unknown>) ?? {})) validarValor(v, `${dk("variables")} › ${kv}`, tablaFicha, new Set());
+            break;
+          }
+        }
+      }
+      if (s("objetivo")) validarValor(s("objetivo"), `${d} › objetivo`, tablaFicha, new Set());
+      if (s("tendenciaFuente") && !s("tendenciaFecha")) err(`${d} › tendenciaFecha`, "La minigráfica necesita el campo de fecha");
     }
 
     interface PropsSubrejilla {

@@ -44,7 +44,7 @@ interface PropsGraficoRt {
 }
 
 /** Todos los registros de una fuente (lista o búsqueda), con los campos pedidos y sus filtros. */
-async function leerTodos(app: AppEnEjecucion, pagina: Pagina, nombre: string, campos: string[], ctx: ContextoValores, query: Record<string, string>, maximo: number): Promise<{ registros: Registro[]; truncado: boolean }> {
+export async function leerTodos(app: AppEnEjecucion, pagina: Pagina, nombre: string, campos: string[], ctx: ContextoValores, query: Record<string, string>, maximo: number): Promise<{ registros: Registro[]; truncado: boolean }> {
   const f = pagina.fuentes[nombre];
   if (!f || f.tipo === "registro") return { registros: [], truncado: false };
   const velneo = clienteVelneo(app, (ctx.usuario as { rol: string } | undefined)?.rol ?? app.app.roles[0]!.id);

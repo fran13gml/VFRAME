@@ -8,7 +8,7 @@
 import { z } from "zod";
 import type { DeclaracionSenal } from "./eventos/senales.js";
 import { prop } from "./props.js";
-import { AGRUPAR_FECHA, FAMILIAS, TIPOS_GRAFICO } from "./graficos.js";
+import { AGREGACIONES, AGRUPAR_FECHA, FAMILIAS, TIPOS_GRAFICO } from "./graficos.js";
 
 
 
@@ -735,6 +735,160 @@ export const Grafico = definirComponente({
     opcionesExtra: prop.json({ etiqueta: "Opciones de ECharts", ayuda: "JSON que se mezcla con la opción generada (todo lo de ECharts: ejes, tooltip, markLine…).", grupo: "Aspecto", avanzada: true }),
   }),
   plantilla: () => ({ tipoGrafico: "barras", origen: "json", datos: JSON.stringify(FAMILIAS.categorias.ejemplo, null, 2) }),
+});
+
+export const ORIGENES_VALOR = ["formula", "totalFuente", "agregado", "tabla", "campoRegistro", "proceso"] as const;
+const ETQ_ORIGEN_VALOR = {
+  formula: "Una fórmula",
+  totalFuente: "Total de una fuente",
+  agregado: "Suma, media… de una fuente",
+  tabla: "Una tabla con filtros",
+  campoRegistro: "Un campo de un registro",
+  proceso: "Un proceso de Velneo",
+  ninguna: "Sin comparación",
+} as const;
+
+/**
+ * Las propiedades de un valor de indicador, con prefijo (`""` = el valor; `comp` = el de comparación). Un valor
+ * sale de una fórmula, del total de una fuente, de un agregado de un campo de una fuente, de una tabla con
+ * filtros (sin crear una fuente), de un campo de un registro o de un proceso de Velneo.
+ */
+function especValor(pre: "" | "comp", grupo: string) {
+  const k = (n: string) => (pre ? `${pre}${n[0]!.toUpperCase()}${n.slice(1)}` : n);
+  const origen = k("origen");
+  const si = (...o: string[]) => ({ prop: origen, en: o });
+  return {
+    [origen]: prop.opciones({
+      etiqueta: pre ? "Comparar con" : "Valor de",
+      opciones: pre ? (["ninguna", ...ORIGENES_VALOR] as const) : ORIGENES_VALOR,
+      etiquetas: ETQ_ORIGEN_VALOR,
+      defecto: pre ? "ninguna" : "formula",
+      grupo,
+    }),
+    [k("formula")]: prop.formula({ etiqueta: "Fórmula", ayuda: "P. ej. fuentes.pedidos.total, #TOTAL, $EMPRESA…", contexto: "ficha", grupo, soloSi: si("formula") }),
+    [k("fuente")]: prop.fuente({ etiqueta: "Fuente", tipos: ["lista", "busqueda", "registro"], grupo, soloSi: si("totalFuente", "agregado", "campoRegistro") }),
+    [k("tabla")]: prop.tabla({ etiqueta: "Tabla", grupo, soloSi: si("tabla") }),
+    [k("filtros")]: prop.valoresTabla({ etiqueta: "Filtros", ayuda: "Campo = fórmula (p. ej. EST = 'P', FCH >= …: usa la fuente para filtros de rango).", propTabla: k("tabla"), grupo, soloSi: si("tabla") }),
+    [k("agregacion")]: prop.opciones({ etiqueta: "Cálculo", opciones: AGREGACIONES, etiquetas: { suma: "Suma", media: "Media", cuenta: "Cuenta", minimo: "Mínimo", maximo: "Máximo", distintos: "Valores distintos" }, defecto: "suma", grupo, soloSi: si("agregado", "tabla") }),
+    [k("campo")]: prop.texto({ etiqueta: "Campo", ayuda: "El que se suma, se promedia… (o el del registro).", grupo, soloSi: si("agregado", "tabla", "campoRegistro") }),
+    [k("proceso")]: prop.proceso({ etiqueta: "Proceso", grupo, soloSi: si("proceso") }),
+    [k("variables")]: prop.argumentos({ etiqueta: "Variables del proceso", propProceso: k("proceso"), grupo, soloSi: si("proceso") }),
+    [k("salida")]: prop.texto({ etiqueta: "El valor sale de", ayuda: "RETORNO o el nombre de una variable del proceso.", defecto: "RETORNO", grupo, soloSi: si("proceso") }),
+  };
+}
+
+/**
+ * Indicador (KPI): un valor grande con su comparación (variación y tendencia), su objetivo (barra de progreso) y
+ * una minigráfica de evolución. Pensado para cuadros de mando: se pulsa para ir al detalle.
+ */
+export const Kpi = definirComponente({
+  tipo: "kpi",
+  nombre: "Indicador (KPI)",
+  categoria: "datos",
+  descripcion: "Un valor clave (ventas del mes, pedidos pendientes, OEE…) con comparación, objetivo y tendencia.",
+  icono: "kpi",
+  hijos: false,
+  senales: [{ id: "alPulsar", nombre: "Al pulsar", velneo: "Botón pulsado", descripcion: "Al pulsar el indicador (p. ej. para ir al detalle).", registro: "ninguno" }],
+  propiedades: z.object({
+    titulo: prop.texto({ etiqueta: "Título", requerida: true, min: 1 }),
+    icono: prop.icono({ etiqueta: "Icono" }),
+    ...especValor("", "Valor"),
+    formato: prop.opciones({ etiqueta: "Formato", opciones: ["numero", "entero", "moneda", "porcentaje", "compacto"], etiquetas: { numero: "Número", entero: "Entero", moneda: "Moneda (€)", porcentaje: "Porcentaje", compacto: "Compacto (1,2 mil)" }, defecto: "numero", grupo: "Aspecto" }),
+    decimales: prop.numero({ etiqueta: "Decimales", min: 0, max: 6, entero: true, defecto: 0, grupo: "Aspecto" }),
+    sufijo: prop.texto({ etiqueta: "Unidad", ayuda: "Detrás del número (kg, uds., h…).", grupo: "Aspecto" }),
+    ...especValor("comp", "Comparación"),
+    textoComparacion: prop.texto({ etiqueta: "Texto de la comparación", defecto: "vs periodo anterior", grupo: "Comparación" }),
+    variacion: prop.opciones({ etiqueta: "Mostrar la variación", opciones: ["porcentaje", "diferencia", "ambas"], etiquetas: { porcentaje: "En %", diferencia: "Diferencia", ambas: "Las dos" }, defecto: "porcentaje", grupo: "Comparación" }),
+    masEsMejor: prop.booleano({ etiqueta: "Más es mejor", ayuda: "Si no (gastos, incidencias), subir se pinta en rojo.", defecto: true, grupo: "Comparación" }),
+    objetivo: prop.formula({ etiqueta: "Objetivo", ayuda: "Barra de progreso hacia el objetivo (fórmula: 50000, #OBJ…).", contexto: "ficha", grupo: "Objetivo" }),
+    tendenciaFuente: prop.fuente({ etiqueta: "Minigráfica: fuente", tipos: ["lista", "busqueda"], grupo: "Tendencia" }),
+    tendenciaFecha: prop.campo({ etiqueta: "Campo de fecha", de: { propFuente: "tendenciaFuente" }, grupo: "Tendencia" }),
+    tendenciaAgrupar: prop.opciones({ etiqueta: "Agrupar por", opciones: ["dia", "semana", "mes", "trimestre", "anio"], etiquetas: { dia: "Día", semana: "Semana", mes: "Mes", trimestre: "Trimestre", anio: "Año" }, defecto: "mes", grupo: "Tendencia" }),
+    tendenciaCampo: prop.campo({ etiqueta: "Campo (vacío: contar)", de: { propFuente: "tendenciaFuente" }, grupo: "Tendencia" }),
+    tendenciaTipo: prop.opciones({ etiqueta: "Dibujo", opciones: ["area", "barras"], etiquetas: { area: "Línea con área", barras: "Barras" }, defecto: "area", grupo: "Tendencia" }),
+    enlacePagina: prop.pagina({ etiqueta: "Al pulsar, ir a", grupo: "Al pulsar" }),
+    enlaceParametros: prop.parametrosRuta({ etiqueta: "Parámetros", propPagina: "enlacePagina", grupo: "Al pulsar" }),
+  }),
+  plantilla: () => ({ titulo: "Indicador", origen: "formula", formula: "1234" }),
+});
+
+/** Huecos de una tarjeta predefinida: qué fórmula (#CAMPO de la fila) va en cada sitio. */
+export const RANURAS_TARJETA = ["titulo", "subtitulo", "linea1", "linea2", "valor", "insignia", "varianteInsignia", "fecha", "progreso", "pie"] as const;
+export type RanuraTarjeta = (typeof RANURAS_TARJETA)[number] | "imagen" | "icono";
+
+export interface PlantillaTarjeta {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  /** Cómo se dispone: lista (texto), imagen arriba, avatar a la izquierda, bloque de fecha, valor grande, galería. */
+  disposicion: "lista" | "imagenArriba" | "avatar" | "fecha" | "valor" | "galeria";
+  ranuras: readonly RanuraTarjeta[];
+  /** Ayuda de cada hueco en esta plantilla (p. ej. «Email»). */
+  etiquetas?: Partial<Record<RanuraTarjeta, string>>;
+  /** Una fecha pasada se marca en rojo (vencimientos, caducidades). */
+  vence?: boolean;
+}
+
+/** Tarjetas predefinidas para un ERP (COMPONENTES-LOTE-V1.md §2 sexies). */
+export const PLANTILLAS_TARJETA: readonly PlantillaTarjeta[] = [
+  { id: "basica", nombre: "Básica", descripcion: "Título, subtítulo y dos líneas.", disposicion: "lista", ranuras: ["icono", "titulo", "subtitulo", "linea1", "linea2", "insignia", "varianteInsignia"] },
+  { id: "contacto", nombre: "Contacto (cliente, proveedor)", descripcion: "Foto o iniciales, nombre, empresa, email y teléfono.", disposicion: "avatar", ranuras: ["imagen", "titulo", "subtitulo", "linea1", "linea2", "insignia", "varianteInsignia"], etiquetas: { linea1: "Email", linea2: "Teléfono" } },
+  { id: "empleado", nombre: "Empleado", descripcion: "Foto, nombre, puesto, departamento y estado.", disposicion: "avatar", ranuras: ["imagen", "titulo", "subtitulo", "linea1", "insignia", "varianteInsignia"], etiquetas: { subtitulo: "Puesto", linea1: "Departamento" } },
+  { id: "producto", nombre: "Producto / artículo", descripcion: "Foto grande, nombre, referencia, precio y stock.", disposicion: "imagenArriba", ranuras: ["imagen", "titulo", "subtitulo", "valor", "insignia", "varianteInsignia"], etiquetas: { subtitulo: "Referencia", valor: "Precio", insignia: "Stock" } },
+  { id: "documento", nombre: "Documento (pedido, factura, albarán)", descripcion: "Número, fecha, cliente, importe y estado.", disposicion: "lista", ranuras: ["titulo", "fecha", "subtitulo", "valor", "insignia", "varianteInsignia", "pie"], etiquetas: { titulo: "Número", subtitulo: "Cliente", valor: "Importe", insignia: "Estado" } },
+  { id: "tarea", nombre: "Tarea / orden de trabajo", descripcion: "Título, descripción, vencimiento, prioridad, avance y responsable.", disposicion: "lista", ranuras: ["titulo", "subtitulo", "fecha", "insignia", "varianteInsignia", "progreso", "pie"], etiquetas: { fecha: "Vence", insignia: "Prioridad", pie: "Responsable" }, vence: true },
+  { id: "incidencia", nombre: "Incidencia / ticket", descripcion: "Asunto, detalle, prioridad, fecha y asignado.", disposicion: "lista", ranuras: ["titulo", "subtitulo", "insignia", "varianteInsignia", "fecha", "pie"], etiquetas: { insignia: "Prioridad", pie: "Asignado a" } },
+  { id: "activo", nombre: "Máquina / activo (GMAO)", descripcion: "Nombre, ubicación, estado y próxima revisión.", disposicion: "avatar", ranuras: ["imagen", "icono", "titulo", "subtitulo", "insignia", "varianteInsignia", "fecha", "linea1"], etiquetas: { subtitulo: "Ubicación", insignia: "Estado", fecha: "Próxima revisión" }, vence: true },
+  { id: "lote", nombre: "Lote / trazabilidad", descripcion: "Lote, producto, caducidad, consumo y estado.", disposicion: "lista", ranuras: ["titulo", "subtitulo", "fecha", "progreso", "insignia", "varianteInsignia", "linea1"], etiquetas: { titulo: "Lote", subtitulo: "Producto", fecha: "Caduca", progreso: "Consumido (%)" }, vence: true },
+  { id: "evento", nombre: "Evento / cita", descripcion: "Fecha destacada, título, hora y lugar.", disposicion: "fecha", ranuras: ["fecha", "titulo", "subtitulo", "linea1", "insignia", "varianteInsignia"], etiquetas: { subtitulo: "Hora", linea1: "Lugar" } },
+  { id: "indicador", nombre: "Indicador por registro", descripcion: "Un valor grande por registro (ventas por comercial, OEE por línea).", disposicion: "valor", ranuras: ["icono", "titulo", "valor", "subtitulo", "progreso", "insignia", "varianteInsignia"] },
+  { id: "proyecto", nombre: "Proyecto", descripcion: "Nombre, cliente, avance, entrega y presupuesto.", disposicion: "lista", ranuras: ["titulo", "subtitulo", "progreso", "fecha", "valor", "insignia", "varianteInsignia"], etiquetas: { subtitulo: "Cliente", fecha: "Entrega", valor: "Presupuesto" }, vence: true },
+  { id: "archivo", nombre: "Archivo / adjunto", descripcion: "Icono, nombre, tipo y tamaño.", disposicion: "avatar", ranuras: ["icono", "titulo", "subtitulo", "linea1", "fecha"] },
+  { id: "galeria", nombre: "Galería de imágenes", descripcion: "Imagen a sangre con el título encima.", disposicion: "galeria", ranuras: ["imagen", "titulo", "subtitulo"] },
+  { id: "kanban", nombre: "Kanban (compacta)", descripcion: "Para columnas por estado: título, etiqueta, fecha y responsable.", disposicion: "lista", ranuras: ["titulo", "insignia", "varianteInsignia", "fecha", "pie"], vence: true },
+];
+const conRanura = (r: RanuraTarjeta) => PLANTILLAS_TARJETA.filter((p) => p.ranuras.includes(r)).map((p) => p.id);
+const DE_PLANTILLA = { prop: "modo", en: ["plantilla"] } as const;
+
+/**
+ * Tarjetas (casillero de Velneo): los registros de una fuente como tarjetas. O con una plantilla predefinida
+ * (se rellenan sus huecos con fórmulas), o diseñadas desde cero en el lienzo (los componentes de dentro se
+ * repiten en cada tarjeta, con #CAMPO de su registro). Pueden ir en columnas por un campo (kanban).
+ */
+export const Tarjetas = definirComponente({
+  tipo: "tarjetas",
+  nombre: "Tarjetas",
+  categoria: "datos",
+  descripcion: "Los registros como tarjetas: 15 plantillas para ERP (contacto, producto, documento, tarea, lote, máquina…) o una diseñada desde cero. En columnas por estado (kanban).",
+  icono: "tarjetas",
+  hijos: true,
+  senales: [{ id: "alPulsarTarjeta", nombre: "Al pulsar una tarjeta", velneo: "Doble clic en un ítem", descripcion: "Al pulsar una tarjeta. #CAMPO es su registro.", registro: "fila" }],
+  propiedades: z.object({
+    fuente: prop.fuente({ etiqueta: "Fuente", tipos: ["lista", "busqueda"], grupo: "Datos" }),
+    modo: prop.opciones({ etiqueta: "Diseño", opciones: ["plantilla", "libre"], etiquetas: { plantilla: "Predefinida", libre: "Desde cero (en el lienzo)" }, defecto: "plantilla", grupo: "Datos" }),
+    plantilla: prop.opciones({ etiqueta: "Plantilla", opciones: PLANTILLAS_TARJETA.map((p) => p.id) as [string, ...string[]], etiquetas: Object.fromEntries(PLANTILLAS_TARJETA.map((p) => [p.id, p.nombre])), defecto: "basica", grupo: "Datos", soloSi: DE_PLANTILLA }),
+    imagen: prop.campo({ etiqueta: "Imagen (campo)", de: { propFuente: "fuente" }, grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("imagen") }] }),
+    icono: prop.icono({ etiqueta: "Icono", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("icono") }] }),
+    titulo: prop.formula({ etiqueta: "Título", ayuda: "#CAMPO del registro (p. ej. #NAME).", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("titulo") }] }),
+    subtitulo: prop.formula({ etiqueta: "Subtítulo", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("subtitulo") }] }),
+    linea1: prop.formula({ etiqueta: "Línea 1", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("linea1") }] }),
+    linea2: prop.formula({ etiqueta: "Línea 2", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("linea2") }] }),
+    valor: prop.formula({ etiqueta: "Valor", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("valor") }] }),
+    formatoValor: prop.opciones({ etiqueta: "Formato del valor", opciones: ["numero", "entero", "moneda", "porcentaje", "compacto", "texto"], etiquetas: { numero: "Número", entero: "Entero", moneda: "Moneda (€)", porcentaje: "Porcentaje", compacto: "Compacto", texto: "Tal cual" }, defecto: "moneda", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("valor") }] }),
+    insignia: prop.formula({ etiqueta: "Etiqueta (estado)", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("insignia") }] }),
+    varianteInsignia: prop.formula({ etiqueta: "Color de la etiqueta", ayuda: "Fórmula que da exito, aviso, error, info o neutro. P. ej. choose(#EXS > 0, 'exito', 'error').", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("varianteInsignia") }] }),
+    fecha: prop.formula({ etiqueta: "Fecha", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("fecha") }] }),
+    progreso: prop.formula({ etiqueta: "Progreso (0–100)", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("progreso") }] }),
+    pie: prop.formula({ etiqueta: "Pie", contexto: "fila", grupo: "Huecos", soloSi: [DE_PLANTILLA, { prop: "plantilla", en: conRanura("pie") }] }),
+    anchoMinimo: prop.numero({ etiqueta: "Ancho mínimo (px)", ayuda: "Caben tantas por fila como permita la pantalla.", min: 140, max: 800, entero: true, defecto: 240, grupo: "Aspecto" }),
+    densidad: prop.opciones({ etiqueta: "Densidad", opciones: ["comoda", "compacta"], etiquetas: { comoda: "Cómoda", compacta: "Compacta" }, defecto: "comoda", grupo: "Aspecto" }),
+    agruparPor: prop.campo({ etiqueta: "En columnas por (kanban)", ayuda: "Una columna por cada valor (p. ej. el estado), con su recuento.", de: { propFuente: "fuente" }, grupo: "Aspecto" }),
+    ordenColumnas: prop.texto({ etiqueta: "Orden de las columnas", ayuda: "Valores separados por comas (p. ej. P,E,T). Los demás, detrás.", grupo: "Aspecto" }),
+    vacio: prop.texto({ etiqueta: "Texto si no hay registros", defecto: "No hay registros", grupo: "Aspecto" }),
+    enlacePagina: prop.pagina({ etiqueta: "Al pulsar, ir a", grupo: "Al pulsar" }),
+    enlaceParametros: prop.parametrosRuta({ etiqueta: "Parámetros", propPagina: "enlacePagina", grupo: "Al pulsar" }),
+  }),
+  plantilla: () => ({ modo: "plantilla", plantilla: "basica", titulo: "#NAME" }),
 });
 
 /** Componentes que editan un campo de la ficha (se graban con ella). */

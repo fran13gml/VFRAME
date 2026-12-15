@@ -5,6 +5,66 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-15 — Lote v1, tanda E: gráficos, indicadores (KPI) y tarjetas
+
+**Decisiones de Frankie:**
+- **Tarjetas:** desde cero o predefinidas, con todas las plantillas útiles para un ERP.
+- **Indicador:** todas las fuentes reales y útiles.
+- **Gráficos:** ECharts; siempre entregan un JSON con la forma que pide cada tipo; muchos tipos; nivel «A+ o S».
+
+Ficha en `claude/COMPONENTES-LOTE-V1.md` §2 quinquies.
+
+**Hecho — gráficos** (commit 53d83ee)
+- **modelo** (`graficos.ts`): 13 contratos JSON (categorías, partes, jerarquía, puntos, radar, indicador, matriz, calendario, flujo, cajas, velas, tareas, libre) con ejemplo cada uno; 31 tipos; `validarDatosGrafico` dice qué forma se esperaba; agregación (suma, media, cuenta, cuenta distinta, mínimo, máximo) y agrupación de fechas (día, semana, mes, trimestre, año).
+- **componente `grafico`:** datos de una fuente (agregados en el servidor), de un proceso, de un JSON o de una fórmula; opciones extra de ECharts; señal «Al pulsar un punto» con #CATEGORIA, #SERIE y #VALOR.
+- **runtime:** ECharts 6 cargado bajo demanda, en español, que se ajusta al tamaño; en desarrollo, un JSON mal formado enseña la forma esperada.
+- **editor:** galería de tipos con buscador, editor de series y editor de JSON que lo comprueba al escribir, con botón «ejemplo».
+
+**Hecho — indicador (KPI)**
+- **El valor y la comparación** salen de cualquiera de estos orígenes:
+  - una fórmula;
+  - el total de registros de una fuente;
+  - una suma, media, cuenta… de una fuente;
+  - una tabla con filtros (sin fuente en la página);
+  - un campo de un registro;
+  - un proceso (variable de salida).
+- **Se pinta:**
+  - el valor con su formato y unidad;
+  - la variación en %, en diferencia o las dos, en verde o rojo según «más es mejor»;
+  - la barra de progreso hacia el objetivo, en verde al cumplirlo;
+  - una minigráfica de la tendencia (área o barras, en SVG, sin librería) agrupada por fecha.
+- **Al pulsar:** ir a una página o disparar «Al pulsar» (también con el teclado).
+- **En el lienzo:** el proceso da un valor de muestra.
+
+**Hecho — tarjetas**
+- **15 plantillas** (`PLANTILLAS_TARJETA`): básica, contacto, empleado, producto, documento, tarea u orden de trabajo, incidencia, máquina o activo (GMAO), lote o trazabilidad, evento, indicador por registro, proyecto, archivo, galería y kanban.
+  - Cada plantilla tiene unos huecos que se rellenan con fórmulas #CAMPO: título, subtítulo, líneas, valor, etiqueta y su color, fecha, progreso, pie, imagen e icono.
+  - En las plantillas con vencimiento, una fecha pasada sale en rojo.
+  - El panel enseña solo los huecos de la plantilla elegida.
+- **Desde cero:**
+  - lo que se pone dentro (etiqueta y valor, imagen, icono, botón…) se repite en cada tarjeta con #CAMPO de su registro;
+  - es solo lectura: el validador no deja meter campos, fichas ni listas.
+- **En columnas por un campo (kanban):** recuento por columna y orden de columnas elegible.
+- **Otras propiedades:**
+  - ancho mínimo, con tantas tarjetas por fila como quepan;
+  - densidad;
+  - paginación de la fuente;
+  - al pulsar, ir a una página con parámetros o disparar «Al pulsar una tarjeta» (#CAMPO de la tarjeta).
+- **Datos:** `camposUsados` pide a Velneo solo los campos que usan los huecos y los componentes de dentro.
+- **Editor:** dentro de una tarjeta desde cero, las fórmulas ven la tabla de sus registros.
+
+**Pruebas**
+- modelo: 220 tests; runtime: 28; editor: 50.
+- e2e: los 4 orígenes del KPI pintan su valor (el de proceso con el simulador); las 15 plantillas, el kanban y la tarjeta desde cero pintan sus tarjetas; el enlace lleva a `/articulo/1`; las señales de tarjeta y de KPI (pulsado y teclado) notifican; editor con panel por plantilla; sin errores de consola.
+
+**[VALIDAR] con Velneo real**
+- Rendimiento de los agregados de tabla y de las minigráficas con tablas grandes: ahora se leen como mucho N páginas. Con volumen, mejor un proceso o una búsqueda que agregue en Velneo.
+
+**Pendiente**
+- Barra de acciones y filtros (resto del lote v1).
+
+---
+
 ## 2026-12-15 — Lote v1, tanda D: buscador de maestro y líneas de la ficha
 
 **Decisiones de Frankie:**

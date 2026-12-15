@@ -3,9 +3,9 @@
  * Para añadir un componente: declararlo en @velneo-builder/modelo y registrarlo aquí (extensibilidad uniforme).
  */
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, type ReactNode, type CSSProperties } from "react";
 import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { clasesLayout, estiloCelda, estiloLayout, type PropsLayout, clavePreferencias, columnasEfectivas, controlPorTipo, cumpleResaltado, PreferenciasRejilla, puedeCompartir, puedeExportar, type ConfigPersonalizacion, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { clasesLayout, estiloCelda, estiloLayout, type PropsLayout, clavePreferencias, columnasEfectivas, controlPorTipo, cumpleResaltado, PreferenciasRejilla, puedeCompartir, puedeExportar, type ConfigPersonalizacion, estadoAccionFila, estadoNodo, paramRejilla, paramVista, vistaActiva, vistasVisibles, type VistaDecl, type ConfigFiltrosRejilla, type AccionFila, type ContextoValores, type EstadoNodo, type EstadoPadre, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import type { DatosFuente } from "@/lib/datos";
 import { tablaEsquema } from "@/lib/velneo";
@@ -24,7 +24,7 @@ import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
-import { construirRuta, cumpleCondicion, evaluarValor } from "@velneo-builder/modelo";
+import { construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA } from "@velneo-builder/modelo";
 import { IconoVf } from "./IconoVf";
 import { AvisoCliente, BotonCopiar, GrupoPlegable, ImagenCliente } from "./TandaA";
 import { PestanasCliente, type ElementoPestana } from "./Pestanas";
@@ -34,6 +34,9 @@ import { cargarLineas, propsLineas } from "@/lib/lineas";
 import { LineasCliente } from "./Lineas";
 import { GraficoCliente } from "./Grafico";
 import { datosGrafico } from "@/lib/graficos/datos";
+import { formateador } from "@/lib/graficos/opcion";
+import { valoresKpi } from "@/lib/kpi";
+import { Pulsable } from "./Pulsable";
 
 export interface ContextoRender {
   app: AppEnEjecucion;
@@ -82,6 +85,8 @@ const componentes: Record<string, ComponenteRuntime> = {
   buscadorMaestro: Combo,
   subrejilla: Subrejilla,
   grafico: Grafico,
+  kpi: Kpi,
+  tarjetas: Tarjetas,
   opciones: OpcionesFicha,
   interruptor: InterruptorFicha,
   pestana: Pestana,
@@ -681,6 +686,411 @@ async function Combo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; e
       )}
       {o.error && <small className="nota error">{o.error}</small>}
     </EnvolturaCampo>
+  );
+}
+
+// ---------------------------------------------------------------- tarjetas
+
+const VARIANTES_INSIGNIA = new Set(["exito", "aviso", "error", "info", "neutro"]);
+const ISO_FECHA = /^\d{4}-\d{2}-\d{2}/;
+
+/** Tarjetas: los registros de una lista o búsqueda, con una plantilla predefinida o diseñadas desde cero. */
+function Tarjetas({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as Record<string, unknown>;
+  const s = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
+  const fuente = s("fuente");
+  const datos = ctx.datos[fuente];
+  if (!datos) return <div className="aviso aviso-error">Fuente inexistente: {fuente}</div>;
+  if (datos.error) return <div className="aviso aviso-error">{datos.error}</div>;
+  const pagina = datos.pagina;
+  if (!pagina) return <div className="aviso aviso-error">{fuente} no es una lista ni una búsqueda</div>;
+  const tabla = datos.tabla ? tablaEsquema(ctx.app, datos.tabla) : undefined;
+  const libre = s("modo") === "libre";
+  const pl = PLANTILLAS_TARJETA.find((x) => x.id === (s("plantilla") || "basica")) ?? PLANTILLAS_TARJETA[0]!;
+  const registros = ctx.diseno ? pagina.registros.slice(0, 12) : pagina.registros;
+  const zona = ctx.app.app.zonaHoraria;
+  const hoy = new Date().toISOString().slice(0, 10);
+  const fmtValor = s("formatoValor") === "texto" ? (v: number) => String(v) : formateador(s("formatoValor") || "moneda", 2);
+  const destino = s("enlacePagina") ? ctx.app.paginas.find((x) => x.id === s("enlacePagina")) : undefined;
+  const conSenal = ctx.pagina.conexiones.some((c) => c.control === nodo.id && c.senal === "alPulsarTarjeta");
+
+  const evaluar = (k: string, reg: Registro): unknown => (s(k) ? evaluarValor(s(k), { ...ctx.valores, fila: reg }) : null);
+  const texto = (v: unknown) => (v === null || v === undefined || v === "" ? "" : typeof v === "number" ? v.toLocaleString("es-ES") : String(v));
+  const fecha = (v: unknown) => {
+    if (typeof v !== "string" || !ISO_FECHA.test(v)) return v ? { texto: texto(v), iso: null } : null;
+    const d = new Date(v.length === 10 ? `${v}T12:00:00Z` : v);
+    return { texto: d.toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric", timeZone: zona }), iso: v.slice(0, 10), d };
+  };
+
+  const tarjeta = (reg: Registro, i: number) => {
+    const clave = datos.campoClave ? (reg[datos.campoClave] as string | number | null) : null;
+    let contenido: ReactNode;
+    if (libre) {
+      const hijo: ContextoRender = { ...ctx, valores: { ...ctx.valores, fila: reg }, formulario: { tabla, registro: reg, clave }, padre: { ...ctx.padre, soloLectura: true } };
+      contenido = <Hijos nodo={nodo} ctx={hijo} />;
+    } else {
+      const r = new Set(pl.ranuras);
+      const v = (k: string) => (r.has(k as never) ? evaluar(k, reg) : null);
+      const titulo = texto(v("titulo"));
+      const campoImg = s("imagen");
+      const img = r.has("imagen") && campoImg && reg[campoImg] && tabla && clave !== null && clave !== undefined ? `/api/objeto/${tabla.id}/${encodeURIComponent(String(clave))}/${campoImg}` : null;
+      const icono = r.has("icono") && s("icono") ? s("icono") : null;
+      const insignia = texto(v("insignia"));
+      const variante = String(v("varianteInsignia") ?? "");
+      const f = fecha(v("fecha"));
+      const vencida = !!(pl.vence && f?.iso && f.iso < hoy);
+      const prog = v("progreso");
+      const progreso = prog === null || prog === "" || Number.isNaN(Number(prog)) ? null : Math.max(0, Math.min(100, Number(prog)));
+      const valor = v("valor");
+      const textoValor = valor === null || valor === "" ? "" : typeof valor === "number" ? fmtValor(valor) : texto(valor);
+      const etq = pl.etiquetas ?? {};
+      const insigniaEl = insignia ? <span className={`vf-insignia vf-insignia-${VARIANTES_INSIGNIA.has(variante) ? variante : "neutro"}`}>{insignia}</span> : null;
+      const fechaEl = f ? (
+        <span className={`vf-tarjeta-fecha ${vencida ? "vencida" : ""}`} title={etq.fecha}>
+          <IconoVf nombre="calendar" tamano={13} />
+          {etq.fecha && <span className="sr-only">{etq.fecha}: </span>}
+          {f.texto}
+          {vencida && <span className="sr-only"> (vencida)</span>}
+        </span>
+      ) : null;
+      const lineas = (["linea1", "linea2"] as const).map((k) => [k, texto(v(k))] as const).filter(([, t]) => t);
+      const cuerpo = (
+        <>
+          <div className="vf-tarjeta-cabeza">
+            <div className="vf-tarjeta-titulos">
+              <strong className="vf-tarjeta-titulo">{titulo || "—"}</strong>
+              {texto(v("subtitulo")) && <span className="vf-tarjeta-subtitulo">{texto(v("subtitulo"))}</span>}
+            </div>
+            {pl.disposicion !== "imagenArriba" && insigniaEl}
+          </div>
+          {lineas.map(([k, t]) => (
+            <span key={k} className="vf-tarjeta-linea">
+              {etq[k] && <span className="vf-tarjeta-etq">{etq[k]}</span>}
+              {t}
+            </span>
+          ))}
+          {pl.disposicion !== "valor" && textoValor && <span className="vf-tarjeta-valor">{textoValor}</span>}
+          {progreso !== null && (
+            <div className="vf-tarjeta-progreso">
+              <div className="vf-kpi-barra" role="progressbar" aria-valuenow={Math.round(progreso)} aria-valuemin={0} aria-valuemax={100} aria-label={etq.progreso ?? "Progreso"}>
+                <span style={{ width: `${progreso}%` }} />
+              </div>
+              <small>{Math.round(progreso)} %</small>
+            </div>
+          )}
+          {(pl.disposicion === "imagenArriba" ? insigniaEl || fechaEl : fechaEl || texto(v("pie"))) && (
+            <div className="vf-tarjeta-pie">
+              {pl.disposicion === "imagenArriba" ? insigniaEl : null}
+              {pl.disposicion !== "fecha" && fechaEl}
+              {texto(v("pie")) && <span className="vf-tarjeta-pie-texto">{texto(v("pie"))}</span>}
+            </div>
+          )}
+        </>
+      );
+      const iniciales =
+        titulo
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((x) => x[0]!.toUpperCase())
+          .join("") || "?";
+      switch (pl.disposicion) {
+        case "imagenArriba":
+          contenido = (
+            <>
+              <div className="vf-tarjeta-foto">{img ? <img src={img} alt="" loading="lazy" /> : <IconoVf nombre={icono ?? "image"} tamano={28} />}</div>
+              <div className="vf-tarjeta-texto">{cuerpo}</div>
+            </>
+          );
+          break;
+        case "galeria":
+          contenido = (
+            <div className="vf-tarjeta-galeria">
+              {img ? <img src={img} alt={titulo} loading="lazy" /> : <div className="vf-tarjeta-sinfoto"><IconoVf nombre="image" tamano={28} /></div>}
+              <div className="vf-tarjeta-velo">
+                <strong>{titulo}</strong>
+                {texto(v("subtitulo")) && <span>{texto(v("subtitulo"))}</span>}
+              </div>
+            </div>
+          );
+          break;
+        case "avatar":
+          contenido = (
+            <div className="vf-tarjeta-fila">
+              <div className="vf-tarjeta-avatar" aria-hidden="true">
+                {img ? <img src={img} alt="" loading="lazy" /> : icono ? <IconoVf nombre={icono} tamano={20} /> : iniciales}
+              </div>
+              <div className="vf-tarjeta-texto">{cuerpo}</div>
+            </div>
+          );
+          break;
+        case "fecha":
+          contenido = (
+            <div className="vf-tarjeta-fila">
+              <div className={`vf-tarjeta-dia ${f && "d" in f && f.iso && f.iso < hoy ? "pasado" : ""}`} aria-hidden="true">
+                {f && "d" in f && f.d ? (
+                  <>
+                    <span>{f.d.toLocaleDateString("es-ES", { month: "short", timeZone: zona }).replace(".", "")}</span>
+                    <strong>{f.d.toLocaleDateString("es-ES", { day: "numeric", timeZone: zona })}</strong>
+                  </>
+                ) : (
+                  <IconoVf nombre="calendar" tamano={20} />
+                )}
+              </div>
+              <div className="vf-tarjeta-texto">
+                {f && <span className="sr-only">{f.texto}. </span>}
+                {cuerpo}
+              </div>
+            </div>
+          );
+          break;
+        case "valor":
+          contenido = (
+            <div className="vf-tarjeta-texto">
+              <div className="vf-tarjeta-cabeza">
+                <span className="vf-tarjeta-indicador">
+                  {icono && <IconoVf nombre={icono} tamano={15} />}
+                  {titulo}
+                </span>
+                {insigniaEl}
+              </div>
+              <span className="vf-tarjeta-grande">{textoValor || "—"}</span>
+              {texto(v("subtitulo")) && <span className="vf-tarjeta-subtitulo">{texto(v("subtitulo"))}</span>}
+              {progreso !== null && (
+                <div className="vf-kpi-barra" role="progressbar" aria-valuenow={Math.round(progreso)} aria-valuemin={0} aria-valuemax={100} aria-label="Progreso">
+                  <span style={{ width: `${progreso}%` }} />
+                </div>
+              )}
+            </div>
+          );
+          break;
+        default:
+          contenido = (
+            <div className="vf-tarjeta-fila">
+              {icono && (
+                <div className="vf-tarjeta-avatar icono" aria-hidden="true">
+                  <IconoVf nombre={icono} tamano={18} />
+                </div>
+              )}
+              <div className="vf-tarjeta-texto">{cuerpo}</div>
+            </div>
+          );
+      }
+    }
+    const clase = `vf-tarjeta vf-tarjeta--${libre ? "libre" : pl.disposicion}`;
+    const key = String(clave ?? i);
+    if (destino && estado.activo) {
+      let href = "";
+      try {
+        href = construirRuta(destino.ruta, Object.fromEntries(Object.entries((p.enlaceParametros as Record<string, ValorExpresion>) ?? {}).map(([k, e]) => [k, String(evaluarValor(e, { ...ctx.valores, fila: reg }) ?? "")])));
+      } catch {
+        href = "";
+      }
+      if (href)
+        return (
+          <li key={key}>
+            <Link href={href} className={`${clase} pulsable`}>
+              {contenido}
+            </Link>
+          </li>
+        );
+    }
+    if (conSenal && estado.activo)
+      return (
+        <li key={key}>
+          <Pulsable nodo={nodo.id} senal="alPulsarTarjeta" registro={reg} className={`${clase} pulsable`} etiqueta={libre ? `Tarjeta ${i + 1}` : texto(evaluar("titulo", reg)) || `Tarjeta ${i + 1}`}>
+            {contenido}
+          </Pulsable>
+        </li>
+      );
+    return (
+      <li key={key}>
+        <div className={clase}>{contenido}</div>
+      </li>
+    );
+  };
+
+  const ancho = typeof p.anchoMinimo === "number" ? p.anchoMinimo : 240;
+  const estilo = { "--ancho-tarjeta": `${ancho}px` } as CSSProperties;
+  const lista = (regs: Registro[], etiqueta?: string) => (
+    <ul className="vf-tarjetas-rejilla" style={estilo} aria-label={etiqueta}>
+      {regs.map((r, i) => tarjeta(r, i))}
+    </ul>
+  );
+  const agrupar = s("agruparPor");
+  let cuerpo: ReactNode;
+  if (!registros.length) cuerpo = <div className="vf-tarjetas-vacio">{s("vacio") || "No hay registros"}</div>;
+  else if (agrupar) {
+    const def = tabla?.campos.find((c) => c.id === agrupar);
+    const grupos = new Map<string, Registro[]>();
+    for (const r of registros) {
+      const k = String(r[agrupar] ?? "");
+      grupos.set(k, [...(grupos.get(k) ?? []), r]);
+    }
+    const orden = s("ordenColumnas").split(",").map((x) => x.trim()).filter(Boolean);
+    const claves = [...orden.filter((o) => grupos.has(o) || true), ...[...grupos.keys()].filter((k) => !orden.includes(k)).sort()];
+    cuerpo = (
+      <div className="vf-tarjetas-kanban" style={estilo}>
+        {claves.map((k) => {
+          const regs = grupos.get(k) ?? [];
+          const titulo = k === "" ? "(sin valor)" : formatear(k, def);
+          return (
+            <section key={k} className="vf-kanban-columna" aria-label={`${titulo}: ${regs.length}`}>
+              <header>
+                <span>{titulo}</span>
+                <span className="vf-kanban-cuenta">{regs.length}</span>
+              </header>
+              {regs.length ? (
+                <ul className="vf-tarjetas-columna">{regs.map((r, i) => tarjeta(r, i))}</ul>
+              ) : (
+                <div className="vf-kanban-vacia">Nada aquí</div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    );
+  } else cuerpo = lista(registros);
+
+  const limite = pagina.limite || 1;
+  const actual = Math.floor(pagina.offset / limite) + 1;
+  const enlacePag = (n: number) => {
+    const q = new URLSearchParams(ctx.query);
+    q.set(`${fuente}.p`, String(n));
+    return `?${q.toString()}`;
+  };
+  return (
+    <div className={clases(`vf-tarjetas ${s("densidad") === "compacta" ? "compacta" : ""}`, estado)} data-nodo={nodo.id}>
+      {cuerpo}
+      {(actual > 1 || pagina.hayMas) && !ctx.diseno && (
+        <nav className="paginacion">
+          <span>
+            {pagina.total} registros · página {actual} de {Math.max(1, Math.ceil(pagina.total / limite))}
+          </span>
+          {actual > 1 && <Link href={enlacePag(actual - 1)} scroll={false}>‹ Anterior</Link>}
+          {pagina.hayMas && <Link href={enlacePag(actual + 1)} scroll={false}>Siguiente ›</Link>}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+/** Minigráfica en SVG (sin librerías): área o barras, con el último punto marcado. */
+function Minigrafica({ valores, tipo, color }: { valores: (number | null)[]; tipo: string; color: string }) {
+  const v = valores.map((x) => x ?? 0);
+  if (v.length < 2) return null;
+  const max = Math.max(...v, 0);
+  const min = Math.min(...v, 0);
+  const rango = max - min || 1;
+  const W = 120;
+  const H = 32;
+  const x = (i: number) => (i / (v.length - 1)) * W;
+  const y = (n: number) => H - 2 - ((n - min) / rango) * (H - 4);
+  if (tipo === "barras") {
+    const bw = W / v.length;
+    return (
+      <svg className="vf-kpi-mini" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+        {v.map((n, i) => (
+          <rect key={i} x={i * bw + 1} width={Math.max(1, bw - 2)} y={Math.min(y(n), y(0))} height={Math.max(1, Math.abs(y(0) - y(n)))} rx="1" fill={color} opacity={i === v.length - 1 ? 1 : 0.45} />
+        ))}
+      </svg>
+    );
+  }
+  const linea = v.map((n, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(" ");
+  return (
+    <svg className="vf-kpi-mini" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={`${linea} L${W},${H} L0,${H} Z`} fill={color} opacity="0.12" />
+      <path d={linea} fill="none" stroke={color} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+      <circle cx={x(v.length - 1)} cy={y(v.at(-1)!)} r="2.2" fill={color} />
+    </svg>
+  );
+}
+
+/** Indicador (KPI): valor, variación frente a la comparación, progreso hacia el objetivo y minigráfica. */
+async function Kpi({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as Record<string, unknown>;
+  const fila = (ctx.formulario?.registro ?? {}) as Record<string, unknown>;
+  const v = await valoresKpi(ctx.app, ctx.pagina, nodo, { ...ctx.valores, fila }, ctx.query, ctx.datos, !!ctx.diseno);
+  const fmt = formateador(String(p.formato ?? "numero"), typeof p.decimales === "number" ? p.decimales : 0);
+  const sufijo = typeof p.sufijo === "string" && p.sufijo ? ` ${p.sufijo}` : "";
+  const masEsMejor = p.masEsMejor !== false;
+  const color = ctx.app.app.tema?.colorPrincipal ?? "#185fa5";
+  let variacion: ReactNode = null;
+  if (v.valor !== null && v.anterior !== null) {
+    const dif = v.valor - v.anterior;
+    const pct = v.anterior !== 0 ? (dif / Math.abs(v.anterior)) * 100 : null;
+    const sube = dif > 0;
+    const bien = dif === 0 ? null : sube === masEsMejor;
+    const modo = String(p.variacion ?? "porcentaje");
+    const textoPct = pct === null ? "" : `${pct > 0 ? "+" : ""}${pct.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
+    const textoDif = `${dif > 0 ? "+" : ""}${fmt(dif)}${sufijo}`;
+    variacion = (
+      <div className={`vf-kpi-variacion ${bien === null ? "igual" : bien ? "bien" : "mal"}`}>
+        <span className="vf-kpi-flecha" aria-hidden="true">
+          {dif === 0 ? "→" : sube ? "▲" : "▼"}
+        </span>
+        <span>{modo === "diferencia" || pct === null ? textoDif : modo === "ambas" ? `${textoPct} (${textoDif})` : textoPct}</span>
+        <span className="vf-kpi-comparacion">{typeof p.textoComparacion === "string" ? p.textoComparacion : "vs periodo anterior"}</span>
+        <span className="sr-only">{bien === null ? "sin cambios" : bien ? "mejora" : "empeora"}</span>
+      </div>
+    );
+  }
+  const progreso = v.valor !== null && v.objetivo ? Math.max(0, Math.min(100, (v.valor / v.objetivo) * 100)) : null;
+  const contenido = (
+    <>
+      <div className="vf-kpi-cabecera">
+        {typeof p.icono === "string" && p.icono && <IconoVf nombre={p.icono} tamano={16} className="vf-kpi-icono" />}
+        <span className="vf-kpi-titulo">{String(p.titulo ?? "")}</span>
+      </div>
+      <div className="vf-kpi-cuerpo">
+        <div className="vf-kpi-valor">{v.error ? "—" : v.valor === null ? "—" : `${fmt(v.valor)}${sufijo}`}</div>
+        {v.serie && <Minigrafica valores={v.serie.valores} tipo={String(p.tendenciaTipo ?? "area")} color={color} />}
+      </div>
+      {variacion}
+      {progreso !== null && (
+        <div className="vf-kpi-objetivo">
+          <div className="vf-kpi-barra" role="progressbar" aria-valuenow={Math.round(progreso)} aria-valuemin={0} aria-valuemax={100} aria-label="Progreso hacia el objetivo">
+            <span style={{ width: `${progreso}%` }} />
+          </div>
+          <small>
+            {Math.round(progreso)} % del objetivo ({fmt(v.objetivo!)}
+            {sufijo})
+          </small>
+        </div>
+      )}
+      {v.error && <small className="vf-kpi-error">{v.error}</small>}
+    </>
+  );
+  const clase = clases(`vf-kpi ${progreso !== null && progreso >= 100 ? "cumplido" : ""}`, estado);
+  const enlace = typeof p.enlacePagina === "string" && p.enlacePagina ? ctx.app.paginas.find((x) => x.id === p.enlacePagina) : undefined;
+  if (enlace && estado.activo) {
+    const params = Object.fromEntries(Object.entries((p.enlaceParametros as Record<string, ValorExpresion>) ?? {}).map(([k, e]) => [k, String(evaluarValor(e, { ...ctx.valores, fila }) ?? "")]));
+    let href = "";
+    try {
+      href = construirRuta(enlace.ruta, params);
+    } catch {
+      href = "";
+    }
+    if (href)
+      return (
+        <Link href={href} className={`${clase} pulsable`} data-nodo={nodo.id}>
+          {contenido}
+        </Link>
+      );
+  }
+  const conSenal = ctx.pagina.conexiones.some((c) => c.control === nodo.id && c.senal === "alPulsar");
+  if (conSenal && estado.activo)
+    return (
+      <div data-nodo={nodo.id}>
+        <Pulsable nodo={nodo.id} senal="alPulsar" className={`${clase} pulsable`} etiqueta={String(p.titulo ?? "Indicador")}>
+          {contenido}
+        </Pulsable>
+      </div>
+    );
+  return (
+    <div className={clase} data-nodo={nodo.id}>
+      {contenido}
+    </div>
   );
 }
 

@@ -45,9 +45,9 @@ export function cadena(pagina: Pagina, nodo: string): Nodo[] {
   return buscar(pagina.raiz) ? out : [];
 }
 
-/** Tabla del formulario que contiene el nodo (o el propio nodo si es un formulario). */
+/** Tabla del formulario que contiene el nodo (o el propio nodo si es un formulario); dentro de una tarjeta desde cero, la de sus registros. */
 export function tablaFicha(pagina: Pagina, nodo: string, esquema: EsquemaLock | null): TablaEsquema | null {
-  const f = [...cadena(pagina, nodo)].reverse().find((n) => n.tipo === "formulario");
+  const f = [...cadena(pagina, nodo)].reverse().find((n) => n.tipo === "formulario" || (n.tipo === "tarjetas" && n.id !== nodo && n.props?.modo === "libre"));
   return f ? tablaDeFuente(pagina, f.props?.fuente, esquema) : null;
 }
 

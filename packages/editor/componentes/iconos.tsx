@@ -1,6 +1,6 @@
 "use client";
 /** Iconos del editor por nombre (los declara cada componente en su `icono`). */
-import { AppWindow, Database, FileText, FormInput, LayoutPanelTop, MousePointerClick, Rows3, SquareDashed, TextCursorInput, Type, type LucideProps, LayoutGrid, Group, MoveHorizontal, TriangleAlert, Tag, Smile, Image, PanelsTopLeft, PanelTop, ChevronsUpDown, ListChecks, ToggleRight, SearchCheck, TableProperties, ChartColumnBig } from "lucide-react";
+import { AppWindow, Database, FileText, FormInput, LayoutPanelTop, MousePointerClick, Rows3, SquareDashed, TextCursorInput, Type, type LucideProps, LayoutGrid, Group, MoveHorizontal, TriangleAlert, Tag, Smile, Image, PanelsTopLeft, PanelTop, ChevronsUpDown, ListChecks, ToggleRight, SearchCheck, TableProperties, ChartColumnBig, Gauge, LayoutDashboard } from "lucide-react";
 
 const ICONOS: Record<string, React.ComponentType<LucideProps>> = {
   app: AppWindow,
@@ -18,6 +18,8 @@ const ICONOS: Record<string, React.ComponentType<LucideProps>> = {
   combo: ChevronsUpDown,
   buscadorMaestro: SearchCheck,
   grafico: ChartColumnBig,
+  kpi: Gauge,
+  tarjetas: LayoutDashboard,
   subrejilla: TableProperties,
   opciones: ListChecks,
   interruptor: ToggleRight,
