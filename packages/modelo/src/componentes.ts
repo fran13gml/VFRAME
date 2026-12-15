@@ -8,6 +8,7 @@
 import { z } from "zod";
 import type { DeclaracionSenal } from "./eventos/senales.js";
 import { prop } from "./props.js";
+import { AGRUPAR_FECHA, FAMILIAS, TIPOS_GRAFICO } from "./graficos.js";
 
 
 
@@ -670,6 +671,70 @@ export const Subrejilla = definirComponente({
     valoresAlta: prop.valoresTabla({ etiqueta: "Valores al añadir", ayuda: "Campo de la línea = fórmula (con #CAMPO de la cabecera). El enlace lo pone solo.", propTabla: "tabla", grupo: "Edición", avanzada: true }),
   }),
   plantilla: () => ({ valorEnlace: "#ID" }),
+});
+
+// ---------------------------------------------------------------- lote v1, tanda E: cuadros de mando
+
+const DE_FUENTE = { prop: "origen", en: ["fuente"] } as const;
+const familias = (...f: string[]) => TIPOS_GRAFICO.filter((t) => f.includes(t.familia)).map((t) => t.id);
+
+/**
+ * Gráfico (ECharts). Datos con la forma de su tipo, de una fuente de la página (agregada en el servidor), de un
+ * proceso de Velneo que entrega el JSON (o la opción completa de ECharts, en «libre») o de un JSON escrito.
+ */
+export const Grafico = definirComponente({
+  tipo: "grafico",
+  nombre: "Gráfico",
+  categoria: "datos",
+  descripcion: "Gráficos de 30 tipos (barras, líneas, tarta, Pareto, Gantt, Sankey, mapa de calor…). Datos de una fuente, de un proceso de Velneo que entrega el JSON o escritos.",
+  icono: "grafico",
+  hijos: false,
+  senales: [{ id: "alPulsarPunto", nombre: "Al pulsar un punto", descripcion: "Al pulsar una barra, porción o punto. #CATEGORIA, #SERIE y #VALOR son lo pulsado (para ir al detalle).", registro: "fila" }],
+  propiedades: z.object({
+    titulo: prop.texto({ etiqueta: "Título" }),
+    subtitulo: prop.texto({ etiqueta: "Subtítulo" }),
+    tipoGrafico: prop.tipoGrafico({ etiqueta: "Tipo", defecto: "barras" }),
+    origen: prop.opciones({ etiqueta: "Datos de", opciones: ["fuente", "proceso", "json", "formula"], etiquetas: { fuente: "Una fuente de la página", proceso: "Un proceso de Velneo", json: "JSON escrito", formula: "Una fórmula" }, defecto: "fuente", grupo: "Datos" }),
+    fuente: prop.fuente({ etiqueta: "Fuente", tipos: ["lista", "busqueda"], grupo: "Datos", soloSi: DE_FUENTE }),
+    dimension: prop.campo({ etiqueta: "Categoría (eje X / porciones)", de: { propFuente: "fuente" }, grupo: "Datos", soloSi: DE_FUENTE }),
+    agruparFecha: prop.opciones({
+      etiqueta: "Si es fecha, agrupar por",
+      opciones: AGRUPAR_FECHA,
+      etiquetas: { ninguno: "No agrupar", dia: "Día", semana: "Semana", mes: "Mes", trimestre: "Trimestre", anio: "Año", diaSemana: "Día de la semana", hora: "Hora" },
+      defecto: "mes",
+      grupo: "Datos",
+      soloSi: DE_FUENTE,
+    }),
+    series: prop.seriesGrafico({ etiqueta: "Valores (series)", ayuda: "Campo y cómo se agrega (suma, media, cuenta…). Sin ninguna: se cuentan registros.", propFuente: "fuente", grupo: "Datos", soloSi: DE_FUENTE }),
+    seriePor: prop.campo({ etiqueta: "Separar en series por", ayuda: "Una serie por cada valor de este campo (p. ej. por familia). En mapas de calor, el eje Y; en Sankey, el destino; en jerarquías, el segundo nivel.", de: { propFuente: "fuente" }, grupo: "Datos", soloSi: DE_FUENTE }),
+    campoX: prop.campo({ etiqueta: "Campo X", de: { propFuente: "fuente" }, grupo: "Datos", soloSi: [DE_FUENTE, { prop: "tipoGrafico", en: familias("puntos") }] }),
+    campoY: prop.campo({ etiqueta: "Campo Y", de: { propFuente: "fuente" }, grupo: "Datos", soloSi: [DE_FUENTE, { prop: "tipoGrafico", en: familias("puntos") }] }),
+    campoTamano: prop.campo({ etiqueta: "Campo del tamaño", de: { propFuente: "fuente" }, grupo: "Datos", soloSi: [DE_FUENTE, { prop: "tipoGrafico", en: ["burbujas"] }] }),
+    campoInicio: prop.campo({ etiqueta: "Campo de inicio", de: { propFuente: "fuente" }, grupo: "Datos", soloSi: [DE_FUENTE, { prop: "tipoGrafico", en: ["gantt"] }] }),
+    campoFin: prop.campo({ etiqueta: "Campo de fin", de: { propFuente: "fuente" }, grupo: "Datos", soloSi: [DE_FUENTE, { prop: "tipoGrafico", en: ["gantt"] }] }),
+    ordenar: prop.opciones({ etiqueta: "Orden", opciones: ["auto", "categoria", "valorDesc", "valorAsc"], etiquetas: { auto: "Automático", categoria: "Por categoría", valorDesc: "De mayor a menor", valorAsc: "De menor a mayor" }, defecto: "auto", grupo: "Datos", soloSi: DE_FUENTE }),
+    limite: prop.numero({ etiqueta: "Solo las N mayores", ayuda: "El resto se junta en «Otros».", min: 1, max: 500, entero: true, grupo: "Datos", soloSi: DE_FUENTE }),
+    maximoRegistros: prop.numero({ etiqueta: "Máximo de registros a leer", min: 10, max: 50000, entero: true, defecto: 5000, grupo: "Datos", avanzada: true, soloSi: DE_FUENTE }),
+    proceso: prop.proceso({ etiqueta: "Proceso", grupo: "Datos", soloSi: { prop: "origen", en: ["proceso"] } }),
+    variables: prop.argumentos({ etiqueta: "Variables del proceso", propProceso: "proceso", grupo: "Datos", soloSi: { prop: "origen", en: ["proceso"] } }),
+    salida: prop.texto({ etiqueta: "El JSON sale de", ayuda: "RETORNO, o el nombre de la variable del proceso que lo trae.", defecto: "RETORNO", grupo: "Datos", soloSi: { prop: "origen", en: ["proceso"] } }),
+    datos: prop.json({ etiqueta: "JSON", propTipo: "tipoGrafico", grupo: "Datos", soloSi: { prop: "origen", en: ["json"] } }),
+    formula: prop.formula({ etiqueta: "Fórmula que da el JSON", ayuda: "P. ej. una variable de la página que rellena un manejador.", contexto: "ficha", grupo: "Datos", soloSi: { prop: "origen", en: ["formula"] } }),
+    alto: prop.numero({ etiqueta: "Alto (px)", min: 120, max: 1600, entero: true, defecto: 320, grupo: "Aspecto" }),
+    paleta: prop.opciones({ etiqueta: "Colores", opciones: ["tema", "vivos", "pastel", "calidos", "frios", "semaforo", "monocromo"], etiquetas: { tema: "Los de la app", vivos: "Vivos", pastel: "Pastel", calidos: "Cálidos", frios: "Fríos", semaforo: "Semáforo", monocromo: "Un solo color" }, defecto: "tema", grupo: "Aspecto" }),
+    leyenda: prop.opciones({ etiqueta: "Leyenda", opciones: ["auto", "arriba", "abajo", "derecha", "ninguna"], etiquetas: { auto: "Automática", arriba: "Arriba", abajo: "Abajo", derecha: "Derecha", ninguna: "Sin leyenda" }, defecto: "auto", grupo: "Aspecto" }),
+    etiquetas: prop.booleano({ etiqueta: "Ver los valores", defecto: false, grupo: "Aspecto" }),
+    formato: prop.opciones({ etiqueta: "Formato de los valores", opciones: ["numero", "entero", "moneda", "porcentaje", "compacto"], etiquetas: { numero: "Número", entero: "Entero", moneda: "Moneda (€)", porcentaje: "Porcentaje", compacto: "Compacto (1,2 mil)" }, defecto: "numero", grupo: "Aspecto" }),
+    decimales: prop.numero({ etiqueta: "Decimales", min: 0, max: 6, entero: true, defecto: 2, grupo: "Aspecto" }),
+    objetivo: prop.formula({ etiqueta: "Objetivo", ayuda: "Línea de objetivo (o el objetivo del velocímetro). Fórmula: p. ej. 85 o #OBJ.", contexto: "ficha", grupo: "Aspecto" }),
+    maximo: prop.numero({ etiqueta: "Máximo de la escala", ayuda: "Velocímetro y progreso.", defecto: 100, grupo: "Aspecto", soloSi: { prop: "tipoGrafico", en: familias("indicador") } }),
+    zoom: prop.booleano({ etiqueta: "Zoom y desplazamiento", ayuda: "Barra para acercar un tramo (muchas categorías o fechas).", defecto: false, grupo: "Aspecto" }),
+    herramientas: prop.booleano({ etiqueta: "Herramientas", ayuda: "Descargar imagen, ver los datos, cambiar entre barras y líneas.", defecto: true, grupo: "Aspecto" }),
+    animacion: prop.booleano({ etiqueta: "Animación", defecto: true, grupo: "Aspecto" }),
+    renderizado: prop.opciones({ etiqueta: "Dibujo", opciones: ["canvas", "svg"], etiquetas: { canvas: "Canvas (muchos datos)", svg: "SVG (nítido al imprimir)" }, defecto: "canvas", grupo: "Aspecto", avanzada: true }),
+    opcionesExtra: prop.json({ etiqueta: "Opciones de ECharts", ayuda: "JSON que se mezcla con la opción generada (todo lo de ECharts: ejes, tooltip, markLine…).", grupo: "Aspecto", avanzada: true }),
+  }),
+  plantilla: () => ({ tipoGrafico: "barras", origen: "json", datos: JSON.stringify(FAMILIAS.categorias.ejemplo, null, 2) }),
 });
 
 /** Componentes que editan un campo de la ficha (se graban con ella). */

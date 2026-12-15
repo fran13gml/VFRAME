@@ -7,6 +7,7 @@
  * (de serie o de un tercero) aparece en el editor sin tocar el editor. También lo usarán los conceptos y la IA.
  */
 import { z } from "zod";
+import { AGREGACIONES, IDS_TIPO_GRAFICO } from "./graficos.js";
 import { ValorExpresion } from "./esquemas.js";
 import { idMayusculas } from "./eventos/tipos.js";
 
@@ -61,6 +62,12 @@ export type Control =
   /** Lista de campos de la fuente de la prop hermana (búsqueda rápida, orden). `solo` limita los tipos que se ofrecen. */
   /** `deTabla`: `propFuente` nombra una prop con una TABLA (no una fuente). */
   | { control: "campos"; propFuente: string; solo?: "texto" | "filtrables"; deTabla?: boolean }
+  /** Tipo de gráfico: galería con su forma de datos. */
+  | { control: "tipoGrafico" }
+  /** Series de un gráfico: campo de la fuente de `propFuente`, agregación, nombre, tipo y eje. */
+  | { control: "seriesGrafico"; propFuente: string }
+  /** JSON (datos de un gráfico, opciones extra): editor con comprobación. `forma` = tipo de gráfico de la hermana. */
+  | { control: "json"; propTipo?: string }
   /** Columnas de unas líneas (subrejilla): campo, título, ancho, editable, total y dónde se busca un puntero. */
   | { control: "columnasLinea"; propTabla: string }
   /** Columnas de una rejilla: campos de la fuente de la prop hermana, con título y ancho. */
@@ -78,13 +85,19 @@ export interface MetaProp {
   /** Si es avanzada, el panel la muestra plegada. */
   avanzada?: boolean;
   /** Solo cuenta (se pinta y se valida) si la prop hermana `prop` vale uno de `en` (p. ej. el origen de un combo). */
-  soloSi?: { prop: string; en: readonly string[] };
+  soloSi?: CondicionProp | readonly CondicionProp[];
   defecto?: unknown;
   requerida: boolean;
   editor: Control;
 }
 
 const CLAVE = "vframe";
+
+/** Una propiedad solo cuenta si la hermana `prop` vale uno de `en`. */
+export interface CondicionProp {
+  prop: string;
+  en: readonly string[];
+}
 
 export const TOTALES_COLUMNA = ["suma", "media", "cuenta", "minimo", "maximo", "formula"] as const;
 export type TotalColumna = (typeof TOTALES_COLUMNA)[number];
@@ -113,8 +126,8 @@ export type ColumnaLinea = z.infer<typeof ColumnaLinea>;
 /** ¿Cuenta esta propiedad con estas hermanas? (`soloSi`: p. ej. «Tabla estática» solo si el origen es estático). */
 export function propVisible(m: MetaProp, hermanas: Record<string, unknown>, metas?: ReadonlyMap<string, MetaProp>): boolean {
   if (!m.soloSi) return true;
-  const v = hermanas[m.soloSi.prop] ?? metas?.get(m.soloSi.prop)?.defecto;
-  return m.soloSi.en.includes(String(v ?? ""));
+  const conds = Array.isArray(m.soloSi) ? m.soloSi : [m.soloSi as CondicionProp];
+  return conds.every((c) => c.en.includes(String(hermanas[c.prop] ?? metas?.get(c.prop)?.defecto ?? "")));
 }
 
 function conMeta<T extends z.ZodType>(s: T, m: MetaProp): T {
@@ -140,7 +153,7 @@ interface Base {
   ayuda?: string;
   grupo?: string;
   avanzada?: boolean;
-  soloSi?: { prop: string; en: readonly string[] };
+  soloSi?: CondicionProp | readonly CondicionProp[];
 }
 
 /** Aplica obligatoriedad / valor por defecto y la meta (siempre en la capa exterior). */
@@ -276,6 +289,25 @@ export const prop = {
   /** Campos de la tabla de la prop hermana `propTabla`. */
   camposTabla(o: Base & { propTabla: string; defecto?: string[] }) {
     return cerrar(z.array(idVelneo), o, { control: "campos", propFuente: o.propTabla, deTabla: true });
+  },
+  /** Tipo de gráfico. */
+  tipoGrafico(o: Base & { defecto: string }) {
+    return cerrar(z.enum(IDS_TIPO_GRAFICO), o, { control: "tipoGrafico" });
+  },
+  /** Series de un gráfico (de la fuente de `propFuente`). */
+  seriesGrafico(o: Base & { propFuente: string }) {
+    const S = z.object({
+      campo: idVelneo.optional(),
+      agregacion: z.enum(AGREGACIONES).optional(),
+      nombre: z.string().optional(),
+      tipo: z.enum(["barras", "lineas", "area"]).optional(),
+      eje: z.union([z.literal(0), z.literal(1)]).optional(),
+    });
+    return cerrar(z.array(S), { ...o, defecto: [] }, { control: "seriesGrafico", propFuente: o.propFuente });
+  },
+  /** Texto JSON (se comprueba que se lee; con `propTipo`, que tiene la forma de ese tipo de gráfico). */
+  json(o: Base & { propTipo?: string }) {
+    return cerrar(z.string(), o, { control: "json", ...(o.propTipo ? { propTipo: o.propTipo } : {}) });
   },
   /** Columnas de unas líneas (subrejilla), de la tabla de `propTabla`. */
   columnasLinea(o: Base & { propTabla: string }) {

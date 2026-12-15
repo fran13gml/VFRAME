@@ -8,6 +8,7 @@ import { camposDe, formularioBusqueda, PARECE_SEGURIDAD } from "./busqueda/formu
 import type { z } from "zod";
 import { COMPONENTES_CAMPO, declaracion, motivoNoContiene } from "./componentes.js";
 import type { ColumnaLinea } from "./props.js";
+import { TABLA_PUNTO_GRAFICO, tipoGrafico, validarDatosGrafico } from "./graficos.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
 import { buscarComando, subramasDe } from "./eventos/catalogo.js";
 import { interfazObjeto, manejadoresObjeto, objetoDe, propAplica, SALIDAS_ESPECIALES } from "./eventos/objetos.js";
@@ -243,6 +244,10 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         validarCampo({ campo: String((props.data as { campo?: string }).campo ?? "") }, donde, ctx, n.tipo);
         if (n.tipo === "buscadorMaestro") validarControlFicha(n.tipo, { ...(props.data as PropsControlFicha), origen: "maestro" }, donde, ctx);
         else if (n.tipo !== "campo") validarControlFicha(n.tipo, props.data as PropsControlFicha, donde, ctx);
+      } else if (n.tipo === "grafico") {
+        validarGrafico(props.data as PropsGrafico, donde, ctx);
+        // «Al pulsar un punto»: #CATEGORIA, #SERIE y #VALOR.
+        info.tabla = TABLA_PUNTO_GRAFICO;
       } else if (n.tipo === "subrejilla") {
         validarSubrejilla(props.data as PropsSubrejilla, donde, ctx);
       }
@@ -378,6 +383,78 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
             validarValor(v, `${d} › filtros › ${k}`, tablaFicha, new Set());
           }
           break;
+        }
+      }
+    }
+
+    interface PropsGrafico {
+      tipoGrafico: string;
+      origen: string;
+      fuente?: string;
+      dimension?: string;
+      series: { campo?: string; agregacion?: string }[];
+      seriePor?: string;
+      campoX?: string;
+      campoY?: string;
+      campoTamano?: string;
+      campoInicio?: string;
+      campoFin?: string;
+      proceso?: string;
+      variables?: Record<string, unknown>;
+      datos?: string;
+      formula?: string;
+      objetivo?: string;
+      opcionesExtra?: string;
+    }
+    /** Gráfico: el origen de los datos existe y, si es JSON escrito, tiene la forma de su tipo. */
+    function validarGrafico(pr: PropsGrafico, donde: string, ctx: Contexto) {
+      const d = `${donde} › props`;
+      const tipo = tipoGrafico(pr.tipoGrafico)!;
+      const tablaFicha = ctx.formulario?.tabla ?? null;
+      if (pr.objetivo) validarValor(pr.objetivo, `${d} › objetivo`, tablaFicha, new Set());
+      if (pr.opcionesExtra) {
+        try {
+          const o = JSON.parse(pr.opcionesExtra);
+          if (!o || typeof o !== "object" || Array.isArray(o)) err(`${d} › opcionesExtra`, "Las opciones de ECharts tienen que ser un objeto JSON");
+        } catch {
+          err(`${d} › opcionesExtra`, "Las opciones de ECharts no son un JSON válido");
+        }
+      }
+      switch (pr.origen) {
+        case "json": {
+          if (!pr.datos) return err(`${d} › datos`, "Escribe el JSON de los datos");
+          const r = validarDatosGrafico(tipo.id, pr.datos);
+          if (!r.ok) err(`${d} › datos`, `${r.mensaje}. Se espera algo como: ${JSON.stringify(r.ejemplo)}`);
+          return;
+        }
+        case "formula":
+          if (!pr.formula) return err(`${d} › formula`, "Escribe la fórmula que da el JSON");
+          return validarValor(pr.formula, `${d} › formula`, tablaFicha, new Set());
+        case "proceso":
+          if (!pr.proceso) return err(`${d} › proceso`, "Elige el proceso que entrega el JSON");
+          if (esquema) {
+            const pc = esquema.procesos.find((x) => x.id === pr.proceso);
+            if (!pc) return err(`${d} › proceso`, `El proceso ${pr.proceso} no existe o no tiene acceso web`);
+            for (const k of Object.keys(pr.variables ?? {})) if (!pc.variables.some((v) => v.id === k)) err(`${d} › variables › ${k}`, `${pr.proceso} no tiene la variable ${k}`);
+          }
+          for (const [k, v] of Object.entries(pr.variables ?? {})) validarValor(v, `${d} › variables › ${k}`, tablaFicha, new Set());
+          return;
+        default: {
+          if (tipo.familia === "libre") return err(`${d} › origen`, "«ECharts libre» necesita un proceso (o JSON) que entregue la opción completa");
+          if (tipo.familia === "velas") return err(`${d} › origen`, "Las velas necesitan un proceso o un JSON con apertura, cierre, mínimo y máximo");
+          const f = pr.fuente ? p.fuentes[pr.fuente] : undefined;
+          if (!pr.fuente || !f) return err(`${d} › fuente`, pr.fuente ? `La fuente ${pr.fuente} no existe en la página` : "Elige la fuente de los datos");
+          if (f.tipo === "registro") return err(`${d} › fuente`, "Un gráfico necesita una lista o una búsqueda (varios registros)");
+          const t = esquema?.tablas.find((x) => x.id === (f as { tabla?: string }).tabla);
+          if (!t) return;
+          const hay = (c: string | undefined, k: string) => c && !t.campos.some((x) => x.id === c) && err(`${d} › ${k}`, `${t.id}.${c} no existe`);
+          for (const k of ["dimension", "seriePor", "campoX", "campoY", "campoTamano", "campoInicio", "campoFin"] as const) hay(pr[k], k);
+          pr.series.forEach((s, i) => hay(s.campo, `series › ${i}`));
+          const necesitaDimension = !["puntos", "indicador"].includes(tipo.familia);
+          if (necesitaDimension && !pr.dimension) err(`${d} › dimension`, `Elige el campo de la categoría de «${tipo.nombre}»`);
+          if (tipo.familia === "puntos" && (!pr.campoX || !pr.campoY)) err(`${d} › campoX`, "La dispersión necesita los campos X e Y");
+          if (tipo.id === "gantt" && (!pr.campoInicio || !pr.campoFin)) err(`${d} › campoInicio`, "El Gantt necesita los campos de inicio y fin");
+          if ((tipo.familia === "matriz" || tipo.familia === "flujo") && !pr.seriePor) err(`${d} › seriePor`, tipo.familia === "flujo" ? "El Sankey necesita el campo de destino («Separar en series por»)" : "El mapa de calor necesita el campo del eje Y («Separar en series por»)");
         }
       }
     }

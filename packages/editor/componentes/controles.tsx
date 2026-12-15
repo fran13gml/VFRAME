@@ -5,12 +5,13 @@
  */
 import { SelectorIcono } from "./selector-icono";
 import type { TablaEsquema } from "@velneo-builder/conector";
-import { controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
+import { controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
 import { useEditor } from "./estado";
 import { EntradaFormula } from "./formula";
+import { EditorJson, EditorSeries, GaleriaGraficos } from "./controles-graficos";
 import { EditorEntradasObjeto, EditorSalidasObjeto, SelectorManejadorObjeto, SelectorVariableObjeto } from "./controles-objetos";
 
 export { EntradaFormula };
@@ -356,6 +357,24 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
             {...(ed.de !== "ficha" ? { tablaCampos: esquema?.tablas.find((t) => t.id === entorno.hermanas[(ed.de as { propTabla: string }).propTabla]) ?? null, nuevo: (campo: string) => `#${campo}` } : {})}
             alCambiar={(m) => alCambiar(Object.keys(m).length ? m : undefined)}
           />
+        </Fila>
+      );
+    case "tipoGrafico":
+      return (
+        <Fila {...comun} ancho>
+          <GaleriaGraficos valor={typeof valor === "string" ? valor : String(meta.defecto ?? "barras")} alCambiar={alCambiar} />
+        </Fila>
+      );
+    case "seriesGrafico":
+      return (
+        <Fila {...comun} ancho>
+          <EditorSeries valor={(valor as SerieGrafico[] | undefined) ?? []} tabla={tablaDeFuente(entorno.pagina, entorno.hermanas[ed.propFuente], esquema)} tipo={String(entorno.hermanas.tipoGrafico ?? "")} alCambiar={alCambiar} />
+        </Fila>
+      );
+    case "json":
+      return (
+        <Fila {...comun} ancho>
+          <EditorJson key={ed.propTipo ? String(entorno.hermanas[ed.propTipo]) : "json"} valor={typeof valor === "string" ? valor : ""} tipo={ed.propTipo ? String(entorno.hermanas[ed.propTipo] ?? "") : undefined} alCambiar={alCambiar} />
         </Fila>
       );
     case "lista":

@@ -32,6 +32,8 @@ import { ComboCliente, InterruptorCliente, OpcionesCliente, type OpcionCliente }
 import { buscarOpciones, dependenciasOpciones, opcionesFijas, propsBuscador, propsOpciones } from "@/lib/opciones";
 import { cargarLineas, propsLineas } from "@/lib/lineas";
 import { LineasCliente } from "./Lineas";
+import { GraficoCliente } from "./Grafico";
+import { datosGrafico } from "@/lib/graficos/datos";
 
 export interface ContextoRender {
   app: AppEnEjecucion;
@@ -79,6 +81,7 @@ const componentes: Record<string, ComponenteRuntime> = {
   combo: Combo,
   buscadorMaestro: Combo,
   subrejilla: Subrejilla,
+  grafico: Grafico,
   opciones: OpcionesFicha,
   interruptor: InterruptorFicha,
   pestana: Pestana,
@@ -678,6 +681,48 @@ async function Combo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; e
       )}
       {o.error && <small className="nota error">{o.error}</small>}
     </EnvolturaCampo>
+  );
+}
+
+/** Gráfico: los datos (con la forma de su tipo) se preparan aquí; el dibujo, en el navegador (ECharts). */
+async function Grafico({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as Record<string, unknown>;
+  const fila = (ctx.formulario?.registro ?? {}) as Record<string, unknown>;
+  const resultado = await datosGrafico(ctx.app, ctx.pagina, nodo, { ...ctx.valores, fila }, ctx.query, !!ctx.diseno);
+  let extra: Record<string, unknown> | null = null;
+  try {
+    extra = typeof p.opcionesExtra === "string" && p.opcionesExtra.trim() ? (JSON.parse(p.opcionesExtra) as Record<string, unknown>) : null;
+  } catch {
+    extra = null;
+  }
+  const conClic = ctx.pagina.conexiones.some((c) => c.control === nodo.id && c.senal === "alPulsarPunto");
+  return (
+    <div className={clases("vf-grafico-caja", estado)} data-nodo={nodo.id}>
+      <GraficoCliente
+        nodo={nodo.id}
+        {...(typeof p.titulo === "string" && p.titulo ? { titulo: p.titulo } : {})}
+        {...(typeof p.subtitulo === "string" && p.subtitulo ? { subtitulo: p.subtitulo } : {})}
+        alto={typeof p.alto === "number" ? p.alto : 320}
+        renderizado={p.renderizado === "svg" ? "svg" : "canvas"}
+        apariencia={{
+          tipo: String(p.tipoGrafico ?? "barras"),
+          leyenda: String(p.leyenda ?? "auto"),
+          etiquetas: p.etiquetas === true,
+          formato: String(p.formato ?? "numero"),
+          decimales: typeof p.decimales === "number" ? p.decimales : 2,
+          paleta: String(p.paleta ?? "tema"),
+          zoom: p.zoom === true,
+          herramientas: p.herramientas !== false && !ctx.diseno,
+          animacion: p.animacion !== false && !ctx.diseno,
+          maximo: typeof p.maximo === "number" ? p.maximo : 100,
+          colorPrincipal: ctx.app.app.tema?.colorPrincipal ?? "#185fa5",
+          extra,
+        }}
+        resultado={resultado}
+        desarrollo={process.env.NODE_ENV !== "production" || !!ctx.diseno}
+        conClic={conClic}
+      />
+    </div>
   );
 }
 

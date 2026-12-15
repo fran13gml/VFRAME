@@ -14,6 +14,7 @@
   "dependencies": {
     "@velneo-builder/conector": "*",
     "@velneo-builder/modelo": "*",
+    "echarts": "^6.1.0",
     "lucide-react": "^1.91.0",
     "next": "^16.5.0",
     "react": "^19.3.0",
