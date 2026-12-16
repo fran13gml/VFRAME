@@ -51,7 +51,7 @@ describe("comandos de datos en el servidor", () => {
   it("leer: 404 es «no existe»; las claves van por el campo durable", async () => {
     const c = falso();
     expect(await ejecutarDatos(c, new Map(), [tabla], { op: "leer", tabla: "ART_M", clave: "A7", campos: [] })).toEqual({ registro: null });
-    expect(c.tablas.leer.mock.calls[0]![1]).toEqual({ partes: { ID: "A7" } });
+    expect((c.tablas.leer.mock.calls[0] as unknown[])[1]).toEqual({ partes: { ID: "A7" } });
     await ejecutarDatos(c, new Map(), [tabla], { op: "eliminar", tabla: "ART_M", clave: "A7" });
     expect(c.tablas.eliminar).toHaveBeenCalledWith("ART_M", { partes: { ID: "A7" } });
   });
