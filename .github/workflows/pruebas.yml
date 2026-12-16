@@ -1,0 +1,53 @@
+# Pruebas en cada subida y en cada pull request: tipos, tests y pruebas de punta a punta contra el
+# simulador de Velneo (pruebas/simulador). Si algo falla, el cambio no debería mezclarse.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tipos y tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compilar conector y modelo
+        run: npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo
+      - run: npm run typecheck
+      - run: npm test
+
+  e2e:
+    name: Punta a punta (simulador de Velneo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Navegador de Playwright
+        run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: Informe si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-e2e
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

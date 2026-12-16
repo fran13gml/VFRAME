@@ -1,0 +1,12 @@
+{
+  "id": "masCaros",
+  "titulo": "Artículos caros",
+  "fuentes": { "caros": { "tipo": "lista", "tabla": "ART_M", "filtros": [{ "campo": "PVP", "op": "gte", "valor": "MINIMO" }], "orden": ["-PVP"] } },
+  "variables": { "MINIMO": { "tipo": "numero", "entrada": true, "inicial": "0" } },
+  "manejadores": {},
+  "conexiones": [],
+  "raiz": { "id": "cRaiz", "tipo": "layout", "props": { "tipo": "vertical" }, "hijos": [
+    { "id": "cTit", "tipo": "texto", "props": { "texto": "Desde el mínimo" } },
+    { "id": "cRej", "tipo": "rejilla", "props": { "fuente": "caros", "columnas": ["ID", "NAME", "PVP"] } }
+  ] }
+}

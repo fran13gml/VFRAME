@@ -1,0 +1,9 @@
+{
+  "id": "resumen",
+  "tabla": "ART_M",
+  "fuentes": {}, "variables": {}, "manejadores": {}, "conexiones": [],
+  "raiz": { "id": "rRaiz", "tipo": "layout", "props": { "tipo": "horizontal" }, "hijos": [
+    { "id": "rNom", "tipo": "etiquetaValor", "props": { "etiqueta": "Artículo", "valor": "#NAME" } },
+    { "id": "rPvp", "tipo": "etiquetaValor", "props": { "etiqueta": "Precio", "valor": "#PVP", "formato": "moneda" } }
+  ] }
+}

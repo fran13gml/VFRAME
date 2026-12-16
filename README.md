@@ -98,6 +98,23 @@ pestaña Velneo; en el centro, la app de verdad; a la derecha, las propiedades; 
 cambio se puede deshacer (Ctrl+Z / Ctrl+Shift+Z); Ctrl+S guarda. Detalle en el documento del proyecto
 `claude/EDITOR.md`.
 
+## Pruebas
+
+```powershell
+npm test                 # tests de cada paquete (modelo, conector, runtime, editor)
+npm run typecheck        # tipos de todo, también las pruebas de punta a punta
+npx playwright install chromium   # la primera vez
+npm run e2e              # punta a punta: simulador de Velneo + app + editor
+npm run e2e -- pasos     # solo las que coincidan
+npm run e2e:informe      # informe de la última ejecución (con trazas de las que fallan)
+```
+
+- **No necesitan Velneo.** `pruebas/simulador` imita la API REST de instancia (tabla `ART_M`, búsquedas, el proceso `FWK_PRUEBA`) y apunta lo que la app graba, para comprobarlo. `npm run simulador` lo arranca suelto, en el puerto 8766.
+- `pruebas/app-e2e` es la app de pruebas: una página por funcionalidad. Se copia a una carpeta temporal en cada ejecución.
+- Usan puertos y una carpeta de compilación propios (`.next-e2e`), así que se pueden lanzar con el editor abierto.
+- Cada prueba empieza con los datos del simulador y las preferencias de usuario como al principio, y **falla si la página da un error de consola**.
+- En GitHub se lanzan solas en cada subida (`.github/workflows/pruebas.yml`).
+
 ## Documentación
 
 - `docs/BITACORA.md`: qué se hizo en cada sesión de trabajo.

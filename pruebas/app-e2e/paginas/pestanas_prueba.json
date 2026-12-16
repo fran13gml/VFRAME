@@ -1,0 +1,292 @@
+{
+  "id": "pestanas_prueba",
+  "ruta": "/pestanas",
+  "titulo": "Pestañas",
+  "fuentes": {
+    "articulos": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "orden": [
+        "NAME"
+      ],
+      "pagina": 20
+    },
+    "caros": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "orden": [
+        "-PVP"
+      ],
+      "filtros": [
+        {
+          "campo": "PVP",
+          "op": "gte",
+          "valor": 50
+        }
+      ],
+      "pagina": 20
+    },
+    "ocultas": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "pagina": 5
+    },
+    "nuevo": {
+      "tipo": "registro",
+      "tabla": "ART_M",
+      "clave": "''",
+      "campoClave": "ID"
+    },
+    "art1": {
+      "tipo": "registro",
+      "tabla": "ART_M",
+      "clave": "1",
+      "campoClave": "ID"
+    }
+  },
+  "variables": {},
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Pestañas"
+    },
+    "hijos": [
+      {
+        "id": "irCaros",
+        "tipo": "boton",
+        "props": {
+          "texto": "Ir a Caros",
+          "variante": "secundario"
+        }
+      },
+      {
+        "id": "t",
+        "tipo": "pestanas",
+        "props": {},
+        "hijos": [
+          {
+            "id": "todos",
+            "tipo": "pestana",
+            "props": {
+              "titulo": "Todos",
+              "icono": "package",
+              "contador": "fuentes.articulos.total"
+            },
+            "hijos": [
+              {
+                "id": "r1",
+                "tipo": "rejilla",
+                "props": {
+                  "fuente": "articulos",
+                  "columnas": [
+                    "ID",
+                    "NAME",
+                    {
+                      "campo": "PVP",
+                      "titulo": "Precio"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "carosT",
+            "tipo": "pestana",
+            "props": {
+              "titulo": "Caros",
+              "contador": "fuentes.caros.total",
+              "avisoSi": "fuentes.caros.total > 0"
+            },
+            "hijos": [
+              {
+                "id": "r2",
+                "tipo": "rejilla",
+                "props": {
+                  "fuente": "caros",
+                  "columnas": [
+                    "ID",
+                    "NAME",
+                    {
+                      "campo": "PVP",
+                      "titulo": "Precio"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "soloOtro",
+            "tipo": "pestana",
+            "roles": [
+              "otro"
+            ],
+            "props": {
+              "titulo": "Solo otro rol"
+            },
+            "hijos": [
+              {
+                "id": "r3",
+                "tipo": "rejilla",
+                "props": {
+                  "fuente": "ocultas",
+                  "columnas": [
+                    "ID",
+                    "NAME",
+                    {
+                      "campo": "PVP",
+                      "titulo": "Precio"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ficha",
+        "tipo": "formulario",
+        "props": {
+          "fuente": "nuevo"
+        },
+        "hijos": [
+          {
+            "id": "t2",
+            "tipo": "pestanas",
+            "props": {
+              "estilo": "pildora",
+              "cargaDiferida": false
+            },
+            "hijos": [
+              {
+                "id": "datosT",
+                "tipo": "pestana",
+                "props": {
+                  "titulo": "Datos"
+                },
+                "hijos": [
+                  {
+                    "id": "c_name",
+                    "tipo": "campo",
+                    "props": {
+                      "campo": "NAME"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "precioT",
+                "tipo": "pestana",
+                "props": {
+                  "titulo": "Precio"
+                },
+                "hijos": [
+                  {
+                    "id": "c_pvp",
+                    "tipo": "campo",
+                    "obligatorioSi": "true",
+                    "props": {
+                      "campo": "PVP"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t3",
+        "tipo": "pestanas",
+        "props": {},
+        "hijos": [
+          {
+            "id": "fa",
+            "tipo": "pestana",
+            "props": {
+              "titulo": "Nombre"
+            },
+            "hijos": [
+              {
+                "id": "fichaA",
+                "tipo": "formulario",
+                "props": {
+                  "fuente": "art1"
+                },
+                "hijos": [
+                  {
+                    "id": "c_fichaA",
+                    "tipo": "campo",
+                    "props": {
+                      "campo": "NAME"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "fb",
+            "tipo": "pestana",
+            "props": {
+              "titulo": "Referencia"
+            },
+            "hijos": [
+              {
+                "id": "fichaB",
+                "tipo": "formulario",
+                "props": {
+                  "fuente": "art1"
+                },
+                "hijos": [
+                  {
+                    "id": "c_fichaB",
+                    "tipo": "campo",
+                    "props": {
+                      "campo": "REF"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "manejadores": {
+    "IR": {
+      "instrucciones": [
+        {
+          "cmd": "abrirPestana",
+          "control": "t",
+          "pestana": "carosT"
+        }
+      ]
+    },
+    "CAMBIO": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Cambio de pestaña'",
+          "tipo": "info"
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "irCaros",
+      "senal": "alPulsar",
+      "manejador": "IR"
+    },
+    {
+      "control": "t",
+      "senal": "alCambiar",
+      "manejador": "CAMBIO"
+    }
+  ]
+}

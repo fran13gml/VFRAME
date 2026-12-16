@@ -5,6 +5,41 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Auditoría (1): pruebas dentro del producto
+
+Primera propuesta de `claude/AUDITORIA-PROPUESTAS.md` (la 9 de la lista, primera en el orden). Sin API REST real: la licencia nueva del vServer no permite HTTPS.
+
+**Hecho**
+- **Simulador de Velneo** (`pruebas/simulador/simulador.mjs`): Node sin dependencias; sustituye al de Python que vivía fuera del repo.
+  - Rutas de control: reiniciar datos, escrituras recibidas y peticiones (para contar llamadas a Velneo).
+  - Imagen de prueba neutra: la de antes era la foto de una persona real y no entra en el repo.
+- **Pruebas de punta a punta en el repo** (`pruebas/e2e`, Playwright): 29 pruebas, convertidas de los scripts sueltos y con comprobaciones de verdad en lugar de mensajes por consola.
+  - Cubren:
+    - rejilla (búsqueda, filtros, orden, vistas, selección, columnas, mis vistas, detalle de columnas, resaltar, exportar CSV, parámetros manipulados);
+    - búsquedas de Velneo;
+    - controles (combos, dependiente, maestro, obligatorio, valor trucado rechazado por el servidor);
+    - pestañas (diferida, URL, teclado, comando, rol);
+    - formularios reutilizables, pila, acordeón y pasos (validación, condicional, resumen, un solo guardado);
+    - líneas;
+    - ventanas, paneles, procesos y búsquedas como objetos;
+    - eventos;
+    - cuadro de mando y barra;
+    - gráficos y tarjetas;
+    - editor (vista previa, lienzo, controles, formularios, asistente desde una tabla y desde una ficha, objetos).
+  - Cada prueba arranca con datos y preferencias limpios y falla con cualquier error de consola.
+- **Lanzador:** `playwright.config.ts` arranca simulador, runtime y editor en puertos propios. Next permite una carpeta de compilación propia (`VFRAME_DIST_DIR`) para no chocar con el editor abierto.
+- **Runtime:** `/api/salud`, comprobación de salud (para las pruebas y, después, para el agente).
+- **Integración continua:** `.github/workflows/pruebas.yml` (tipos, tests y punta a punta en cada subida).
+- `npm run typecheck` incluye las pruebas.
+
+**Fallo encontrado y arreglado gracias a las pruebas**
+- **«Atrás» se perdía en una ventana que aún cargaba.** Con una ventana recién abierta, sin la parte del navegador de su página cargada, «atrás» quitaba la entrada del historial, pero nadie atendía el aviso de cerrar: la ventana se quedaba abierta y el siguiente «atrás» sacaba de la página.
+- Arreglo: la página de la ventana avisa cuando ya escucha («lista»). Hasta entonces, cerrar (con ×, Esc o «atrás») la cierra como cancelada.
+
+**Pendiente:** el script de conformidad contra Velneo real, para cuando vuelva la API.
+
+---
+
 ## 2026-12-16 — Auditoría de arquitectura: 10 propuestas
 
 Frankie pide priorizar rapidez, seguridad y usabilidad (usuario y desarrollador) y auditar antes de seguir. Propuestas en `claude/AUDITORIA-PROPUESTAS.md`:

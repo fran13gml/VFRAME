@@ -1,0 +1,981 @@
+{
+  "formato": "1.0",
+  "origen": {
+    "url": "http://127.0.0.1:8766/fwk_api/",
+    "titulo": "Velneo REST API — vERP_2_dat",
+    "version": "38.0"
+  },
+  "tablas": [
+    {
+      "id": "ART_M",
+      "nombre": "Artículos",
+      "indiceLista": "ID",
+      "tieneIndiceId": true,
+      "campos": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 3,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "EMP",
+          "nombre": "Empresa",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 4,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "EMP_DIV",
+          "nombre": "División de la empresa",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 4,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NAME",
+          "nombre": "Nombre",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 160,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NOM_TPV",
+          "nombre": "Nombre TPV",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 160,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "DSC",
+          "nombre": "Descripción",
+          "tipo": "objeto",
+          "velneo": {
+            "tipo": 11,
+            "longitud": 8,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "IMG",
+          "nombre": "Imagen",
+          "tipo": "objeto",
+          "velneo": {
+            "tipo": 11,
+            "longitud": 8,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "IMG_CHG_TIM",
+          "nombre": "Fecha/Hora cambio",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 9,
+            "longitud": 4,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "FAM",
+          "nombre": "Familia",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 8,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PRV",
+          "nombre": "Proveedor",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 3,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "TIP_MAT",
+          "nombre": "Tipo de material",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 4,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "REF",
+          "nombre": "N/Referencia",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 2,
+            "longitud": 24,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "COD_BAR",
+          "nombre": "Código de Barras",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 20,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "UND",
+          "nombre": "Unidad",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 2,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "REG_IVA_COM",
+          "nombre": "IVA compras",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "REG_IVA_VTA",
+          "nombre": "IVA ventas",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PDT_REC",
+          "nombre": "Pendiente de recibir",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 6,
+            "decimales": 6
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PDT_SRV",
+          "nombre": "Pendiente de enviar",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 6,
+            "decimales": 6
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PDT_PRP",
+          "nombre": "Pendiente de preparar",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 6,
+            "decimales": 6
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "EXS",
+          "nombre": "Existencias",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 6,
+            "decimales": 6
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "EXS_DIS",
+          "nombre": "Existencia disponible",
+          "tipo": "formula",
+          "velneo": {
+            "tipo": 12,
+            "longitud": 0,
+            "decimales": 6
+          },
+          "calculado": true,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "EXS_TEO",
+          "nombre": "Existencia teórica",
+          "tipo": "formula",
+          "velneo": {
+            "tipo": 12,
+            "longitud": 0,
+            "decimales": 6
+          },
+          "calculado": true,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "STK_MIN",
+          "nombre": "Stock mínimo",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 5,
+            "decimales": 3
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "BAJ_MIN",
+          "nombre": "Bajo mínimos",
+          "tipo": "booleano",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "TPV_VIS",
+          "nombre": "Visible TPV",
+          "tipo": "booleano",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ORD_TPV",
+          "nombre": "Orden TPV",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PVP",
+          "nombre": "Precio",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 6,
+            "decimales": 6
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PVP_TPV",
+          "nombre": "Precio TPV",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 6,
+            "decimales": 6
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PVP_IVA_INC",
+          "nombre": "Precio de venta con IVA incluido",
+          "tipo": "booleano",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NO_STK",
+          "nombre": "No gestionar stocks",
+          "tipo": "booleano",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "GES_LOT",
+          "nombre": "Sizes and Colors",
+          "tipo": "booleano",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "INV_VAL_EMP",
+          "nombre": "Inventario valorado. Empresa",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 4,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "INV_VAL_ALM",
+          "nombre": "Inventario valorado. Almacén",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 8,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "INV_VAL_FCH",
+          "nombre": "Inventario valorado. Fecha",
+          "tipo": "fecha",
+          "velneo": {
+            "tipo": 7,
+            "longitud": 3,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "INV_VAL",
+          "nombre": "Inventario valorado",
+          "tipo": "punteroVirtual",
+          "velneo": {
+            "tipo": 18,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": true,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NUM_SER",
+          "nombre": "Usa números de serie",
+          "tipo": "booleano",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "WEB_VIS",
+          "nombre": "Visible web",
+          "tipo": "booleano",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "COD_IMG_WP",
+          "nombre": "Código Imagen WordPress",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 10,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ALT_USR",
+          "nombre": "Creado por",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 2,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "MOD_USR",
+          "nombre": "Modificado Por",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 2,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ALT_TIM",
+          "nombre": "Creado el",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 9,
+            "longitud": 4,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "MOD_TIM",
+          "nombre": "Modificado el",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 9,
+            "longitud": 4,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "OFF",
+          "nombre": "Desactivado",
+          "tipo": "booleano",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "OFF_USR",
+          "nombre": "Desactivado por",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 2,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "OFF_TIM",
+          "nombre": "Desactivado el",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 9,
+            "longitud": 4,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "TYC",
+          "nombre": "Sizes and Colors",
+          "tipo": "booleano",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 1,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NUM_SER_COM",
+          "nombre": "Nº serie comprados",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 3,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NUM_SER_VTA",
+          "nombre": "Nº serie vendidos",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 3,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "EXTENSION_ART_M_EXT",
+          "nombre": "",
+          "tipo": "punteroVirtual",
+          "velneo": {
+            "tipo": 18,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": true,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "EXTENSION_EXT_ART_SER_M",
+          "nombre": "",
+          "tipo": "punteroVirtual",
+          "velneo": {
+            "tipo": 18,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": true,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "EXTENSION_EXT_ART_TYC_M",
+          "nombre": "",
+          "tipo": "punteroVirtual",
+          "velneo": {
+            "tipo": 18,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": true,
+          "punteroCompuesto": null,
+          "enlace": null
+        }
+      ],
+      "indices": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          }
+        },
+        {
+          "id": "ID_ON",
+          "nombre": "Código",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          }
+        },
+        {
+          "id": "ID_TPV",
+          "nombre": "Artículo TPV",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "NAME",
+          "nombre": "Nombre",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "NOM_TOD",
+          "nombre": "Nombre (todos)",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "WORDS",
+          "nombre": "Palabras",
+          "tipo": "palabras",
+          "velneo": {
+            "tipo": 1
+          }
+        },
+        {
+          "id": "PARTS",
+          "nombre": "Trozos",
+          "tipo": "trozos_palabras",
+          "velneo": {
+            "tipo": 4
+          }
+        },
+        {
+          "id": "COD_BAR",
+          "nombre": "Código de Barras",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          }
+        },
+        {
+          "id": "EMP",
+          "nombre": "Empresa",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "FAM",
+          "nombre": "Familias",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "FAM_ID_TPV",
+          "nombre": "Familia y Artículo TPV",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "IMG_CHG_TIM",
+          "nombre": "Fecha/Hora cambio",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "PAR_ERP",
+          "nombre": "Parámetros maestros vERP",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "PRV",
+          "nombre": "Proveedor",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "REF",
+          "nombre": "Referencia",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          }
+        },
+        {
+          "id": "TIP_MAT",
+          "nombre": "Tipo de material",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        },
+        {
+          "id": "WEB",
+          "nombre": "Visible web",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          }
+        }
+      ]
+    }
+  ],
+  "tablasEstaticas": [
+    {
+      "id": "TIP_IVA",
+      "nombre": "Tipo de IVA",
+      "items": [
+        {
+          "id": "G",
+          "nombre": "General"
+        },
+        {
+          "id": "R",
+          "nombre": "Reducido"
+        },
+        {
+          "id": "S",
+          "nombre": "Superreducido"
+        }
+      ]
+    }
+  ],
+  "procesos": [
+    {
+      "id": "FWK_PRUEBA",
+      "variables": [
+        {
+          "id": "NUM",
+          "tipo": "integer"
+        },
+        {
+          "id": "TXT",
+          "tipo": "string"
+        }
+      ]
+    }
+  ],
+  "busquedas": [
+    {
+      "id": "EXS_ALT",
+      "variables": [
+        {
+          "id": "ALM",
+          "tipo": "string"
+        },
+        {
+          "id": "ART",
+          "tipo": "integer"
+        },
+        {
+          "id": "EMP",
+          "tipo": "string"
+        },
+        {
+          "id": "LOT",
+          "tipo": "integer"
+        },
+        {
+          "id": "PRE",
+          "tipo": "number"
+        }
+      ]
+    },
+    {
+      "id": "EXS_ALT_LOT",
+      "variables": [
+        {
+          "id": "ALM",
+          "tipo": "string"
+        },
+        {
+          "id": "ART",
+          "tipo": "integer"
+        },
+        {
+          "id": "EMP",
+          "tipo": "string"
+        },
+        {
+          "id": "LOT",
+          "tipo": "integer"
+        },
+        {
+          "id": "PRE",
+          "tipo": "number"
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "diseno": {
+      "etag": "\"e1\"",
+      "tablas": {
+        "ART_M": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "FAM_M": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ]
+      },
+      "procesos": [
+        "FWK_PRUEBA"
+      ],
+      "busquedas": [
+        "EXS_ALT",
+        "EXS_ALT_LOT"
+      ],
+      "tablasEstaticas": [
+        "AGE_AVA",
+        "TIP_IVA"
+      ]
+    },
+    "admin": {
+      "etag": "\"e1\"",
+      "tablas": {
+        "ART_M": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "FAM_M": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ]
+      },
+      "procesos": [
+        "FWK_PRUEBA"
+      ],
+      "busquedas": [
+        "EXS_ALT",
+        "EXS_ALT_LOT"
+      ],
+      "tablasEstaticas": [
+        "AGE_AVA",
+        "TIP_IVA"
+      ]
+    }
+  },
+  "avisos": [
+    {
+      "codigo": "TABLA_SIN_SCHEMA",
+      "objeto": "FAM_M",
+      "mensaje": "Aparece en el OpenAPI pero no en data/tables"
+    }
+  ],
+  "generado": "2026-12-08T18:40:19.488Z",
+  "huella": "sha256:121832cdba7f091b64cb65a0f53f72bf72184701e348166ebedaa498991bfd40"
+}

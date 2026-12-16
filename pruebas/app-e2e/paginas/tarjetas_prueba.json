@@ -1,0 +1,539 @@
+{
+  "id": "tarjetas_prueba",
+  "ruta": "/tarjetas",
+  "titulo": "Tarjetas",
+  "fuentes": {
+    "arts": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "pagina": 4
+    }
+  },
+  "variables": {},
+  "manejadores": {
+    "TARJ": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Tarjeta ' + #NAME",
+          "tipo": "info"
+        }
+      ]
+    },
+    "KPI": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'KPI pulsado'",
+          "tipo": "info"
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "t_basica",
+      "senal": "alPulsarTarjeta",
+      "manejador": "TARJ"
+    },
+    {
+      "control": "k_proc",
+      "senal": "alPulsar",
+      "manejador": "KPI"
+    }
+  ],
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Indicadores y tarjetas"
+    },
+    "hijos": [
+      {
+        "id": "kpis",
+        "tipo": "layout",
+        "props": {
+          "tipo": "rejilla",
+          "columnas": 4
+        },
+        "hijos": [
+          {
+            "id": "k_total",
+            "props": {
+              "titulo": "Importe del catálogo",
+              "icono": "euro",
+              "origen": "agregado",
+              "fuente": "arts",
+              "agregacion": "suma",
+              "campo": "PVP",
+              "formato": "moneda",
+              "decimales": 2,
+              "compOrigen": "formula",
+              "compFormula": "20",
+              "objetivo": "40",
+              "tendenciaFuente": "arts",
+              "tendenciaFecha": "ALT_TIM",
+              "tendenciaAgrupar": "dia",
+              "tendenciaCampo": "PVP"
+            },
+            "tipo": "kpi"
+          },
+          {
+            "id": "k_num",
+            "props": {
+              "titulo": "Artículos",
+              "icono": "package",
+              "origen": "totalFuente",
+              "fuente": "arts",
+              "compOrigen": "formula",
+              "compFormula": "12",
+              "masEsMejor": false,
+              "variacion": "ambas",
+              "tendenciaFuente": "arts",
+              "tendenciaFecha": "ALT_TIM",
+              "tendenciaAgrupar": "dia",
+              "tendenciaTipo": "barras"
+            },
+            "tipo": "kpi"
+          },
+          {
+            "id": "k_tabla",
+            "props": {
+              "titulo": "Contados en la tabla",
+              "icono": "database",
+              "origen": "tabla",
+              "tabla": "ART_M",
+              "agregacion": "cuenta",
+              "enlacePagina": "articulos"
+            },
+            "tipo": "kpi"
+          },
+          {
+            "id": "k_proc",
+            "props": {
+              "titulo": "Desde un proceso",
+              "icono": "cpu",
+              "origen": "proceso",
+              "proceso": "FWK_PRUEBA",
+              "variables": {
+                "NUM": "617"
+              },
+              "salida": "NUM",
+              "compOrigen": "formula",
+              "compFormula": "1000"
+            },
+            "tipo": "kpi"
+          }
+        ]
+      },
+      {
+        "id": "t_kanban_tipo",
+        "tipo": "tarjetas",
+        "props": {
+          "fuente": "arts",
+          "plantilla": "kanban",
+          "titulo": "#NAME",
+          "insignia": "#FAM",
+          "fecha": "#ALT_TIM",
+          "pie": "#EMP",
+          "agruparPor": "FAM",
+          "ordenColumnas": "ZZZ"
+        }
+      },
+      {
+        "id": "t_libre",
+        "tipo": "tarjetas",
+        "props": {
+          "fuente": "arts",
+          "modo": "libre",
+          "enlacePagina": "ficha_articulo",
+          "enlaceParametros": {
+            "clave": "#ID"
+          }
+        },
+        "hijos": [
+          {
+            "id": "l_txt",
+            "tipo": "etiquetaValor",
+            "props": {
+              "etiqueta": "Artículo",
+              "valor": "#NAME"
+            }
+          },
+          {
+            "id": "l_pvp",
+            "tipo": "etiquetaValor",
+            "props": {
+              "etiqueta": "Precio",
+              "valor": "#PVP"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_basica",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "basica"
+        },
+        "hijos": [
+          {
+            "id": "t_basica",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "basica",
+              "anchoMinimo": 220,
+              "icono": "package",
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "linea1": "#FAM",
+              "linea2": "#UND",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_contacto",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "contacto"
+        },
+        "hijos": [
+          {
+            "id": "t_contacto",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "contacto",
+              "anchoMinimo": 220,
+              "imagen": "IMG",
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "linea1": "#FAM",
+              "linea2": "#UND",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_empleado",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "empleado"
+        },
+        "hijos": [
+          {
+            "id": "t_empleado",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "empleado",
+              "anchoMinimo": 220,
+              "imagen": "IMG",
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "linea1": "#FAM",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_producto",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "producto"
+        },
+        "hijos": [
+          {
+            "id": "t_producto",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "producto",
+              "anchoMinimo": 220,
+              "imagen": "IMG",
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "valor": "#PVP",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_documento",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "documento"
+        },
+        "hijos": [
+          {
+            "id": "t_documento",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "documento",
+              "anchoMinimo": 220,
+              "titulo": "#NAME",
+              "fecha": "#ALT_TIM",
+              "subtitulo": "#REF",
+              "valor": "#PVP",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')",
+              "pie": "#EMP"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_tarea",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "tarea"
+        },
+        "hijos": [
+          {
+            "id": "t_tarea",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "tarea",
+              "anchoMinimo": 220,
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "fecha": "#ALT_TIM",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')",
+              "progreso": "#EXS * 10",
+              "pie": "#EMP"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_incidencia",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "incidencia"
+        },
+        "hijos": [
+          {
+            "id": "t_incidencia",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "incidencia",
+              "anchoMinimo": 220,
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')",
+              "fecha": "#ALT_TIM",
+              "pie": "#EMP"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_activo",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "activo"
+        },
+        "hijos": [
+          {
+            "id": "t_activo",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "activo",
+              "anchoMinimo": 220,
+              "imagen": "IMG",
+              "icono": "package",
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')",
+              "fecha": "#ALT_TIM",
+              "linea1": "#FAM"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_lote",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "lote"
+        },
+        "hijos": [
+          {
+            "id": "t_lote",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "lote",
+              "anchoMinimo": 220,
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "fecha": "#ALT_TIM",
+              "progreso": "#EXS * 10",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')",
+              "linea1": "#FAM"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_evento",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "evento"
+        },
+        "hijos": [
+          {
+            "id": "t_evento",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "evento",
+              "anchoMinimo": 220,
+              "fecha": "#ALT_TIM",
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "linea1": "#FAM",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_indicador",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "indicador"
+        },
+        "hijos": [
+          {
+            "id": "t_indicador",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "indicador",
+              "anchoMinimo": 220,
+              "icono": "package",
+              "titulo": "#NAME",
+              "valor": "#PVP",
+              "subtitulo": "#REF",
+              "progreso": "#EXS * 10",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_proyecto",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "proyecto"
+        },
+        "hijos": [
+          {
+            "id": "t_proyecto",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "proyecto",
+              "anchoMinimo": 220,
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "progreso": "#EXS * 10",
+              "fecha": "#ALT_TIM",
+              "valor": "#PVP",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_archivo",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "archivo"
+        },
+        "hijos": [
+          {
+            "id": "t_archivo",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "archivo",
+              "anchoMinimo": 220,
+              "icono": "package",
+              "titulo": "#NAME",
+              "subtitulo": "#REF",
+              "linea1": "#FAM",
+              "fecha": "#ALT_TIM"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_galeria",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "galeria"
+        },
+        "hijos": [
+          {
+            "id": "t_galeria",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "galeria",
+              "anchoMinimo": 220,
+              "imagen": "IMG",
+              "titulo": "#NAME",
+              "subtitulo": "#REF"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s_t_kanban",
+        "tipo": "seccion",
+        "props": {
+          "titulo": "kanban"
+        },
+        "hijos": [
+          {
+            "id": "t_kanban",
+            "tipo": "tarjetas",
+            "props": {
+              "fuente": "arts",
+              "plantilla": "kanban",
+              "anchoMinimo": 220,
+              "titulo": "#NAME",
+              "insignia": "choose(#EXS > 0, 'En stock', 'Agotado')",
+              "varianteInsignia": "choose(#EXS > 0, 'exito', 'error')",
+              "fecha": "#ALT_TIM",
+              "pie": "#EMP"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

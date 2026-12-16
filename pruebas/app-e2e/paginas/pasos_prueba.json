@@ -1,0 +1,34 @@
+{
+  "id": "pasos_prueba",
+  "ruta": "/pasos/:clave?",
+  "titulo": "Pasos",
+  "fuentes": { "art": { "tipo": "registro", "tabla": "ART_M", "clave": "param.clave", "campoClave": "ID" } },
+  "variables": {},
+  "manejadores": {},
+  "conexiones": [],
+  "raiz": {
+    "id": "principal", "tipo": "seccion", "props": { "titulo": "Alta por pasos" },
+    "hijos": [
+      { "id": "ficha", "tipo": "formulario", "props": { "fuente": "art" }, "hijos": [
+        { "id": "ps", "tipo": "pasos", "props": { "textoFinalizar": "Dar de alta" }, "hijos": [
+          { "id": "pDatos", "tipo": "paso", "props": { "titulo": "Datos", "descripcion": "Lo básico del artículo" }, "hijos": [
+            { "id": "lDatos", "tipo": "layout", "props": { "tipo": "rejilla", "columnas": 2 }, "hijos": [
+              { "id": "cName", "tipo": "campo", "props": { "campo": "NAME", "etiqueta": "Nombre" }, "obligatorioSi": "true", "tamano": { "columnas": 2 } },
+              { "id": "cRef", "tipo": "campo", "props": { "campo": "REF" } }
+            ] }
+          ] },
+          { "id": "pPrecio", "tipo": "paso", "props": { "titulo": "Precio" }, "hijos": [
+            { "id": "lPrecio", "tipo": "layout", "props": { "tipo": "vertical", "etiquetas": "izquierda" }, "hijos": [
+              { "id": "cPvp", "tipo": "campo", "props": { "campo": "PVP" } },
+              { "id": "cTpv", "tipo": "interruptor", "props": { "campo": "TPV_VIS", "etiqueta": "Visible en TPV" } }
+            ] }
+          ] },
+          { "id": "pTpv", "tipo": "paso", "props": { "titulo": "TPV", "incluirSi": "#TPV_VIS" }, "hijos": [
+            { "id": "cPvpTpv", "tipo": "campo", "props": { "campo": "PVP_TPV" }, "obligatorioSi": "true" }
+          ] },
+          { "id": "pResumen", "tipo": "paso", "props": { "titulo": "Resumen y confirmar", "resumen": true } }
+        ] }
+      ] }
+    ]
+  }
+}

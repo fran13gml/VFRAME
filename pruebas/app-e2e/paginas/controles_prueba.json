@@ -1,0 +1,140 @@
+{
+  "id": "controles_prueba",
+  "ruta": "/controles",
+  "titulo": "Controles",
+  "fuentes": {
+    "art": {
+      "tipo": "registro",
+      "tabla": "ART_M",
+      "clave": "1",
+      "campoClave": "ID"
+    }
+  },
+  "variables": {},
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Controles de ficha"
+    },
+    "hijos": [
+      {
+        "id": "ficha",
+        "tipo": "formulario",
+        "props": {
+          "fuente": "art"
+        },
+        "hijos": [
+          {
+            "id": "iva",
+            "tipo": "combo",
+            "props": {
+              "campo": "REG_IVA_VTA",
+              "origen": "estatica",
+              "estatica": "TIP_IVA",
+              "permitirVacio": false
+            }
+          },
+          {
+            "id": "fam",
+            "tipo": "combo",
+            "props": {
+              "campo": "FAM",
+              "origen": "lista",
+              "opciones": [
+                {
+                  "valor": "1",
+                  "texto": "Uno"
+                },
+                {
+                  "valor": "VTA",
+                  "texto": "Venta"
+                },
+                {
+                  "valor": "SUM",
+                  "texto": "Suministro"
+                }
+              ]
+            }
+          },
+          {
+            "id": "mat",
+            "tipo": "combo",
+            "props": {
+              "campo": "TIP_MAT",
+              "origen": "maestro",
+              "tabla": "ART_M",
+              "campoValor": "NAME",
+              "campoTexto": "NAME",
+              "campoDetalle": "ID",
+              "filtros": {
+                "FAM": "#FAM"
+              }
+            }
+          },
+          {
+            "id": "prv",
+            "tipo": "combo",
+            "obligatorioSi": "true",
+            "props": {
+              "campo": "PRV",
+              "origen": "maestro",
+              "tabla": "ART_M",
+              "campoDetalle": "ID"
+            }
+          },
+          {
+            "id": "und",
+            "tipo": "opciones",
+            "props": {
+              "campo": "UND",
+              "origen": "lista",
+              "estilo": "segmentos",
+              "opciones": [
+                {
+                  "valor": "UN",
+                  "texto": "Unidades"
+                },
+                {
+                  "valor": "KG",
+                  "texto": "Kilos"
+                },
+                {
+                  "valor": "L",
+                  "texto": "Litros"
+                }
+              ]
+            }
+          },
+          {
+            "id": "web",
+            "tipo": "interruptor",
+            "props": {
+              "campo": "WEB_VIS",
+              "textoSi": "Se ve en la web",
+              "textoNo": "Oculto en la web"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "manejadores": {
+    "CAMBIO_FAM": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Familia: ' + #FAM",
+          "tipo": "info"
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "fam",
+      "senal": "alCambiar",
+      "manejador": "CAMBIO_FAM"
+    }
+  ]
+}

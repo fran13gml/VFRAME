@@ -1,0 +1,125 @@
+{
+  "id": "lineas_prueba",
+  "ruta": "/lineas",
+  "titulo": "Líneas",
+  "fuentes": {
+    "art": {
+      "tipo": "registro",
+      "tabla": "ART_M",
+      "clave": "1",
+      "campoClave": "ID"
+    }
+  },
+  "variables": {},
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Cabecera y líneas"
+    },
+    "hijos": [
+      {
+        "id": "ficha",
+        "tipo": "formulario",
+        "props": {
+          "fuente": "art"
+        },
+        "hijos": [
+          {
+            "id": "c_name",
+            "tipo": "campo",
+            "props": {
+              "campo": "NAME"
+            }
+          },
+          {
+            "id": "prv",
+            "tipo": "buscadorMaestro",
+            "props": {
+              "campo": "PRV",
+              "etiqueta": "Proveedor",
+              "tabla": "ART_M",
+              "columnas": [
+                "ID",
+                "NAME",
+                "PVP"
+              ]
+            }
+          },
+          {
+            "id": "lin",
+            "tipo": "subrejilla",
+            "props": {
+              "titulo": "Líneas",
+              "tabla": "ART_M",
+              "campoEnlace": "PRV",
+              "valorEnlace": "#ID",
+              "orden": [
+                "ID"
+              ],
+              "columnas": [
+                {
+                  "campo": "ID",
+                  "total": "cuenta"
+                },
+                {
+                  "campo": "NAME",
+                  "editable": true
+                },
+                {
+                  "campo": "TIP_MAT",
+                  "titulo": "Material",
+                  "editable": true,
+                  "buscarEn": {
+                    "tabla": "ART_M",
+                    "campoValor": "ID",
+                    "campoCodigo": "ID",
+                    "campoTexto": "NAME"
+                  }
+                },
+                {
+                  "campo": "PVP",
+                  "titulo": "Precio",
+                  "editable": true,
+                  "total": "suma"
+                },
+                {
+                  "campo": "WEB_VIS",
+                  "titulo": "Web",
+                  "editable": true
+                },
+                {
+                  "campo": "FAM",
+                  "titulo": "PVP cabecera",
+                  "total": "formula",
+                  "totalFormula": "#PVP"
+                }
+              ],
+              "valoresAlta": {
+                "FAM": "'LIN'"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "manejadores": {
+    "LINEAS": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Líneas cambiadas'",
+          "tipo": "info"
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "lin",
+      "senal": "alCambiarLineas",
+      "manejador": "LINEAS"
+    }
+  ]
+}

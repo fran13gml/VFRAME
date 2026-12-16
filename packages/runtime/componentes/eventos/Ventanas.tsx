@@ -6,7 +6,8 @@
  *
  * Mensajes (mismo origen; se comprueba quién manda cada uno):
  *   quien abre  → superior : v-abrir {id, url, modo, titulo, tamano} · v-set {id, variable, valor} · v-cerrar {id}
- *   página hija → superior : v-hijo {id, accion: aceptar | cancelar | emitir | sigue, salidas}
+ *   página hija → superior : v-hijo {id, accion: lista | aceptar | cancelar | emitir | sigue, salidas}
+ *     («lista»: la página ya escucha; hasta entonces, cerrar no pregunta a «Antes de cerrar», que aún no existe)
  *   superior    → quien abre: v-evento {id, accion, salidas}
  *   superior    → página hija: v-intentar-cerrar · v-set {variable, valor}
  */
@@ -42,10 +43,29 @@ export function HostVentanas() {
   const marcos = useRef(new Map<string, HTMLIFrameElement>());
   const dialogos = useRef(new Map<string, HTMLDialogElement>());
   const cerrando = useRef(new Set<string>());
+  /** Ventanas cuya página ya escucha los mensajes (mandó «lista»). */
+  const listas = useRef(new Set<string>());
+  const quitarRef = useRef<(id: string) => void>(() => {});
+
+  /**
+   * Pedir que se cierre (×, Esc, «atrás»). Si la página de dentro aún no ha cargado su parte del navegador, nadie
+   * escucharía el aviso y la ventana se quedaría abierta (y el «atrás» perdido): se cierra como cancelada.
+   */
+  const pedirCierre = (id: string) => {
+    const v = lista.current.find((x) => x.id === id);
+    if (!v) return;
+    if (!listas.current.has(id)) {
+      (v.origen as Window).postMessage({ vf: "v-evento", id, accion: "cancelar", salidas: {} }, location.origin);
+      quitarRef.current(id);
+      return;
+    }
+    marcos.current.get(id)?.contentWindow?.postMessage({ vf: "v-intentar-cerrar" }, location.origin);
+  };
 
   useEffect(() => {
     if (superior() !== window) return;
     const quitar = (id: string) => {
+      listas.current.delete(id);
       setAbiertas((l) => l.filter((x) => x.id !== id));
       // Si su entrada del historial sigue arriba, se quita (el «atrás» ya no la necesita).
       if (history.state?.vfVentana === id) {
@@ -65,6 +85,7 @@ export function HostVentanas() {
       const v = lista.current.find((x) => x.id === d.id);
       if (!v) return;
       if (d.vf === "v-hijo" && e.source === marcos.current.get(v.id)?.contentWindow) {
+        if (d.accion === "lista") return void listas.current.add(v.id);
         if (d.accion === "sigue") {
           // «Antes de cerrar» la dejó abierta: si el «atrás» ya quitó su entrada, se vuelve a poner.
           if (history.state?.vfVentana !== v.id) history.pushState({ ...(history.state ?? {}), vfVentana: v.id }, "");
@@ -87,8 +108,9 @@ export function HostVentanas() {
       if (!arriba) return;
       if (cerrando.current.has(arriba.id)) return void cerrando.current.delete(arriba.id);
       if (e.state?.vfVentana === arriba.id) return;
-      marcos.current.get(arriba.id)?.contentWindow?.postMessage({ vf: "v-intentar-cerrar" }, location.origin);
+      pedirCierre(arriba.id);
     };
+    quitarRef.current = quitar;
     addEventListener("message", alMensaje);
     addEventListener("popstate", alAtras);
     return () => {
@@ -108,7 +130,7 @@ export function HostVentanas() {
     }
   }, [abiertas]);
 
-  const intentarCerrar = (id: string) => marcos.current.get(id)?.contentWindow?.postMessage({ vf: "v-intentar-cerrar" }, location.origin);
+  const intentarCerrar = pedirCierre;
   return (
     <>
       {abiertas.map((v) => (
@@ -191,7 +213,7 @@ export function abrirPaginaComoObjeto(spec: EspecVentana, alRecibir: (salidas: R
 }
 
 /** Lado de la página abierta como objeto: avisar a la ventana superior. */
-export function avisarComoVentana(id: string, accion: "aceptar" | "cancelar" | "emitir" | "sigue", salidas: Record<string, unknown> = {}) {
+export function avisarComoVentana(id: string, accion: "lista" | "aceptar" | "cancelar" | "emitir" | "sigue", salidas: Record<string, unknown> = {}) {
   superior().postMessage({ vf: "v-hijo", id, accion, salidas }, location.origin);
 }
 export const esMensajeDeSuperior = (e: MessageEvent) => mismoOrigen(e) && e.source === superior();

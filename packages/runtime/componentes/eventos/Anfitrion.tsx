@@ -250,6 +250,8 @@ export function AnfitrionEventos(p: Props) {
     };
     addEventListener("message", alMensaje);
     addEventListener("keydown", alTecla);
+    // Ya escucha: desde ahora, cerrar la ventana pasa por «Antes de cerrar».
+    avisarComoVentana(v.id, "lista");
     return () => {
       removeEventListener("message", alMensaje);
       removeEventListener("keydown", alTecla);

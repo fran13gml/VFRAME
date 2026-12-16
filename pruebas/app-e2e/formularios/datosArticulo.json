@@ -1,0 +1,17 @@
+{
+  "id": "datosArticulo",
+  "titulo": "Datos del artículo",
+  "descripcion": "Nombre y precio del artículo (mismo registro que la ficha que lo contiene).",
+  "tabla": "ART_M",
+  "senales": [{ "id": "alRevisar", "nombre": "Al revisar", "descripcion": "Cuando el usuario pide revisar el precio" }],
+  "fuentes": {},
+  "variables": { "MODO": { "tipo": "texto", "entrada": true, "inicial": "'normal'" } },
+  "manejadores": { "REVISAR": { "instrucciones": [{ "cmd": "emitirSenal", "senal": "alRevisar" }] } },
+  "conexiones": [{ "control": "fRevisar", "senal": "alPulsar", "manejador": "REVISAR" }],
+  "raiz": { "id": "fRaiz", "tipo": "layout", "props": { "tipo": "vertical" }, "hijos": [
+    { "id": "fNombre", "tipo": "campo", "props": { "campo": "NAME", "etiqueta": "Nombre (formulario)" } },
+    { "id": "fPrecio", "tipo": "campo", "props": { "campo": "PVP" } },
+    { "id": "fModo", "tipo": "etiquetaValor", "props": { "etiqueta": "Modo", "valor": "MODO" } },
+    { "id": "fRevisar", "tipo": "boton", "props": { "texto": "Revisar precio", "variante": "secundario" } }
+  ] }
+}

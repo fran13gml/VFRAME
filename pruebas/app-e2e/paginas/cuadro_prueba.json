@@ -1,0 +1,334 @@
+{
+  "id": "cuadro_prueba",
+  "ruta": "/cuadro",
+  "titulo": "Cuadro de mando",
+  "fuentes": {
+    "arts": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "pagina": 20
+    }
+  },
+  "variables": {
+    "SEL": {
+      "tipo": "lista",
+      "elemento": "numero"
+    }
+  },
+  "manejadores": {
+    "NUEVO": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Nuevo'",
+          "tipo": "info"
+        }
+      ]
+    },
+    "BORRAR": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Borrar ' + listCount(SEL) + ' filas'",
+          "tipo": "info"
+        }
+      ]
+    },
+    "EDITAR": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Editar'",
+          "tipo": "info"
+        }
+      ]
+    },
+    "EXPORTAR": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Exportar'",
+          "tipo": "info"
+        }
+      ]
+    },
+    "FILTROS": {
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'Filtros cambiados'",
+          "tipo": "info"
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "b_nuevo",
+      "senal": "alPulsar",
+      "manejador": "NUEVO"
+    },
+    {
+      "control": "b_borrar",
+      "senal": "alPulsar",
+      "manejador": "BORRAR"
+    },
+    {
+      "control": "b_editar",
+      "senal": "alPulsar",
+      "manejador": "EDITAR"
+    },
+    {
+      "control": "b_exportar",
+      "senal": "alPulsar",
+      "manejador": "EXPORTAR"
+    },
+    {
+      "control": "b_imprimir",
+      "senal": "alPulsar",
+      "manejador": "EXPORTAR"
+    },
+    {
+      "control": "b_dup",
+      "senal": "alPulsar",
+      "manejador": "NUEVO"
+    },
+    {
+      "control": "pf",
+      "senal": "alCambiarFiltros",
+      "manejador": "FILTROS"
+    }
+  ],
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Cuadro de mando"
+    },
+    "hijos": [
+      {
+        "id": "pf",
+        "tipo": "filtros",
+        "props": {
+          "titulo": "",
+          "filtros": [
+            {
+              "id": "fecha",
+              "titulo": "Alta",
+              "aplicaA": {
+                "arts": "ALT_TIM"
+              },
+              "defecto": "mes"
+            },
+            {
+              "id": "precio",
+              "titulo": "Precio",
+              "aplicaA": {
+                "arts": "PVP"
+              }
+            },
+            {
+              "id": "familia",
+              "titulo": "Familia",
+              "aplicaA": {
+                "arts": "FAM"
+              },
+              "origen": "lista",
+              "opciones": [
+                {
+                  "valor": "VTA",
+                  "texto": "Ventas"
+                },
+                {
+                  "valor": "SUM",
+                  "texto": "Suministros"
+                },
+                {
+                  "valor": "1",
+                  "texto": "General"
+                }
+              ]
+            },
+            {
+              "id": "articulo",
+              "titulo": "Artículo",
+              "aplicaA": {
+                "arts": "ID"
+              },
+              "origen": "maestro",
+              "tabla": "ART_M"
+            },
+            {
+              "id": "nombre",
+              "titulo": "Nombre",
+              "aplicaA": {
+                "arts": "NAME"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "kpis",
+        "tipo": "layout",
+        "props": {
+          "tipo": "rejilla",
+          "columnas": 3
+        },
+        "hijos": [
+          {
+            "id": "k_imp",
+            "tipo": "kpi",
+            "props": {
+              "titulo": "Importe",
+              "icono": "euro",
+              "origen": "agregado",
+              "fuente": "arts",
+              "agregacion": "suma",
+              "campo": "PVP",
+              "formato": "moneda",
+              "decimales": 2,
+              "compOrigen": "periodoAnterior"
+            }
+          },
+          {
+            "id": "k_num",
+            "tipo": "kpi",
+            "props": {
+              "titulo": "Artículos",
+              "icono": "package",
+              "origen": "totalFuente",
+              "fuente": "arts",
+              "compOrigen": "periodoAnterior",
+              "variacion": "ambas"
+            }
+          },
+          {
+            "id": "k_txt",
+            "tipo": "kpi",
+            "props": {
+              "titulo": "Filtro de fecha activo",
+              "icono": "calendar",
+              "origen": "formula",
+              "formula": "choose(filtros.fecha.activo, 1, 0)",
+              "formato": "entero"
+            }
+          }
+        ]
+      },
+      {
+        "id": "g",
+        "tipo": "grafico",
+        "props": {
+          "titulo": "Por familia",
+          "tipoGrafico": "barras",
+          "origen": "fuente",
+          "fuente": "arts",
+          "dimension": "FAM",
+          "series": [
+            {
+              "campo": "PVP",
+              "agregacion": "suma"
+            }
+          ],
+          "alto": 220
+        }
+      },
+      {
+        "id": "ba",
+        "tipo": "barraAcciones",
+        "props": {
+          "rejilla": "rj",
+          "titulo": "Artículos"
+        },
+        "hijos": [
+          {
+            "id": "b_nuevo",
+            "tipo": "boton",
+            "props": {
+              "texto": "Nuevo",
+              "icono": "plus",
+              "prioridad": "alta",
+              "atajo": "Alt+N"
+            }
+          },
+          {
+            "id": "b_editar",
+            "tipo": "boton",
+            "props": {
+              "texto": "Editar",
+              "icono": "pencil",
+              "variante": "secundario",
+              "seleccion": "una",
+              "atajo": "F2"
+            }
+          },
+          {
+            "id": "b_borrar",
+            "tipo": "boton",
+            "props": {
+              "texto": "Borrar",
+              "icono": "trash",
+              "variante": "peligro",
+              "seleccion": "alMenosUna",
+              "atajo": "Supr",
+              "confirmar": "¿Borrar las filas elegidas?"
+            }
+          },
+          {
+            "id": "esp",
+            "tipo": "espaciador",
+            "props": {
+              "tipo": "expandible"
+            }
+          },
+          {
+            "id": "b_exportar",
+            "tipo": "boton",
+            "props": {
+              "texto": "Exportar",
+              "icono": "download",
+              "variante": "secundario",
+              "prioridad": "baja"
+            }
+          },
+          {
+            "id": "b_imprimir",
+            "tipo": "boton",
+            "props": {
+              "texto": "Imprimir",
+              "icono": "printer",
+              "variante": "secundario",
+              "prioridad": "baja"
+            }
+          },
+          {
+            "id": "b_dup",
+            "tipo": "boton",
+            "props": {
+              "texto": "Duplicar",
+              "icono": "copy",
+              "variante": "secundario"
+            }
+          }
+        ]
+      },
+      {
+        "id": "rj",
+        "tipo": "rejilla",
+        "props": {
+          "fuente": "arts",
+          "columnas": [
+            "ID",
+            "NAME",
+            "FAM",
+            "PVP",
+            "ALT_TIM"
+          ],
+          "seleccion": "varias",
+          "variableSeleccion": "SEL"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "formularios_prueba",
+  "ruta": "/formularios/:clave?",
+  "titulo": "Formularios reutilizables",
+  "fuentes": {
+    "art": { "tipo": "registro", "tabla": "ART_M", "clave": "param.clave", "campoClave": "ID" },
+    "todos": { "tipo": "lista", "tabla": "ART_M" }
+  },
+  "variables": {},
+  "manejadores": { "AVISO": { "instrucciones": [{ "cmd": "notificar", "texto": "'Revisar desde el formulario'", "tipo": "info" }] } },
+  "conexiones": [{ "control": "svDatos", "senal": "alRevisar", "manejador": "AVISO" }],
+  "raiz": { "id": "principal", "tipo": "seccion", "props": { "titulo": "Formularios reutilizables" }, "hijos": [
+    { "id": "svResumen", "tipo": "subvista", "props": { "formulario": "resumen", "clave": "param.clave" } },
+    { "id": "ficha", "tipo": "formulario", "props": { "fuente": "art" }, "hijos": [
+      { "id": "pp", "tipo": "pestanas", "hijos": [
+        { "id": "pGeneral", "tipo": "pestana", "props": { "titulo": "General" }, "hijos": [ { "id": "campoRef", "tipo": "campo", "props": { "campo": "REF" } } ] },
+        { "id": "pDatos", "tipo": "pestana", "props": { "titulo": "Datos" }, "hijos": [ { "id": "svDatos", "tipo": "subvista", "props": { "formulario": "datosArticulo", "entradas": { "MODO": "'ficha'" } } } ] }
+      ] }
+    ] },
+    { "id": "pila", "tipo": "pila", "props": { "mostrarSegun": "param.clave" }, "hijos": [
+      { "id": "e1", "tipo": "elementoPila", "props": { "titulo": "Uno", "valor": "'1'" }, "hijos": [ { "id": "t1", "tipo": "texto", "props": { "texto": "Pila: es el artículo 1" } } ] },
+      { "id": "eOtro", "tipo": "elementoPila", "props": { "titulo": "Otro", "valor": "''", "porDefecto": true }, "hijos": [ { "id": "t2", "tipo": "texto", "props": { "texto": "Pila: es otro artículo" } } ] }
+    ] },
+    { "id": "ac", "tipo": "acordeon", "props": { "recordar": true }, "hijos": [
+      { "id": "sCaros", "tipo": "seccionAcordeon", "props": { "titulo": "Caros", "abierta": true, "formulario": "masCaros", "entradas": { "MINIMO": "25" } } },
+      { "id": "sTodos", "tipo": "seccionAcordeon", "props": { "titulo": "Todos", "contador": "fuentes.todos.total" }, "hijos": [ { "id": "rejTodos", "tipo": "rejilla", "props": { "fuente": "todos", "columnas": ["ID", "NAME"] } } ] }
+    ] }
+  ] }
+}

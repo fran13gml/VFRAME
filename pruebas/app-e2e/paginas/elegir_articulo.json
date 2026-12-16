@@ -1,0 +1,134 @@
+{
+  "id": "elegir_articulo",
+  "ruta": "/elegir",
+  "titulo": "Elegir artículo",
+  "variables": {
+    "FILTRO": {
+      "tipo": "texto",
+      "entrada": true,
+      "obligatoria": true
+    },
+    "ELEGIDO": {
+      "tipo": "texto",
+      "salida": true
+    },
+    "CAMBIOS": {
+      "tipo": "numero"
+    }
+  },
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Elegir"
+    },
+    "hijos": [
+      {
+        "id": "info",
+        "tipo": "aviso",
+        "props": {
+          "variante": "info",
+          "titulo": "Entrada",
+          "textoDatos": "'Filtro: ' + FILTRO"
+        }
+      },
+      {
+        "id": "elegirA",
+        "tipo": "boton",
+        "props": {
+          "texto": "Elegir A7"
+        }
+      },
+      {
+        "id": "emitirB",
+        "tipo": "boton",
+        "props": {
+          "texto": "Emitir B2",
+          "variante": "secundario"
+        }
+      },
+      {
+        "id": "cancelar",
+        "tipo": "boton",
+        "props": {
+          "texto": "Cancelar",
+          "variante": "secundario"
+        }
+      }
+    ]
+  },
+  "manejadores": {
+    "ELEGIR": {
+      "instrucciones": [
+        {
+          "cmd": "set",
+          "variable": "ELEGIDO",
+          "valor": "'A7-' + FILTRO"
+        },
+        {
+          "cmd": "aceptarVentana"
+        }
+      ]
+    },
+    "EMITIR": {
+      "instrucciones": [
+        {
+          "cmd": "set",
+          "variable": "ELEGIDO",
+          "valor": "'B2'"
+        },
+        {
+          "cmd": "emitir"
+        }
+      ]
+    },
+    "CANCELAR": {
+      "instrucciones": [
+        {
+          "cmd": "cancelarVentana"
+        }
+      ]
+    },
+    "ANTES_CERRAR": {
+      "instrucciones": [
+        {
+          "cmd": "si",
+          "condicion": "ELEGIDO = 'B2'",
+          "cuerpo": [
+            {
+              "cmd": "notificar",
+              "texto": "'Tienes una elección sin aceptar'",
+              "tipo": "aviso"
+            },
+            {
+              "cmd": "cancelar"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "elegirA",
+      "senal": "alPulsar",
+      "manejador": "ELEGIR"
+    },
+    {
+      "control": "emitirB",
+      "senal": "alPulsar",
+      "manejador": "EMITIR"
+    },
+    {
+      "control": "cancelar",
+      "senal": "alPulsar",
+      "manejador": "CANCELAR"
+    },
+    {
+      "control": "",
+      "senal": "antesDeCerrar",
+      "manejador": "ANTES_CERRAR"
+    }
+  ],
+  "fuentes": {}
+}

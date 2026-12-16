@@ -1,0 +1,668 @@
+{
+  "id": "articulos",
+  "ruta": "/articulos",
+  "titulo": "Artículos",
+  "fuentes": {
+    "articulos": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "orden": [
+        "NAME"
+      ],
+      "pagina": 20
+    },
+    "caros": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "orden": [
+        "-PVP"
+      ],
+      "filtros": [
+        {
+          "campo": "PVP",
+          "op": "gte",
+          "valor": 50
+        }
+      ],
+      "pagina": 20
+    },
+    "existencias": {
+      "tipo": "busqueda",
+      "busqueda": "EXS_ALT",
+      "tabla": "ART_M",
+      "variables": {
+        "EMP": "'001'"
+      },
+      "preguntar": {
+        "ART": {
+          "etiqueta": "Artículo"
+        },
+        "PRE": {
+          "etiqueta": "Precio mínimo",
+          "obligatoria": true
+        },
+        "ALM": {
+          "etiqueta": "Almacén",
+          "control": "opciones",
+          "opciones": [
+            {
+              "valor": "01",
+              "texto": "Central"
+            },
+            {
+              "valor": "02",
+              "texto": "Tienda"
+            }
+          ]
+        }
+      },
+      "pagina": 20
+    }
+  },
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Artículos"
+    },
+    "hijos": [
+      {
+        "id": "objetos",
+        "tipo": "layout",
+        "props": {
+          "tipo": "horizontal"
+        },
+        "hijos": [
+          {
+            "id": "abrirVentana",
+            "tipo": "boton",
+            "props": {
+              "texto": "Abrir ventana"
+            }
+          },
+          {
+            "id": "abrirPanel",
+            "tipo": "boton",
+            "props": {
+              "texto": "Abrir panel",
+              "variante": "secundario"
+            }
+          },
+          {
+            "id": "abrirProceso",
+            "tipo": "boton",
+            "props": {
+              "texto": "Proceso objeto",
+              "variante": "secundario"
+            }
+          },
+          {
+            "id": "abrirBusqueda",
+            "tipo": "boton",
+            "props": {
+              "texto": "Búsqueda objeto",
+              "variante": "secundario"
+            }
+          },
+          {
+            "id": "manejadorVelneo",
+            "tipo": "boton",
+            "props": {
+              "texto": "Manejador Velneo",
+              "variante": "secundario"
+            }
+          }
+        ]
+      },
+      {
+        "id": "resumen",
+        "tipo": "grupo",
+        "props": {
+          "titulo": "Resumen",
+          "descripcion": "Indicadores del catálogo",
+          "icono": "package",
+          "botonesEnCabecera": true,
+          "plegable": true
+        },
+        "hijos": [
+          {
+            "id": "verTodo",
+            "tipo": "boton",
+            "props": {
+              "texto": "Ver todo",
+              "variante": "secundario"
+            }
+          },
+          {
+            "id": "avisoStock",
+            "tipo": "aviso",
+            "props": {
+              "variante": "aviso",
+              "titulo": "Stock bajo",
+              "textoDatos": "'Hay ' + fuentes.articulos.total + ' artículos en el catálogo'",
+              "cerrable": true,
+              "textoAccion": "Revisar"
+            }
+          },
+          {
+            "id": "fila1",
+            "tipo": "layout",
+            "props": {
+              "tipo": "horizontal",
+              "espaciado": 24
+            },
+            "hijos": [
+              {
+                "id": "logo",
+                "tipo": "imagen",
+                "props": {
+                  "origen": "recurso",
+                  "recurso": "logo.svg",
+                  "alto": 40,
+                  "ampliar": false,
+                  "alternativo": "Logo"
+                }
+              },
+              {
+                "id": "semaforo",
+                "tipo": "icono",
+                "props": {
+                  "nombre": "circle-check",
+                  "color": "exito",
+                  "tamano": 28,
+                  "ayuda": "Todo en orden"
+                }
+              },
+              {
+                "id": "usuarioEv",
+                "tipo": "etiquetaValor",
+                "props": {
+                  "etiqueta": "Usuario",
+                  "valor": "usuario.nombre",
+                  "copiable": true
+                }
+              },
+              {
+                "id": "totalEv",
+                "tipo": "etiquetaValor",
+                "props": {
+                  "etiqueta": "Artículos",
+                  "valor": "fuentes.articulos.total",
+                  "destacado": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "intro",
+        "tipo": "texto",
+        "props": {
+          "texto": "Primera página del framework: definida en JSON y leída de Velneo en vivo.",
+          "estilo": "nota"
+        }
+      },
+      {
+        "id": "acciones",
+        "tipo": "layout",
+        "props": {
+          "tipo": "horizontal",
+          "espaciado": 8
+        },
+        "hijos": [
+          {
+            "id": "nuevo",
+            "tipo": "boton",
+            "props": {
+              "texto": "+ Nuevo artículo"
+            }
+          },
+          {
+            "id": "empuje",
+            "tipo": "espaciador"
+          },
+          {
+            "id": "verSeleccion",
+            "tipo": "boton",
+            "props": {
+              "texto": "Ver selección"
+            }
+          }
+        ]
+      },
+      {
+        "id": "panel",
+        "tipo": "layout",
+        "props": {
+          "tipo": "libre",
+          "alto": 180
+        },
+        "hijos": [
+          {
+            "id": "b1",
+            "tipo": "boton",
+            "props": {
+              "texto": "Uno"
+            },
+            "posicion": {
+              "x": 20,
+              "y": 20
+            },
+            "tamano": {
+              "ancho": 120
+            }
+          },
+          {
+            "id": "b2",
+            "tipo": "boton",
+            "props": {
+              "texto": "Dos"
+            },
+            "posicion": {
+              "x": 300,
+              "y": 60
+            },
+            "tamano": {
+              "ancho": 80
+            }
+          },
+          {
+            "id": "b3",
+            "tipo": "boton",
+            "props": {
+              "texto": "Tres"
+            },
+            "posicion": {
+              "x": 150,
+              "y": 110
+            },
+            "tamano": {
+              "ancho": 100
+            }
+          }
+        ]
+      },
+      {
+        "id": "rejilla",
+        "tipo": "rejilla",
+        "props": {
+          "fuente": "articulos",
+          "columnas": [
+            {
+              "campo": "IMG",
+              "titulo": "Foto"
+            },
+            "ID",
+            "NAME",
+            "FAM",
+            {
+              "campo": "PVP",
+              "titulo": "Precio"
+            },
+            {
+              "campo": "ALT_TIM",
+              "titulo": "Alta"
+            }
+          ],
+          "accionesFila": [
+            {
+              "id": "editar",
+              "texto": "Editar"
+            },
+            {
+              "id": "probar",
+              "texto": "Probar proceso"
+            }
+          ],
+          "busquedaRapida": [
+            "NAME",
+            "COD_BAR"
+          ],
+          "filtrosUsuario": [
+            "PVP",
+            {
+              "campo": "ALT_TIM",
+              "titulo": "Alta"
+            },
+            "FAM",
+            "WEB_VIS"
+          ],
+          "ordenUsuario": [
+            "ID",
+            "NAME",
+            "PVP",
+            "ALT_TIM"
+          ],
+          "vistas": [
+            {
+              "id": "caros",
+              "texto": "Precio ≥ 50",
+              "fuente": "caros"
+            },
+            {
+              "id": "existencias",
+              "texto": "Existencias (búsqueda)",
+              "fuente": "existencias"
+            }
+          ],
+          "seleccion": "varias",
+          "variableSeleccion": "SELECCION",
+          "personalizacion": "campos",
+          "camposExcluidos": [
+            "EMP",
+            "EMP_DIV"
+          ],
+          "rolesCompartenVistas": [
+            "admin"
+          ]
+        }
+      }
+    ]
+  },
+  "manejadores": {
+    "NUEVO_AL_PULSAR": {
+      "instrucciones": [
+        {
+          "cmd": "navegar",
+          "pagina": "ficha_articulo"
+        }
+      ]
+    },
+    "REJILLA_EDITAR": {
+      "instrucciones": [
+        {
+          "cmd": "navegar",
+          "pagina": "ficha_articulo",
+          "parametros": {
+            "clave": "#ID"
+          }
+        }
+      ]
+    },
+    "REJILLA_PROBAR": {
+      "instrucciones": [
+        {
+          "cmd": "ejecutarProceso",
+          "proceso": "FWK_PRUEBA",
+          "argumentos": {
+            "TXT": "#NAME",
+            "NUM": "#PVP"
+          },
+          "resultado": "prueba",
+          "siOk": [
+            {
+              "cmd": "notificar",
+              "texto": "'Velneo devolvió TXT = ' + resultado.prueba.variables.TXT + ' y NUM = ' + resultado.prueba.variables.NUM",
+              "tipo": "exito"
+            }
+          ],
+          "siError": [
+            {
+              "cmd": "notificar",
+              "texto": "error.mensaje",
+              "tipo": "error"
+            }
+          ]
+        }
+      ]
+    },
+    "VER_SELECCION": {
+      "instrucciones": [
+        {
+          "cmd": "si",
+          "condicion": "listCount(SELECCION) = 0",
+          "cuerpo": [
+            {
+              "cmd": "notificar",
+              "texto": "'No hay filas seleccionadas'",
+              "tipo": "aviso"
+            }
+          ]
+        },
+        {
+          "cmd": "sino",
+          "cuerpo": [
+            {
+              "cmd": "notificar",
+              "texto": "'Seleccionadas (' + listCount(SELECCION) + '): ' + listJoin(SELECCION, ', ')",
+              "tipo": "info"
+            }
+          ]
+        }
+      ]
+    },
+    "ABRIR_VENTANA": {
+      "variables": {
+        "ART": {
+          "tipo": "texto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "abrirObjeto",
+          "pagina": "elegir_articulo",
+          "modo": "ventana",
+          "entradas": {
+            "FILTRO": "'F1'"
+          },
+          "salidas": {
+            "ELEGIDO": "ART"
+          },
+          "siAcepta": [
+            {
+              "cmd": "notificar",
+              "texto": "'Elegido ' + ART",
+              "tipo": "exito"
+            }
+          ],
+          "siCancela": [
+            {
+              "cmd": "notificar",
+              "texto": "'Cancelado'",
+              "tipo": "aviso"
+            }
+          ]
+        }
+      ]
+    },
+    "ABRIR_PANEL": {
+      "variables": {
+        "ART": {
+          "tipo": "texto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "abrirObjeto",
+          "pagina": "elegir_articulo",
+          "modo": "panel",
+          "titulo": "'Panel de elección'",
+          "entradas": {
+            "FILTRO": "'P9'"
+          },
+          "salidas": {
+            "ELEGIDO": "ART"
+          },
+          "alRecibir": [
+            {
+              "cmd": "notificar",
+              "texto": "'Llega ' + ART",
+              "tipo": "info"
+            }
+          ],
+          "siCancela": [
+            {
+              "cmd": "notificar",
+              "texto": "'Panel cerrado'",
+              "tipo": "aviso"
+            }
+          ]
+        }
+      ]
+    },
+    "ABRIR_PROCESO": {
+      "variables": {
+        "R": {
+          "tipo": "texto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "abrirObjeto",
+          "tipoObjeto": "proceso",
+          "proceso": "FWK_PRUEBA",
+          "entradas": {
+            "TXT": "'hola'"
+          },
+          "salidas": {
+            "TXT": "R"
+          },
+          "siAcepta": [
+            {
+              "cmd": "notificar",
+              "texto": "'Proceso: ' + R",
+              "tipo": "exito"
+            }
+          ],
+          "siCancela": [
+            {
+              "cmd": "notificar",
+              "texto": "'falló: ' + error.mensaje",
+              "tipo": "error"
+            }
+          ]
+        }
+      ]
+    },
+    "ABRIR_BUSQUEDA": {
+      "variables": {
+        "N": {
+          "tipo": "numero"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "abrirObjeto",
+          "tipoObjeto": "busqueda",
+          "busqueda": "EXS_ALT",
+          "entradas": {
+            "ALM": "'A1'"
+          },
+          "salidas": {
+            "TOTAL": "N"
+          },
+          "siAcepta": [
+            {
+              "cmd": "notificar",
+              "texto": "'Búsqueda: ' + N + ' registros'",
+              "tipo": "exito"
+            }
+          ],
+          "siCancela": [
+            {
+              "cmd": "notificar",
+              "texto": "'búsqueda falló: ' + error.mensaje",
+              "tipo": "error"
+            }
+          ]
+        }
+      ]
+    },
+    "MANEJADOR_VELNEO": {
+      "variables": {
+        "OK": {
+          "tipo": "numero"
+        },
+        "ART": {
+          "tipo": "texto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "crearManejadorObjeto",
+          "manejador": "SEL",
+          "pagina": "elegir_articulo",
+          "modo": "ventana"
+        },
+        {
+          "cmd": "setVariableObjeto",
+          "manejador": "SEL",
+          "variable": "FILTRO",
+          "valor": "'MV'"
+        },
+        {
+          "cmd": "dispararObjeto",
+          "manejador": "SEL",
+          "ok": "OK"
+        },
+        {
+          "cmd": "getVariableObjeto",
+          "manejador": "SEL",
+          "variable": "ELEGIDO",
+          "destino": "ART"
+        },
+        {
+          "cmd": "notificar",
+          "texto": "'OK=' + OK + ' ART=' + ART",
+          "tipo": "info"
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "nuevo",
+      "senal": "alPulsar",
+      "manejador": "NUEVO_AL_PULSAR"
+    },
+    {
+      "control": "rejilla",
+      "subcontrol": "editar",
+      "senal": "alPulsar",
+      "manejador": "REJILLA_EDITAR"
+    },
+    {
+      "control": "rejilla",
+      "subcontrol": "probar",
+      "senal": "alPulsar",
+      "manejador": "REJILLA_PROBAR"
+    },
+    {
+      "control": "verSeleccion",
+      "senal": "alPulsar",
+      "manejador": "VER_SELECCION"
+    },
+    {
+      "control": "abrirVentana",
+      "senal": "alPulsar",
+      "manejador": "ABRIR_VENTANA"
+    },
+    {
+      "control": "abrirPanel",
+      "senal": "alPulsar",
+      "manejador": "ABRIR_PANEL"
+    },
+    {
+      "control": "abrirProceso",
+      "senal": "alPulsar",
+      "manejador": "ABRIR_PROCESO"
+    },
+    {
+      "control": "abrirBusqueda",
+      "senal": "alPulsar",
+      "manejador": "ABRIR_BUSQUEDA"
+    },
+    {
+      "control": "manejadorVelneo",
+      "senal": "alPulsar",
+      "manejador": "MANEJADOR_VELNEO"
+    }
+  ],
+  "variables": {
+    "SELECCION": {
+      "tipo": "lista",
+      "elemento": "numero"
+    }
+  }
+}
