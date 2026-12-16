@@ -3,7 +3,8 @@ import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
 import { declaracion, propiedadesDe, filtrosDePanel, rolesEfectivos, rolPermitido, type FiltroPanel, type ResultadoPanel, COMPONENTES_CAMPO, camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
-import { campoClave, clienteVelneo, tablaEsquema } from "./velneo";
+import { ejecutarBusqueda } from "./reglas";
+import { campoClave, clienteVelneo, reglasDe, tablaEsquema } from "./velneo";
 import { columnasVisiblesFiltrables } from "./personalizacion";
 
 export interface DatosFuente {
@@ -229,7 +230,9 @@ export async function cargarFuentes(
   /** Paneles de filtros de la página. */
   panel: ResultadoPanel | null = null,
 ): Promise<Record<string, DatosFuente>> {
-  const velneo = clienteVelneo(app, ctx.usuario?.rol ?? app.app.roles[0]!.id);
+  const rolDatos = ctx.usuario?.rol ?? app.app.roles[0]!.id;
+  const velneo = clienteVelneo(app, rolDatos, ctx);
+  const reglas = reglasDe(app, rolDatos, ctx);
   const usados = camposUsados(pagina);
   // Seguridad: las fuentes que solo usan nodos prohibidos para el rol no se piden a Velneo.
   const permitidas = ctx.usuario ? fuentesPermitidas(pagina, ctx.usuario.rol) : new Set(Object.keys(pagina.fuentes));
@@ -272,7 +275,7 @@ export async function cargarFuentes(
               .filter((e): e is readonly [string, string | number | boolean] => e[1] !== undefined && e[1] !== null),
           );
           const porPagina = total ? 1 : (limites.get(nombre) ?? f.pagina);
-          if (est.buscar) datos.pagina = await velneo.busquedas.ejecutar(f.busqueda, { ...est.enviar, ...fijas }, { limite: porPagina, offset: total ? 0 : (n - 1) * porPagina });
+          if (est.buscar) datos.pagina = await ejecutarBusqueda(velneo, reglas, f.busqueda, f.tabla ?? null, { ...est.enviar, ...fijas }, { limite: porPagina, offset: total ? 0 : (n - 1) * porPagina });
         } else {
           const valor = evaluarValor(f.clave, ctx);
           if (valor === undefined || valor === null || valor === "") datos.registro = null;

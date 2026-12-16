@@ -10,7 +10,8 @@ import { VelneoError } from "@velneo-builder/conector";
 import { autorizarComando, objetoDe, VARIABLE_USUARIO, type PeticionComando } from "@velneo-builder/modelo";
 import { cargarApp } from "@/lib/app";
 import { cambiarVariableSesion, sesionActual } from "@/lib/sesion";
-import { clienteVelneo } from "@/lib/velneo";
+import { ejecutarBusqueda } from "@/lib/reglas";
+import { clienteVelneo, reglasDe } from "@/lib/velneo";
 
 type Primitivo = string | number | boolean | null;
 export type RespuestaComando = { ok: true; valor: unknown; variables: Record<string, unknown>; registros?: unknown[]; total?: number } | { ok: false; mensaje: string; codigo: string | number };
@@ -27,6 +28,8 @@ export async function comandoServidor(entrada: PeticionComando & { pagina: strin
   const sesion = await sesionActual(app);
   if (!sesion) return no("Tu sesión ha caducado. Vuelve a entrar", "sesion");
   const rol = sesion.usuario.rol;
+  // Usuario y sesión: dan sus valores a las reglas de datos de la app.
+  const ctxReglas = { usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria };
 
   const peticion: PeticionComando = {
     conexion: { control: String(entrada.conexion?.control ?? ""), senal: String(entrada.conexion?.senal ?? ""), ...(entrada.conexion?.subcontrol ? { subcontrol: String(entrada.conexion.subcontrol) } : {}) },
@@ -60,7 +63,8 @@ export async function comandoServidor(entrada: PeticionComando & { pagina: strin
       try {
         // Una variable vacía no se envía (la búsqueda la toma como no indicada).
         const vars = Object.fromEntries(Object.entries(args).filter((e): e is [string, string | number | boolean] => e[1] !== null && e[1] !== ""));
-        const r = await clienteVelneo(app, rol).busquedas.ejecutar(o.id, vars, { limite: 500 });
+        // Con reglas de datos, una búsqueda como objeto no se ejecuta (no se sabe de qué tabla son sus registros).
+        const r = await ejecutarBusqueda(clienteVelneo(app, rol, ctxReglas), reglasDe(app, rol, ctxReglas), o.id, null, vars, { limite: 500 });
         return { ok: true, valor: null, variables: {}, registros: r.registros, total: r.total ?? r.registros.length };
       } catch (e) {
         return { ok: false, mensaje: e instanceof VelneoError ? e.mensaje : e instanceof Error ? e.message : "No se pudo ejecutar la búsqueda", codigo: e instanceof VelneoError ? e.status : "error" };
@@ -75,7 +79,7 @@ export async function comandoServidor(entrada: PeticionComando & { pagina: strin
   const conUsuario = app.esquema?.procesos.find((p) => p.id === proceso)?.variables.some((v) => v.id === VARIABLE_USUARIO);
   if (sesion.conLogin && conUsuario) args[VARIABLE_USUARIO] = sesion.usuario.id;
   try {
-    const r = await clienteVelneo(app, rol).procesos.ejecutar(proceso, args);
+    const r = await clienteVelneo(app, rol, ctxReglas).procesos.ejecutar(proceso, args);
     return { ok: true, valor: r.valorRetorno ?? null, variables: r.variables ?? {} };
   } catch (e) {
     if (e instanceof VelneoError) {

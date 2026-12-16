@@ -152,6 +152,49 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   const usos = { tablas: new Set<string>(), procesos: new Set<string>(), busquedas: new Set<string>() };
 
   const campoExiste = (t: TablaEsquema, campo: string) => t.campos.some((x) => x.id === campo);
+
+  // Reglas de datos (AUDITORIA-PROPUESTAS §4): aislamiento que el servidor aplica a toda lectura y escritura.
+  // Sus valores solo pueden depender del usuario y de la sesión: nada de la página ni del navegador.
+  const tablasConRegla = new Set<string>();
+  let reglaConSesion = false;
+  const valorDeRegla = (v: unknown, donde: string) => {
+    if (typeof v !== "string") return;
+    const f = formula(v);
+    if (!f.ok) return err(donde, `Fórmula no válida, columna ${f.error.columna}: ${f.error.mensaje}`);
+    for (const x of f.dependencias.campos) err(donde, `#${x}: una regla de datos no tiene registro; usa el usuario o la sesión ($VARIABLE)`);
+    for (const n of f.dependencias.variables) {
+      reglaConSesion = true;
+      if (!c.app.sesion?.variables[n]) err(donde, `$${n}: variable de sesión no declarada en app.json › sesion › variables`);
+    }
+    for (const x of f.dependencias.contexto) {
+      if (!["usuario.rol", "usuario.id", "usuario.nombre"].includes(x)) err(donde, `${x}: en una regla de datos solo valen el usuario (usuario.id, usuario.rol, usuario.nombre) y la sesión ($VARIABLE)`);
+    }
+  };
+  for (const [tabla, r] of Object.entries(c.app.reglasDatos ?? {})) {
+    const d = `app.json › reglasDatos › ${tabla}`;
+    const t = tablas.get(tabla);
+    if (esquema && !t) {
+      err(d, `La tabla ${tabla} no existe en el esquema`);
+      continue;
+    }
+    comprobarRoles(r.exentos, `${d} › exentos`);
+    if (!r.filtros.length && !Object.keys(r.alta).length) aviso(d, "Regla vacía: sin filtros ni valores de alta no hace nada");
+    if (c.app.roles.every((x) => r.exentos.includes(x.id))) aviso(d, "Todos los roles están exentos: la regla no se aplica a nadie");
+    for (const [i, f] of r.filtros.entries()) {
+      const df = `${d} › filtros[${i}]`;
+      if (t && !campoExiste(t, f.campo)) err(df, `${tabla}.${f.campo} no existe`);
+      if (f.op !== "empty" && f.op !== "notEmpty" && (f.valor === undefined || f.valor === null || f.valor === "")) err(df, "Falta el valor");
+      if (f.op === "between" && !Array.isArray(f.valor)) err(df, "«between» lleva dos valores: [desde, hasta]");
+      for (const v of Array.isArray(f.valor) ? f.valor : [f.valor]) valorDeRegla(v, df);
+    }
+    for (const [k, v] of Object.entries(r.alta)) {
+      if (t && !campoExiste(t, k)) err(`${d} › alta › ${k}`, `${tabla}.${k} no existe`);
+      valorDeRegla(v, `${d} › alta › ${k}`);
+    }
+    if (c.app.roles.some((x) => !r.exentos.includes(x.id))) tablasConRegla.add(tabla);
+  }
+  if (reglaConSesion && !c.app.login) aviso("app.json › reglasDatos", "Sin login, las variables de sesión están vacías: una regla que las use no deja ver nada (falla cerrada)");
+
   /** Formularios que graban: tabla, si borran y qué roles los ven. */
   const escrituras: { tabla: string; eliminar: boolean; roles: string[] | undefined; donde: string }[] = [];
 
@@ -223,6 +266,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         usos.busquedas.add(f.busqueda);
         const b = busquedas.get(f.busqueda);
         if (esquema && !b) err(donde, `La búsqueda ${f.busqueda} no existe o no tiene acceso`);
+        // Con reglas de datos, el servidor necesita saber de qué tabla son sus registros para filtrarlos.
+        if (tablasConRegla.size && !f.tabla) err(`${donde} › tabla`, "Esta app tiene reglas de datos: indica la tabla de los registros de la búsqueda para aplicárselas (sin ella, el servidor no la ejecuta)");
         for (const v of Object.keys(f.variables)) {
           if (b && !b.variables.some((x) => x.id === v)) err(`${donde} › variables › ${v}`, `La búsqueda ${f.busqueda} no tiene la variable ${v}`);
         }

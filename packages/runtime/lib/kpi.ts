@@ -31,7 +31,7 @@ async function valorDe(app: AppEnEjecucion, pagina: Pagina, pr: Record<string, u
   const s = (n: string) => (typeof pr[k(n)] === "string" ? (pr[k(n)] as string) : "");
   const origen = s("origen") || (pre ? "ninguna" : "formula");
   const rol = (ctx.usuario as { rol: string } | undefined)?.rol ?? app.app.roles[0]!.id;
-  const velneo = clienteVelneo(app, rol);
+  const velneo = clienteVelneo(app, rol, ctx);
   const ag = (s("agregacion") || "suma") as Agregacion;
   switch (origen) {
     case "ninguna":

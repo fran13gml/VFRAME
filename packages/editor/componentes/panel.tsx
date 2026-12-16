@@ -536,7 +536,9 @@ function QuienUsa({ pagina }: { pagina: Pagina }) {
 const OPERADORES = ["eq", "ne", "gt", "gte", "lt", "lte", "between", "contains", "notContains", "empty", "notEmpty"] as const;
 
 function EditorFuentes(p: { pagina: Pagina; problemas: ProblemaUbicado[]; cambiar: (ruta: (string | number)[], valor: unknown, etiqueta: string) => void }) {
-  const { esquema } = useEditor();
+  const { esquema, app } = useEditor();
+  /** Regla de datos de la app para una tabla (se aplica siempre; aquí solo se enseña). */
+  const reglaDe = (t: string | undefined) => (t ? app.app.reglasDatos?.[t] : undefined);
   const [abierta, setAbierta] = useState<string | null>(null);
   const [nueva, setNueva] = useState("");
   const tablas = (esquema?.tablas ?? []).map((t) => ({ valor: t.id, etiqueta: `${t.id} · ${t.nombre}` }));
@@ -631,6 +633,18 @@ function EditorFuentes(p: { pagina: Pagina; problemas: ProblemaUbicado[]; cambia
                 </>
               )}
               {f.tipo === "busqueda" && <EditorFuenteBusqueda f={f} pagina={p.pagina} alCambiar={(nf, que) => poner(nombre, nf, que)} />}
+              {(() => {
+                const r = reglaDe("tabla" in f ? f.tabla : undefined);
+                if (!r) return null;
+                const texto = r.filtros.map((x) => `${x.campo} ${x.op}${x.valor === undefined ? "" : ` ${Array.isArray(x.valor) ? x.valor.join(" y ") : String(x.valor)}`}`).join(" y ");
+                return (
+                  <div className="regla-datos" title="app.json › reglasDatos: el servidor la aplica a toda lectura y escritura de esta tabla">
+                    <strong>Filtro obligatorio (de la app):</strong> <code>{texto || "solo valores de alta"}</code>
+                    {r.exentos.length > 0 && <span> · salvo {r.exentos.join(", ")}</span>}
+                    {r.descripcion && <div className="prop-ayuda">{r.descripcion}</div>}
+                  </div>
+                );
+              })()}
               {p.problemas.filter((x) => x.ruta[1] === nombre).map((x, i) => (
                 <div key={i} className={`prop-problema prop-problema-${x.nivel}`}>
                   <AlertCircle size={12} /> {x.mensaje}

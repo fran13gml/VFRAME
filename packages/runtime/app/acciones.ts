@@ -134,7 +134,7 @@ export async function guardarFormulario(datos: FormData): Promise<RespuestaFicha
   const ficha = fichaDe(c);
   if (typeof ficha === "string") return fallo(ficha);
   const tabla = tablaEsquema(c.app, ficha.fuente.tabla);
-  const velneo = clienteVelneo(c.app, c.rol);
+  const velneo = clienteVelneo(c.app, c.rol, c.valores);
 
   try {
     // Registro actual (para comparar, para las condiciones y para saber que existe).
@@ -209,7 +209,7 @@ export async function eliminarFormulario(datos: FormData): Promise<RespuestaFich
   const ficha = fichaDe(c);
   if (typeof ficha === "string") return fallo(ficha);
   if (!ficha.clave) return fallo("No hay ningún registro que eliminar");
-  const velneo = clienteVelneo(c.app, c.rol);
+  const velneo = clienteVelneo(c.app, c.rol, c.valores);
   try {
     const registro = await velneo.tablas.leer(ficha.fuente.tabla, ficha.clave);
     await velneo.tablas.eliminar(ficha.fuente.tabla, ficha.clave);
@@ -278,7 +278,7 @@ async function contextoLineas(e: { pagina: string; nodo: string; camino: string 
   const ficha = fichaDe({ ...c, nodo: form });
   if (typeof ficha === "string") return ficha;
   if (!ficha.clave) return "Guarda la ficha antes de añadir líneas";
-  const velneo = clienteVelneo(c.app, c.rol);
+  const velneo = clienteVelneo(c.app, c.rol, c.valores);
   const cabecera = await velneo.tablas.leer(ficha.fuente.tabla, ficha.clave);
   const pr = propsLineas(c.nodo);
   const ctx = { ...c.valores, fila: cabecera };

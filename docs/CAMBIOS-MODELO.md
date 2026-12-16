@@ -165,3 +165,17 @@ Cambio menor dentro de 0.3, que aún no ha salido. Decisiones de Frankie:
   - Las listas y los objetos llegan a los procesos como texto JSON.
   - Límite de 1.000.000 de caracteres por lista u objeto.
 
+
+### 0.3 · añadido (2026-12-16) — reglas de datos (aislamiento por diseño)
+
+Cambio menor (solo añade), dentro de 0.3.
+
+- **Añadido en `app.json`:** `reglasDatos`, por tabla: `{ filtros: FiltroFuente[], alta: { CAMPO: fórmula }, exentos: [roles], descripcion? }`.
+  - El servidor la aplica a **toda** lectura y escritura de esa tabla, la pida quien la pida (listas, fichas, combos, indicadores, gráficos, líneas, exportar, imágenes, búsquedas con tabla).
+  - Las fórmulas solo pueden usar el usuario (`usuario.id`, `usuario.rol`, `usuario.nombre`) y la sesión (`$VARIABLE`).
+  - Si un valor queda vacío, la regla no deja ver ni grabar nada (falla cerrada).
+  - Los «igual a» de los filtros también se imponen en las altas.
+- **Validador:** comprueba tabla, campos, roles exentos y fórmulas.
+  - Con reglas, una fuente de búsqueda tiene que decir su `tabla`; sin ella, el servidor no la ejecuta.
+  - Avisa si una regla usa la sesión y la app no tiene login.
+- **Migración:** ninguna.

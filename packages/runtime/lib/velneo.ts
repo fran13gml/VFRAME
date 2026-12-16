@@ -8,6 +8,8 @@ import { crearCliente, type ClienteVelneo, type TablaEsquema } from "@velneo-bui
 import type { AppEnEjecucion } from "./app";
 import type { LlamarProceso } from "./login";
 import { clienteMuestra } from "./muestra";
+import { conReglas, reglasActivas } from "./reglas";
+import type { ContextoValores } from "@velneo-builder/modelo";
 
 const clientes = new Map<string, ClienteVelneo>();
 
@@ -31,13 +33,21 @@ function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): Cl
   return c;
 }
 
-/** Cliente con la clave del rol activo de la sesión. */
-export function clienteVelneo(app: AppEnEjecucion, rolId: string): ClienteVelneo {
+/**
+ * Cliente con la clave del rol activo de la sesión y las REGLAS DE DATOS de la app ya aplicadas (lib/reglas.ts):
+ * `ctx` (usuario y sesión) da sus valores. No hay otra forma de llegar a Velneo con datos: nadie se las salta.
+ */
+export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoValores): ClienteVelneo {
   // Lienzo de diseño: datos de muestra, sin llamar a Velneo (salvo que el diseñador pida los reales).
   if (app.diseno && app.diseno.datos !== "reales") return clienteMuestra(app, app.diseno.datos);
   const rol = app.app.roles.find((r) => r.id === rolId);
   if (!rol) throw new Error(`El rol "${rolId}" no existe en app.json`);
-  return cliente(app, rol.apiKeyEnv, `del rol "${rol.id}"`);
+  return conReglas(cliente(app, rol.apiKeyEnv, `del rol "${rol.id}"`), reglasActivas(app.app, rolId, ctx));
+}
+
+/** Reglas de datos activas para el rol (en el lienzo con datos de muestra, ninguna: no hay datos reales). */
+export function reglasDe(app: AppEnEjecucion, rolId: string, ctx: ContextoValores) {
+  return app.diseno && app.diseno.datos !== "reales" ? new Map() : reglasActivas(app.app, rolId, ctx);
 }
 
 /** Ejecuta procesos de login con la clave del perfil de login (solo puede ejecutar FWK_LOGIN*). */

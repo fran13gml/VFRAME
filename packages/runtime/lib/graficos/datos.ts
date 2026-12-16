@@ -12,7 +12,8 @@ import { LIMITE_MAXIMO } from "@velneo-builder/conector";
 import { agregarParaGrafico, camposDeMapa, estadoBusqueda, evaluarValor, FAMILIAS, tipoGrafico, validarDatosGrafico, type ContextoValores, type MapaGrafico, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import { filtroDe, type DatosFuente } from "@/lib/datos";
-import { clienteVelneo, tablaEsquema } from "@/lib/velneo";
+import { ejecutarBusqueda } from "@/lib/reglas";
+import { clienteVelneo, reglasDe, tablaEsquema } from "@/lib/velneo";
 
 export type DatosGrafico =
   | { ok: true; datos: unknown; objetivo: number | null; avisos: string[] }
@@ -47,7 +48,7 @@ interface PropsGraficoRt {
 export async function leerTodos(app: AppEnEjecucion, pagina: Pagina, nombre: string, campos: string[], ctx: ContextoValores, query: Record<string, string>, maximo: number, extra: Filtro[] = []): Promise<{ registros: Registro[]; truncado: boolean }> {
   const f = pagina.fuentes[nombre];
   if (!f || f.tipo === "registro") return { registros: [], truncado: false };
-  const velneo = clienteVelneo(app, (ctx.usuario as { rol: string } | undefined)?.rol ?? app.app.roles[0]!.id);
+  const velneo = clienteVelneo(app, (ctx.usuario as { rol: string } | undefined)?.rol ?? app.app.roles[0]!.id, ctx);
   const out: Registro[] = [];
   if (f.tipo === "lista") {
     // Los fijos y, sumados, los del usuario y los del panel de filtros (los mismos que ve la rejilla).
@@ -72,10 +73,10 @@ export async function leerTodos(app: AppEnEjecucion, pagina: Pagina, nombre: str
   );
   for (let offset = 0; out.length < maximo; ) {
     const lim = Math.min(LIMITE_MAXIMO, maximo - out.length);
-    const p = await velneo.busquedas.ejecutar(f.busqueda, { ...est.enviar, ...fijas }, { limite: lim, offset });
+    const p = await ejecutarBusqueda(velneo, reglasDe(app, (ctx.usuario as { rol: string } | undefined)?.rol ?? app.app.roles[0]!.id, ctx), f.busqueda, f.tabla ?? null, { ...est.enviar, ...fijas }, { limite: lim, offset });
     out.push(...(p.registros as Registro[]));
-    if (!p.hayMas || p.registros.length === 0) return { registros: out, truncado: false };
-    offset += p.registros.length;
+    if (!p.hayMas || p.recibidos === 0) return { registros: out, truncado: false };
+    offset += p.recibidos;
   }
   return { registros: out, truncado: true };
 }
@@ -112,7 +113,7 @@ export async function datosGrafico(app: AppEnEjecucion, pagina: Pagina, nodo: No
           const v = evaluarValor(expr, ctx);
           if (v !== null && v !== undefined) args[k] = typeof v === "number" || typeof v === "boolean" ? v : String(v);
         }
-        const velneo = clienteVelneo(app, (ctx.usuario as { rol: string } | undefined)?.rol ?? app.app.roles[0]!.id);
+        const velneo = clienteVelneo(app, (ctx.usuario as { rol: string } | undefined)?.rol ?? app.app.roles[0]!.id, ctx);
         const r = await velneo.procesos.ejecutar(pr.proceso, args);
         const salida = (pr.salida || "RETORNO").trim();
         const json = salida.toUpperCase() === "RETORNO" ? r.valorRetorno : r.variables[salida];

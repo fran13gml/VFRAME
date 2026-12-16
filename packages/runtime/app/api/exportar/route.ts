@@ -64,7 +64,7 @@ export async function GET(req: Request) {
   // Lo que se ve: también los filtros de los paneles de la página.
   const panel = panelDePagina(app, pagina, query, rol);
   const valores = { param: encontrada!.param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, filtros: panel.valores as Record<string, unknown> };
-  const velneo = clienteVelneo(app, rol);
+  const velneo = clienteVelneo(app, rol, valores);
   const campos = [...new Set([...cols.map((c) => c.campo), ...(campoClave(tabla) ? [campoClave(tabla)!] : [])])];
   const filas: Record<string, unknown>[] = [];
   let cortado = false;

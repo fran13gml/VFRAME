@@ -5,6 +5,37 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Auditoría (3): reglas de datos (aislamiento por diseño)
+
+Propuesta 4 de `claude/AUDITORIA-PROPUESTAS.md`.
+
+**Hecho**
+- **Modelo:** `app.json › reglasDatos` por tabla (filtros, valores de alta, roles exentos, descripción); `docs/CAMBIOS-MODELO.md` 0.3.
+  - El validador comprueba tabla, campos, roles y que las fórmulas solo usen el usuario y la sesión.
+  - Con reglas, las búsquedas tienen que decir su tabla.
+- **Runtime (`lib/reglas.ts`):** el cliente de Velneo va **envuelto**, y `clienteVelneo(app, rol, ctx)` exige el contexto: no hay otro camino a los datos.
+  - Listar y recorrer suman los filtros.
+  - Leer comprueba el registro; uno de fuera es como si no existiera.
+  - Crear impone los valores de la regla.
+  - Modificar, eliminar y descargar imágenes comprueban antes, sin repetir la lectura si ya se leyó en la misma petición.
+  - Lo grabado no puede sacar un registro de la regla.
+  - Búsquedas con tabla: se filtran sus registros. Sin tabla, no se ejecutan.
+  - Con un valor vacío (sin sesión), falla cerrada.
+  - Las 13 llamadas a Velneo del runtime pasan por ahí.
+- **Editor:** cada fuente de una tabla con regla enseña «Filtro obligatorio (de la app)».
+
+**Pruebas:**
+- modelo 257 (3 nuevos), runtime 40 (7 nuevos);
+- punta a punta: `reglas-datos.spec.ts` (rejilla, ficha fuera de la regla, exportar, imagen, alta con el valor impuesto);
+- 36 pruebas de punta a punta en total, todas pasan.
+
+**Pendiente:**
+- búsqueda como objeto: no sabe su tabla y, con reglas, no se ejecuta; hay que añadirle «tabla»;
+- los procesos de Velneo hacen su propia seguridad (no se tocan);
+- **[VALIDAR]** si Velneo tiene filtros por registro en el perfil del rol, para reforzarlo en origen.
+
+---
+
 ## 2026-12-16 — Auditoría (2): no perder cambios (concurrencia optimista)
 
 Propuesta 3 de `claude/AUDITORIA-PROPUESTAS.md`.

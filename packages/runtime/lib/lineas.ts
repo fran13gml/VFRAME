@@ -103,7 +103,7 @@ export async function cargarLineas(app: AppEnEjecucion, rol: string, pr: PropsLi
   const base: LineasCargadas = { clave, enlace, columnas, filas: [], hayMas: false, totales: {} };
   if (enlace === null || !pr.tabla || !pr.campoEnlace) return base;
   try {
-    const velneo = clienteVelneo(app, rol);
+    const velneo = clienteVelneo(app, rol, ctx);
     const p = await velneo.tablas.listar(pr.tabla, {
       campos: [...new Set([clave, pr.campoEnlace, ...pr.columnas.map((c) => c.campo)])],
       filtros: [{ campo: pr.campoEnlace, op: "eq", valor: enlace }],

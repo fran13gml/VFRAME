@@ -34,7 +34,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ tabla: 
   if (!claveRegistro) return new Response("No encontrado", { status: 404 });
 
   try {
-    const obj = await clienteVelneo(app, rol).objetos.descargar(tabla, claveRegistro, campo);
+    const ctx = { usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria };
+    const obj = await clienteVelneo(app, rol, ctx).objetos.descargar(tabla, claveRegistro, campo);
     if (!obj) return new Response(null, { status: 404 });
     const cabeceras = new Headers({
       "content-type": obj.contentType,

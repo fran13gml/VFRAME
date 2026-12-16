@@ -11,7 +11,8 @@ import "server-only";
 import type { Filtro, Registro } from "@velneo-builder/conector";
 import { aTexto, evaluarValor, formula, sinTildes, type ContextoValores, type Nodo, type ValorExpresion } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
-import { clienteVelneo } from "@/lib/velneo";
+import { ejecutarBusqueda } from "@/lib/reglas";
+import { clienteVelneo, reglasDe } from "@/lib/velneo";
 
 export interface Opcion {
   valor: string;
@@ -140,7 +141,7 @@ export async function buscarOpciones(app: AppEnEjecucion, pr: PropsOpciones, rol
     return { opciones: l, hayMas: false };
   }
   if (!pr.tabla || !pr.campoValor || !pr.campoTexto) return { opciones: [], hayMas: false };
-  const velneo = clienteVelneo(app, rol);
+  const velneo = clienteVelneo(app, rol, ctx);
   const campos = [...new Set([pr.campoValor, pr.campoTexto, ...(pr.campoDetalle ? [pr.campoDetalle] : []), ...(pr.campoCodigo ? [pr.campoCodigo] : []), ...pr.columnas])];
   if (pr.origen === "maestro") {
     const filtros: Filtro[] = [];
@@ -182,7 +183,7 @@ export async function buscarOpciones(app: AppEnEjecucion, pr: PropsOpciones, rol
     const v = evaluarValor(expr, ctx);
     if (v !== null && v !== undefined && v !== "") vars[k] = typeof v === "number" || typeof v === "boolean" ? v : aTexto(v);
   }
-  const p = await velneo.busquedas.ejecutar(pr.busqueda, vars, { limite: MAXIMO_BUSQUEDA });
+  const p = await ejecutarBusqueda(velneo, reglasDe(app, rol, ctx), pr.busqueda, pr.tabla, vars, { limite: MAXIMO_BUSQUEDA });
   const todas = p.registros.map((r) => opcionDe(pr, r as Registro));
   const l = todas.filter((o) => (op.valor !== undefined ? o.valor === op.valor : coincide(o, op.texto ?? "")));
   const lim = op.limite ?? OPCIONES_POR_PAGINA;

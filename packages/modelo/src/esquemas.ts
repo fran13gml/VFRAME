@@ -50,6 +50,33 @@ export const RutaCarpeta = z
   .string()
   .regex(/^[^/\s](?:[^/]*[^/\s])?(?:\/[^/\s](?:[^/]*[^/\s])?)*$/, "carpeta: nombres separados por / (p. ej. Ventas/Clientes), sin espacios al principio o al final");
 
+export const OperadorFiltro = z.enum(["eq", "ne", "gt", "gte", "lt", "lte", "between", "contains", "notContains", "empty", "notEmpty"]);
+
+export const FiltroFuente = z.object({
+  campo: idVelneo,
+  op: OperadorFiltro,
+  valor: z.union([ValorExpresion, z.tuple([ValorExpresion, ValorExpresion])]).optional(),
+});
+
+/**
+ * Regla de datos de una tabla (AUDITORIA-PROPUESTAS §4): aislamiento por diseño. El servidor la aplica SIEMPRE, en
+ * toda lectura y escritura de esa tabla (listas, fichas, combos, indicadores, gráficos, líneas, exportar, imágenes,
+ * búsquedas con tabla), sin que ninguna página pueda saltársela. Típico: `EMP = sesion.EMPRESA`.
+ * Los valores son fórmulas con `usuario` y la sesión (`$EMPRESA`, `sesion.X`): nada que venga del navegador.
+ * Si un valor queda vacío (p. ej. sin sesión), la regla no deja ver ni grabar nada (falla cerrada).
+ */
+export const ReglaDatos = z.object({
+  /** Filtros que se suman a cualquier lectura (AND) y que todo registro leído o grabado debe cumplir. */
+  filtros: z.array(FiltroFuente).default([]),
+  /** Valores que se ponen en toda alta (ganan a lo que se escriba). */
+  alta: z.record(idVelneo, ValorExpresion).default({}),
+  /** Roles a los que no se aplica (p. ej. un administrador de todas las empresas). */
+  exentos: z.array(z.string()).default([]),
+  /** Para qué es (se enseña en el editor). */
+  descripcion: z.string().optional(),
+});
+export type ReglaDatos = z.infer<typeof ReglaDatos>;
+
 export const App = z.object({
   modelo: z.literal(VERSION_MODELO),
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -96,18 +123,13 @@ export const App = z.object({
       inicio: idVelneo.default("FWK_SESION_INICIO"),
     })
     .optional(),
+  /** Reglas de datos por tabla: aislamiento que ninguna página se puede saltar (ver ReglaDatos). */
+  reglasDatos: z.record(idVelneo, ReglaDatos).optional(),
 });
 export type App = z.infer<typeof App>;
 
 // ---------------------------------------------------------------- Fuentes
 
-export const OperadorFiltro = z.enum(["eq", "ne", "gt", "gte", "lt", "lte", "between", "contains", "notContains", "empty", "notEmpty"]);
-
-export const FiltroFuente = z.object({
-  campo: idVelneo,
-  op: OperadorFiltro,
-  valor: z.union([ValorExpresion, z.tuple([ValorExpresion, ValorExpresion])]).optional(),
-});
 
 export const FuenteLista = z.object({
   tipo: z.literal("lista"),
