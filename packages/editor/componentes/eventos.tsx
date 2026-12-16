@@ -41,6 +41,7 @@ import {
   type Pagina,
   type RutaInstruccion,
   propAplica,
+  propVisible,
   operacionesRenombrarVariable,
 } from "@velneo-builder/modelo";
 import {
@@ -871,7 +872,7 @@ function Parametros(p: {
       <p className="prop-ayuda">{d.descripcion}</p>
       {d.velneo && <p className="prop-ayuda">Velneo: «{d.velneo}»</p>}
       {propiedadesDe(d.parametros)
-        .filter(([k]) => propAplica(i, k))
+        .filter(([k, , meta]) => propAplica(i, k) && propVisible(meta, i))
         .map(([k, , meta]) => (
           <EditorPropiedad
             key={k}

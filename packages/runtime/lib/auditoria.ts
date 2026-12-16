@@ -21,11 +21,13 @@ export interface EntradaAuditoria {
   app: string;
   usuario: string;
   rol: string;
-  op: "alta" | "modificacion" | "baja" | "proceso";
+  op: "alta" | "modificacion" | "baja" | "proceso" | "nota";
   /** Tabla (o proceso). */
   objeto: string;
   clave?: unknown;
   campos?: string[];
+  /** Nota de «Registrar en la auditoría» (objeto = página). */
+  texto?: string;
   /** Cuántos registros (altas en bloque). */
   n?: number;
   ok: boolean;

@@ -16,7 +16,8 @@ import { SENALES_PAGINA, type DeclaracionSenal } from "./eventos/senales.js";
 import type { Instruccion } from "./eventos/tipos.js";
 import { compatibles, inferirTipo } from "./eventos/inferir.js";
 import { describirTipo, ETIQUETAS_TIPO, type DeclaracionVariable } from "./eventos/variables.js";
-import { propiedadesDe } from "./props.js";
+import { propiedadesDe, propVisible } from "./props.js";
+import { esComandoDatos, ETIQUETAS_OPERADOR, filtrosDe, OPERADORES_DATOS, ordenDe, origenDe, sinValor } from "./eventos/datos.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
 import { segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
@@ -196,7 +197,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   if (reglaConSesion && !c.app.login) aviso("app.json › reglasDatos", "Sin login, las variables de sesión están vacías: una regla que las use no deja ver nada (falla cerrada)");
 
   /** Formularios que graban: tabla, si borran y qué roles los ven. */
-  const escrituras: { tabla: string; eliminar: boolean; roles: string[] | undefined; donde: string }[] = [];
+  const escrituras: { tabla: string; eliminar: boolean; roles: string[] | undefined; donde: string; verbos?: readonly ("POST" | "PATCH" | "DELETE")[] }[] = [];
 
   for (const pOriginal of c.paginas) {
     const base = `${esFormulario(pOriginal) ? "formularios" : "paginas"}/${pOriginal.id}.json`;
@@ -1063,6 +1064,74 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       }
     }
 
+    /**
+     * Comandos de datos (Cargar lista, Leer, Alta, Modificar, Eliminar, ¿Ya existe?): tablas, campos y operadores que
+     * existen, permisos por rol (lectura y escrituras) y el tipo de las variables de destino.
+     */
+    function comprobarDatos(i: Instruccion, d: string, e: Estado) {
+      if (!esComandoDatos(i.cmd) && !["descargarObjeto", "enParalelo"].includes(i.cmd)) return;
+      if (i.cmd === "enParalelo") {
+        for (const x of Array.isArray(i.cuerpo) ? (i.cuerpo as Instruccion[]) : []) {
+          if (!x.desactivada && ["sinoSi", "sino", "siFalla", "alFinal"].includes(x.cmd)) err(`${d} › cuerpo`, `En «En paralelo» cada línea va por su cuenta: «${buscarComando(x.cmd)?.nombre ?? x.cmd}» no tiene sentido suelto (mete el Si/Intentar entero en un manejador y llámalo)`);
+          if (!x.desactivada && ["romper", "continuar"].includes(x.cmd)) err(`${d} › cuerpo`, "En «En paralelo» no se puede salir ni saltar de un bucle");
+        }
+        return;
+      }
+      const s = (k: string) => (typeof i[k] === "string" ? (i[k] as string) : "");
+      const desdeBusqueda = i.cmd === "cargarLista" && origenDe(i) === "busqueda";
+      const idTabla = desdeBusqueda ? s("tablaBusqueda") : s("tabla");
+      const t = idTabla && esquema ? (esquema.tablas.find((x) => x.id === idTabla) ?? null) : null;
+      const existe = (campo: string) => !t || t.campos.some((c) => c.id === campo);
+      if (desdeBusqueda) {
+        const b = s("busqueda");
+        if (b) usos.busquedas.add(b);
+        if (!idTabla && Object.keys(c.app.reglasDatos ?? {}).length) err(`${d} › tablaBusqueda`, "La app tiene reglas de datos: indica la tabla de los registros de la búsqueda para poder aplicarlas");
+      } else if (!idTabla) {
+        err(`${d} › tabla`, "Elige la tabla");
+        return;
+      }
+      if (idTabla && esquema && !t) return err(`${d} › ${desdeBusqueda ? "tablaBusqueda" : "tabla"}`, `La tabla ${idTabla} no existe en el esquema`);
+      if (idTabla) usos.tablas.add(idTabla);
+      if (!desdeBusqueda) {
+        filtrosDe(i).forEach((f, n) => {
+          const df = `${d} › filtros › ${n + 1}`;
+          if (!f.campo) err(df, "Elige el campo del filtro");
+          else if (!existe(f.campo)) err(df, `${idTabla} no tiene el campo ${f.campo}`);
+          if (f.op && !(OPERADORES_DATOS as readonly string[]).includes(f.op)) err(df, `Operador desconocido «${f.op}»`);
+          if (sinValor(f.op ?? "eq")) {
+            if (f.valor !== undefined && f.valor !== "") aviso(df, `«${ETIQUETAS_OPERADOR[f.op as keyof typeof ETIQUETAS_OPERADOR]}» no usa valor: se ignora`);
+          } else if (f.op === "between") {
+            const h = f.hasta;
+            if ((f.valor === undefined || f.valor === "") && (h === undefined || h === "")) err(df, "«Entre» necesita al menos el desde o el hasta");
+            if (f.valor !== undefined && f.valor !== "") validarValor(f.valor, `${df} › valor`, e.tabla, e.resultados, e.locales);
+            if (h !== undefined && h !== "") validarValor(h, `${df} › hasta`, e.tabla, e.resultados, e.locales);
+          } else if (f.valor === undefined || f.valor === "") err(df, "Falta el valor del filtro");
+          else validarValor(f.valor, `${df} › valor`, e.tabla, e.resultados, e.locales);
+        });
+        for (const o of ordenDe(i)) if (o.campo && !existe(o.campo)) err(`${d} › orden`, `${idTabla} no tiene el campo ${o.campo}`);
+        for (const campo of Array.isArray(i.campos) ? (i.campos as string[]) : []) if (!existe(campo)) err(`${d} › campos`, `${idTabla} no tiene el campo ${campo}`);
+      }
+      for (const campo of Object.keys((i.valores as Record<string, unknown>) ?? {})) if (!existe(campo)) err(`${d} › valores › ${campo}`, `${idTabla} no tiene el campo ${campo}`);
+      if (i.cmd === "descargarObjeto" && s("campo") && !existe(s("campo"))) err(`${d} › campo`, `${idTabla} no tiene el campo ${s("campo")}`);
+      if ((i.cmd === "crearRegistro" || i.cmd === "modificarRegistro") && !Object.keys((i.valores as object) ?? {}).length) err(`${d} › valores`, "Indica al menos un campo");
+      const verbo = { crearRegistro: "POST", modificarRegistro: "PATCH", eliminarRegistro: "DELETE" }[i.cmd as string] as "POST" | "PATCH" | "DELETE" | undefined;
+      if (verbo && idTabla) escrituras.push({ tabla: idTabla, eliminar: verbo === "DELETE", roles: p.roles, donde: `manejador ${e.id}`, verbos: [verbo] });
+
+      // Tipos de las variables de destino.
+      const tipo = (k: string) => (s(k) ? e.decls[s(k)] : undefined);
+      const debe = (k: string, ok: (x: DeclaracionVariable) => boolean, que: string) => {
+        const x = tipo(k);
+        if (x && !ok(x)) err(`${d} › ${k}`, `${s(k)} es ${describirTipo(x)} y aquí va ${que}`);
+      };
+      const deTabla = (x: DeclaracionVariable) => !x.tabla || !idTabla || x.tabla === idTabla;
+      if (i.cmd === "cargarLista") {
+        debe("variable", (x) => x.tipo === "lista" || (x.tipo === "listaRegistros" && deTabla(x)), idTabla ? `una lista de registros de ${idTabla}` : "una lista");
+        debe("total", (x) => x.tipo === "numero", "un número");
+      }
+      if (i.cmd === "leerRegistro" || i.cmd === "crearRegistro") debe("variable", (x) => x.tipo === "objeto" || (x.tipo === "registro" && deTabla(x)), `un registro de ${idTabla}`);
+      if (i.cmd === "existeRegistro") debe("variable", (x) => x.tipo === "booleano", "Sí/No");
+    }
+
     /** Objetos (OBJETOS-Y-VENTANAS.md): manejadores de objeto, sus variables y las salidas guardadas. */
     function comprobarObjeto(i: Instruccion, d: string, e: Estado) {
       if (i.cmd === "abrirPestana") {
@@ -1140,6 +1209,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
           const dk = `${d} › ${k}`;
           // Abrir objeto: solo cuenta la propiedad del tipo elegido (página, proceso o búsqueda).
           if (esObjeto && !propAplica(i, k)) continue;
+          // Propiedades que no aplican con lo elegido (`soloSi`, p. ej. la tabla de un «Cargar lista» desde búsqueda).
+          if (!propVisible(meta, i)) continue;
           switch (meta.editor.control) {
             case "busqueda":
               if (!v) err(dk, "Elige la búsqueda");
@@ -1223,6 +1294,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         }
         comprobarTipos(i, d, e);
         comprobarObjeto(i, d, e);
+        comprobarDatos(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);
         if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) {
@@ -1321,8 +1393,17 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       for (const e of escrituras) {
         if (e.roles && !e.roles.includes(rol.id)) continue;
         const verbos = perm.tablas[e.tabla] ?? [];
-        const faltan = [["POST", "dar altas"], ["PATCH", "modificar"], ...(e.eliminar ? [["DELETE", "eliminar"]] : [])].filter(([v]) => !verbos.includes(v as never));
-        if (faltan.length) err(donde, `No puede ${faltan.map((x) => x[1]).join(", ")} en ${e.tabla} (formulario ${e.donde.split(" › ").at(-1)}). Revisa el perfil de seguridad o limita el formulario con roles`);
+        const nombres = { POST: "dar altas", PATCH: "modificar", DELETE: "eliminar" } as const;
+        const pedidos: readonly ("POST" | "PATCH" | "DELETE")[] = e.verbos ?? ["POST", "PATCH", ...(e.eliminar ? (["DELETE"] as const) : [])];
+        const faltan = pedidos.filter((v) => !verbos.includes(v as never));
+        if (faltan.length) {
+          err(
+            donde,
+            e.verbos
+              ? `No puede ${faltan.map((x) => nombres[x]).join(", ")} en ${e.tabla} (${e.donde}). Revisa el perfil de seguridad o limita la página con roles`
+              : `No puede ${faltan.map((x) => nombres[x]).join(", ")} en ${e.tabla} (formulario ${e.donde.split(" › ").at(-1)}). Revisa el perfil de seguridad o limita el formulario con roles`,
+          );
+        }
       }
     }
   }

@@ -19,6 +19,7 @@ import {
   type ResultadoManejador,
   type Traza,
   type ValorFormula,
+  type ValoresDatos,
   type VariablePagina,
   valorPorDefecto,
 } from "@velneo-builder/modelo";
@@ -27,6 +28,7 @@ import { cambiarEntradaObjeto } from "@/app/objetos";
 import { abrirPaginaComoObjeto, avisarComoVentana, esMensajeDeSuperior, HostVentanas } from "./Ventanas";
 import { salir } from "@/app/entrar/acciones";
 import { useNotificar, type TipoAviso } from "./Notificaciones";
+import * as t2 from "./tanda2";
 
 export interface Senal {
   control: string;
@@ -82,6 +84,7 @@ export function AnfitrionEventos(p: Props) {
   const router = useRouter();
   const notificar = useNotificar();
   const [dialogos, setDialogos] = useState<Dialogo[]>([]);
+  const [dialogosDatos, setDialogosDatos] = useState<t2.DialogoDatos[]>([]);
   const [cargando, setCargando] = useState<string[]>([]);
   const [controles, setControles] = useState<EstadoControles>({ ocultos: new Set(), deshabilitados: new Set(), soloLectura: new Map(), foco: null });
 
@@ -121,7 +124,7 @@ export function AnfitrionEventos(p: Props) {
     async (s: Senal, registro: Record<string, unknown> | null): Promise<ResultadoManejador | null> => {
       const cx = p.conexiones.find((c) => mismaSenal(c, s));
       if (!cx) return null;
-      const servidor = async (cadena: string[], ruta: (number | string)[], extra: { argumentos?: Record<string, unknown>; valor?: unknown }) => {
+      const servidor = async (cadena: string[], ruta: (number | string)[], extra: { argumentos?: Record<string, unknown>; valor?: unknown; datos?: ValoresDatos; texto?: string }) => {
         const r = await comandoServidor({ pagina: p.pagina, conexion: s, cadena, ruta, ...extra });
         if (!r.ok) {
           if (r.codigo === "sesion") window.location.href = `/entrar?volver=${encodeURIComponent(window.location.pathname)}`;
@@ -201,6 +204,33 @@ export function AnfitrionEventos(p: Props) {
           const r = await servidor(q.cadena, q.ruta, { argumentos: entradas });
           return { valor: r.valor, variables: r.variables, ...(r.registros ? { registros: r.registros } : {}), ...(r.total !== undefined ? { total: r.total } : {}) };
         },
+        // Tanda 2 (CATALOGO-COMANDOS.md §6).
+        datos: async (q, valores) => (await servidor(q.cadena, q.ruta, { datos: valores })).datos ?? {},
+        auditar: async (q, texto) => {
+          await servidor(q.cadena, q.ruta, { texto });
+        },
+        pedirDatos: (spec) => new Promise((resolver) => setDialogosDatos((d) => [...d, { tipo: "pedirDatos", spec, resolver }])),
+        confirmarEscribiendo: (texto, palabra) => new Promise((resolver) => setDialogosDatos((d) => [...d, { tipo: "confirmarEscribiendo", texto, palabra, resolver }])),
+        recargar: () => window.location.reload(),
+        cambiarParametros: (ps, reemplazar) => {
+          const url = t2.conParametros(window.location.href, ps);
+          if (reemplazar) router.replace(url, { scroll: false });
+          else router.push(url, { scroll: false });
+        },
+        abrirEnPestana: (pagina, parametros) => {
+          const ruta = p.rutas[pagina];
+          if (!ruta) throw new ErrorManejador(`La página "${pagina}" no existe`);
+          window.open(construirRuta(ruta, parametros), "_blank", "noopener");
+        },
+        desplazar: (id) => document.querySelector(`[data-nodo="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }),
+        descargarTexto: t2.descargarTexto,
+        descargarObjeto: t2.descargarObjeto,
+        imprimir: () => window.print(),
+        sonido: t2.sonido,
+        pantallaEncendida: t2.pantallaEncendida,
+        posicion: t2.posicion,
+        infoDispositivo: t2.infoDispositivo,
+        preferencias: t2.preferencias(String((p.valores as { usuario?: { id?: unknown } }).usuario?.id ?? "")),
         ventana: p.ventana
           ? {
               aceptar: (salidas) => avisarComoVentana(p.ventana!.id, "aceptar", salidas),
@@ -325,6 +355,11 @@ export function AnfitrionEventos(p: Props) {
               )}
             </div>
           </div>
+        </div>
+      )}
+      {!dialogo && dialogosDatos[0] && (
+        <div className="dialogo-fondo">
+          <t2.VistaDialogoDatos key={dialogosDatos.length} d={dialogosDatos[0]} cerrar={() => setDialogosDatos((d) => d.slice(1))} />
         </div>
       )}
       {cargando.length > 0 && (

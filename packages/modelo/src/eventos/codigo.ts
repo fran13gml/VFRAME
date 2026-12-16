@@ -7,6 +7,7 @@
  * Lo que se ejecuta es la definición; esto es para leer, copiar y aprender.
  */
 import { compilarFormula, type NodoFormula } from "../formulas/index.js";
+import { esComandoDatos } from "./datos.js";
 import { buscarComando, subramasDe, type EntornoTs } from "./catalogo.js";
 import type { Instruccion, Manejador } from "./tipos.js";
 import { describirTipo, tipoTs, valorPorDefecto } from "./variables.js";
@@ -146,14 +147,19 @@ export function manejadorATs(id: string, m: Manejador, o: OpcionesTs = {}): stri
         const d = buscarComando(i.cmd);
         if (!d) return `${sangria}// ${nLinea}: comando desconocido «${i.cmd}»`;
         let codigo: string;
-        if (i.cmd === "ejecutarProceso") {
+        if (i.cmd === "ejecutarProceso" || esComandoDatos(i.cmd) || i.cmd === "posicion") {
           // Lo que hace de verdad: si falla, «Si falla» y fin del manejador; si va bien, sigue por «Si va bien».
           const [ok, error] = ["siOk", "siError"].map((c) => subramasDe(i).find((x) => x.clave === c)?.lista ?? []);
           const llamada = d.ts(i, e).replace(/\{\{\w+\}\}/g, "");
           codigo = error!.length
             ? `try {\n${sangria}  ${llamada}\n${sangria}} catch (error) { // si falla\n${bloque(error!, `${sangria}  `, [...ruta, "siError"])}\n${sangria}  return;\n${sangria}}`
             : llamada;
-          if (ok!.length) codigo += `\n${sangria}{ // si va bien\n${bloque(ok!, `${sangria}  `, [...ruta, "siOk"])}\n${sangria}}`;
+          const no = subramasDe(i).find((x) => x.clave === "siNo")?.lista ?? [];
+          if (no.length) {
+            // Leer registro: «Si no existe» cuando no se encuentra.
+            codigo += `\n${sangria}if (!${e.v(String(i.variable ?? "registro"))}) { // si no existe\n${bloque(no, `${sangria}  `, [...ruta, "siNo"])}\n${sangria}}`;
+            if (ok!.length) codigo += ` else { // si existe\n${bloque(ok!, `${sangria}  `, [...ruta, "siOk"])}\n${sangria}}`;
+          } else if (ok!.length) codigo += `\n${sangria}{ // ${i.cmd === "cargarLista" ? "con la lista" : "si va bien"}\n${bloque(ok!, `${sangria}  `, [...ruta, "siOk"])}\n${sangria}}`;
         } else {
           codigo = d.ts(i, e);
           for (const s of subramasDe(i)) {

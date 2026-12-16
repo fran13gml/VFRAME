@@ -125,6 +125,21 @@ input[data-solo-lectura] { pointer-events: none; }
 .dialogo-exito { border-top-color: #067647; }
 .dialogo-botones { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .boton-secundario { background: #fff; color: #1f2937; border: 1px solid #d0d5dd; }
+/* «Pedir datos» y «Confirmar escribiendo» */
+.dialogo-datos { width: min(94vw, 30rem); max-height: 88vh; overflow: auto; }
+.dialogo .campo { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.8rem; }
+.dialogo .campo > label { font-size: 0.85rem; font-weight: 600; }
+.dlg-entrada { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; background: #fff; }
+textarea.dlg-entrada { resize: vertical; }
+.dialogo .campo-error .dlg-entrada { border-color: #b42318; }
+.dialogo .campo-mensaje { color: #b42318; font-size: 0.8rem; }
+.boton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* «Imprimir la página»: solo el contenido. */
+@media print {
+  .cabecera, .dialogo-fondo, .cargando-fondo, .vf-barra, .vf-notificaciones { display: none !important; }
+  .marco, main { padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+}
 
 .cargando {
   display: flex; align-items: center; gap: 0.75rem;

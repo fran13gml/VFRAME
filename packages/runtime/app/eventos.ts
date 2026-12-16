@@ -8,18 +8,25 @@
  */
 import { codigoError, mensajeError } from "@/lib/errores";
 import { VelneoError } from "@velneo-builder/conector";
-import { autorizarComando, objetoDe, VARIABLE_USUARIO, type PeticionComando } from "@velneo-builder/modelo";
+import { autorizarComando, COMANDOS_DATOS, esComandoDatos, objetoDe, peticionDatos, VARIABLE_USUARIO, type PeticionComando, type RespuestaDatos, type ValoresDatos } from "@velneo-builder/modelo";
+import { destinoAuditoria } from "@/lib/auditoria";
+import { limites, textoEspera } from "@/lib/limites";
+import { ejecutarDatos } from "@/lib/comandos-datos";
 import { cargarApp } from "@/lib/app";
 import { cambiarVariableSesion, sesionActual } from "@/lib/sesion";
 import { ejecutarBusqueda } from "@/lib/reglas";
 import { clienteVelneo, reglasDe } from "@/lib/velneo";
 
 type Primitivo = string | number | boolean | null;
-export type RespuestaComando = { ok: true; valor: unknown; variables: Record<string, unknown>; registros?: unknown[]; total?: number } | { ok: false; mensaje: string; codigo: string | number };
+export type RespuestaComando =
+  | { ok: true; valor: unknown; variables: Record<string, unknown>; registros?: unknown[]; total?: number; datos?: RespuestaDatos }
+  | { ok: false; mensaje: string; codigo: string | number };
 
 const esPrimitivo = (v: unknown): v is Primitivo => v === null || ["string", "number", "boolean"].includes(typeof v);
 
-export async function comandoServidor(entrada: PeticionComando & { pagina: string; argumentos?: Record<string, unknown>; valor?: unknown }): Promise<RespuestaComando> {
+export async function comandoServidor(
+  entrada: PeticionComando & { pagina: string; argumentos?: Record<string, unknown>; valor?: unknown; datos?: ValoresDatos; texto?: string },
+): Promise<RespuestaComando> {
   const no = (mensaje: string, codigo: string | number = "permiso"): RespuestaComando => ({ ok: false, mensaje, codigo });
   const carga = cargarApp();
   if (!carga.ok) return no("La app tiene errores de definición", "definicion");
@@ -37,9 +44,39 @@ export async function comandoServidor(entrada: PeticionComando & { pagina: strin
     cadena: Array.isArray(entrada.cadena) ? entrada.cadena.map(String) : [],
     ruta: Array.isArray(entrada.ruta) ? entrada.ruta.map((x) => (typeof x === "number" ? x : String(x))) : [],
   };
-  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto"]);
+  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto", "registrarAuditoria", ...COMANDOS_DATOS]);
   if (!a.ok) return no(a.motivo);
   const i = a.instruccion;
+
+  if (esComandoDatos(i.cmd)) {
+    // Estructura de la definición; del navegador, solo los valores (saneados y solo los de la definición).
+    const pd = peticionDatos(i, entrada.datos && typeof entrada.datos === "object" ? entrada.datos : {});
+    if (!pd.ok) return no(pd.motivo, "valor");
+    try {
+      const datos = await ejecutarDatos(clienteVelneo(app, rol, ctxReglas), reglasDe(app, rol, ctxReglas), app.esquema?.tablas ?? [], pd.peticion);
+      return { ok: true, valor: null, variables: {}, datos };
+    } catch (e) {
+      return { ok: false, mensaje: mensajeError(e, "No se pudo hablar con Velneo"), codigo: codigoError(e) ?? "error" };
+    }
+  }
+
+  if (i.cmd === "registrarAuditoria") {
+    // Quién y cuándo los pone el servidor; el texto, recortado. Cuenta como escritura para el límite (no se inunda el registro).
+    const permiso = limites.escrituras.intentar(`${app.app.id}|${sesion.usuario.id || `rol:${rol}`}`);
+    if (!permiso.ok) return no(textoEspera(permiso.esperaSegundos), "limite");
+    destinoAuditoria()?.apuntar({
+      fecha: new Date().toISOString(),
+      app: app.app.id,
+      usuario: sesion.usuario.id,
+      rol,
+      op: "nota",
+      objeto: pagina.id,
+      texto: String(entrada.texto ?? "").slice(0, 500),
+      ok: true,
+      ms: 0,
+    });
+    return { ok: true, valor: null, variables: {} };
+  }
 
   if (i.cmd === "setSesion") {
     const v = entrada.valor;

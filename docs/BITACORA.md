@@ -5,6 +5,38 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Comandos, tanda 2: Cargar lista (tabla o búsqueda), registros y 30 comandos más
+
+Sigue `claude/CATALOGO-COMANDOS.md` §6 (T2). Sin conexión a la API REST real (licencia sin HTTPS): todo probado contra el simulador.
+
+**Por qué «Cargar lista» desde una búsqueda (y no por índice)**
+- La API de instancia v38 **no admite índices en las listas**: solo `limit`, `offset`, `fields`, `sort` y `filter[CAMPO][op]`; `index` + `key[]` solo sirven para leer un registro. Sondeo 5: `index=` → 400, `filter[WORDS]` → 400, `sort=WORDS` se ignora.
+- La API vERP V3 sí tiene `index[x]=v` (con cruce y añadir/quitar), pero exige heredar vERP y no documenta desde-hasta. Descartada como base.
+- Las **búsquedas de Velneo** (`data/queries/{id}?VAR=…`) son la forma de usar índices de palabras, trozos y entre límites: la búsqueda los resuelve en el vServer y sus variables se dan con fórmulas. **[VALIDAR]** con el sondeo 7 (paginación, acentos, límites vacíos, tiempos) cuando vuelva el HTTPS.
+
+**Velneo › Datos** (corre en Velneo; el servidor de la app es el único que habla con él)
+- **Cargar lista**: desde una tabla (filtros Y, orden, campos, límite hasta 5.000, paginado de 500 en 500) o desde una búsqueda (sus variables; las vacías no se envían). «Con la lista» y «Si falla». Total opcional.
+  - Un filtro cuyo valor queda vacío no se aplica (filtros opcionales sin «Si»). «Entre» con un lado vacío pasa a «desde» o «hasta».
+  - Con reglas de datos, la búsqueda tiene que decir de qué tabla son sus registros (si no, falla cerrada).
+- **Leer registro** (Si existe / Si no existe), **Alta**, **Modificar** (solo los campos indicados), **Eliminar**, **¿Ya existe?** (pide 1 registro y 1 campo).
+- **Seguridad:** el servidor ejecuta solo la instrucción de la definición (lista blanca, `autorizarComando`); tabla, campos, operadores, orden y búsqueda salen de la definición (`peticionDatos`); del navegador llegan solo valores, saneados (primitivos, 10 000 caracteres) y solo para los filtros, variables y campos declarados. Reglas de datos, memoria, auditoría y límites de escritura se aplican solos (mismo cliente). Claves por el campo durable (ID), nunca `_dir` salvo que la tabla no tenga otro.
+- **Validador:** tabla, campos, operadores y valores; búsqueda; tipo de la variable de destino (lista de registros de esa tabla, registro, Sí/No, número); permisos por rol de lectura, búsquedas y **escrituras de manejador** (POST/PATCH/DELETE según el comando). Las propiedades que no aplican (`soloSi`) ya no se validan ni se muestran en el editor de instrucciones.
+
+**Resto de la tanda 2**
+- Listas y JSON: Cortar, Invertir, Partir (Multipartir), Calcular (suma, media, máximo, mínimo, cuenta; por propiedad), Crear ficha en memoria (nueva o copia, sin `_dir`), Generar JSON, Leer JSON (falla con código `json`).
+- Flujo: **En paralelo** (cada línea a la vez, conservando su número; avisa de Si/Romper sueltos), **Repetir si falla** (hasta 10, con espera; no repite Finalizar/Cancelar), **Con tiempo límite**.
+- Diálogos: **Pedir datos** (texto, número, fecha, Sí/No, opciones, texto largo; obligatorios; empieza con el valor de la variable) y **Confirmar escribiendo**.
+- Navegación: Recargar, Cambiar parámetros de la dirección (respetan «Atrás» si se quiere), Abrir en otra pestaña, Desplazar hasta.
+- Ficheros: Exportar lista a CSV (en el navegador; `;`, BOM y **protección contra fórmulas** de Excel), Imprimir la página (estilos de impresión sin menús), Descargar contenido de campo (por `/api/objeto`, que comprueba rol y reglas).
+- Dispositivo: Sonido, Mantener la pantalla encendida (se recupera al volver a la pestaña), Posición, Información del dispositivo (ancho, alto, móvil, orientación, conectado).
+- Preferencias del usuario (navegador, por usuario). Registrar en la auditoría (nota en el JSONL de auditoría; quién y cuándo los pone el servidor; cuenta para el límite). Medir tiempo.
+
+**Queda para después** (más grandes o con dependencias): Según, arrays, selección y fila de la rejilla, variables de otra vista, Pedir formulario como comando aparte (ya está Abrir objeto), localizador dedicado, elegir ficheros, cámara y escanear, imprimir informe, cambiar rol/empresa, manejadores TS editables y comandos propios.
+
+**Pruebas:** modelo 279 (17 nuevos, `tanda-2.test.ts`), runtime 63 (5 nuevos, `comandos-datos.test.ts`); punta a punta `comandos-datos.spec.ts` (página `datos_prueba`): 61 en total, todas pasan.
+
+---
+
 ## 2026-12-16 — Auditoría (8): editor sin bloqueos, datos de la página, versión fija y sesiones duraderas
 
 Cierra las propuestas 8, 10, 6 y 7 de `claude/AUDITORIA-PROPUESTAS.md` (las dos últimas, en la parte que no depende del agente).

@@ -1,0 +1,244 @@
+{
+  "id": "datos_prueba",
+  "ruta": "/datos-prueba",
+  "titulo": "Comandos de datos",
+  "fuentes": {},
+  "variables": {},
+  "manejadores": {
+    "LISTA": {
+      "lenguaje": "velneo",
+      "variables": {
+        "L": {
+          "tipo": "listaRegistros",
+          "tabla": "ART_M"
+        },
+        "N": {
+          "tipo": "numero"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "cargarLista",
+          "tabla": "ART_M",
+          "filtros": [
+            {
+              "campo": "NAME",
+              "op": "notEmpty"
+            },
+            {
+              "campo": "PVP",
+              "op": "between",
+              "valor": "0"
+            }
+          ],
+          "orden": [
+            {
+              "campo": "NAME",
+              "descendente": true
+            }
+          ],
+          "campos": [
+            "NAME"
+          ],
+          "variable": "L",
+          "total": "N",
+          "siOk": [
+            {
+              "cmd": "mensaje",
+              "texto": "'n=' + listCount(L) + ' total=' + N"
+            }
+          ]
+        }
+      ]
+    },
+    "BUSQUEDA": {
+      "lenguaje": "velneo",
+      "variables": {
+        "L": {
+          "tipo": "lista"
+        },
+        "PRECIO": {
+          "tipo": "numero"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "set",
+          "variable": "PRECIO",
+          "valor": "999999"
+        },
+        {
+          "cmd": "cargarLista",
+          "origen": "busqueda",
+          "busqueda": "EXS_ALT",
+          "tablaBusqueda": "ART_M",
+          "variables": {
+            "PRE": "PRECIO",
+            "ALM": "''"
+          },
+          "variable": "L",
+          "siOk": [
+            {
+              "cmd": "mensaje",
+              "texto": "'b=' + listCount(L)"
+            }
+          ]
+        }
+      ]
+    },
+    "ALTA": {
+      "lenguaje": "velneo",
+      "variables": {
+        "NOM": {
+          "tipo": "texto"
+        },
+        "E": {
+          "tipo": "booleano"
+        },
+        "R": {
+          "tipo": "registro",
+          "tabla": "ART_M"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "pedirDatos",
+          "titulo": "'Nuevo artículo'",
+          "campos": [
+            {
+              "variable": "NOM",
+              "etiqueta": "Nombre",
+              "tipo": "texto",
+              "obligatorio": true
+            }
+          ],
+          "siAcepta": [
+            {
+              "cmd": "existeRegistro",
+              "tabla": "ART_M",
+              "filtros": [
+                {
+                  "campo": "NAME",
+                  "op": "eq",
+                  "valor": "NOM"
+                }
+              ],
+              "variable": "E"
+            },
+            {
+              "cmd": "si",
+              "condicion": "E",
+              "cuerpo": [
+                {
+                  "cmd": "mensaje",
+                  "texto": "'ya existe'"
+                }
+              ]
+            },
+            {
+              "cmd": "sino",
+              "cuerpo": [
+                {
+                  "cmd": "crearRegistro",
+                  "tabla": "ART_M",
+                  "valores": {
+                    "NAME": "NOM"
+                  },
+                  "variable": "R",
+                  "siOk": [
+                    {
+                      "cmd": "mensaje",
+                      "texto": "'alta ' + jsonGet(R, 'NAME')"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "siCancela": [
+            {
+              "cmd": "notificar",
+              "texto": "'cancelado'"
+            }
+          ]
+        }
+      ]
+    },
+    "BORRAR": {
+      "lenguaje": "velneo",
+      "variables": {},
+      "instrucciones": [
+        {
+          "cmd": "confirmarEscribiendo",
+          "texto": "'Se borrará todo'",
+          "palabra": "'BORRAR'",
+          "siAcepta": [
+            {
+              "cmd": "mensaje",
+              "texto": "'confirmado'"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "bLista",
+      "senal": "alPulsar",
+      "manejador": "LISTA"
+    },
+    {
+      "control": "bBusqueda",
+      "senal": "alPulsar",
+      "manejador": "BUSQUEDA"
+    },
+    {
+      "control": "bAlta",
+      "senal": "alPulsar",
+      "manejador": "ALTA"
+    },
+    {
+      "control": "bBorrar",
+      "senal": "alPulsar",
+      "manejador": "BORRAR"
+    }
+  ],
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Comandos de datos"
+    },
+    "hijos": [
+      {
+        "id": "bLista",
+        "tipo": "boton",
+        "props": {
+          "texto": "Cargar lista"
+        }
+      },
+      {
+        "id": "bBusqueda",
+        "tipo": "boton",
+        "props": {
+          "texto": "Cargar búsqueda"
+        }
+      },
+      {
+        "id": "bAlta",
+        "tipo": "boton",
+        "props": {
+          "texto": "Alta pidiendo datos"
+        }
+      },
+      {
+        "id": "bBorrar",
+        "tipo": "boton",
+        "props": {
+          "texto": "Borrar todo"
+        }
+      }
+    ]
+  }
+}

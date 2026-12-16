@@ -16,6 +16,7 @@ import { buscarComando, type RutaInstruccion } from "./catalogo.js";
 import { convertirA, valorPorDefecto, type DeclaracionVariable } from "./variables.js";
 import type { Instruccion, Manejador } from "./tipos.js";
 import { objetoDe, type TipoObjeto } from "./objetos.js";
+import { esComandoDatos, filtrosDe, origenDe, type ValoresDatos } from "./datos.js";
 
 export type TipoAviso = "info" | "exito" | "aviso" | "error";
 type Primitivo = string | number | boolean | null;
@@ -51,8 +52,48 @@ export interface Anfitrion {
   abrirPagina?(spec: EspecVentana, alRecibir: (salidas: Record<string, unknown>) => Promise<void>): ControlVentana;
   /** Proceso o búsqueda de Velneo como objeto (el servidor comprueba la instrucción, como «Ejecutar proceso»). */
   objetoServidor?(p: PeticionServidor, entradas: Record<string, Primitivo>): Promise<{ valor: unknown; variables: Record<string, unknown>; registros?: unknown[]; total?: number }>;
+  /**
+   * Comandos de datos (Cargar lista, Leer, Alta, Modificar, Eliminar, ¿Ya existe?): el servidor comprueba la
+   * instrucción (lista blanca) y solo recibe los valores ya calculados.
+   */
+  datos?(p: PeticionServidor, valores: ValoresDatos): Promise<RespuestaDatos>;
+  /** Registro de auditoría del servidor (texto ya calculado). */
+  auditar?(p: PeticionServidor, texto: string): Promise<void>;
+  /** Diálogo «Pedir datos»: los valores por variable, o null si cancela. */
+  pedirDatos?(spec: EspecPedirDatos): Promise<Record<string, unknown> | null>;
+  confirmarEscribiendo?(texto: string, palabra: string): Promise<boolean>;
+  recargar?(): void;
+  /** Parámetros de la dirección (null = quitarlo). */
+  cambiarParametros?(parametros: Record<string, string | null>, reemplazar: boolean): void;
+  abrirEnPestana?(pagina: string, parametros: Record<string, string>): void;
+  desplazar?(control: string): void;
+  /** Descarga un fichero generado en el navegador. */
+  descargarTexto?(nombre: string, contenido: string, tipo: string): void;
+  /** Descarga el contenido de un campo objeto (por la ruta del servidor, que comprueba rol y reglas). */
+  descargarObjeto?(tabla: string, clave: string, campo: string): void;
+  imprimir?(): void;
+  sonido?(tipo: "exito" | "aviso" | "error"): void;
+  pantallaEncendida?(activar: boolean): Promise<void>;
+  posicion?(): Promise<{ latitud: number; longitud: number; precision: number }>;
+  infoDispositivo?(): Record<string, unknown>;
+  preferencias?: { leer(clave: string): unknown; guardar(clave: string, valor: unknown): void };
   /** Si esta página está abierta como objeto: devolver a quien la abrió. */
   ventana?: { aceptar(salidas: Record<string, unknown>): void; cancelar(): void; emitir(salidas: Record<string, unknown>): void } | null;
+}
+
+export interface RespuestaDatos {
+  registros?: Record<string, unknown>[];
+  total?: number;
+  /** Leer: el registro, o null si no existe; Alta: el registro creado. */
+  registro?: Record<string, unknown> | null;
+  existe?: boolean;
+}
+
+export interface EspecPedirDatos {
+  titulo?: string;
+  texto?: string;
+  textoAceptar: string;
+  campos: { variable: string; etiqueta: string; tipo: string; opciones: string[]; obligatorio: boolean; valor: unknown }[];
 }
 
 export interface EspecVentana {
@@ -576,9 +617,306 @@ async function uno(
         a.traza?.({ tipo: "debug", manejador: m.cadena.at(-1)!, ruta, texto: i.mensaje ? texto(i.mensaje, m, e) : `No se cumple: ${String(i.condicion)}`, nivel: "aviso" });
       }
       return;
+    // ---------------------------------------------------------------- tanda 2 (CATALOGO-COMANDOS.md §6)
+    case "cortarLista": {
+      const l = listaDe(leerVariable(s("variable"), m, e));
+      const desde = i.desde === undefined || i.desde === "" ? 0 : Math.trunc(Number(valor(i.desde, m, e)) || 0);
+      const cuantos = i.cuantos === undefined || i.cuantos === "" ? undefined : Math.max(0, Math.trunc(Number(valor(i.cuantos, m, e)) || 0));
+      const ini = desde < 0 ? Math.max(0, l.length + desde) : desde;
+      asignar(s("variable"), cuantos === undefined ? l.slice(ini) : l.slice(ini, ini + cuantos), m, e);
+      return;
+    }
+    case "invertirLista":
+      asignar(s("variable"), [...listaDe(leerVariable(s("variable"), m, e))].reverse(), m, e);
+      return;
+    case "partirLista": {
+      const l = listaDe(leerVariable(s("variable"), m, e));
+      const n = Math.trunc(Number(valor(i.tamano, m, e)) || 0);
+      if (n < 1) throw new ErrorManejador("«Partir lista»: el tamaño de cada trozo tiene que ser 1 o más");
+      const trozos: unknown[][] = [];
+      for (let k = 0; k < l.length; k += n) trozos.push(l.slice(k, k + n));
+      asignar(s("destino"), trozos, m, e);
+      return;
+    }
+    case "calcularLista":
+      asignar(s("destino"), calcularSobreLista(listaDe(leerVariable(s("variable"), m, e)), s("operacion") || "suma", s("campo")), m, e);
+      return;
+    case "crearFichaMemoria": {
+      const base = i.copiaDe ? valor(i.copiaDe, m, e) : null;
+      const ficha: Record<string, unknown> = base && typeof base === "object" && !Array.isArray(base) ? structuredClone(base as Record<string, unknown>) : {};
+      // Una copia no es el mismo registro: sin su posición en la tabla.
+      delete ficha._dir;
+      for (const [k, v] of Object.entries((i.valores as Record<string, unknown>) ?? {})) ficha[k] = valor(v, m, e);
+      asignar(s("variable"), ficha, m, e);
+      return;
+    }
+    case "generarJson":
+      asignar(s("variable"), JSON.stringify(valor(i.valor, m, e), null, i.legible === true ? 2 : undefined), m, e);
+      return;
+    case "leerJson": {
+      const t = texto(i.texto, m, e);
+      try {
+        asignar(s("variable"), JSON.parse(t), m, e);
+      } catch {
+        throw new ErrorManejador(`El texto no es JSON válido: ${t.length > 60 ? `${t.slice(0, 60)}…` : t}`, "json");
+      }
+      return;
+    }
+    case "enParalelo": {
+      // Cada línea de la subrama, a la vez. «Si no» o «Si falla» sueltos no tienen sentido aquí (el validador avisa).
+      const cuerpo = Array.isArray(i.cuerpo) ? (i.cuerpo as Instruccion[]) : [];
+      // Cada línea, sola (las demás como desactivadas, para conservar su número y su ruta).
+      const solas = cuerpo.flatMap((x, k) => (x.desactivada ? [] : [cuerpo.map((y, j) => (j === k ? y : { ...y, desactivada: true }))]));
+      const r = await Promise.allSettled(solas.map((l) => lista(l, [...ruta, "cuerpo"], m, e, pasos, enBucle)));
+      const fallo = r.find((x) => x.status === "rejected") as PromiseRejectedResult | undefined;
+      if (fallo) throw fallo.reason;
+      return;
+    }
+    case "repetirSiFalla": {
+      const veces = Math.max(1, Math.min(10, Math.trunc(Number(i.veces ?? 3)) || 3));
+      const espera = Math.max(0, Math.min(60_000, Math.trunc(Number(i.espera ?? 1000)) || 0));
+      for (let n = 1; ; n++) {
+        try {
+          await sub("cuerpo");
+          return;
+        } catch (x) {
+          if (x instanceof Fin || x instanceof Cancelar || x instanceof Romper || x instanceof Continuar || n >= veces) throw x;
+          a.traza?.({ tipo: "debug", manejador: m.cadena.at(-1)!, ruta, texto: `Intento ${n} fallido: ${x instanceof Error ? x.message : String(x)}`, nivel: "aviso" });
+          if (espera) await a.esperar(espera);
+        }
+      }
+    }
+    case "conTiempoLimite": {
+      const ms = Math.max(100, Math.min(600_000, Math.trunc(Number(i.milisegundos ?? 10_000)) || 10_000));
+      let reloj: ReturnType<typeof setTimeout> | undefined;
+      const limite = new Promise<never>((_, rechazar) => {
+        reloj = setTimeout(() => rechazar(new ErrorManejador(`Se ha pasado el tiempo (${ms} ms)`, "tiempo")), ms);
+      });
+      try {
+        await Promise.race([sub("cuerpo"), limite]);
+      } finally {
+        clearTimeout(reloj);
+      }
+      return;
+    }
+    case "pedirDatos": {
+      if (!a.pedirDatos) throw new ErrorManejador("Aquí no se pueden pedir datos");
+      const campos = ((i.campos as Record<string, unknown>[] | undefined) ?? []).filter((c) => typeof c.variable === "string" && c.variable);
+      const r = await a.pedirDatos({
+        ...(i.titulo ? { titulo: texto(i.titulo, m, e) } : {}),
+        ...(i.texto ? { texto: texto(i.texto, m, e) } : {}),
+        textoAceptar: s("textoAceptar") || "Aceptar",
+        campos: campos.map((c) => ({
+          variable: String(c.variable),
+          etiqueta: String(c.etiqueta ?? c.variable),
+          tipo: String(c.tipo ?? "texto"),
+          opciones: String(c.opciones ?? "")
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean),
+          obligatorio: c.obligatorio === true,
+          // Empieza con lo que ya tenga la variable.
+          valor: leerVariable(String(c.variable), m, e) ?? null,
+        })),
+      });
+      if (r) for (const c of campos) asignar(String(c.variable), r[String(c.variable)] ?? null, m, e);
+      await sub(r ? "siAcepta" : "siCancela");
+      return;
+    }
+    case "confirmarEscribiendo": {
+      if (!a.confirmarEscribiendo) throw new ErrorManejador("Aquí no se puede pedir confirmación");
+      const ok = await a.confirmarEscribiendo(texto(i.texto, m, e), texto(i.palabra, m, e));
+      await sub(ok ? "siAcepta" : "siCancela");
+      return;
+    }
+    case "recargarPagina":
+      if (!a.recargar) throw new ErrorManejador("Aquí no se puede recargar la página");
+      a.recargar();
+      throw new Fin();
+    case "cambiarParametros": {
+      if (!a.cambiarParametros) throw new ErrorManejador("Aquí no hay dirección que cambiar");
+      const ps: Record<string, string | null> = {};
+      for (const p of (i.parametros as { nombre?: string; valor?: unknown }[] | undefined) ?? []) {
+        if (!p.nombre) continue;
+        const v = p.valor === undefined || p.valor === "" ? null : texto(p.valor, m, e);
+        ps[p.nombre] = v === "" ? null : v;
+      }
+      a.cambiarParametros(ps, i.reemplazar !== false);
+      return;
+    }
+    case "abrirEnPestana":
+      if (!a.abrirEnPestana) throw new ErrorManejador("Aquí no se pueden abrir pestañas");
+      a.abrirEnPestana(s("pagina"), Object.fromEntries(Object.entries((i.parametros as Record<string, unknown>) ?? {}).map(([k, v]) => [k, texto(v, m, e)])));
+      return;
+    case "desplazarA":
+      a.desplazar?.(s("control"));
+      return;
+    case "exportarLista": {
+      if (!a.descargarTexto) throw new ErrorManejador("Aquí no se pueden descargar ficheros");
+      const l = listaDe(valor(i.lista, m, e));
+      const columnas = ((i.columnas as { campo?: string; titulo?: string }[] | undefined) ?? []).filter((c) => c.campo);
+      const nombre = (i.fichero ? texto(i.fichero, m, e) : "") || "lista";
+      a.descargarTexto(`${nombre.replace(/[\\/:*?"<>|]+/g, "-")}.csv`, aCsv(l, columnas), "text/csv;charset=utf-8");
+      return;
+    }
+    case "imprimirPagina":
+      a.imprimir?.();
+      return;
+    case "descargarObjeto": {
+      if (!a.descargarObjeto) throw new ErrorManejador("Aquí no se pueden descargar ficheros");
+      const clave = texto(i.clave, m, e);
+      if (!clave) throw new ErrorManejador("La clave del registro está vacía");
+      a.descargarObjeto(s("tabla"), clave, s("campo"));
+      return;
+    }
+    case "sonido":
+      a.sonido?.((["exito", "aviso", "error"].includes(s("tipo")) ? s("tipo") : "exito") as "exito" | "aviso" | "error");
+      return;
+    case "pantallaEncendida":
+      if (!a.pantallaEncendida) throw new ErrorManejador("Este navegador no puede mantener la pantalla encendida");
+      await a.pantallaEncendida(i.activar !== false);
+      return;
+    case "posicion": {
+      if (!a.posicion) throw new ErrorManejador("Este navegador no da la posición");
+      try {
+        asignar(s("variable"), await a.posicion(), m, e);
+      } catch (x) {
+        await conSiError(x, i, m, e, sub);
+      }
+      return;
+    }
+    case "infoDispositivo":
+      asignar(s("variable"), a.infoDispositivo?.() ?? {}, m, e);
+      return;
+    case "guardarPreferencia":
+      if (!a.preferencias) throw new ErrorManejador("Aquí no se pueden guardar preferencias");
+      a.preferencias.guardar(s("clave"), valor(i.valor, m, e));
+      return;
+    case "leerPreferencia": {
+      const v = a.preferencias?.leer(s("clave"));
+      asignar(s("variable"), v === undefined || v === null ? (i.defecto ? valor(i.defecto, m, e) : null) : v, m, e);
+      return;
+    }
+    case "registrarAuditoria":
+      if (!a.auditar) throw new ErrorManejador("Aquí no hay registro de auditoría");
+      await a.auditar({ cadena: m.cadena, ruta }, texto(i.texto, m, e).slice(0, 500));
+      return;
+    case "medirTiempo": {
+      const t0 = Date.now();
+      try {
+        await sub("cuerpo");
+      } finally {
+        a.traza?.({ tipo: "debug", manejador: m.cadena.at(-1)!, ruta, texto: `${s("etiqueta") || "Tiempo"}: ${Date.now() - t0} ms`, nivel: "info" });
+      }
+      return;
+    }
     default:
+      if (esComandoDatos(i.cmd)) return comandoDatos(i, ruta, m, e, sub);
       throw new ErrorManejador(`El comando ${i.cmd} aún no se puede ejecutar aquí`);
   }
+}
+
+// ---------------------------------------------------------------- tanda 2: ayudas
+
+const listaDe = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === null || v === undefined || v === "" ? [] : [v]);
+
+/** Propiedad de un elemento por ruta ('IMPORTE', 'cliente.saldo'). */
+function propiedad(x: unknown, ruta: string): unknown {
+  if (!ruta) return x;
+  let a: unknown = x;
+  for (const k of ruta.split(".")) {
+    if (a === null || typeof a !== "object") return undefined;
+    a = (a as Record<string, unknown>)[k];
+  }
+  return a;
+}
+
+export function calcularSobreLista(l: readonly unknown[], operacion: string, campo: string): number | null {
+  const valores = l.map((x) => propiedad(x, campo)).filter((v) => v !== null && v !== undefined && v !== "");
+  if (operacion === "cuenta") return valores.length;
+  const nums = valores.map((v) => (typeof v === "number" ? v : Number(String(v).replace(",", ".")))).filter((n) => Number.isFinite(n));
+  if (!nums.length) return operacion === "suma" ? 0 : null;
+  if (operacion === "media") return nums.reduce((a, b) => a + b, 0) / nums.length;
+  if (operacion === "maximo") return Math.max(...nums);
+  if (operacion === "minimo") return Math.min(...nums);
+  return nums.reduce((a, b) => a + b, 0);
+}
+
+/** CSV con «;» (el que abre bien Excel en español), comillas cuando hace falta y BOM para los acentos. */
+export function aCsv(l: readonly unknown[], columnas: readonly { campo?: string; titulo?: string }[]): string {
+  const filas = l.map((x) => (x !== null && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : { valor: x }));
+  const cols = columnas.length
+    ? columnas.map((c) => ({ campo: c.campo!, titulo: c.titulo || c.campo! }))
+    : [...new Set(filas.flatMap((f) => Object.keys(f)))].filter((k) => k !== "_dir").map((k) => ({ campo: k, titulo: k }));
+  const celda = (v: unknown) => {
+    let t = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+    // Contra la inyección de fórmulas al abrirlo en Excel (=, +, -, @ al principio).
+    if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+    return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const lineas = [cols.map((c) => celda(c.titulo)).join(";"), ...filas.map((f) => cols.map((c) => celda(propiedad(f, c.campo))).join(";"))];
+  return `\uFEFF${lineas.join("\r\n")}`;
+}
+
+/** Un fallo con «Si falla»: se ejecuta y termina el manejador (como «Ejecutar proceso»); sin él, sigue su camino. */
+async function conSiError(x: unknown, i: Instruccion, m: Marco, _e: EntornoEjecucion, sub: (clave: string, bucle?: boolean) => Promise<void>): Promise<never> {
+  const err = x instanceof ErrorManejador ? x : new ErrorManejador(x instanceof Error ? x.message : String(x));
+  const siError = Array.isArray(i.siError) ? (i.siError as Instruccion[]) : [];
+  if (!siError.some((y) => !y.desactivada)) throw err;
+  const anterior = m.error;
+  m.error = { mensaje: err.message, codigo: err.codigo };
+  try {
+    await sub("siError");
+  } finally {
+    m.error = anterior;
+  }
+  throw new Fin();
+}
+
+/** Cargar lista, Leer, Alta, Modificar, Eliminar y ¿Ya existe?: valores aquí, el resto lo pone el servidor. */
+async function comandoDatos(i: Instruccion, ruta: RutaInstruccion, m: Marco, e: EntornoEjecucion, sub: (clave: string, bucle?: boolean) => Promise<void>): Promise<void> {
+  const a = e.anfitrion;
+  const s = (k: string) => (typeof i[k] === "string" ? (i[k] as string) : "");
+  if (!a.datos) throw new ErrorManejador("Aquí no se puede hablar con Velneo");
+  const enviado: ValoresDatos = {};
+  if (i.cmd === "cargarLista" && origenDe(i) === "busqueda") {
+    enviado.variables = Object.fromEntries(Object.entries((i.variables as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))]));
+  }
+  if ((i.cmd === "cargarLista" && origenDe(i) === "tabla") || i.cmd === "existeRegistro") {
+    const calc = (x: unknown) => (x === undefined || x === "" ? null : primitivo(valor(x, m, e)));
+    // «Entre»: [desde, hasta]; cada lado vacío lo resuelve el servidor (desde o hasta solo).
+    enviado.filtros = filtrosDe(i).map((f) => (f.op === "between" ? [calc(f.valor), calc(f.hasta)] : calc(f.valor)));
+  }
+  if (["leerRegistro", "modificarRegistro", "eliminarRegistro"].includes(i.cmd)) enviado.clave = primitivo(valor(i.clave, m, e));
+  if (i.cmd === "crearRegistro" || i.cmd === "modificarRegistro") {
+    enviado.valores = Object.fromEntries(Object.entries((i.valores as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))]));
+  }
+  let r: RespuestaDatos;
+  try {
+    r = await a.datos({ cadena: m.cadena, ruta }, enviado);
+  } catch (x) {
+    return conSiError(x, i, m, e, sub);
+  }
+  switch (i.cmd) {
+    case "cargarLista":
+      asignar(s("variable"), r.registros ?? [], m, e);
+      if (s("total")) asignar(s("total"), r.total ?? (r.registros ?? []).length, m, e);
+      break;
+    case "leerRegistro":
+      if (!r.registro) {
+        await sub("siNo");
+        return;
+      }
+      asignar(s("variable"), r.registro, m, e);
+      break;
+    case "crearRegistro":
+      if (s("variable")) asignar(s("variable"), r.registro ?? null, m, e);
+      break;
+    case "existeRegistro":
+      asignar(s("variable"), r.existe === true, m, e);
+      return;
+  }
+  await sub("siOk");
 }
 
 
