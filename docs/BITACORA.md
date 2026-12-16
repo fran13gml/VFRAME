@@ -5,6 +5,42 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Auditoría (5): Velneo lento o caído — plazos, cortacircuitos y errores claros
+
+Propuesta 2 de `claude/AUDITORIA-PROPUESTAS.md`.
+
+**Hecho**
+- **Plazos (conector):**
+  - cada lectura tiene un plazo total, reintentos incluidos (`plazoLecturaMs`, 10 s); un `Retry-After` que se pase del plazo no se espera;
+  - además, el plazo de la página (`plazo()`): el runtime da uno por petición con `cache` de React (`VFRAME_PLAZO_PAGINA_MS`, 8 s), compartido por fuentes, indicadores, gráficos, líneas y combos;
+  - lo que no llega a tiempo sale en su bloque como «Velneo tarda demasiado: estos datos no han llegado a tiempo»; el resto de la página se ve;
+  - las escrituras y los procesos no se cortan por el plazo de la página (cortarlos no los para en Velneo).
+- **Cortacircuitos (conector, `cortacircuitos.ts`):** uno por ruta, compartido por todas las claves.
+  - 5 fallos seguidos de caída (sin respuesta, plazo agotado tras 3 s o más, 502, 503) lo abren durante 10 s: las peticiones fallan al momento sin salir, escrituras incluidas (así se sabe seguro que no se grabó nada);
+  - después deja pasar una sola de prueba; cualquier respuesta de Velneo, aunque sea un 4xx, lo cierra;
+  - `VFRAME_CORTACIRCUITOS_FALLOS` y `VFRAME_CORTACIRCUITOS_ESPERA_MS`.
+- **Diagnóstico (conector):**
+  - 404 sin contenido: «responde, pero no como una API de Velneo… ruta, solución arrancada, licencia con servicio HTTPS» (lo de la licencia);
+  - 401: «Velneo no acepta la clave de la API»; redirección: «usa la dirección final (¿http en lugar de https?)»; una página web en lugar de JSON: «¿proxy, portal o ruta equivocada?»;
+  - red: ECONNREFUSED, ENOTFOUND, ETIMEDOUT, ECONNRESET, https contra un puerto http…, cada uno con qué revisar;
+  - el HTML de la página de error de un proxy ya no se enseña;
+  - `VelneoError.deConexion` separa los errores de la conexión de los del dato.
+- **Mensajes al usuario (runtime, `lib/errores.ts`):** un solo sitio para todo el runtime.
+  - Errores del dato (clave duplicada, trigger, no existe): el texto de Velneo.
+  - Errores de conexión en producción: una frase y «avisa al administrador»; el diagnóstico va al registro del servidor (sin repetirlo más de una vez por minuto). En desarrollo, o con `VFRAME_DETALLE_ERRORES=1`, se ve el diagnóstico.
+  - La ficha ya no mira si el texto del error contiene «404»: usa el código.
+- **Simulador:** `POST /__simulador/fallos` (retraso, código, sin cuerpo, solo una ruta).
+
+**Pruebas:**
+- conector 64 (10 nuevos: plazos, cortacircuitos, diagnósticos), runtime 49 (3 nuevos);
+- punta a punta `velneo-caido.spec.ts`: lento (la página sale en el plazo), caído (deja de insistir sin llamar a Velneo y se recupera solo), 404 vacío y clave rechazada explicados, guardar con Velneo caído sin perder lo escrito. 42 en total, todas pasan.
+
+**Pendiente:**
+- **[VALIDAR]** con Velneo real los tiempos: 8 s por página y 10 s por lectura pueden ser cortos para búsquedas pesadas (se cambian por variable).
+- Un esqueleto mientras llega lo lento: va con la propuesta 1 (pintar por bloques).
+
+---
+
 ## 2026-12-16 — Auditoría (4): servidor endurecido
 
 Propuesta 5 de `claude/AUDITORIA-PROPUESTAS.md`.

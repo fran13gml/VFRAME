@@ -4,6 +4,7 @@
  * permisos (todo recalculado aquí, como al pintar), hasta 10.000 filas, pidiendo a Velneo de 500 en 500.
  * Separador «;», coma decimal y BOM UTF-8 para que Excel lo abra bien con doble clic.
  */
+import { codigoError, mensajeError } from "@/lib/errores";
 import { VelneoError, type Filtro } from "@velneo-builder/conector";
 import {
   caminoA,
@@ -100,7 +101,7 @@ export async function GET(req: Request) {
       }
     }
   } catch (e) {
-    return new Response(e instanceof VelneoError ? `Velneo: ${e.mensaje}` : "No se ha podido exportar", { status: 502 });
+    return new Response(mensajeError(e, "No se ha podido exportar"), { status: 502 });
   }
 
   const lineas = [cols.map((c) => celda(c.titulo || c.def?.nombre || c.campo)).join(";")];

@@ -4,6 +4,7 @@
  */
 import "server-only";
 import { createHash } from "node:crypto";
+import { cache } from "react";
 import { crearCliente, type ClienteVelneo, type TablaEsquema } from "@velneo-builder/conector";
 import type { AppEnEjecucion } from "./app";
 import type { LlamarProceso } from "./login";
@@ -13,6 +14,19 @@ import { conAuditoria } from "./auditoria";
 import type { ContextoValores } from "@velneo-builder/modelo";
 
 const clientes = new Map<string, ClienteVelneo>();
+
+const numero = (v: string | undefined, defecto: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : defecto;
+};
+
+/**
+ * Plazo de la petición en curso (AUDITORIA-PROPUESTAS §2): todas las lecturas a Velneo de una misma página
+ * (fuentes, indicadores, gráficos, líneas, combos) comparten un plazo total. Lo que no llegue a tiempo sale como
+ * «no ha llegado a tiempo» en su bloque y el resto de la página se ve. `cache` de React lo hace por petición; fuera
+ * de una (acciones, rutas de la API), cada llamada empieza su propio plazo.
+ */
+const plazoPeticion = cache(() => Date.now() + numero(process.env.VFRAME_PLAZO_PAGINA_MS, 8000));
 
 function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): ClienteVelneo {
   // Primero el .env de la app; si no, el entorno del proceso (agente configurado por variables).
@@ -27,6 +41,9 @@ function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): Cl
     c = crearCliente({
       url,
       credencial,
+      plazo: plazoPeticion,
+      plazoLecturaMs: numero(process.env.VFRAME_PLAZO_LECTURA_MS, 10_000),
+      cortacircuitos: { umbral: numero(process.env.VFRAME_CORTACIRCUITOS_FALLOS, 5), esperaMs: numero(process.env.VFRAME_CORTACIRCUITOS_ESPERA_MS, 10_000) },
       alPeticion: process.env.NODE_ENV === "production" ? undefined : (t) => console.log(`[velneo] ${t.metodo} ${t.ruta} → ${t.status} (${t.ms} ms)`),
     } as Parameters<typeof crearCliente>[0]);
     clientes.set(clave, c);

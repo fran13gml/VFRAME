@@ -44,6 +44,16 @@ export async function eliminarEnVelneo(dir: number): Promise<void> {
   if (!r.ok) throw new Error(`El simulador no aceptó la baja: ${r.status}`);
 }
 
+/** Velneo lento o caído hasta el siguiente reinicio del simulador (ver simulador.mjs › /__simulador/fallos). */
+export async function fallarVelneo(f: { retrasoMs?: number; estado?: number; cuerpoVacio?: boolean; ruta?: string }): Promise<void> {
+  await fetch(`${URL_SIMULADOR}/__simulador/fallos`, { method: "POST", body: JSON.stringify(f) });
+}
+
+/** Velneo vuelve a la normalidad (datos de partida, sin fallos). */
+export async function reiniciarVelneo(): Promise<void> {
+  await fetch(`${URL_SIMULADOR}/__simulador/reiniciar`, { method: "POST" });
+}
+
 export async function peticionesVelneo(): Promise<{ metodo: string; ruta: string }[]> {
   return (await (await fetch(`${URL_SIMULADOR}/__simulador/peticiones`)).json()) as { metodo: string; ruta: string }[];
 }

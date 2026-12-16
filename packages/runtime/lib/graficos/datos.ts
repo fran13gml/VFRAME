@@ -6,6 +6,7 @@
  *   · json / fórmula: el JSON escrito o lo que dé la fórmula.
  * Siempre se comprueba la forma del tipo; si no encaja, se devuelve qué se esperaba (con un ejemplo).
  */
+import { codigoError, mensajeError } from "@/lib/errores";
 import "server-only";
 import type { Filtro, Registro } from "@velneo-builder/conector";
 import { LIMITE_MAXIMO } from "@velneo-builder/conector";
@@ -148,6 +149,6 @@ export async function datosGrafico(app: AppEnEjecucion, pagina: Pagina, nodo: No
       }
     }
   } catch (e) {
-    return { ok: false, mensaje: e instanceof Error ? e.message : "No se pudieron leer los datos", ejemplo };
+    return { ok: false, mensaje: mensajeError(e, "No se pudieron leer los datos"), ejemplo };
   }
 }

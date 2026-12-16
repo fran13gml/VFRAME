@@ -3,6 +3,7 @@
  * vale lo que dice la cabecera (por defecto, su #ID). Todo se decide en el servidor: qué líneas son de esta
  * cabecera, qué columnas se pueden escribir y qué valores pone el alta.
  */
+import { codigoError, mensajeError } from "@/lib/errores";
 import "server-only";
 import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
 import { aTexto, evaluarValor, type ColumnaLinea, type ContextoValores, type Nodo, type ValorExpresion } from "@velneo-builder/modelo";
@@ -161,7 +162,7 @@ export async function cargarLineas(app: AppEnEjecucion, rol: string, pr: PropsLi
       base.totales[c.campo] = r;
     }
   } catch (e) {
-    base.error = e instanceof Error ? e.message : "No se pudieron cargar las líneas";
+    base.error = mensajeError(e, "No se pudieron cargar las líneas");
   }
   return base;
 }

@@ -2,6 +2,7 @@
 /**
  * Entrar y salir. La contraseña solo pasa por aquí de camino a Velneo (FWK_LOGIN): no se guarda ni se registra.
  */
+import { mensajeError } from "@/lib/errores";
 import { VelneoError } from "@velneo-builder/conector";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -20,9 +21,10 @@ const SIN_VELNEO = "No se puede conectar con Velneo. Inténtalo de nuevo en unos
 
 /** Mensaje de error de conexión: en desarrollo, con la causa real (en producción, solo en el registro). */
 function sinVelneo(e: unknown): string {
-  const causa = e instanceof VelneoError ? `${e.status || ""} ${e.mensaje}`.trim() : e instanceof Error ? e.message : String(e);
-  console.error(`[vframe] login: ${causa}`);
-  return process.env.NODE_ENV === "production" ? SIN_VELNEO : `${SIN_VELNEO} · Detalle (solo en desarrollo): ${causa}`;
+  // Al entrar, cualquier fallo es de conexión: mismo mensaje (con su diagnóstico en desarrollo).
+  if (e instanceof VelneoError && !e.deConexion) console.error(`[vframe] login: ${e.message}`);
+  const m = mensajeError(e, SIN_VELNEO);
+  return e instanceof VelneoError && !e.deConexion ? SIN_VELNEO : m;
 }
 
 function inicio(app: AppEnEjecucion): string {

@@ -115,17 +115,21 @@ npm run e2e:informe      # informe de la última ejecución (con trazas de las q
 - Cada prueba empieza con los datos del simulador y las preferencias de usuario como al principio, y **falla si la página da un error de consola**.
 - En GitHub se lanzan solas en cada subida (`.github/workflows/pruebas.yml`).
 
-## Seguridad del servidor
+## Seguridad y fiabilidad del servidor
 
 - Cabeceras de seguridad en todas las páginas (CSP con nonce, sin marcos ajenos salvo el editor). HSTS solo si se sirve por https.
 - Login con límite de intentos: tras 5 fallos de un usuario (o 20 desde una dirección), espera creciente de 30 s a 15 min.
 - Registro de quién cambia qué: una línea por alta, modificación, baja o proceso, con los nombres de los campos y nunca sus valores.
+- Velneo lento o caído: la página nunca espera más de su plazo; tras varios fallos seguidos se deja de insistir unos segundos; los errores de conexión dicen qué revisar (en producción, al usuario solo «avisa al administrador»).
 
 | Variable | Para qué | Por defecto |
 | --- | --- | --- |
 | `VFRAME_AUDITORIA` | Carpeta del registro de auditoría (`no` lo apaga) | `~/.vframe/auditoria` |
 | `VFRAME_LOGIN_FALLOS` / `VFRAME_LOGIN_FALLOS_DIRECCION` | Fallos de login sin espera, por usuario / por dirección | 5 / 20 |
 | `VFRAME_LIMITE_ESCRITURAS` / `_PROCESOS` / `_EXPORTACIONES` | Máximo por usuario y minuto | 300 / 120 / 10 |
+| `VFRAME_PLAZO_PAGINA_MS` / `VFRAME_PLAZO_LECTURA_MS` | Tiempo máximo esperando a Velneo por página / por lectura | 8000 / 10000 |
+| `VFRAME_CORTACIRCUITOS_FALLOS` / `_ESPERA_MS` | Fallos seguidos que hacen dejar de insistir / cuánto tiempo | 5 / 10000 |
+| `VFRAME_DETALLE_ERRORES` | `1`: en producción, el usuario ve el diagnóstico de conexión completo (para la puesta en marcha) | — |
 | `VFRAME_ORIGENES_PERMITIDOS` | Hosts extra (separados por comas) si el proxy no reenvía `x-forwarded-host` | — |
 
 ## Documentación

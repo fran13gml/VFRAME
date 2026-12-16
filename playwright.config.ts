@@ -48,6 +48,9 @@ export default defineConfig({
         VELNEO_URL: `${URL_SIMULADOR}/fwk_api/`,
         VELNEO_KEY: CLAVE_SIMULADOR,
         VFRAME_DIST_DIR: ".next-e2e",
+        // Plazos cortos para que las pruebas de Velneo lento o caído no tarden.
+        VFRAME_PLAZO_PAGINA_MS: "3000",
+        VFRAME_CORTACIRCUITOS_ESPERA_MS: "1500",
       },
       reuseExistingServer: reutilizar,
       timeout: 180_000,

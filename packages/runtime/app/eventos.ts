@@ -6,6 +6,7 @@
  * definición y el rol puede ver el control (autorizarComando). Proceso y variable salen de la definición;
  * del navegador solo llegan los valores ya calculados de los argumentos.
  */
+import { codigoError, mensajeError } from "@/lib/errores";
 import { VelneoError } from "@velneo-builder/conector";
 import { autorizarComando, objetoDe, VARIABLE_USUARIO, type PeticionComando } from "@velneo-builder/modelo";
 import { cargarApp } from "@/lib/app";
@@ -67,7 +68,7 @@ export async function comandoServidor(entrada: PeticionComando & { pagina: strin
         const r = await ejecutarBusqueda(clienteVelneo(app, rol, ctxReglas), reglasDe(app, rol, ctxReglas), o.id, null, vars, { limite: 500 });
         return { ok: true, valor: null, variables: {}, registros: r.registros, total: r.total ?? r.registros.length };
       } catch (e) {
-        return { ok: false, mensaje: e instanceof VelneoError ? e.mensaje : e instanceof Error ? e.message : "No se pudo ejecutar la búsqueda", codigo: e instanceof VelneoError ? e.status : "error" };
+        return { ok: false, mensaje: mensajeError(e, "No se pudo ejecutar la búsqueda"), codigo: codigoError(e) ?? "error" };
       }
     }
     proceso = o.id;
@@ -84,7 +85,7 @@ export async function comandoServidor(entrada: PeticionComando & { pagina: strin
   } catch (e) {
     if (e instanceof VelneoError) {
       if (e.procesoEnCurso) return { ok: false, mensaje: "El proceso sigue ejecutándose en Velneo; revisa el resultado más tarde", codigo: e.status };
-      return { ok: false, mensaje: e.status === 503 ? `Velneo no está disponible: ${e.mensaje}` : e.mensaje, codigo: e.status };
+      return { ok: false, mensaje: mensajeError(e, "No se pudo ejecutar el proceso"), codigo: e.status };
     }
     return { ok: false, mensaje: e instanceof Error ? e.message : "No se pudo ejecutar el proceso", codigo: "error" };
   }

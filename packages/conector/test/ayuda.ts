@@ -37,7 +37,7 @@ export function json(nombreFixture: string, status = 200): RespuestaSimulada {
  */
 export function clienteSimulado(
   respuestas: RespuestaSimulada[] | ((l: Llamada) => RespuestaSimulada),
-  extra: { reintentos?: number } = {},
+  extra: { reintentos?: number; cortacircuitos?: import("../src/index.js").Cortacircuitos; plazo?: () => number | undefined; plazoLecturaMs?: number; fetch?: typeof fetch } = {},
 ): { cliente: ClienteVelneo; llamadas: Llamada[]; trazas: TrazaPeticion[]; esperas: number[] } {
   const llamadas: Llamada[] = [];
   const trazas: TrazaPeticion[] = [];
@@ -67,7 +67,10 @@ export function clienteSimulado(
   const cliente = crearCliente({
     url: BASE,
     credencial: "CLAVE_SECRETA",
-    fetch: fetchFalso,
+    fetch: extra.fetch ?? fetchFalso,
+    cortacircuitos: extra.cortacircuitos ?? false,
+    ...(extra.plazo ? { plazo: extra.plazo } : {}),
+    ...(extra.plazoLecturaMs !== undefined ? { plazoLecturaMs: extra.plazoLecturaMs } : {}),
     alPeticion: (t) => trazas.push(t),
     esperar: async (ms) => {
       esperas.push(ms);

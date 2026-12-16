@@ -38,8 +38,9 @@ describe("errores problem+json reales", () => {
     expect(e).toBeInstanceOf(VelneoError);
     const err = e as VelneoError;
     expect(err.status).toBe(401);
-    expect(err.tipo).toBe("https://velneo.com/api/problems/401");
-    expect(err.mensaje).toBe("Falta cabecera Authorization: Bearer <token>");
+    expect(err.tipo).toBe("credencial");
+    expect(err.mensaje).toContain("Velneo no acepta la clave de la API («Falta cabecera Authorization: Bearer <token>»)");
+    expect(err.deConexion).toBe(true);
     expect(err.requestId).toBe("req-1");
     expect(err.reintentable).toBe(false);
   });
@@ -98,25 +99,37 @@ describe("errores de red", () => {
       url: "https://77.216.204.2/fwk_api",
       credencial: "x",
       reintentos: 0,
+      cortacircuitos: false,
       fetch: async () => {
         throw new TypeError("fetch failed", { cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }) });
       },
     });
     const err = (await cliente.tablas.catalogo().catch((x: unknown) => x)) as VelneoError;
-    expect(err.mensaje).toBe("No se pudo conectar con Velneo: connect ECONNREFUSED (ECONNREFUSED)");
+    expect(err.mensaje).toBe("El servidor rechaza la conexión en ese puerto: ¿vServer parado o puerto equivocado? (ECONNREFUSED)");
   });
 });
 
 describe("reintentos", () => {
   it("reintenta lecturas ante 503 respetando Retry-After", async () => {
     const { cliente, llamadas, esperas } = clienteSimulado([
-      { status: 503, cuerpo: '{"status":503,"detail":"pausada"}', tipo: "application/problem+json", cabeceras: { "retry-after": "30" } },
+      { status: 503, cuerpo: '{"status":503,"detail":"pausada"}', tipo: "application/problem+json", cabeceras: { "retry-after": "2" } },
       json("tablas.json"),
     ]);
     const t = await cliente.tablas.catalogo();
     expect(t.length).toBeGreaterThan(0);
     expect(llamadas).toHaveLength(2);
-    expect(esperas).toEqual([30_000]);
+    expect(esperas).toEqual([2_000]);
+  });
+
+  it("no espera más allá del plazo de la lectura (Retry-After de 30 s con plazo de 10 s)", async () => {
+    const { cliente, llamadas, esperas } = clienteSimulado([
+      { status: 503, cuerpo: '{"status":503,"detail":"Instancia pausada"}', tipo: "application/problem+json", cabeceras: { "retry-after": "30" } },
+    ]);
+    const err = (await cliente.tablas.catalogo().catch((x: unknown) => x)) as VelneoError;
+    expect(err.status).toBe(503);
+    expect(err.mensaje).toBe("Instancia pausada");
+    expect(llamadas).toHaveLength(1);
+    expect(esperas).toEqual([]);
   });
 
   it("reintenta lecturas ante fallo de red y acaba lanzando status 0", async () => {

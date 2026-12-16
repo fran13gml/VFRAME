@@ -4,6 +4,7 @@
  * decididos aquí con la definición); lo que pasa antes y después lo hacen los manejadores conectados a las
  * señales de la ficha (antesDeGuardar, alGuardar…), que se ejecutan en el navegador.
  */
+import { codigoError, mensajeError } from "@/lib/errores";
 import { VelneoError, type Registro } from "@velneo-builder/conector";
 import { caminoA, encajarRuta, estadoNodo, evaluarValor, RAIZ, type ContextoValores, type EstadoPadre, type Fuente, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
@@ -45,8 +46,7 @@ export interface ConflictoFicha {
 
 const fallo = (texto: string): RespuestaFicha => ({ ok: false, avisos: [{ tipo: "error", texto }] });
 
-const mensajeVelneo = (e: unknown, defecto: string) =>
-  e instanceof VelneoError ? (e.status === 503 ? `Velneo no está disponible: ${e.mensaje}` : e.mensaje) : e instanceof Error ? e.message : defecto;
+const mensajeVelneo = mensajeError;
 
 interface Contexto {
   app: AppEnEjecucion;

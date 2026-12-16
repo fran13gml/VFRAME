@@ -3,6 +3,7 @@
  * minigráfica. Cada valor sale de una fórmula, del total de una fuente, de un agregado de un campo de una fuente,
  * de una tabla con filtros, de un campo de un registro o de un proceso de Velneo.
  */
+import { codigoError, mensajeError } from "@/lib/errores";
 import "server-only";
 import type { Filtro } from "@velneo-builder/conector";
 import { agregar, agregarParaGrafico, aTexto, evaluarValor, type Agregacion, type ContextoValores, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
@@ -123,7 +124,7 @@ export async function valoresKpi(app: AppEnEjecucion, pagina: Pagina, nodo: Nodo
       if (d && d.categorias.length) r.serie = { etiquetas: d.categorias.slice(-12), valores: d.series[0]!.datos.slice(-12) };
     }
   } catch (e) {
-    r.error = e instanceof Error ? e.message : "No se pudo calcular";
+    r.error = mensajeError(e, "No se pudo calcular");
   }
   return r;
 }

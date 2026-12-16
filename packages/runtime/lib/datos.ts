@@ -1,4 +1,5 @@
 /** Carga de las fuentes de datos de una página. */
+import { codigoError, mensajeError } from "@/lib/errores";
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
 import { declaracion, propiedadesDe, filtrosDePanel, rolesEfectivos, rolPermitido, type FiltroPanel, type ResultadoPanel, COMPONENTES_CAMPO, camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
@@ -13,6 +14,8 @@ export interface DatosFuente {
   pagina?: PaginaDatos<Registro>;
   registro?: Registro | null;
   error?: string;
+  /** Código del error (404: el registro no existe o no está en el ámbito del usuario). */
+  codigo?: number;
   /** Filtros, búsqueda y orden que ha puesto el usuario en la rejilla (para los chips). */
   usuario?: ResultadoFiltrosRejilla;
   /**
@@ -287,7 +290,9 @@ export async function cargarFuentes(
           }
         }
       } catch (e) {
-        datos.error = e instanceof VelneoError ? `Velneo ${e.status || ""}: ${e.mensaje}` : e instanceof Error ? e.message : String(e);
+        datos.error = mensajeError(e, "No se pudieron leer los datos");
+        const codigo = codigoError(e);
+        if (codigo !== undefined) datos.codigo = codigo;
       }
       return [nombre, datos];
     }),

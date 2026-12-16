@@ -2,6 +2,7 @@
  * Renderizado de nodos (Server Components). Cada `tipo` del modelo se asocia a un componente React.
  * Para añadir un componente: declararlo en @velneo-builder/modelo y registrarlo aquí (extensibilidad uniforme).
  */
+import { codigoError, mensajeError } from "@/lib/errores";
 import Link from "next/link";
 import { Suspense, type ReactNode, type CSSProperties } from "react";
 import type { CampoEsquema, Registro, TablaEsquema } from "@velneo-builder/conector";
@@ -515,7 +516,7 @@ function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; es
   const datos = ctx.datos[p.fuente];
   if (!datos) return <div className="aviso aviso-error">Fuente inexistente: {p.fuente}</div>;
   if (datos.error) {
-    return <div className="aviso aviso-error">{/404/.test(datos.error) ? "El registro no existe o se ha eliminado" : datos.error}</div>;
+    return <div className="aviso aviso-error">{datos.codigo === 404 ? "El registro no existe o se ha eliminado" : datos.error}</div>;
   }
   const registro = datos.registro ?? null;
   const tabla = datos.tabla ? tablaEsquema(ctx.app, datos.tabla) : undefined;
@@ -653,7 +654,7 @@ async function opcionesIniciales(nodo: Nodo, ctx: ContextoRender, valor: string)
       opciones = r.opciones;
       hayMas = r.hayMas;
     } catch (e) {
-      error = e instanceof Error ? e.message : "No se pudieron cargar las opciones";
+      error = mensajeError(e, "No se pudieron cargar las opciones");
     }
   }
   let textoValor = opciones.find((o) => o.valor === valor)?.texto ?? "";

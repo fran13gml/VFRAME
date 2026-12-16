@@ -12,6 +12,9 @@
  *   POST /__simulador/reiniciar   → vuelve a los datos de partida y vacía el registro de escrituras
  *   GET  /__simulador/escrituras  → escrituras recibidas [{ metodo, ruta, cuerpo }]
  *   GET  /__simulador/peticiones  → todas las peticiones [{ metodo, ruta }] (para contar llamadas)
+ *   POST /__simulador/fallos      → simula un Velneo lento o caído hasta reiniciar. Cuerpo:
+ *        { retrasoMs?, estado?, cuerpoVacio?, ruta? }  — `ruta`: solo las peticiones que la contienen;
+ *        `estado`: responde ese código (503, 401, 404…); `cuerpoVacio`: sin cuerpo (como una ruta inexistente).
  *
  * Uso: node simulador.mjs  (VELNEO_SIM_PUERTO=8766, VELNEO_SIM_CLAVE=clave-de-pruebas)
  */
@@ -34,6 +37,8 @@ const VARIABLES_BUSQUEDA = new Set(["ALM", "ART", "EMP", "LOT", "PRE"]);
 let registros = structuredClone(INICIAL);
 let escrituras = [];
 let peticiones = [];
+let fallos = null;
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const sinTildes = (x) => String(x ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const numero = (x) => (x === "" || x === null || Number.isNaN(Number(x)) ? x : Number(x));
@@ -112,6 +117,11 @@ async function atender(req, res) {
       registros = structuredClone(INICIAL);
       escrituras = [];
       peticiones = [];
+      fallos = null;
+      return responder(res, 200, { ok: true });
+    }
+    if (p === "/__simulador/fallos" && req.method === "POST") {
+      fallos = await cuerpoJson(req);
       return responder(res, 200, { ok: true });
     }
     if (p === "/__simulador/escrituras") return responder(res, 200, escrituras);
@@ -120,6 +130,14 @@ async function atender(req, res) {
   }
 
   peticiones.push({ metodo: req.method, ruta: p + url.search });
+  if (fallos && (!fallos.ruta || (p + url.search).includes(fallos.ruta))) {
+    if (fallos.retrasoMs) await dormir(fallos.retrasoMs);
+    if (res.destroyed || req.destroyed) return; // el cliente ya se cansó de esperar
+    if (fallos.estado) {
+      if (fallos.cuerpoVacio) return responder(res, fallos.estado, undefined);
+      return problema(res, fallos.estado, fallos.estado === 503 ? "Instancia pausada" : `Error simulado ${fallos.estado}`);
+    }
+  }
   if (req.headers.authorization !== `Bearer ${CLAVE}`) return problema(res, 401, "Falta cabecera Authorization: Bearer <token>");
   if (!p.startsWith("/fwk_api/")) return responder(res, 404, undefined); // como vServer sin la ruta: 404 sin cuerpo
   p = p.slice("/fwk_api/".length);
