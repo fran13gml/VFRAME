@@ -8,7 +8,7 @@ import { VelneoError, type Registro } from "@velneo-builder/conector";
 import { caminoA, encajarRuta, estadoNodo, evaluarValor, RAIZ, type ContextoValores, type EstadoPadre, type Fuente, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import { cargarApp } from "@/lib/app";
-import { camposDeFormulario, prepararGrabacion, valoresFijos } from "@/lib/fichas";
+import { camposDeFormulario, grabacionConcurrente, mismoValor, prepararGrabacion, valoresFijos } from "@/lib/fichas";
 import { sesionActual, type SesionActual } from "@/lib/sesion";
 import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
 import { camposUsados } from "@/lib/datos";
@@ -30,7 +30,18 @@ export interface Aviso {
 }
 
 /** Resultado de guardar o eliminar: el registro (tras grabar, o el borrado) o los avisos de por qué no. */
-export type RespuestaFicha = { ok: true; registro: Registro | null; sinCambios?: boolean } | { ok: false; avisos: Aviso[] };
+export type RespuestaFicha =
+  | { ok: true; registro: Registro | null; sinCambios?: boolean }
+  | { ok: false; avisos: Aviso[]; conflictos?: ConflictoFicha[] };
+
+/** Conflicto de concurrencia, listo para enseñar (valores ya en texto). */
+export interface ConflictoFicha {
+  campo: string;
+  etiqueta: string;
+  antes: string;
+  suyo: string;
+  tuyo: string;
+}
 
 const fallo = (texto: string): RespuestaFicha => ({ ok: false, avisos: [{ tipo: "error", texto }] });
 
@@ -100,6 +111,20 @@ function fichaDe(c: Contexto): Ficha | string {
   return { fuente, clave: campo ? { partes: { [campo]: valor as string | number } } : { dir: Number(valor) } };
 }
 
+/** Lo que el usuario vio al abrir la ficha (lo manda el navegador; solo sirve para detectar conflictos). */
+function leerOriginal(datos: FormData): Record<string, unknown> | null {
+  const t = datos.get("__original");
+  if (typeof t !== "string" || !t || t.length > 200_000) return null;
+  try {
+    const v = JSON.parse(t) as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+const textoValor = (v: unknown): string => (v === null || v === undefined || v === "" ? "—" : v === true ? "Sí" : v === false ? "No" : String(v));
+
 export async function guardarFormulario(datos: FormData): Promise<RespuestaFicha> {
   const c = await contexto(datos, "formulario");
   if (typeof c === "string") return fallo(c);
@@ -113,14 +138,31 @@ export async function guardarFormulario(datos: FormData): Promise<RespuestaFicha
 
   try {
     // Registro actual (para comparar, para las condiciones y para saber que existe).
-    const actual = ficha.clave ? await velneo.tablas.leer(ficha.fuente.tabla, ficha.clave) : null;
+    let actual: Registro | null = null;
+    if (ficha.clave) {
+      try {
+        actual = await velneo.tablas.leer(ficha.fuente.tabla, ficha.clave);
+      } catch (e) {
+        if (e instanceof VelneoError && e.status === 404) return fallo("Este registro ya no existe: otra persona lo ha eliminado mientras lo editabas");
+        throw e;
+      }
+    }
     const campos = camposDeFormulario(c.nodo, padre, tabla, { ...c.valores, fila: actual ?? {} });
     const leer = (campo: string) => {
       const v = datos.get(`c:${campo}`);
       return typeof v === "string" ? v : null;
     };
-    const g = prepararGrabacion(campos, leer, (campo) => datos.get(`p:${campo}`) === "1", actual);
+    const presente = (campo: string) => datos.get(`p:${campo}`) === "1";
+    const g = actual
+      ? grabacionConcurrente(campos, leer, presente, actual, leerOriginal(datos), new Set(String(datos.get("__forzar") ?? "").split(",").filter(Boolean)))
+      : { ...prepararGrabacion(campos, leer, presente, null), conflictos: [] };
     if (g.errores.length) return { ok: false, avisos: g.errores.map((texto) => ({ tipo: "error" as const, texto })) };
+    if (g.conflictos.length)
+      return {
+        ok: false,
+        avisos: [{ tipo: "aviso" as const, texto: "Otra persona ha cambiado este registro mientras lo editabas. No se ha guardado nada." }],
+        conflictos: g.conflictos.map((x) => ({ campo: x.campo, etiqueta: x.etiqueta, antes: textoValor(x.antes), suyo: textoValor(x.suyo), tuyo: textoValor(x.tuyo) })),
+      };
     // Combos y opciones: lo elegido tiene que ser una de las opciones que se ofrecen (con lo que queda en la ficha).
     const fila = { ...(actual ?? {}), ...g.cambios };
     for (const cf of campos) {
@@ -218,7 +260,7 @@ export async function opcionesControl(e: { pagina: string; nodo: string; camino:
 
 // ---------------------------------------------------------------- líneas (subrejilla)
 
-export type RespuestaLinea = { ok: true } | { ok: false; mensaje: string };
+export type RespuestaLinea = { ok: true } | { ok: false; mensaje: string; conflicto?: boolean };
 
 /** Contexto de unas líneas: el nodo, su estado (permisos) y la cabecera leída en el servidor. */
 async function contextoLineas(e: { pagina: string; nodo: string; camino: string }) {
@@ -261,7 +303,17 @@ async function lineaPropia(x: Exclude<Awaited<ReturnType<typeof contextoLineas>>
  * Guarda una línea (alta si no trae clave). Del navegador solo cuentan los valores de las columnas editables;
  * el enlace con la cabecera y los «valores al añadir» los pone el servidor.
  */
-export async function guardarLinea(e: { pagina: string; nodo: string; camino: string; clave?: string | null; valores: Record<string, string> }): Promise<RespuestaLinea> {
+export async function guardarLinea(e: {
+  pagina: string;
+  nodo: string;
+  camino: string;
+  clave?: string | null;
+  valores: Record<string, string>;
+  /** Valores (texto) al empezar a editar: solo se graba lo que el usuario cambió y se avisa si otra persona lo cambió. */
+  originales?: Record<string, string>;
+  /** El usuario ya vio el conflicto y se queda con lo suyo. */
+  forzar?: boolean;
+}): Promise<RespuestaLinea> {
   try {
     const x = await contextoLineas(e);
     if (typeof x === "string") return { ok: false, mensaje: x };
@@ -270,11 +322,12 @@ export async function guardarLinea(e: { pagina: string; nodo: string; camino: st
     if (!alta && !x.pr.permitirEditar) return { ok: false, mensaje: "Estas líneas no se pueden editar" };
     const cambios: Record<string, string | number | boolean | null> = {};
     const errores: string[] = [];
+    const conflictos: string[] = [];
     let actual: Registro | null = null;
     let partes: { partes: Record<string, string | number> } | null = null;
     if (!alta) {
       const p = await lineaPropia(x, String(e.clave));
-      if (!p) return { ok: false, mensaje: "Esa línea no es de esta ficha" };
+      if (!p) return { ok: false, mensaje: "Esa línea ya no existe (¿la ha eliminado otra persona?)", conflicto: true };
       actual = p.l;
       partes = p.partes;
     }
@@ -296,9 +349,21 @@ export async function guardarLinea(e: { pagina: string; nodo: string; camino: st
           continue;
         }
       }
-      if (alta ? r.valor !== null && r.valor !== "" : String(r.valor ?? "") !== String(actual?.[col.campo] ?? "")) cambios[col.campo] = r.valor;
+      if (alta) {
+        if (r.valor !== null && r.valor !== "") cambios[col.campo] = r.valor;
+        continue;
+      }
+      const ahora = actual?.[col.campo] ?? null;
+      const orig = e.originales && col.campo in e.originales ? convertir(def, String(e.originales[col.campo] ?? "")) : null;
+      // Con lo que el usuario vio: si no lo tocó, no se envía (aunque otra persona lo haya cambiado).
+      const antes = orig?.ok ? orig.valor : ahora;
+      if (mismoValor(def, r.valor, antes) || mismoValor(def, r.valor, ahora)) continue;
+      if (!mismoValor(def, antes, ahora) && !e.forzar) conflictos.push(`${col.titulo} (ahora: ${ahora === null || ahora === "" ? "—" : String(ahora)})`);
+      cambios[col.campo] = r.valor;
     }
     if (errores.length) return { ok: false, mensaje: errores.join(" · ") };
+    if (conflictos.length)
+      return { ok: false, conflicto: true, mensaje: `Otra persona ha cambiado esta línea mientras la editabas: ${conflictos.join(", ")}. Pulsa Guardar otra vez para quedarte con lo tuyo, o Esc para dejarla como está.` };
     if (alta) {
       const fijos = valoresFijos(x.pr.valoresAlta, x.tabla, x.ctx);
       if (fijos.errores.length) return { ok: false, mensaje: fijos.errores.join(" · ") };
@@ -316,7 +381,7 @@ export async function eliminarLinea(e: { pagina: string; nodo: string; camino: s
     if (typeof x === "string") return { ok: false, mensaje: x };
     if (!x.pr.permitirEliminar) return { ok: false, mensaje: "Estas líneas no permiten eliminar" };
     const p = await lineaPropia(x, String(e.clave));
-    if (!p) return { ok: false, mensaje: "Esa línea no es de esta ficha" };
+    if (!p) return { ok: false, mensaje: "Esa línea ya no existe (¿la ha eliminado otra persona?)" };
     await x.velneo.tablas.eliminar(x.pr.tabla, p.partes);
     return { ok: true };
   } catch (err) {

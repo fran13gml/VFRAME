@@ -22,6 +22,10 @@ interface Edicion {
   valores: Record<string, string>;
   textos: Record<string, string>;
   foco?: string;
+  /** Valores al empezar a editar (para saber qué tocó el usuario y si otra persona cambió la línea). */
+  inicial: Record<string, string>;
+  /** El usuario ya vio el conflicto y quiere quedarse con lo suyo. */
+  forzar?: boolean;
 }
 
 const NUEVA = "\u0000nueva";
@@ -97,9 +101,11 @@ export function LineasCliente(p: {
     setBorrando(null);
     setError(null);
     const f = clave === null ? null : p.datos.filas.find((x) => x.clave === clave);
+    const valores = Object.fromEntries(cols.map((c) => [c.campo, f ? aTextoControl(c, f.valores[c.campo]) : ""]));
     setEd({
       clave,
-      valores: Object.fromEntries(cols.map((c) => [c.campo, f ? aTextoControl(c, f.valores[c.campo]) : ""])),
+      valores,
+      inicial: valores,
       textos: { ...(f?.textos ?? {}) },
       ...(foco ? { foco } : {}),
     });
@@ -114,9 +120,19 @@ export function LineasCliente(p: {
     if (!ed || ocupado) return;
     setOcupado(true);
     const valores = Object.fromEntries(cols.filter((c) => c.editable).map((c) => [c.campo, ed.valores[c.campo] ?? ""]));
-    const r = await guardarLinea({ pagina: p.pagina, nodo: p.nodo, camino: p.camino, clave: ed.clave, valores }).catch(() => ({ ok: false as const, mensaje: "No se pudo guardar la línea" }));
+    const originales = ed.clave === null ? undefined : Object.fromEntries(Object.keys(valores).map((k) => [k, ed.inicial[k] ?? ""]));
+    const r = await guardarLinea({ pagina: p.pagina, nodo: p.nodo, camino: p.camino, clave: ed.clave, valores, ...(originales ? { originales } : {}), ...(ed.forzar ? { forzar: true } : {}) }).catch(
+      () => ({ ok: false as const, mensaje: "No se pudo guardar la línea" }),
+    );
     setOcupado(false);
-    if (!r.ok) return setError(r.mensaje);
+    if (!r.ok) {
+      if ("conflicto" in r && r.conflicto) {
+        // Otra persona cambió la línea: se recargan los datos de debajo y el siguiente «Guardar» se queda con lo del usuario.
+        setEd((x) => (x ? { ...x, forzar: true } : x));
+        router.refresh();
+      }
+      return setError(r.mensaje);
+    }
     setEd(null);
     setError(null);
     despues();

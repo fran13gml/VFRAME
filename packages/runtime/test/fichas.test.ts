@@ -1,7 +1,7 @@
 import type { CampoEsquema, TablaEsquema } from "@velneo-builder/conector";
 import { RAIZ, type Nodo } from "@velneo-builder/modelo";
 import { describe, expect, it } from "vitest";
-import { camposDeFormulario, convertir, prepararGrabacion, valorControl } from "../lib/fichas";
+import { camposDeFormulario, convertir, grabacionConcurrente, prepararGrabacion, valorControl } from "../lib/fichas";
 
 const def = (id: string, tipo: CampoEsquema["tipo"], extra: Partial<CampoEsquema> = {}): CampoEsquema => ({
   id,
@@ -119,6 +119,44 @@ describe("preparar la grabación", () => {
     const actual = { _dir: 5, ID: 5, NAME: "Tornillo", PVP: 2, OFF: false };
     const campos = camposDeFormulario(formulario, RAIZ, tabla, ctx(actual));
     expect(prepararGrabacion(campos, () => null, () => false, actual)).toEqual({ cambios: {}, errores: [] });
+  });
+});
+
+describe("concurrencia: dos personas en el mismo registro", () => {
+  // Lo que el usuario vio al abrir la ficha:
+  const original = { _dir: 5, ID: 5, NAME: "Tornillo", PVP: 1.5, OFF: false, FCH: "2026-12-08T00:00:00.000" };
+  const campos = camposDeFormulario(formulario, RAIZ, tabla, ctx(original));
+
+  it("un campo que el usuario no tocó NO se envía aunque otra persona lo haya cambiado (antes se pisaba)", () => {
+    const actual = { ...original, PVP: 9 }; // otra persona cambió el precio
+    const v = valores({ NAME: "Tuerca", PVP: "1,5", FCH: "2026-12-08" });
+    const g = grabacionConcurrente(campos, v.leer, () => false, actual, original);
+    expect(g.cambios).toEqual({ NAME: "Tuerca" });
+    expect(g.conflictos).toEqual([]);
+  });
+
+  it("el mismo campo cambiado por los dos (a cosas distintas): conflicto, no se graba", () => {
+    const actual = { ...original, PVP: 9 };
+    const g = grabacionConcurrente(campos, valores({ NAME: "Tornillo", PVP: "2", FCH: "2026-12-08" }).leer, () => false, actual, original);
+    expect(g.conflictos).toEqual([{ campo: "PVP", etiqueta: "PVP", antes: 1.5, suyo: 9, tuyo: 2 }]);
+  });
+
+  it("los dos pusieron lo mismo: nada que enviar ni preguntar", () => {
+    const actual = { ...original, PVP: 2 };
+    const g = grabacionConcurrente(campos, valores({ NAME: "Tornillo", PVP: "2", FCH: "2026-12-08" }).leer, () => false, actual, original);
+    expect(g).toMatchObject({ cambios: {}, conflictos: [] });
+  });
+
+  it("«Guardar lo mío»: el campo forzado se graba", () => {
+    const actual = { ...original, PVP: 9 };
+    const g = grabacionConcurrente(campos, valores({ NAME: "Tornillo", PVP: "2", FCH: "2026-12-08" }).leer, () => false, actual, original, new Set(["PVP"]));
+    expect(g).toMatchObject({ cambios: { PVP: 2 }, conflictos: [] });
+  });
+
+  it("sin lo que se vio (navegador antiguo): como antes, se compara con lo que hay", () => {
+    const actual = { ...original, PVP: 9 };
+    const g = grabacionConcurrente(campos, valores({ NAME: "Tornillo", PVP: "1,5", FCH: "2026-12-08" }).leer, () => false, actual, null);
+    expect(g).toMatchObject({ cambios: { PVP: 1.5 }, conflictos: [] });
   });
 });
 

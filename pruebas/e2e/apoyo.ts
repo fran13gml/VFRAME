@@ -8,7 +8,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { test as base, expect, type Page } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA_PREFERENCIAS, URL_EDITOR, URL_RUNTIME, URL_SIMULADOR } from "./rutas.mjs";
+import { CARPETA_PREFERENCIAS, CLAVE_SIMULADOR, URL_EDITOR, URL_RUNTIME, URL_SIMULADOR } from "./rutas.mjs";
 
 export { expect };
 export const RUNTIME = URL_RUNTIME as string;
@@ -26,6 +26,22 @@ export interface Escritura {
 export async function escrituras(): Promise<Escritura[]> {
   return (await (await fetch(`${URL_SIMULADOR}/__simulador/escrituras`)).json()) as Escritura[];
 }
+/** «Otra persona» cambia un registro directamente en Velneo (para probar la concurrencia). */
+export async function cambiarEnVelneo(dir: number, campos: Record<string, unknown>): Promise<void> {
+  const r = await fetch(`${URL_SIMULADOR}/fwk_api/data/tables/ART_M/records/${dir}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${CLAVE_SIMULADOR}`, "content-type": "application/json" },
+    body: JSON.stringify({ fields: campos }),
+  });
+  if (!r.ok) throw new Error(`El simulador no aceptó el cambio: ${r.status}`);
+}
+
+/** «Otra persona» elimina un registro directamente en Velneo. */
+export async function eliminarEnVelneo(dir: number): Promise<void> {
+  const r = await fetch(`${URL_SIMULADOR}/fwk_api/data/tables/ART_M/records/${dir}`, { method: "DELETE", headers: { authorization: `Bearer ${CLAVE_SIMULADOR}` } });
+  if (!r.ok) throw new Error(`El simulador no aceptó la baja: ${r.status}`);
+}
+
 export async function peticionesVelneo(): Promise<{ metodo: string; ruta: string }[]> {
   return (await (await fetch(`${URL_SIMULADOR}/__simulador/peticiones`)).json()) as { metodo: string; ruta: string }[];
 }

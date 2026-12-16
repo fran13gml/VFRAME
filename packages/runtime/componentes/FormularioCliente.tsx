@@ -5,7 +5,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { eliminarFormulario, guardarFormulario, type Aviso } from "@/app/acciones";
+import { eliminarFormulario, guardarFormulario, type Aviso, type ConflictoFicha } from "@/app/acciones";
 import { useEventos } from "./eventos/Anfitrion";
 import { FichaCtx, leerFicha } from "./eventos/Ficha";
 import { useNotificar } from "./eventos/Notificaciones";
@@ -32,19 +32,24 @@ export function FormularioCliente(p: Props) {
   const form = useRef<HTMLFormElement>(null);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [ocupado, setOcupado] = useState<"guardar" | "eliminar" | null>(null);
+  /** Campos que otra persona cambió mientras se editaba (concurrencia optimista). */
+  const [conflictos, setConflictos] = useState<ConflictoFicha[]>([]);
   const senal = (s: string) => ({ control: p.nodo, senal: s });
   const ficha = useMemo(() => ({ leer: () => (form.current ? leerFicha(form.current, p.registro, p.tipos) : { ...(p.registro ?? {}) }), ocupado: ocupado !== null }), [p.registro, p.tipos, ocupado]);
 
-  const datos = () => {
+  const datos = (forzar: string[] = []) => {
     const d = new FormData(form.current!);
     d.set("pagina", p.pagina);
     d.set("nodo", p.nodo);
     d.set("camino", p.camino);
+    // Lo que se vio al abrir: el servidor solo graba lo que el usuario cambió y avisa si otra persona lo cambió también.
+    if (p.registro) d.set("__original", JSON.stringify(p.registro));
+    if (forzar.length) d.set("__forzar", forzar.join(","));
     return d;
   };
 
   /** Antes → servidor → después. `defecto` es el aviso si no hay manejador «después». */
-  async function correr(tipo: "guardar" | "eliminar") {
+  async function correr(tipo: "guardar" | "eliminar", forzar: string[] = []) {
     const [antes, despues, defecto] = tipo === "guardar" ? ["antesDeGuardar", "alGuardar", "Guardado"] : ["antesDeEliminar", "alEliminar", "Eliminado"];
     setOcupado(tipo);
     try {
@@ -52,9 +57,13 @@ export function FormularioCliente(p: Props) {
         const r = await ev.disparar(senal(antes!), ficha.leer());
         if (!r || r.cancelado || r.error) return;
       }
-      const r = await (tipo === "guardar" ? guardarFormulario : eliminarFormulario)(datos());
-      if (!r.ok) return setAvisos(r.avisos);
+      const r = await (tipo === "guardar" ? guardarFormulario : eliminarFormulario)(datos(forzar));
+      if (!r.ok) {
+        setConflictos(r.conflictos ?? []);
+        return setAvisos(r.avisos);
+      }
       setAvisos([]);
+      setConflictos([]);
       if (r.sinCambios) return notificar("No hay cambios que guardar", "info");
       router.refresh();
       if (ev?.tiene(senal(despues!))) await ev.disparar(senal(despues!), r.registro);
@@ -81,6 +90,49 @@ export function FormularioCliente(p: Props) {
               {a.texto}
             </div>
           ))}
+          {conflictos.length > 0 && (
+            <div className="ficha-conflicto" role="alert">
+              <table>
+                <caption>Cambios de otra persona</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Campo</th>
+                    <th scope="col">Antes</th>
+                    <th scope="col">Ahora (otra persona)</th>
+                    <th scope="col">Lo tuyo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {conflictos.map((c) => (
+                    <tr key={c.campo}>
+                      <th scope="row">{c.etiqueta}</th>
+                      <td>{c.antes}</td>
+                      <td>{c.suyo}</td>
+                      <td>{c.tuyo}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="ficha-conflicto-botones">
+                <button type="button" className="boton" disabled={ocupado !== null} onClick={() => void correr("guardar", conflictos.map((c) => c.campo))}>
+                  Guardar lo mío
+                </button>
+                <button
+                  type="button"
+                  className="boton boton-secundario"
+                  disabled={ocupado !== null}
+                  onClick={() => {
+                    // Se vuelve a cargar la ficha con los datos de ahora: se pierde lo escrito sin guardar.
+                    setConflictos([]);
+                    setAvisos([]);
+                    router.refresh();
+                  }}
+                >
+                  Quedarme con lo suyo (recargar)
+                </button>
+              </div>
+            </div>
+          )}
           <div className="ficha-botones">
             {!p.soloLectura && !p.conPasos && (
               <button type="submit" className="boton" disabled={ocupado !== null}>

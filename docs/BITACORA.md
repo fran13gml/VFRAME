@@ -5,6 +5,34 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Auditoría (2): no perder cambios (concurrencia optimista)
+
+Propuesta 3 de `claude/AUDITORIA-PROPUESTAS.md`.
+
+**Fallo de fondo encontrado:** al guardar se comparaba lo escrito con lo que había **ahora** en Velneo, no con lo que el usuario **vio**. Un campo que el usuario no tocó, pero que otra persona cambió mientras tanto, se enviaba con el valor viejo y **pisaba en silencio** el cambio del otro. Pasaba igual en las líneas.
+
+**Hecho**
+- **Ficha:** el navegador manda lo que se vio al abrir (`__original`). El servidor (`grabacionConcurrente`, en `lib/fichas.ts`):
+  - solo graba lo que el usuario cambió;
+  - si otra persona cambió **el mismo campo** a otra cosa, no graba nada y devuelve los conflictos (antes, ahora y lo tuyo);
+  - si los dos pusieron lo mismo, no hay nada que preguntar.
+- **Panel de conflicto en la ficha:** tabla «Campo · Antes · Ahora (otra persona) · Lo tuyo» con dos botones:
+  - **«Guardar lo mío»**: graba lo del usuario en esos campos;
+  - **«Quedarme con lo suyo (recargar)»**.
+  Vale también para pasos, pestañas y acordeón, que son la misma ficha.
+- **Registro eliminado por otra persona:** «Este registro ya no existe: otra persona lo ha eliminado mientras lo editabas».
+- **Líneas:** igual, con lo que había al empezar a editar la línea. Si hay conflicto, aviso en la línea, los datos se recargan debajo y el segundo «Guardar» se queda con lo del usuario. Una línea borrada por otro: «Esa línea ya no existe».
+- **Lo que se vio no da permisos:** solo decide qué se envía de lo que el usuario ya podía grabar.
+- **Límite conocido:** entre leer y grabar quedan unos milisegundos sin protección, porque Velneo no tiene versión ni ETag. **[VALIDAR]** si `MOD_TIM` u otro campo de versión permite cerrarlo.
+
+**Pruebas:**
+- runtime: 33 tests (5 nuevos de concurrencia);
+- punta a punta: 5 nuevas en `concurrencia.spec.ts`, con la «otra persona» cambiando directamente en el simulador. Cubren ficha (no pisar, conflicto con «Guardar lo mío», «Quedarme con lo suyo», registro borrado) y líneas.
+
+**Integración continua:** las acciones de GitHub pasan a v5 (Node 24).
+
+---
+
 ## 2026-12-16 — Auditoría (1): pruebas dentro del producto
 
 Primera propuesta de `claude/AUDITORIA-PROPUESTAS.md` (la 9 de la lista, primera en el orden). Sin API REST real: la licencia nueva del vServer no permite HTTPS.

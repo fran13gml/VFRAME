@@ -118,6 +118,11 @@ function igual(def: CampoEsquema, nuevo: unknown, actual: unknown): boolean {
   return String(nuevo ?? "") === String(actual ?? "");
 }
 
+/** ¿Mismo valor para este campo? (en los dos sentidos: fechas con y sin hora, números y texto). */
+export function mismoValor(def: CampoEsquema, a: unknown, b: unknown): boolean {
+  return igual(def, a, b) && igual(def, b, a);
+}
+
 export interface Grabacion {
   /** Campos a enviar a Velneo (en modificación, solo los que cambian). */
   cambios: CamposGrabar;
@@ -160,6 +165,56 @@ export function prepararGrabacion(
     }
   }
   return { cambios, errores };
+}
+
+/** Un campo que el usuario cambió y que otra persona también cambió mientras tanto. */
+export interface Conflicto {
+  campo: string;
+  etiqueta: string;
+  /** Lo que había cuando el usuario abrió la ficha. */
+  antes: unknown;
+  /** Lo que hay ahora en Velneo (lo puso otra persona). */
+  suyo: unknown;
+  /** Lo que quiere grabar el usuario. */
+  tuyo: unknown;
+}
+
+/**
+ * Concurrencia optimista campo a campo (AUDITORIA-PROPUESTAS §3). Velneo no da versión ni ETag, así que se compara
+ * con lo que el usuario VIO al abrir la ficha (`original`, lo manda el navegador):
+ *   · un campo que el usuario no tocó no se envía, aunque en Velneo haya cambiado (antes se pisaba con el valor viejo);
+ *   · uno que tocó y nadie más cambió, se graba;
+ *   · uno que tocó y que otra persona también cambió (y a otra cosa) es un CONFLICTO: no se graba nada y se pregunta.
+ *     Los de `forzados` (el usuario eligió «guardar lo mío») se graban igualmente.
+ * Sin `original` (navegador antiguo), como antes: se compara con lo que hay.
+ * `original` no da permisos: solo decide qué se envía de lo que el usuario ya podía grabar.
+ */
+export function grabacionConcurrente(
+  campos: readonly CampoFicha[],
+  leer: (campo: string) => string | null,
+  presente: (campo: string) => boolean,
+  actual: Registro,
+  original: Record<string, unknown> | null,
+  forzados: ReadonlySet<string> = new Set(),
+): Grabacion & { conflictos: Conflicto[] } {
+  if (!original) return { ...prepararGrabacion(campos, leer, presente, actual), conflictos: [] };
+  const base: Registro = { ...actual };
+  for (const c of campos) if (Object.hasOwn(original, c.campo)) base[c.campo] = original[c.campo] as Registro[string];
+  const g = prepararGrabacion(campos, leer, presente, base);
+  const conflictos: Conflicto[] = [];
+  for (const [campo, tuyo] of Object.entries(g.cambios)) {
+    const c = campos.find((x) => x.campo === campo);
+    if (!c?.def) continue;
+    // Ya está así en Velneo (otra persona puso lo mismo): nada que enviar.
+    if (igual(c.def, tuyo, actual[campo])) {
+      delete g.cambios[campo];
+      continue;
+    }
+    const antes = original[campo];
+    const cambioDeOtro = Object.hasOwn(original, campo) && !mismoValor(c.def, actual[campo], antes);
+    if (cambioDeOtro && !forzados.has(campo)) conflictos.push({ campo, etiqueta: c.etiqueta, antes, suyo: actual[campo], tuyo });
+  }
+  return { ...g, conflictos };
 }
 
 /**
