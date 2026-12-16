@@ -13,7 +13,7 @@ import "server-only";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { crearCliente, importarEsquema, leerOpenApi, VelneoError, type ClienteVelneo, type EsquemaLock } from "@velneo-builder/conector";
+import { crearCliente, diagnosticarConexion, importarEsquema, VelneoError, type ClienteVelneo, type EsquemaLock, type PasoDiagnostico } from "@velneo-builder/conector";
 import { VERSION_MODELO } from "@velneo-builder/modelo";
 import { paginasDePlantilla } from "./plantillas";
 
@@ -122,8 +122,8 @@ export interface DatosConexion {
 }
 
 export type ResultadoConexion =
-  | { ok: true; instancia: string | null; version: string | null; tablas: number; procesos: number; busquedas: number }
-  | { ok: false; mensaje: string; detalle?: string };
+  | { ok: true; instancia: string | null; version: string | null; tablas: number; procesos: number; busquedas: number; pasos: PasoDiagnostico[] }
+  | { ok: false; mensaje: string; detalle?: string; pasos?: PasoDiagnostico[] };
 
 export function normalizarUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
@@ -150,21 +150,16 @@ export function explicarFallo(e: unknown, certificadoPropio: boolean): { mensaje
   return { mensaje: "No se ha podido conectar.", detalle };
 }
 
-/** Prueba rápida: lista de tablas y openapi.json (dos peticiones). No guarda nada. */
+/** Prueba la conexión paso a paso (conector › diagnosticarConexion). No guarda nada. */
 export async function probarConexion(d: DatosConexion, f?: typeof fetch): Promise<ResultadoConexion> {
-  const url = normalizarUrl(d.url);
-  if (!/^https?:\/\//i.test(url)) return { ok: false, mensaje: `La dirección tiene que empezar por https:// (o http://). Ahora empieza por «${url.split("/")[0] || url}».` };
-  if (!/^https?:\/\/[^/]+\/.+/i.test(url)) return { ok: false, mensaje: "Falta el nombre de la ruta al final, p. ej. https://servidor:puerto/fwk_api" };
-  if (!d.clave.trim()) return { ok: false, mensaje: "Pega la clave (API Key) del perfil de seguridad" };
-  try {
-    const c = cliente(d, f);
-    const tablas = await c.tablas.catalogo();
-    const doc = await c.http.json<Parameters<typeof leerOpenApi>[0]>("GET", "openapi.json");
-    const r = leerOpenApi(doc);
-    return { ok: true, instancia: doc.info?.title ?? null, version: doc.info?.version ?? null, tablas: tablas.length, procesos: r.procesos.length, busquedas: r.busquedas.length };
-  } catch (e) {
-    return { ok: false, ...explicarFallo(e, d.certificadoPropio) };
+  if (d.certificadoPropio) process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+  const r = await diagnosticarConexion({ url: normalizarUrl(d.url), credencial: d.clave, timeoutMs: 20_000, ...(f ? { fetch: f } : {}) });
+  if (!r.ok) {
+    const fallo = r.pasos.find((p) => p.estado === "error");
+    return { ok: false, mensaje: fallo?.mensaje ?? "No se ha podido conectar", ...(fallo?.detalle ? { detalle: fallo.detalle } : {}), pasos: r.pasos };
   }
+  const p = r.permisos;
+  return { ok: true, instancia: r.instancia, version: r.version, tablas: p ? Object.keys(p.tablas).length : 0, procesos: p?.procesos.length ?? 0, busquedas: p?.busquedas.length ?? 0, pasos: r.pasos };
 }
 
 // ---------------------------------------------------------------- crear

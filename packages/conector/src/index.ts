@@ -33,6 +33,8 @@ export function crearCliente(op: OpcionesCliente): ClienteVelneo {
 
 export { ClienteHttp } from "./cliente-http.js";
 export { Cortacircuitos, cortacircuitosDe } from "./cortacircuitos.js";
+export { cuenta, diagnosticarConexion } from "./diagnostico.js";
+export type { EstadoPaso, OpcionesDiagnostico, PasoDiagnostico, ResultadoDiagnostico } from "./diagnostico.js";
 export type { OpcionesCortacircuitos } from "./cortacircuitos.js";
 export type { MetodoHttp, OpcionesCliente, OpcionesPeticion, TrazaPeticion } from "./cliente-http.js";
 export { ErrorUsoConector, VelneoError } from "./errores.js";

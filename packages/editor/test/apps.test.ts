@@ -52,8 +52,10 @@ describe("carpeta de trabajo y apps", () => {
     expect(r).toMatchObject({ ok: true });
     if (r.ok) expect(r.tablas).toBeGreaterThan(0);
     const mal = await probarConexion({ ...conexion, clave: "otra" }, velneo({ clave: "secreta" }));
-    expect(mal).toMatchObject({ ok: false, mensaje: expect.stringContaining("rechaza la clave") });
-    expect(await probarConexion({ ...conexion, url: "vatps://77.216.204.2/fwk_api" }, velneo())).toMatchObject({ ok: false, mensaje: expect.stringContaining("empezar por https://") });
+    expect(mal).toMatchObject({ ok: false, mensaje: expect.stringContaining("no acepta la clave") });
+    // Los pasos, para enseñarlos: hasta la ruta, bien; la clave, mal; lo demás, sin probar.
+    expect(!mal.ok && mal.pasos?.map((p) => p.estado)).toEqual(["ok", "ok", "ok", "ok", "error", "omitido", "omitido"]);
+    expect(await probarConexion({ ...conexion, url: "vatps://77.216.204.2/fwk_api" }, velneo())).toMatchObject({ ok: false, mensaje: expect.stringContaining("https://") });
     expect(await probarConexion({ ...conexion, url: "https://77.216.204.2" }, velneo())).toMatchObject({ ok: false, mensaje: expect.stringContaining("nombre de la ruta") });
   });
 

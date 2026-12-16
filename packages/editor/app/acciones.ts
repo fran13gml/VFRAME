@@ -5,6 +5,7 @@
  */
 import { ficheroDe, validarEstructura } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
+import { diagnosticarApp, type DiagnosticoApp } from "@/lib/conexion";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
 
 export type ResultadoGuardar = { ok: true; momento: string } | { ok: false; mensaje: string };
@@ -23,6 +24,15 @@ export async function guardarDefinicion(id: string, app: Record<string, unknown>
 
 export async function accionProbarConexion(d: DatosConexion): Promise<ResultadoConexion> {
   return probarConexion(d);
+}
+
+/** Probar la conexión de una app con su .env (paso a paso, sus roles y su login). */
+export async function accionDiagnosticarApp(id: string): Promise<DiagnosticoApp> {
+  try {
+    return await diagnosticarApp(id);
+  } catch (e) {
+    return { ok: false, sinEmpezar: e instanceof Error ? e.message : String(e), conexion: null, certificadoSinComprobar: false, roles: [], login: null };
+  }
 }
 
 export async function accionCrearApp(d: DatosNuevaApp) {

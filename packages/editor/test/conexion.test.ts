@@ -1,0 +1,92 @@
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+const { diagnosticarApp, leerEnv, permisosPerdidos } = await import("../lib/conexion");
+
+const FIX = new URL("../../conector/test/fixtures/", import.meta.url);
+const fixture = (f: string) => readFileSync(new URL(f, FIX), "utf8");
+const OPENAPI = JSON.parse(fixture("openapi-recortado.json")) as { paths: Record<string, unknown> };
+
+/** Velneo con dos claves: «completa» (todo) y «recortada» (sin FWK_LOGIN ni procesos). */
+function velneo(): typeof fetch {
+  return async (entrada, init) => {
+    const ruta = new URL(String(entrada)).pathname.replace("/fwk_api/", "");
+    const auth = new Headers(init?.headers).get("authorization");
+    const json = (c: unknown, status = 200) => new Response(typeof c === "string" ? c : JSON.stringify(c), { status, headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json" } });
+    if (auth !== "Bearer completa" && auth !== "Bearer recortada") return json({ status: 401, detail: "Token inválido o expirado" }, 401);
+    if (ruta === "data/tables") return json(fixture("tablas.json"));
+    if (ruta === "openapi.json") {
+      if (auth === "Bearer completa") return json(OPENAPI);
+      return json({ ...OPENAPI, paths: Object.fromEntries(Object.entries(OPENAPI.paths).filter(([k]) => !k.includes("/processes/"))) });
+    }
+    return json(fixture("lista-art-m.json"));
+  };
+}
+
+let carpeta: string;
+const crear = (env: string, app: Record<string, unknown>, roles?: Record<string, unknown>) => {
+  const dir = join(carpeta, "prueba");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, ".env"), env);
+  writeFileSync(join(dir, "app.json"), JSON.stringify(app));
+  if (roles) writeFileSync(join(dir, "esquema.lock.json"), JSON.stringify({ roles }));
+};
+beforeEach(() => {
+  carpeta = mkdtempSync(join(tmpdir(), "vframe-conexion-"));
+  process.env.VFRAME_APPS = carpeta;
+});
+afterEach(() => {
+  delete process.env.VFRAME_APPS;
+});
+
+describe("probar conexión de una app", () => {
+  it("lee el .env (comentarios, comillas, export)", () => {
+    expect(leerEnv('# x\nVELNEO_URL="https://a/fwk_api"\nexport VELNEO_KEY=abc\n  OTRA = \'1\' \n')).toEqual({ VELNEO_URL: "https://a/fwk_api", VELNEO_KEY: "abc", OTRA: "1" });
+  });
+
+  it("permisos perdidos respecto al esquema guardado", () => {
+    const guardado = { etag: null, tablas: { ART_M: ["GET", "POST", "PATCH"], FAM_M: ["GET"] }, procesos: ["P1", "P2"], busquedas: ["B1"], tablasEstaticas: [] } as never;
+    const actual = { tablas: { ART_M: ["GET"] }, procesos: ["P1"], busquedas: ["B1"], tablasEstaticas: [] } as never;
+    expect(permisosPerdidos(guardado, actual)).toEqual(["POST/PATCH en ART_M", "tabla FAM_M", "proceso P2"]);
+  });
+
+  it("todo bien: conexión, cada rol con sus permisos y el login", async () => {
+    const r0 = (await diagnosticarApp("x", velneo()).catch(() => null)) ?? null; // carpeta inexistente → error controlado
+    expect(r0 === null || r0.ok === false).toBe(true);
+    const app = { roles: [{ id: "admin", nombre: "Administración", apiKeyEnv: "VELNEO_KEY" }], login: {} };
+    const guardado = JSON.parse(JSON.stringify({ admin: { etag: null, tablas: { ART_M: ["GET"] }, procesos: [], busquedas: [], tablasEstaticas: [] } }));
+    crear("VELNEO_URL=https://vserver/fwk_api\nVELNEO_KEY=completa\n", app, guardado);
+    const r = await diagnosticarApp("prueba", velneo());
+    expect(r.conexion?.ok).toBe(true);
+    expect(r.roles).toEqual([expect.objectContaining({ id: "admin", estado: "ok" })]);
+    expect(r.login?.estado).toBe("error"); // el openapi recortado de los fixtures no trae FWK_LOGIN
+    expect(r.login?.mensaje).toContain("FWK_LOGIN");
+    expect(JSON.stringify(r)).not.toContain("completa");
+  });
+
+  it("un rol sin clave en el .env, otro que ha perdido permisos", async () => {
+    const app = {
+      roles: [
+        { id: "admin", nombre: "Administración", apiKeyEnv: "VELNEO_KEY" },
+        { id: "comercial", nombre: "Comercial", apiKeyEnv: "VELNEO_KEY_COMERCIAL" },
+        { id: "almacen", nombre: "Almacén", apiKeyEnv: "VELNEO_KEY_ALMACEN" },
+      ],
+    };
+    const completa = { etag: null, tablas: { ART_M: ["GET"] }, procesos: ["FWK_PRUEBA"], busquedas: [], tablasEstaticas: [] };
+    crear("VELNEO_URL=https://vserver/fwk_api\nVELNEO_KEY=completa\nVELNEO_KEY_COMERCIAL=recortada\n", app, { admin: completa, comercial: completa, almacen: completa });
+    const r = await diagnosticarApp("prueba", velneo());
+    const porId = Object.fromEntries(r.roles.map((x) => [x.id, x]));
+    expect(porId.comercial).toMatchObject({ estado: "error", perdidos: ["proceso FWK_PRUEBA"] });
+    expect(porId.almacen).toMatchObject({ estado: "error", mensaje: "Falta VELNEO_KEY_ALMACEN en el .env" });
+    expect(r.ok).toBe(false);
+  });
+
+  it("sin .env o sin dirección: lo dice sin llamar a Velneo", async () => {
+    crear("VELNEO_KEY=completa\n", { roles: [{ id: "admin", nombre: "A", apiKeyEnv: "VELNEO_KEY" }] });
+    const r = await diagnosticarApp("prueba", velneo());
+    expect(r).toMatchObject({ ok: false, sinEmpezar: "Falta VELNEO_URL en el .env de la app" });
+  });
+});

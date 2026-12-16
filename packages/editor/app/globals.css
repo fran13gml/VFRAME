@@ -979,3 +979,25 @@ select.entrada { padding-right: 26px; }
 /* Regla de datos de la app en una fuente */
 .regla-datos { border-left: 3px solid var(--acento); background: var(--acento-suave); border-radius: 6px; padding: 6px 10px; font-size: 12.5px; }
 .regla-datos code { font-size: 12px; }
+
+/* ---------------------------------------------------------------- probar conexión */
+.boton-probar-conexion { margin: 0 14px 6px; justify-content: center; }
+.diag-pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.diag-paso { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: start; padding: 8px 10px; border-radius: 8px; }
+.diag-paso.diag-error { background: #fdf0ef; }
+.diag-paso.diag-aviso { background: #fdf7e8; }
+.diag-paso.diag-omitido { opacity: 0.55; }
+.diag-titulo { font-weight: 600; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+.diag-titulo code { font-weight: 400; color: var(--texto-2); font-size: 11.5px; }
+.diag-ms { font-weight: 400; color: var(--texto-2); font-size: 11.5px; margin-left: auto; }
+.diag-mensaje { font-size: 13px; line-height: 1.45; }
+.diag-detalle { margin-top: 4px; font-size: 12px; color: var(--texto-2); }
+.diag-detalle code { display: block; white-space: pre-wrap; word-break: break-all; margin-top: 2px; }
+.diag-perdidos { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; }
+.diag-i-ok { color: #1a7f45; }
+.diag-i-aviso { color: #a46a00; }
+.diag-i-error { color: #c4321f; }
+.diag-i-omitido { color: var(--texto-2); }
+.diag-pasos svg, .diag-paso > svg { margin-top: 1px; }
+.diag-probando, .diag-nota { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--texto-2); }
+.diag-resumen { font-weight: 600; }

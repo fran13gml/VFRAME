@@ -7,11 +7,12 @@
  *   2. Nombre.
  *   3. Crear: carpeta, .env con la clave, esquema de la instancia y página «Inicio» en blanco → se abre el editor.
  */
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, Database, Eye, EyeOff, FileText, FolderInput, Loader2, Plug, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, Database, Eye, EyeOff, FileText, FolderInput, Loader2, Plug, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { createPortal } from "react-dom";
 import { accionCopiarApp, accionCrearApp, accionProbarConexion } from "@/app/acciones";
+import { PasosConexion } from "./conexion";
+import { Ventana } from "./ventana";
 import type { ResultadoConexion, ResumenApp } from "@/lib/apps";
 
 const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
@@ -98,27 +99,6 @@ export function Inicio(p: { apps: ResumenApp[]; carpeta: string }) {
 }
 
 // ---------------------------------------------------------------- nueva app
-
-function Ventana(p: { titulo: string; sub?: string; children: React.ReactNode; pie: React.ReactNode; alCerrar: () => void; ancho?: number }) {
-  return createPortal(
-    <div className="ventana-fondo" onMouseDown={(e) => e.target === e.currentTarget && p.alCerrar()}>
-      <div className="ventana" style={{ width: `min(${p.ancho ?? 640}px, 100%)` }} role="dialog" aria-modal="true" aria-label={p.titulo} onKeyDown={(e) => e.key === "Escape" && p.alCerrar()}>
-        <header className="ventana-cabecera">
-          <div>
-            <div className="ventana-titulo">{p.titulo}</div>
-            {p.sub && <div className="ventana-sub">{p.sub}</div>}
-          </div>
-          <button type="button" className="boton-icono" title="Cerrar (Esc)" onClick={p.alCerrar}>
-            <X size={16} />
-          </button>
-        </header>
-        <div className="ventana-principal">{p.children}</div>
-        <footer className="ventana-pie">{p.pie}</footer>
-      </div>
-    </div>,
-    document.body,
-  );
-}
 
 const PASOS = ["Conexión de desarrollo", "Nombre", "Crear"] as const;
 
@@ -239,10 +219,12 @@ function NuevaApp(p: { carpeta: string; alCerrar: () => void }) {
               <AlertTriangle size={18} />
               <div>
                 <strong>{prueba.r.mensaje}</strong>
-                {prueba.r.detalle && <div className="detalle-tecnico">{prueba.r.detalle}</div>}
+                {!prueba.r.pasos && prueba.r.detalle && <div className="detalle-tecnico">{prueba.r.detalle}</div>}
               </div>
             </div>
           ))}
+          {/* Paso a paso: qué funciona y dónde se corta (también con avisos cuando conecta). */}
+          {prueba && prueba.para === firma && prueba.r.pasos && (!prueba.r.ok || prueba.r.pasos.some((x) => x.estado === "aviso")) && <PasosConexion pasos={prueba.r.pasos} />}
         </div>
       )}
 

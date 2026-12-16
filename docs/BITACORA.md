@@ -5,6 +5,39 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Auditoría (7): «Probar conexión» paso a paso
+
+Primera mitad de la propuesta 10 de `claude/AUDITORIA-PROPUESTAS.md` (la otra, la validación en segundo plano, queda pendiente).
+
+**Hecho**
+- **Conector, `diagnosticarConexion`:** siete pasos en orden. Cada uno dice qué pasa y qué hacer; si uno falla, los siguientes quedan «sin probar». Nunca lanza y la clave no sale en ningún texto.
+  1. **Dirección:** bien escrita, con la ruta al final; http es un aviso (sin cifrar).
+  2. **Servidor:** puerto cerrado, nombre que no existe, cortafuegos, sin respuesta…
+  3. **Certificado:** el de pruebas de Velneo → «Certificado propio del vServer» o `NODE_EXTRA_CA_CERTS`.
+  4. **Ruta de la API:** una petición SIN clave tiene que dar 401 de Velneo. Un 404 vacío es la ruta o la licencia sin servicio HTTPS (lo de esta semana); también detecta una página web (proxy o portal), un 503 (en pausa o sin licencias) y una ruta sin perfil de seguridad.
+  5. **Clave:** 401 → cópiala otra vez; 403 → de otra ruta o IP no permitida.
+  6. **Permisos:** tablas (cuántas con escritura), procesos y búsquedas que ve esa clave (su openapi.json).
+  7. **Velocidad:** una lectura pequeña; aviso si pasa de 1,5 s.
+- **Editor (`lib/conexion.ts`):** con el `.env` de la app, además:
+  - **cada rol:** que su clave está en el `.env`, que Velneo la acepta y qué permisos ha **perdido** respecto al esquema guardado (si no, la app fallará donde el editor dice que todo está bien);
+  - **login:** que su clave puede ejecutar `FWK_LOGIN_INICIO`, `FWK_LOGIN`, `FWK_SESION_VALIDA` y el proceso de sesión;
+  - si el `.env` no comprueba el certificado, se avisa (solo pruebas).
+- **Pantalla:**
+  - botón «Probar conexión» en la pestaña Velneo, que abre una ventana con los pasos, los roles y el login, y «Probar otra vez»;
+  - el asistente de nueva app usa el mismo diagnóstico y, si falla, enseña los pasos;
+  - `Ventana` pasa a su propio fichero.
+
+**Pruebas:**
+- conector 70 (6 nuevos), editor 59 (5 nuevos);
+- punta a punta `conexion.spec.ts`: todo bien con los permisos del rol, y el 404 vacío de la licencia explicado paso a paso; 56 en total, todas pasan;
+- la app de pruebas lleva ahora su `.env` (simulador), como la de un desarrollador.
+
+**Pendiente:**
+- **[VALIDAR]** con Velneo real (cuando vuelva el HTTPS): que sin clave responde 401 con `WWW-Authenticate: Bearer`, y cuánto tarda el openapi.json de vERP completo;
+- probar la conexión de PRODUCCIÓN: lo hará el agente.
+
+---
+
 ## 2026-12-16 — Auditoría (6): plan de datos y páginas por bloques
 
 Propuesta 1 de `claude/AUDITORIA-PROPUESTAS.md`. Cierra el bloque de rapidez, seguridad y fiabilidad.

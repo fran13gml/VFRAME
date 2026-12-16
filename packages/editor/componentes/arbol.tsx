@@ -10,6 +10,7 @@ import { ChevronDown, ChevronRight, Copy, Database, Search, Trash2, Workflow } f
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resumenNodo } from "@/lib/contexto";
 import { useEditor } from "./estado";
+import { BotonProbarConexion } from "./conexion";
 import { arrastrarCampos, finArrastre } from "./lienzo";
 import { Icono } from "./iconos";
 import { PaginasYCarpetas } from "./paginas";
@@ -159,7 +160,7 @@ function FilaNodo(p: { pagina: Pagina; nodo: Nodo; nivel: number }) {
 }
 
 function Velneo() {
-  const { esquema } = useEditor();
+  const { esquema, appId } = useEditor();
   const [filtro, setFiltro] = useState("");
   const [abierta, setAbierta] = useState<string | null>(null);
   // Campos marcados para arrastrarlos juntos (Ctrl/Cmd+clic suma o quita; Mayús+clic, un tramo). De una sola tabla.
@@ -172,7 +173,13 @@ function Velneo() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [esquema, f],
   );
-  if (!esquema) return <div className="arbol-seccion prop-ayuda">Sin esquema de Velneo: falta esquema.lock.json en la carpeta de la app.</div>;
+  if (!esquema)
+    return (
+      <div className="arbol arbol-velneo">
+        <div className="arbol-seccion prop-ayuda">Sin esquema de Velneo: falta esquema.lock.json en la carpeta de la app.</div>
+        <BotonProbarConexion appId={appId} />
+      </div>
+    );
   const procesos = esquema.procesos.filter((p) => pasa(p.id, ...p.variables.map((v) => v.id)));
   const busquedas = esquema.busquedas.filter((b) => pasa(b.id));
   return (
@@ -180,6 +187,7 @@ function Velneo() {
       <div className="velneo-origen" title={esquema.origen.url}>
         {esquema.origen.titulo ?? esquema.origen.url}
       </div>
+      <BotonProbarConexion appId={appId} />
       <label className="buscador">
         <Search size={13} />
         <input placeholder="Buscar tabla, campo o proceso…" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
