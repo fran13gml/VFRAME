@@ -17,6 +17,8 @@ import { convertirA, valorPorDefecto, type DeclaracionVariable } from "./variabl
 import type { Instruccion, Manejador } from "./tipos.js";
 import { objetoDe, type TipoObjeto } from "./objetos.js";
 import { esComandoDatos, filtrosDe, origenDe, type ValoresDatos } from "./datos.js";
+import { GS, interpretarGs1 } from "../codigos/gs1.js";
+import { decodificarEpc } from "../codigos/epc.js";
 
 export type TipoAviso = "info" | "exito" | "aviso" | "error";
 type Primitivo = string | number | boolean | null;
@@ -81,8 +83,36 @@ export interface Anfitrion {
   rejilla?(control: string): ApiRejilla | null;
   /** Modificar o eliminar filas de una rejilla: el servidor saca la tabla de la rejilla de la definición. */
   filasRejilla?(p: PeticionServidor, valores: { fuente: string; claves: unknown[]; valores?: Record<string, unknown> }): Promise<{ hechas: number }>;
+  /** Lectores (LECTORES.md): escáner de cámara o pistola, inventario RFID en modo teclado. null = cancelado. */
+  escanear?(spec: EspecEscaner): Promise<{ texto: string; formato: string }[] | null>;
+  inventarioRfid?(spec: { segundos: number; patron: string; titulo?: string }): Promise<string[] | null>;
+  generarCodigo?(texto: string, o: { formato: string; salida: "png" | "svg"; escala: number; textoLegible: boolean }): Promise<Fichero>;
+  /** Ficheros: diálogos para elegir o fotografiar (necesitan un clic del usuario). null = cancelado. */
+  elegirFicheros?(spec: { tipos: string; varios: boolean; maxMb: number; reducir: number; titulo?: string }): Promise<Fichero[] | null>;
+  hacerFoto?(spec: { maxLado: number; calidad: number; titulo?: string }): Promise<Fichero | null>;
+  /** Guarda en un campo objeto: el servidor comprueba instrucción, campo, tamaño, perfil y reglas. */
+  guardarFichero?(p: PeticionServidor, valores: { clave: unknown; fichero: Fichero }): Promise<void>;
+  descargarDatos?(nombre: string, datos: string): void;
   /** Si esta página está abierta como objeto: devolver a quien la abrió. */
   ventana?: { aceptar(salidas: Record<string, unknown>): void; cancelar(): void; emitir(salidas: Record<string, unknown>): void } | null;
+}
+
+/** Un fichero en una variable: datos en base64 con su tipo («data:image/jpeg;base64,…»). */
+export interface Fichero {
+  nombre: string;
+  tipo: string;
+  tamano: number;
+  datos: string;
+}
+
+export interface EspecEscaner {
+  origen: "cualquiera" | "camara" | "teclado";
+  modo: "uno" | "varios" | "rafaga";
+  /** Formatos de VFRAME (qr, ean13…); vacío = los habituales. */
+  formatos: string[];
+  titulo?: string;
+  sinRepetidos: boolean;
+  separadorGs?: string;
 }
 
 /** Lo que una rejilla en pantalla ofrece a los manejadores. */
@@ -737,6 +767,144 @@ async function uno(
       );
       return;
     }
+    // ---------------------------------------------------------------- lectores y ficheros (tanda 2, tercera parte)
+    case "escanear": {
+      if (!a.escanear) throw new ErrorManejador("Aquí no hay escáner");
+      const modo = (["uno", "varios", "rafaga"].includes(s("modo")) ? s("modo") : "uno") as EspecEscaner["modo"];
+      let r: { texto: string; formato: string }[] | null;
+      try {
+        r = await a.escanear({
+          origen: (["camara", "teclado"].includes(s("origen")) ? s("origen") : "cualquiera") as EspecEscaner["origen"],
+          modo,
+          formatos: ((i.formatos as { formato?: string }[] | undefined) ?? []).map((f) => f.formato ?? "").filter(Boolean),
+          ...(i.titulo ? { titulo: texto(i.titulo, m, e) } : {}),
+          sinRepetidos: i.sinRepetidos !== false,
+          ...(s("separadorGs") ? { separadorGs: s("separadorGs") } : {}),
+        });
+      } catch (x) {
+        return conSiError(x, i, m, e, sub);
+      }
+      if (!r || !r.length) {
+        await sub("siCancela");
+        return;
+      }
+      // El separador propio de la pistola vuelve a ser GS (para «Interpretar GS1»).
+      const sep = s("separadorGs");
+      const textos = r.map((x) => (sep ? x.texto.split(sep).join(GS) : x.texto));
+      asignar(s("variable"), modo === "uno" ? textos[0]! : textos, m, e);
+      if (s("tipo")) asignar(s("tipo"), r[0]!.formato, m, e);
+      await sub("siOk");
+      return;
+    }
+    case "inventarioRfid": {
+      if (!a.inventarioRfid) throw new ErrorManejador("Aquí no se puede leer RFID");
+      const r = await a.inventarioRfid({
+        segundos: Math.max(0, Math.min(600, Math.trunc(Number(i.segundos ?? 0)) || 0)),
+        patron: s("patron") || "epc96",
+        ...(i.titulo ? { titulo: texto(i.titulo, m, e) } : {}),
+      });
+      if (!r) {
+        await sub("siCancela");
+        return;
+      }
+      asignar(s("variable"), r, m, e);
+      await sub("siOk");
+      return;
+    }
+    case "interpretarGs1": {
+      const r = interpretarGs1(texto(i.texto, m, e), s("separador") ? { separador: s("separador") } : {});
+      if (!r) {
+        await sub("siNo");
+        return;
+      }
+      asignar(s("variable"), r, m, e);
+      await sub("siOk");
+      return;
+    }
+    case "decodificarEpc": {
+      const r = decodificarEpc(texto(i.epc, m, e));
+      if (!r) {
+        await sub("siNo");
+        return;
+      }
+      asignar(s("variable"), r, m, e);
+      await sub("siOk");
+      return;
+    }
+    case "generarCodigo": {
+      if (!a.generarCodigo) throw new ErrorManejador("Aquí no se pueden generar códigos");
+      const t = texto(i.texto, m, e);
+      if (!t) return conSiError(new ErrorManejador("El contenido del código está vacío", "valor"), i, m, e, sub);
+      try {
+        asignar(
+          s("variable"),
+          await a.generarCodigo(t, {
+            formato: s("formato") || "qr",
+            salida: s("salida") === "svg" ? "svg" : "png",
+            escala: Math.max(1, Math.min(20, Math.trunc(Number(i.escala ?? 4)) || 4)),
+            textoLegible: i.textoLegible === true,
+          }),
+          m,
+          e,
+        );
+      } catch (x) {
+        return conSiError(x, i, m, e, sub);
+      }
+      return;
+    }
+    case "elegirFicheros": {
+      if (!a.elegirFicheros) throw new ErrorManejador("Aquí no se pueden elegir ficheros");
+      const r = await a.elegirFicheros({
+        tipos: s("tipos"),
+        varios: i.varios === true,
+        maxMb: Math.max(0.1, Math.min(10, Number(i.maxMb ?? 10) || 10)),
+        reducir: Math.max(0, Math.trunc(Number(i.reducir ?? 0)) || 0),
+        ...(i.titulo ? { titulo: texto(i.titulo, m, e) } : {}),
+      });
+      if (!r || !r.length) {
+        await sub("siCancela");
+        return;
+      }
+      asignar(s("variable"), i.varios === true ? r : r[0]!, m, e);
+      await sub("siOk");
+      return;
+    }
+    case "hacerFoto": {
+      if (!a.hacerFoto) throw new ErrorManejador("Aquí no se pueden hacer fotos");
+      const r = await a.hacerFoto({
+        maxLado: Math.max(320, Math.min(4000, Math.trunc(Number(i.maxLado ?? 1600)) || 1600)),
+        calidad: Math.max(0.3, Math.min(1, Number(i.calidad ?? 0.8) || 0.8)),
+        ...(i.titulo ? { titulo: texto(i.titulo, m, e) } : {}),
+      });
+      if (!r) {
+        await sub("siCancela");
+        return;
+      }
+      asignar(s("variable"), r, m, e);
+      await sub("siOk");
+      return;
+    }
+    case "guardarFichero": {
+      if (!a.guardarFichero) throw new ErrorManejador("Aquí no se puede hablar con Velneo");
+      const f = comoFichero(valor(i.fichero, m, e));
+      const clave = primitivo(valor(i.clave, m, e));
+      try {
+        if (!f) throw new ErrorManejador("Eso no es un fichero (usa la variable de «Elegir ficheros», «Hacer foto» o «Generar código»)", "valor");
+        if (clave === null || clave === "") throw new ErrorManejador("La clave del registro está vacía", "valor");
+        await a.guardarFichero({ cadena: m.cadena, ruta }, { clave, fichero: f });
+      } catch (x) {
+        return conSiError(x, i, m, e, sub);
+      }
+      await sub("siOk");
+      return;
+    }
+    case "descargarFichero": {
+      const f = comoFichero(valor(i.fichero, m, e));
+      if (!f) throw new ErrorManejador("Eso no es un fichero", "valor");
+      if (!a.descargarDatos) throw new ErrorManejador("Aquí no se pueden descargar ficheros");
+      a.descargarDatos((i.nombre ? texto(i.nombre, m, e) : "") || f.nombre || "fichero", f.datos);
+      return;
+    }
     // ---------------------------------------------------------------- tanda 2 (CATALOGO-COMANDOS.md §6)
     case "cortarLista": {
       const l = listaDe(leerVariable(s("variable"), m, e));
@@ -937,6 +1105,19 @@ async function uno(
 }
 
 // ---------------------------------------------------------------- tanda 2: ayudas
+
+/** Un fichero de una variable, o un texto «data:…;base64,…». */
+export function comoFichero(v: unknown): Fichero | null {
+  if (typeof v === "string") {
+    const m = /^data:([^;,]+)(;[^,]*)?;base64,/.exec(v);
+    return m ? { nombre: "fichero", tipo: m[1]!, tamano: Math.floor(((v.length - m[0].length) * 3) / 4), datos: v } : null;
+  }
+  if (!v || typeof v !== "object") return null;
+  const f = v as Partial<Fichero>;
+  if (typeof f.datos !== "string" || !/^data:[^,]*;base64,/.test(f.datos)) return null;
+  const tipo = typeof f.tipo === "string" && f.tipo ? f.tipo : /^data:([^;,]+)/.exec(f.datos)?.[1] ?? "application/octet-stream";
+  return { nombre: typeof f.nombre === "string" ? f.nombre : "fichero", tipo, tamano: typeof f.tamano === "number" ? f.tamano : Math.floor((f.datos.length * 3) / 4), datos: f.datos };
+}
 
 function rejillaDe(a: Anfitrion, control: string): ApiRejilla {
   const r = a.rejilla?.(control) ?? null;

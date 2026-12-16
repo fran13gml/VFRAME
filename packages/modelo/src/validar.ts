@@ -24,6 +24,7 @@ import { atajoValido, normalizarAtajo } from "./atajos.js";
 import { CONTENEDORES_FORMULARIO, esFormulario, expandirPagina, formulariosDe, rutaFormulario } from "./formularios.js";
 import { buscarNodo } from "./operaciones.js";
 import { campoClaveDurable } from "./plan-datos.js";
+import { TABLA_LECTURA } from "./codigos/formatos.js";
 import { ATAJOS_PANEL, type FiltroPanel } from "./props.js";
 import { formula, PROPIEDADES_FILTRO_PANEL, RAICES_CONTEXTO } from "./valores.js";
 
@@ -971,8 +972,11 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         vistas.add(clave);
         let senal: DeclaracionSenal | undefined;
         let tabla: TablaEsquema | null = null;
-        if (cx.control === "") senal = SENALES_PAGINA.find((x) => x.id === cx.senal);
-        else {
+        if (cx.control === "") {
+          senal = SENALES_PAGINA.find((x) => x.id === cx.senal);
+          // «Al escanear»: #CODIGO y #ORIGEN.
+          if (cx.senal === "alEscanear") tabla = TABLA_LECTURA;
+        } else {
           const n = infoNodo.get(cx.control);
           if (!n) return err(d, `El control "${cx.control}" no existe en la página`);
           senal = n.senales.find((x) => x.id === cx.senal);
@@ -1156,6 +1160,33 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       if (i.cmd === "modificarFilasRejilla" && !Object.keys((i.valores as object) ?? {}).length) err(`${d} › valores`, "Indica al menos un campo");
     }
 
+    /** Lectores y ficheros: tipo de las variables de destino; guardar fichero en un campo objeto que exista. */
+    function comprobarLectores(i: Instruccion, d: string, e: Estado) {
+      const decl = (k: string) => (typeof i[k] === "string" && i[k] ? e.decls[i[k] as string] : undefined);
+      const debe = (k: string, ok: (t: string) => boolean, que: string) => {
+        const x = decl(k);
+        if (x && !ok(x.tipo)) err(`${d} › ${k}`, `${String(i[k])} es ${describirTipo(x)} y aquí va ${que}`);
+      };
+      if (i.cmd === "escanear") {
+        const varios = i.modo === "varios" || i.modo === "rafaga";
+        debe("variable", (t) => (varios ? t === "lista" : t === "texto"), varios ? "una lista (varios códigos)" : "un texto (un código)");
+        debe("tipo", (t) => t === "texto", "un texto");
+      } else if (i.cmd === "inventarioRfid") debe("variable", (t) => t === "lista", "una lista de EPC");
+      else if (i.cmd === "interpretarGs1" || i.cmd === "decodificarEpc" || i.cmd === "hacerFoto" || i.cmd === "generarCodigo") debe("variable", (t) => t === "objeto", "un objeto");
+      else if (i.cmd === "elegirFicheros") debe("variable", (t) => (i.varios === true ? t === "lista" : t === "objeto"), i.varios === true ? "una lista de ficheros" : "un objeto (fichero)");
+      else if (i.cmd === "guardarFichero") {
+        const tabla = typeof i.tabla === "string" ? i.tabla : "";
+        const campo = typeof i.campo === "string" ? i.campo : "";
+        const t = tabla && esquema ? esquema.tablas.find((x) => x.id === tabla) : undefined;
+        if (tabla && esquema && !t) return err(`${d} › tabla`, `La tabla ${tabla} no existe en el esquema`);
+        if (tabla) usos.tablas.add(tabla);
+        const c = t?.campos.find((x) => x.id === campo);
+        if (t && campo && !c) err(`${d} › campo`, `${tabla} no tiene el campo ${campo}`);
+        else if (c && !["objeto", "imagen", "binario"].includes(c.tipo)) err(`${d} › campo`, `${campo} no es un campo objeto o imagen (es ${c.tipo})`);
+        if (tabla) escrituras.push({ tabla, eliminar: false, roles: p.roles, donde: `manejador ${e.id}`, verbos: ["PATCH"] });
+      }
+    }
+
     /** Objetos (OBJETOS-Y-VENTANAS.md): manejadores de objeto, sus variables y las salidas guardadas. */
     function comprobarObjeto(i: Instruccion, d: string, e: Estado) {
       if (i.cmd === "abrirPestana") {
@@ -1321,6 +1352,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         comprobarObjeto(i, d, e);
         comprobarDatos(i, d, e);
         comprobarRejilla(i, d, e);
+        comprobarLectores(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);
         if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) {

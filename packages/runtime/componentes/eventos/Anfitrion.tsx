@@ -20,6 +20,8 @@ import {
   type Traza,
   type ValorFormula,
   type ValoresDatos,
+  type EspecEscaner,
+  type Fichero,
   type VariablePagina,
   valorPorDefecto,
 } from "@velneo-builder/modelo";
@@ -30,6 +32,7 @@ import { salir } from "@/app/entrar/acciones";
 import { useNotificar, type TipoAviso } from "./Notificaciones";
 import * as t2 from "./tanda2";
 import { rejillaEnPantalla } from "../FocoRejilla";
+import * as lec from "./lectores";
 
 export interface Senal {
   control: string;
@@ -86,6 +89,27 @@ export function AnfitrionEventos(p: Props) {
   const notificar = useNotificar();
   const [dialogos, setDialogos] = useState<Dialogo[]>([]);
   const [dialogosDatos, setDialogosDatos] = useState<t2.DialogoDatos[]>([]);
+  // Lectores y ficheros: un diálogo cada vez (cámara, pistola, RFID, ficheros, foto).
+  const [lector, setLector] = useState<
+    | { tipo: "escaner"; spec: EspecEscaner; fin: (r: lec.Leido[] | null) => void }
+    | { tipo: "rfid"; spec: { segundos: number; patron: string; titulo?: string }; fin: (r: string[] | null) => void }
+    | { tipo: "ficheros"; spec: { tipos: string; varios: boolean; maxMb: number; reducir: number; titulo?: string }; fin: (r: Fichero[] | null) => void }
+    | { tipo: "foto"; spec: { maxLado: number; calidad: number; titulo?: string }; fin: (r: Fichero | null) => void }
+    | null
+  >(null);
+  const abrirLector = useCallback(
+    <T,>(d: { tipo: string; spec: unknown }) =>
+      new Promise<T | null>((resolver) =>
+        setLector({
+          ...d,
+          fin: (r: unknown) => {
+            setLector(null);
+            resolver(r as T | null);
+          },
+        } as never),
+      ),
+    [],
+  );
   const [cargando, setCargando] = useState<string[]>([]);
   const [controles, setControles] = useState<EstadoControles>({ ocultos: new Set(), deshabilitados: new Set(), soloLectura: new Map(), foco: null });
 
@@ -212,6 +236,25 @@ export function AnfitrionEventos(p: Props) {
         // Rejillas: fila en curso y selección (en el navegador); grabar filas, en el servidor.
         rejilla: rejillaEnPantalla,
         filasRejilla: async (q, filas) => ({ hechas: Number((await servidor(q.cadena, q.ruta, { filas })).valor) || 0 }),
+        // Lectores y ficheros (LECTORES.md).
+        escanear: (spec) => abrirLector<lec.Leido[]>({ tipo: "escaner", spec }),
+        inventarioRfid: (spec) => abrirLector<string[]>({ tipo: "rfid", spec }),
+        generarCodigo: lec.generarCodigo,
+        elegirFicheros: (spec) => abrirLector<Fichero[]>({ tipo: "ficheros", spec }),
+        hacerFoto: (spec) => abrirLector<Fichero>({ tipo: "foto", spec }),
+        descargarDatos: lec.descargarDatos,
+        guardarFichero: async (q, v) => {
+          const r = await fetch("/api/fichero", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ pagina: p.pagina, conexion: s, cadena: q.cadena, ruta: q.ruta, clave: v.clave, fichero: v.fichero }),
+          });
+          const j = (await r.json().catch(() => ({ ok: false, mensaje: `Error ${r.status} al guardar el fichero`, codigo: r.status }))) as { ok: boolean; mensaje?: string; codigo?: string | number };
+          if (!j.ok) {
+            if (j.codigo === "sesion") window.location.href = `/entrar?volver=${encodeURIComponent(window.location.pathname)}`;
+            throw new ErrorManejador(j.mensaje ?? "No se pudo guardar el fichero", j.codigo);
+          }
+        },
         // Tanda 2 (CATALOGO-COMANDOS.md §6).
         datos: async (q, valores) => (await servidor(q.cadena, q.ruta, { datos: valores })).datos ?? {},
         auditar: async (q, texto) => {
@@ -255,8 +298,21 @@ export function AnfitrionEventos(p: Props) {
         anfitrion,
       });
     },
-    [p.conexiones, p.manejadores, p.pagina, p.rutas, notificar, preguntar, router, traza],
+    [p.conexiones, p.manejadores, p.pagina, p.rutas, notificar, preguntar, router, traza, abrirLector],
   );
+
+  // «Al escanear» de la página: una pistola o PDA que escribe sin un campo con el foco.
+  const conEscaner = p.conexiones.some((c) => c.control === "" && c.senal === "alEscanear");
+  useEffect(() => {
+    if (!conEscaner) return;
+    return lec.escucharTeclado(
+      (codigo) => {
+        if (lec.lectoresAbiertos.n > 0) return;
+        void disparar({ control: "", senal: "alEscanear" }, { CODIGO: codigo, ORIGEN: "teclado" });
+      },
+      { soloFueraDeCampos: true },
+    );
+  }, [conEscaner, disparar]);
 
   // Señal de la página: «Al cargar».
   const cargada = useRef(false);
@@ -363,6 +419,14 @@ export function AnfitrionEventos(p: Props) {
               )}
             </div>
           </div>
+        </div>
+      )}
+      {lector && (
+        <div className="dialogo-fondo">
+          {lector.tipo === "escaner" && <lec.DialogoEscaner spec={lector.spec} terminar={lector.fin} />}
+          {lector.tipo === "rfid" && <lec.DialogoRfid spec={lector.spec} terminar={lector.fin} />}
+          {lector.tipo === "ficheros" && <lec.DialogoFicheros spec={lector.spec} terminar={lector.fin} />}
+          {lector.tipo === "foto" && <lec.DialogoFoto spec={lector.spec} terminar={lector.fin} />}
         </div>
       )}
       {!dialogo && dialogosDatos[0] && (

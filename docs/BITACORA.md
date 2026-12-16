@@ -5,6 +5,45 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Lectores: cámara, pistola, RFID, GS1, EPC, generar códigos y ficheros
+
+Decisiones preguntadas a Frankie; detalle en `claude/LECTORES.md`.
+
+**Lectores**
+- **Escanear código** (cámara o pistola):
+  - Con cámara: `BarcodeDetector` nativo si lee los formatos pedidos; si no, ZXing-C++ en WebAssembly (`zxing-wasm` 3.1.9, única dependencia nueva). El motor se descarga solo al escanear y lo sirve la app (`/api/zxing`), nunca un CDN.
+  - Formatos: QR, Micro QR, rMQR, Data Matrix, PDF417, Aztec, EAN/UPC, Code 128/39/93, Codabar, ITF, GS1 DataBar y MaxiCode.
+  - Modos uno, varios o ráfaga; linterna, «desde una foto», escribir a mano y pistola a la vez.
+- **Pistola o PDA en modo teclado:** se detecta por la velocidad de las teclas. Funciona dentro del escáner y con la señal de página **«Al escanear»** (`#CODIGO`, `#ORIGEN`) cuando no hay un campo con el foco.
+- **Inventario RFID:** PDA UHF en modo teclado (DataWedge…), con EPC únicos, contador y tiempo o «Terminar».
+- **Decodificar EPC:** SGTIN-96, SSCC-96, SGLN-96, GRAI-96 y GIAI-96 a GTIN + serie, SSCC… (EPC Tag Data Standard).
+- **Interpretar GS1:**
+  - entradas: GS1-128, Data Matrix y QR, en bruto, con paréntesis o como GS1 Digital Link;
+  - salida: lote, caducidad, peso neto en kg, SSCC…;
+  - avisa si el dígito de control está mal o si falta el separador GS.
+- **Generar código:** QR, Data Matrix, GS1-128, EAN… a PNG o SVG en una variable fichero.
+
+**Ficheros**
+- Elegir ficheros (arrastrar o elegir; tipos, 10 MB, reducir imágenes) y Hacer foto (JPEG reducido). El selector se abre con un clic dentro del diálogo, para que el navegador no lo bloquee.
+- **Guardar fichero en campo:** va por la ruta `POST /api/fichero` (no por una acción del servidor, que siguen con su límite de 1 MB). Comprueba mismo origen, tamaño, sesión, lista blanca, que el campo sea objeto o imagen de la definición, y el límite de escrituras.
+- Descargar fichero.
+
+**Seguridad y cabeceras**
+- La CSP añade solo `'wasm-unsafe-eval'` (compilar WebAssembly), no `eval`.
+- `Permissions-Policy`: `geolocation=(self)`. Estaba a `()` y bloqueaba «Posición actual» de la tanda anterior; corregido.
+
+**Pruebas:**
+- unitarias: modelo 299 (14 nuevas, `lectores.test.ts`);
+- punta a punta: `lectores.spec.ts`, 9 pruebas, incluidas lectura de QR con Digital Link y GS1 Data Matrix desde una foto con ZXing en el navegador, y generación de GS1-128;
+- 73 en total, todas pasan; `next build` correcto.
+
+**[VALIDAR]** con dispositivos reales:
+- subida en base64 a un campo objeto de Velneo;
+- el Intro y el GS desde DataWedge;
+- la cámara en iOS.
+
+---
+
 ## 2026-12-16 — Comandos, tanda 2 (segunda parte): fila en curso, selección, Según y listas
 
 Decisiones preguntadas a Frankie (detalle en `claude/COMANDOS-TANDA-2.md` §6 y §7).

@@ -25,3 +25,4 @@ export * from "./rejilla/personalizacion.js";
 export * from "./maquetacion.js";
 export * from "./asistente.js";
 export * from "./plan-datos.js";
+export * from "./codigos/index.js";

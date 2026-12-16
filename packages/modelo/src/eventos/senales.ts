@@ -34,4 +34,12 @@ export const SENALES_PAGINA: readonly DeclaracionSenal[] = [
     registro: "ninguno",
     cancelable: true,
   },
+  {
+    id: "alEscanear",
+    nombre: "Al escanear (pistola o PDA)",
+    velneo: "DataCatcher: dato capturado",
+    descripcion:
+      "Una pistola o una PDA (también RFID en modo teclado) lee un código sin que haya un campo con el foco. #CODIGO es lo leído y #ORIGEN 'teclado'. Si hay un campo con el foco, el código va a ese campo como siempre.",
+    registro: "fila",
+  },
 ];

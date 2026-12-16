@@ -5,6 +5,8 @@ export * from "./codigo.js";
 import "./serie.js";
 import "./serie2.js";
 import "./serie3.js";
+import "./serie4.js";
+export { MODOS_ESCANER, ORIGENES_ESCANER, PATRONES_RFID, SALIDAS_CODIGO } from "./serie4.js";
 export { FILAS_REJILLA, OPERACIONES_SELECCION } from "./serie3.js";
 export * from "./datos.js";
 export { OPERACIONES_LISTA, TIPOS_DATO_PEDIDO } from "./serie2.js";

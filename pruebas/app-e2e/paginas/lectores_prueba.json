@@ -1,0 +1,288 @@
+{
+  "id": "lectores_prueba",
+  "ruta": "/lectores-prueba",
+  "titulo": "Lectores y ficheros",
+  "fuentes": {},
+  "variables": {},
+  "manejadores": {
+    "PISTOLA_PAGINA": {
+      "lenguaje": "velneo",
+      "variables": {},
+      "instrucciones": [
+        {
+          "cmd": "notificar",
+          "texto": "'pistola ' + #CODIGO"
+        }
+      ]
+    },
+    "UNO": {
+      "lenguaje": "velneo",
+      "variables": {
+        "C": {
+          "tipo": "texto"
+        },
+        "T": {
+          "tipo": "texto"
+        },
+        "G": {
+          "tipo": "objeto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "escanear",
+          "origen": "cualquiera",
+          "variable": "C",
+          "tipo": "T",
+          "siOk": [
+            {
+              "cmd": "interpretarGs1",
+              "texto": "C",
+              "variable": "G",
+              "siOk": [
+                {
+                  "cmd": "mensaje",
+                  "texto": "'GS1 ' + jsonGet(G, 'gtin') + ' lote ' + jsonGet(G, 'lote') + ' (' + T + ')'"
+                }
+              ],
+              "siNo": [
+                {
+                  "cmd": "mensaje",
+                  "texto": "'leído ' + C + ' (' + T + ')'"
+                }
+              ]
+            }
+          ],
+          "siCancela": [
+            {
+              "cmd": "notificar",
+              "texto": "'cancelado'"
+            }
+          ]
+        }
+      ]
+    },
+    "RAFAGA": {
+      "lenguaje": "velneo",
+      "variables": {
+        "L": {
+          "tipo": "lista"
+        },
+        "T": {
+          "tipo": "texto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "escanear",
+          "origen": "teclado",
+          "modo": "rafaga",
+          "variable": "L",
+          "siOk": [
+            {
+              "cmd": "listaATexto",
+              "lista": "L",
+              "separador": ",",
+              "variable": "T"
+            },
+            {
+              "cmd": "mensaje",
+              "texto": "'ráfaga ' + T"
+            }
+          ]
+        }
+      ]
+    },
+    "RFID": {
+      "lenguaje": "velneo",
+      "variables": {
+        "L": {
+          "tipo": "lista"
+        },
+        "D": {
+          "tipo": "objeto"
+        },
+        "E": {
+          "tipo": "texto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "inventarioRfid",
+          "variable": "L",
+          "siOk": [
+            {
+              "cmd": "set",
+              "variable": "E",
+              "valor": "listGet(L, 0)"
+            },
+            {
+              "cmd": "decodificarEpc",
+              "epc": "E",
+              "variable": "D",
+              "siOk": [
+                {
+                  "cmd": "mensaje",
+                  "texto": "'' + listCount(L) + ' etiquetas, primera ' + jsonGet(D, 'gtin') + ' serie ' + jsonGet(D, 'serie')"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "SUBIR": {
+      "lenguaje": "velneo",
+      "variables": {
+        "F": {
+          "tipo": "objeto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "elegirFicheros",
+          "tipos": "image/*",
+          "variable": "F",
+          "siOk": [
+            {
+              "cmd": "guardarFichero",
+              "tabla": "ART_M",
+              "clave": "'1'",
+              "campo": "IMG",
+              "fichero": "F",
+              "siOk": [
+                {
+                  "cmd": "notificar",
+                  "texto": "'guardado ' + jsonGet(F, 'nombre')"
+                }
+              ],
+              "siError": [
+                {
+                  "cmd": "mensaje",
+                  "texto": "'falló: ' + error.mensaje"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "GENERAR": {
+      "lenguaje": "velneo",
+      "variables": {
+        "F": {
+          "tipo": "objeto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "generarCodigo",
+          "texto": "'(01)09506000134352(10)ABC'",
+          "formato": "gs1_128",
+          "variable": "F",
+          "siError": [
+            {
+              "cmd": "mensaje",
+              "texto": "'falló: ' + error.mensaje"
+            }
+          ]
+        },
+        {
+          "cmd": "guardarFichero",
+          "tabla": "ART_M",
+          "clave": "'1'",
+          "campo": "IMG",
+          "fichero": "F",
+          "siOk": [
+            {
+              "cmd": "notificar",
+              "texto": "'código guardado'"
+            }
+          ],
+          "siError": [
+            {
+              "cmd": "mensaje",
+              "texto": "'falló: ' + error.mensaje"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "",
+      "senal": "alEscanear",
+      "manejador": "PISTOLA_PAGINA"
+    },
+    {
+      "control": "bUno",
+      "senal": "alPulsar",
+      "manejador": "UNO"
+    },
+    {
+      "control": "bRafaga",
+      "senal": "alPulsar",
+      "manejador": "RAFAGA"
+    },
+    {
+      "control": "bRfid",
+      "senal": "alPulsar",
+      "manejador": "RFID"
+    },
+    {
+      "control": "bSubir",
+      "senal": "alPulsar",
+      "manejador": "SUBIR"
+    },
+    {
+      "control": "bGenerar",
+      "senal": "alPulsar",
+      "manejador": "GENERAR"
+    }
+  ],
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Lectores y ficheros"
+    },
+    "hijos": [
+      {
+        "id": "bUno",
+        "tipo": "boton",
+        "props": {
+          "texto": "Escanear"
+        }
+      },
+      {
+        "id": "bRafaga",
+        "tipo": "boton",
+        "props": {
+          "texto": "Ráfaga"
+        }
+      },
+      {
+        "id": "bRfid",
+        "tipo": "boton",
+        "props": {
+          "texto": "RFID"
+        }
+      },
+      {
+        "id": "bSubir",
+        "tipo": "boton",
+        "props": {
+          "texto": "Subir foto"
+        }
+      },
+      {
+        "id": "bGenerar",
+        "tipo": "boton",
+        "props": {
+          "texto": "Generar código"
+        }
+      }
+    ]
+  }
+}
