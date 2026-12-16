@@ -9,6 +9,7 @@ type Clave = string | number;
 const actual = new Map<string, Clave[]>();
 const oyentes = new Map<string, Set<(c: Clave[]) => void>>();
 const quitadores = new Map<string, Set<() => void>>();
+const ponedores = new Map<string, Set<(c: Clave[]) => void>>();
 
 export const busSeleccion = {
   publicar(rejilla: string, claves: Clave[]) {
@@ -21,6 +22,19 @@ export const busSeleccion = {
   },
   alQuitar(rejilla: string, f: () => void) {
     const s = quitadores.get(rejilla) ?? quitadores.set(rejilla, new Set()).get(rejilla)!;
+    s.add(f);
+    return () => void s.delete(f);
+  },
+  /** Claves elegidas ahora (para los manejadores). */
+  leer(rejilla: string): Clave[] {
+    return actual.get(rejilla) ?? [];
+  },
+  /** Un manejador pone la selección («Selección de la rejilla»). */
+  poner(rejilla: string, claves: Clave[]) {
+    for (const f of ponedores.get(rejilla) ?? []) f(claves);
+  },
+  alPoner(rejilla: string, f: (c: Clave[]) => void) {
+    const s = ponedores.get(rejilla) ?? ponedores.set(rejilla, new Set()).get(rejilla)!;
     s.add(f);
     return () => void s.delete(f);
   },

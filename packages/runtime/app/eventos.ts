@@ -8,10 +8,10 @@
  */
 import { codigoError, mensajeError } from "@/lib/errores";
 import { VelneoError } from "@velneo-builder/conector";
-import { autorizarComando, COMANDOS_DATOS, esComandoDatos, objetoDe, peticionDatos, VARIABLE_USUARIO, type PeticionComando, type RespuestaDatos, type ValoresDatos } from "@velneo-builder/modelo";
+import { autorizarComando, COMANDOS_DATOS, esComandoDatos, objetoDe, peticionDatos, peticionFilas, VARIABLE_USUARIO, type PeticionComando, type RespuestaDatos, type ValoresDatos } from "@velneo-builder/modelo";
 import { destinoAuditoria } from "@/lib/auditoria";
 import { limites, textoEspera } from "@/lib/limites";
-import { ejecutarDatos } from "@/lib/comandos-datos";
+import { ejecutarDatos, ejecutarFilas } from "@/lib/comandos-datos";
 import { cargarApp } from "@/lib/app";
 import { cambiarVariableSesion, sesionActual } from "@/lib/sesion";
 import { ejecutarBusqueda } from "@/lib/reglas";
@@ -25,7 +25,14 @@ export type RespuestaComando =
 const esPrimitivo = (v: unknown): v is Primitivo => v === null || ["string", "number", "boolean"].includes(typeof v);
 
 export async function comandoServidor(
-  entrada: PeticionComando & { pagina: string; argumentos?: Record<string, unknown>; valor?: unknown; datos?: ValoresDatos; texto?: string },
+  entrada: PeticionComando & {
+    pagina: string;
+    argumentos?: Record<string, unknown>;
+    valor?: unknown;
+    datos?: ValoresDatos;
+    texto?: string;
+    filas?: { fuente?: unknown; claves?: unknown; valores?: Record<string, unknown> };
+  },
 ): Promise<RespuestaComando> {
   const no = (mensaje: string, codigo: string | number = "permiso"): RespuestaComando => ({ ok: false, mensaje, codigo });
   const carga = cargarApp();
@@ -44,7 +51,7 @@ export async function comandoServidor(
     cadena: Array.isArray(entrada.cadena) ? entrada.cadena.map(String) : [],
     ruta: Array.isArray(entrada.ruta) ? entrada.ruta.map((x) => (typeof x === "number" ? x : String(x))) : [],
   };
-  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto", "registrarAuditoria", ...COMANDOS_DATOS]);
+  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto", "registrarAuditoria", "modificarFilasRejilla", "eliminarFilasRejilla", ...COMANDOS_DATOS]);
   if (!a.ok) return no(a.motivo);
   const i = a.instruccion;
 
@@ -57,6 +64,18 @@ export async function comandoServidor(
       return { ok: true, valor: null, variables: {}, datos };
     } catch (e) {
       return { ok: false, mensaje: mensajeError(e, "No se pudo hablar con Velneo"), codigo: codigoError(e) ?? "error" };
+    }
+  }
+
+  if (i.cmd === "modificarFilasRejilla" || i.cmd === "eliminarFilasRejilla") {
+    // Rejilla, fuente permitida y tabla, de la definición; del navegador, las claves y los valores.
+    const pf = peticionFilas(pagina, i, entrada.filas && typeof entrada.filas === "object" ? entrada.filas : {});
+    if (!pf.ok) return no(pf.motivo, "valor");
+    try {
+      const r = await ejecutarFilas(clienteVelneo(app, rol, ctxReglas), app.esquema?.tablas ?? [], pf.peticion);
+      return { ok: true, valor: r.hechas, variables: {} };
+    } catch (e) {
+      return { ok: false, mensaje: mensajeError(e, "No se pudo grabar en Velneo"), codigo: codigoError(e) ?? "error" };
     }
   }
 

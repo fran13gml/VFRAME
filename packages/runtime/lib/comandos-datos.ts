@@ -4,7 +4,7 @@
  * definición; del navegador solo los valores. El cliente que llega trae reglas de datos, memoria, auditoría y límites.
  */
 import { VelneoError, type ClaveRegistro, type ClienteVelneo, type Filtro, type Registro, type TablaEsquema } from "@velneo-builder/conector";
-import { campoClaveDurable, type PeticionDatos, type RespuestaDatos } from "@velneo-builder/modelo";
+import { campoClaveDurable, type PeticionDatos, type PeticionFilas, type RespuestaDatos } from "@velneo-builder/modelo";
 import type { ReglaActiva } from "./reglas";
 import { ejecutarBusqueda } from "./reglas";
 
@@ -94,4 +94,33 @@ export async function ejecutarDatos(c: ClienteVelneo, reglas: Map<string, ReglaA
       return { existe: pag.registros.length > 0 };
     }
   }
+}
+
+/**
+ * Modificar o eliminar filas de una rejilla, de 4 en 4 (no bloquea Velneo con cientos a la vez). Las que fallan no
+ * paran a las demás; al final, si alguna falló, error con cuántas y el primer motivo.
+ */
+export async function ejecutarFilas(c: ClienteVelneo, tablas: readonly TablaEsquema[], p: PeticionFilas): Promise<{ hechas: number }> {
+  const t = tablas.find((x) => x.id === p.tabla);
+  const fallos: string[] = [];
+  let hechas = 0;
+  const cola = [...p.claves];
+  const trabajador = async () => {
+    for (let k = cola.shift(); k !== undefined; k = cola.shift()) {
+      try {
+        if (p.valores) await c.tablas.modificar(p.tabla, claveDe(t, k), p.valores);
+        else await c.tablas.eliminar(p.tabla, claveDe(t, k));
+        hechas++;
+      } catch (e) {
+        fallos.push(`${String(k)}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, p.claves.length) }, trabajador));
+  if (fallos.length) {
+    const que = p.valores ? "modificar" : "eliminar";
+    const mensaje = p.claves.length === 1 ? `No se pudo ${que}: ${fallos[0]!.replace(/^[^:]*: /, "")}` : `No se pudieron ${que} ${fallos.length} de ${p.claves.length} (${fallos[0]})`;
+    throw new VelneoError({ status: 400, tipo: "filas", mensaje, metodo: p.valores ? "PATCH" : "DELETE", ruta: `data/tables/${p.tabla}`, codigo: undefined, campos: undefined, requestId: undefined, problema: undefined });
+  }
+  return { hechas };
 }

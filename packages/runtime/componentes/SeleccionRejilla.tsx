@@ -44,6 +44,18 @@ export function SeleccionRejilla(p: { control: string; modo: "ninguna" | "una" |
   const aplicarRef = useRef(aplicar);
   aplicarRef.current = aplicar;
   useEffect(() => busSeleccion.alQuitar(p.control, () => aplicarRef.current(new Map())), [p.control]);
+  // Un manejador pone la selección: con «una», solo la última clave.
+  const modoRef = useRef(p.modo);
+  modoRef.current = p.modo;
+  useEffect(
+    () =>
+      busSeleccion.alPoner(p.control, (claves) => {
+        if (modoRef.current === "ninguna") return;
+        const lista = modoRef.current === "una" ? claves.slice(-1) : claves;
+        aplicarRef.current(new Map(lista.map((c) => [String(c), c])));
+      }),
+    [p.control],
+  );
 
   if (p.modo === "ninguna") return <>{p.children}</>;
   const modo = p.modo;

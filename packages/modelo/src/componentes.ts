@@ -523,6 +523,20 @@ export const Rejilla = definirComponente({
       descripcion: "Al marcar o desmarcar filas. La variable de la selección ya tiene las claves elegidas.",
       registro: "ninguno",
     },
+    {
+      id: "alCambiarFila",
+      nombre: "Al cambiar de fila",
+      velneo: "Cambio de ficha en curso",
+      descripcion: "Al pasar a otra fila (clic, flechas o «Seleccionar fila por posición»). #CAMPO es la fila nueva (los campos que lleva la rejilla).",
+      registro: "fila",
+    },
+    {
+      id: "alDobleClic",
+      nombre: "Al hacer doble clic (o Intro)",
+      velneo: "Doble clic en un ítem",
+      descripcion: "Doble clic en una fila, o Intro sobre la fila en curso. #CAMPO es esa fila. Lo típico: abrir su ficha.",
+      registro: "fila",
+    },
   ],
   propiedades: z.object({
     fuente: prop.fuente({ etiqueta: "Fuente de datos", tipos: ["lista", "busqueda"], requerida: true, grupo: "Datos" }),

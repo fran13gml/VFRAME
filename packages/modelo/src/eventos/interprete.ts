@@ -77,8 +77,25 @@ export interface Anfitrion {
   posicion?(): Promise<{ latitud: number; longitud: number; precision: number }>;
   infoDispositivo?(): Record<string, unknown>;
   preferencias?: { leer(clave: string): unknown; guardar(clave: string, valor: unknown): void };
+  /** Rejillas de la página (fila en curso y selección), por id de control; null si no está en pantalla. */
+  rejilla?(control: string): ApiRejilla | null;
+  /** Modificar o eliminar filas de una rejilla: el servidor saca la tabla de la rejilla de la definición. */
+  filasRejilla?(p: PeticionServidor, valores: { fuente: string; claves: unknown[]; valores?: Record<string, unknown> }): Promise<{ hechas: number }>;
   /** Si esta página está abierta como objeto: devolver a quien la abrió. */
   ventana?: { aceptar(salidas: Record<string, unknown>): void; cancelar(): void; emitir(salidas: Record<string, unknown>): void } | null;
+}
+
+/** Lo que una rejilla en pantalla ofrece a los manejadores. */
+export interface ApiRejilla {
+  /** Fuente que se ve ahora (la principal o la de la vista elegida). */
+  fuente: string;
+  /** Fila en curso: su registro (los campos que lleva la rejilla), su posición en la página y su clave. */
+  fila(): { registro: Record<string, unknown>; posicion: number; clave: string | number | null } | null;
+  /** Pone la fila en curso (posición en la página; negativa = desde el final). false si no existe. */
+  irA(posicion: number): boolean;
+  seleccion(): (string | number)[];
+  ponerSeleccion(claves: (string | number)[]): void;
+  seleccionarPagina(): void;
 }
 
 export interface RespuestaDatos {
@@ -274,6 +291,18 @@ async function lista(instrucciones: readonly Instruccion[], base: RutaInstruccio
       while (activas[k + 1] && ["sinoSi", "sino"].includes(activas[k + 1]!.i.cmd)) cadena.push(activas[++k]!);
       for (const c of cadena) {
         if (c.i.cmd === "sino" || verdadero(c.i.condicion, m, e)) {
+          await lista(Array.isArray(c.i.cuerpo) ? (c.i.cuerpo as Instruccion[]) : [], [...c.ruta, "cuerpo"], m, e, pasos, enBucle);
+          break;
+        }
+      }
+      continue;
+    }
+    if (i.cmd === "segun") {
+      const v = valor(i.valor, m, e);
+      const casos: (typeof activas)[number][] = [];
+      while (activas[k + 1] && ["caso", "otroCaso"].includes(activas[k + 1]!.i.cmd)) casos.push(activas[++k]!);
+      for (const c of casos) {
+        if (c.i.cmd === "otroCaso" || coincide(v, valor(c.i.valores, m, e))) {
           await lista(Array.isArray(c.i.cuerpo) ? (c.i.cuerpo as Instruccion[]) : [], [...c.ruta, "cuerpo"], m, e, pasos, enBucle);
           break;
         }
@@ -617,6 +646,97 @@ async function uno(
         a.traza?.({ tipo: "debug", manejador: m.cadena.at(-1)!, ruta, texto: i.mensaje ? texto(i.mensaje, m, e) : `No se cumple: ${String(i.condicion)}`, nivel: "aviso" });
       }
       return;
+    // ---------------------------------------------------------------- rejillas (tanda 2, segunda parte)
+    case "leerFilaRejilla": {
+      const f = rejillaDe(a, s("control")).fila();
+      if (!f) {
+        await sub("siNo");
+        return;
+      }
+      asignar(s("variable"), f.registro, m, e);
+      if (s("posicion")) asignar(s("posicion"), f.posicion, m, e);
+      await sub("siOk");
+      return;
+    }
+    case "seleccionarFila": {
+      const n = Math.trunc(Number(valor(i.posicion, m, e)));
+      if (!Number.isFinite(n) || !rejillaDe(a, s("control")).irA(n)) throw new ErrorManejador(`La rejilla ${s("control")} no tiene fila en la posición ${String(n)}`, "posicion");
+      return;
+    }
+    case "seleccionRejilla": {
+      const r = rejillaDe(a, s("control"));
+      const op = s("operacion") || "leer";
+      const claves = () => listaDe(valor(i.claves, m, e)).filter((x): x is string | number => typeof x === "string" || typeof x === "number");
+      if (op === "leer") asignar(s("variable"), r.seleccion(), m, e);
+      else if (op === "limpiar") r.ponerSeleccion([]);
+      else if (op === "pagina") r.seleccionarPagina();
+      else if (op === "poner") r.ponerSeleccion(claves());
+      else {
+        const actual = new Map(r.seleccion().map((c) => [String(c), c]));
+        for (const c of claves()) op === "anadir" ? actual.set(String(c), c) : actual.delete(String(c));
+        r.ponerSeleccion([...actual.values()]);
+      }
+      return;
+    }
+    case "modificarFilasRejilla":
+    case "eliminarFilasRejilla": {
+      if (!a.filasRejilla) throw new ErrorManejador("Aquí no se puede hablar con Velneo");
+      const r = rejillaDe(a, s("control"));
+      let claves: (string | number)[];
+      if (i.filas === "seleccionadas") claves = r.seleccion();
+      else {
+        const f = r.fila();
+        claves = f && f.clave !== null ? [f.clave] : [];
+      }
+      // Sin filas: es un fallo del comando, así que va por su «Si falla» (si lo tiene).
+      if (!claves.length) return conSiError(new ErrorManejador(i.filas === "seleccionadas" ? "No hay filas seleccionadas" : "No hay fila en curso", "sinFilas"), i, m, e, sub);
+      const valores = i.cmd === "modificarFilasRejilla" ? Object.fromEntries(Object.entries((i.valores as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))])) : undefined;
+      try {
+        await a.filasRejilla({ cadena: m.cadena, ruta }, { fuente: r.fuente, claves, ...(valores ? { valores } : {}) });
+      } catch (x) {
+        // Lo que se llegó a grabar se ve: se refresca también si falla.
+        await a.refrescar([r.fuente]);
+        return conSiError(x, i, m, e, sub);
+      }
+      if (i.cmd === "eliminarFilasRejilla") {
+        const fuera = new Set(claves.map(String));
+        r.ponerSeleccion(r.seleccion().filter((c) => !fuera.has(String(c))));
+      }
+      await a.refrescar([r.fuente]);
+      await sub("siOk");
+      return;
+    }
+    case "ponerEnLista": {
+      const l = [...listaDe(leerVariable(s("variable"), m, e))];
+      const n0 = Math.trunc(Number(valor(i.posicion, m, e)));
+      const n = n0 < 0 ? l.length + n0 : n0;
+      if (!Number.isFinite(n) || n < 0 || n >= l.length) throw new ErrorManejador(`La lista ${s("variable")} no tiene la posición ${String(n0)}`, "posicion");
+      l[n] = valor(i.valor, m, e);
+      asignar(s("variable"), l, m, e);
+      return;
+    }
+    case "listaDesdeTexto": {
+      const sep = typeof i.separador === "string" && i.separador !== "" ? i.separador : ",";
+      const trozos = texto(i.texto, m, e)
+        .split(sep)
+        .map((x) => x.trim());
+      asignar(s("variable"), i.sinVacios === false ? trozos : trozos.filter((x) => x !== ""), m, e);
+      return;
+    }
+    case "listaATexto": {
+      const sep = typeof i.separador === "string" ? i.separador : ", ";
+      const campo = s("campo");
+      asignar(
+        s("variable"),
+        listaDe(valor(i.lista, m, e))
+          .map((x) => propiedad(x, campo))
+          .map((x) => (x === null || x === undefined ? "" : typeof x === "object" ? JSON.stringify(x) : String(x)))
+          .join(sep),
+        m,
+        e,
+      );
+      return;
+    }
     // ---------------------------------------------------------------- tanda 2 (CATALOGO-COMANDOS.md §6)
     case "cortarLista": {
       const l = listaDe(leerVariable(s("variable"), m, e));
@@ -817,6 +937,25 @@ async function uno(
 }
 
 // ---------------------------------------------------------------- tanda 2: ayudas
+
+function rejillaDe(a: Anfitrion, control: string): ApiRejilla {
+  const r = a.rejilla?.(control) ?? null;
+  if (!r) throw new ErrorManejador(`La rejilla ${control} no está en pantalla`, "rejilla");
+  return r;
+}
+
+/** Igualdad de «Según», como el = de Velneo ('7' = 7; distingue mayúsculas). Con una lista, vale cualquiera de ella. */
+export function coincide(v: unknown, casos: unknown): boolean {
+  const lista = Array.isArray(casos) ? casos : [casos];
+  return lista.some((c) => {
+    if (v === c) return true;
+    if (v === null || v === undefined || c === null || c === undefined) return (v ?? null) === (c ?? null);
+    const nv = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+    const nc = typeof c === "number" ? c : typeof c === "string" && c.trim() !== "" ? Number(c) : NaN;
+    if (Number.isFinite(nv) && Number.isFinite(nc) && (typeof v === "number" || typeof c === "number")) return nv === nc;
+    return typeof v !== "object" && typeof c !== "object" && String(v) === String(c);
+  });
+}
 
 const listaDe = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === null || v === undefined || v === "" ? [] : [v]);
 

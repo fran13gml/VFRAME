@@ -23,6 +23,7 @@ import { segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
 import { CONTENEDORES_FORMULARIO, esFormulario, expandirPagina, formulariosDe, rutaFormulario } from "./formularios.js";
 import { buscarNodo } from "./operaciones.js";
+import { campoClaveDurable } from "./plan-datos.js";
 import { ATAJOS_PANEL, type FiltroPanel } from "./props.js";
 import { formula, PROPIEDADES_FILTRO_PANEL, RAICES_CONTEXTO } from "./valores.js";
 
@@ -1132,6 +1133,29 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       if (i.cmd === "existeRegistro") debe("variable", (x) => x.tipo === "booleano", "Sí/No");
     }
 
+    /** Comandos de rejilla: que el control sea una rejilla con selección y clave, campos y permisos de escritura. */
+    function comprobarRejilla(i: Instruccion, d: string, e: Estado) {
+      if (!["leerFilaRejilla", "seleccionarFila", "seleccionRejilla", "modificarFilasRejilla", "eliminarFilasRejilla"].includes(i.cmd)) return;
+      const id = typeof i.control === "string" ? i.control : "";
+      const n = id ? buscarNodo(expandida.pagina.raiz, id)?.nodo : undefined;
+      if (!n) return; // lo explica el control
+      if (n.tipo !== "rejilla") return err(`${d} › control`, `${id} no es una rejilla`);
+      const pr = (n.props ?? {}) as { fuente?: string; seleccion?: string; vistas?: { fuente?: string }[] };
+      const fuentes = [pr.fuente, ...(pr.vistas ?? []).map((v) => v.fuente)].filter((x): x is string => !!x);
+      const tablas = [...new Set(fuentes.map((f) => p.fuentes[f]?.tabla).filter((x): x is string => !!x))];
+      const usaSeleccion = i.cmd === "seleccionRejilla" || (["modificarFilasRejilla", "eliminarFilasRejilla"].includes(i.cmd) && i.filas === "seleccionadas");
+      if (usaSeleccion && (pr.seleccion ?? "ninguna") === "ninguna") err(`${d} › control`, `La rejilla ${id} no tiene selección de filas: ponla en «una» o «varias»`);
+      const escribe = i.cmd === "modificarFilasRejilla" || i.cmd === "eliminarFilasRejilla";
+      if (!escribe && !usaSeleccion) return;
+      for (const tabla of tablas) {
+        const t = esquema?.tablas.find((x) => x.id === tabla);
+        if (esquema && t && !campoClaveDurable(t)) err(`${d} › control`, `${tabla} no tiene clave durable (ID): sus filas no se pueden ${escribe ? "grabar" : "seleccionar"} por clave`);
+        if (i.cmd === "modificarFilasRejilla") for (const c of Object.keys((i.valores as object) ?? {})) if (t && !t.campos.some((x) => x.id === c)) err(`${d} › valores › ${c}`, `${tabla} no tiene el campo ${c}`);
+        if (escribe) escrituras.push({ tabla, eliminar: i.cmd === "eliminarFilasRejilla", roles: p.roles, donde: `manejador ${e.id}`, verbos: [i.cmd === "eliminarFilasRejilla" ? "DELETE" : "PATCH"] });
+      }
+      if (i.cmd === "modificarFilasRejilla" && !Object.keys((i.valores as object) ?? {}).length) err(`${d} › valores`, "Indica al menos un campo");
+    }
+
     /** Objetos (OBJETOS-Y-VENTANAS.md): manejadores de objeto, sus variables y las salidas guardadas. */
     function comprobarObjeto(i: Instruccion, d: string, e: Estado) {
       if (i.cmd === "abrirPestana") {
@@ -1193,6 +1217,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
           for (const is of params.error.issues) {
             const k = String(is.path[0] ?? "");
             const vacio = i[k] === undefined || i[k] === "";
+            if (vacio && metas.has(k) && !propVisible(metas.get(k)!, i)) continue; // no aplica con lo elegido (soloSi)
             if (vacio && propios.has(k)) continue; // lo explica su control
             if (vacio && metas.has(k)) {
               // Parámetro obligatorio sin rellenar: un mensaje claro, no el de Zod.
@@ -1295,6 +1320,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         comprobarTipos(i, d, e);
         comprobarObjeto(i, d, e);
         comprobarDatos(i, d, e);
+        comprobarRejilla(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);
         if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) {

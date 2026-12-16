@@ -4,8 +4,8 @@
  * el editor no conoce ningún componente concreto.
  */
 import { SelectorIcono } from "./selector-icono";
-import type { TablaEsquema } from "@velneo-builder/conector";
-import { controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type FiltroPanel, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
+import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
+import { buscarNodo, controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type FiltroPanel, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
@@ -403,7 +403,7 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
             valor={(valor as Record<string, unknown> | undefined) ?? {}}
             tabla={entorno.tabla}
             pagina={entorno.pagina}
-            {...(ed.de !== "ficha" ? { tablaCampos: esquema?.tablas.find((t) => t.id === entorno.hermanas[(ed.de as { propTabla: string }).propTabla]) ?? null, nuevo: (campo: string) => `#${campo}` } : {})}
+            {...(ed.de !== "ficha" ? { tablaCampos: tablaDeValores(ed.de, entorno, esquema), nuevo: (campo: string) => (typeof ed.de === "object" && "propControl" in ed.de ? "''" : `#${campo}`) } : {})}
             alCambiar={(m) => alCambiar(Object.keys(m).length ? m : undefined)}
           />
         </Fila>
@@ -912,4 +912,16 @@ function ElegirVariable(p: {
       )}
     </Fila>
   );
+}
+
+/** Tabla de unos «valores de campos»: la de una prop hermana o la de la fuente de una rejilla (comandos de rejilla). */
+function tablaDeValores(de: { propTabla: string } | { propControl: string }, entorno: { pagina: Pagina; hermanas: Record<string, unknown> }, esquema: EsquemaLock | null | undefined) {
+  let id: unknown;
+  if ("propTabla" in de) id = entorno.hermanas[de.propTabla];
+  else {
+    const n = buscarNodo(entorno.pagina.raiz, String(entorno.hermanas[de.propControl] ?? ""))?.nodo;
+    const fuente = (n?.props as { fuente?: string } | undefined)?.fuente;
+    id = fuente ? entorno.pagina.fuentes?.[fuente]?.tabla : undefined;
+  }
+  return esquema?.tablas.find((t: TablaEsquema) => t.id === id) ?? null;
 }

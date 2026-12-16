@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { VelneoError, type ClienteVelneo, type TablaEsquema } from "@velneo-builder/conector";
-import { ejecutarDatos, filtrosConector } from "../lib/comandos-datos";
+import { ejecutarDatos, ejecutarFilas, filtrosConector } from "../lib/comandos-datos";
 
 const tabla = { id: "ART_M", campos: [{ id: "ID", tipo: "texto" }, { id: "NAME", tipo: "texto" }], tieneIndiceId: true } as unknown as TablaEsquema;
 
@@ -73,5 +73,23 @@ describe("comandos de datos en el servidor", () => {
       { campo: "B", op: "empty" },
       { campo: "D", op: "contains", valor: "x" },
     ]);
+  });
+  it("filas de una rejilla: de 4 en 4, por clave; los fallos no paran a las demás", async () => {
+    const c = falso();
+    let enVuelo = 0;
+    let maximo = 0;
+    (c.tablas.modificar as unknown as { mockImplementation(f: (t: string, clave: { partes: { ID: string } }) => Promise<unknown>): void }).mockImplementation(async (_t, clave) => {
+      enVuelo++;
+      maximo = Math.max(maximo, enVuelo);
+      await new Promise((ok) => setTimeout(ok, 5));
+      enVuelo--;
+      if (clave.partes.ID === "3") throw new Error("bloqueado");
+      return { dir: 1, camposIgnorados: [] };
+    });
+    await expect(ejecutarFilas(c, [tabla], { tabla: "ART_M", claves: ["1", "2", "3", "4", "5", "6"], valores: { PVP: 1 } })).rejects.toThrow(/No se pudieron modificar 1 de 6 \(3: bloqueado\)/);
+    expect(c.tablas.modificar).toHaveBeenCalledTimes(6);
+    expect(maximo).toBe(4);
+    expect(await ejecutarFilas(c, [tabla], { tabla: "ART_M", claves: ["9"], valores: null })).toEqual({ hechas: 1 });
+    expect(c.tablas.eliminar).toHaveBeenCalledWith("ART_M", { partes: { ID: "9" } });
   });
 });

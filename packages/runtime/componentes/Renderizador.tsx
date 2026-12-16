@@ -15,6 +15,7 @@ import { BarraRejilla, type FiltroBarra } from "./BarraRejilla";
 import { FormularioBusqueda } from "./FormularioBusqueda";
 import { BotonAccion } from "./BotonAccion";
 import { ObjetoCelda } from "./ObjetoCelda";
+import { FocoRejilla } from "./FocoRejilla";
 import { CasillaFila, CasillaTodas, SeleccionRejilla } from "./SeleccionRejilla";
 import { AsaAncho, PanelColumnas, PersonalizacionRejilla } from "./PersonalizacionRejilla";
 import { contextoPersonalizacion, vistasDisponibles } from "@/lib/personalizacion";
@@ -389,7 +390,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
         sinAviso={barraDeRejilla(ctx.pagina.raiz, nodo.id)}
         claves={datos.campoClave ? pagina.registros.map((r) => r[datos.campoClave!] as string | number) : []}
       >
-      <div className="rejilla-tabla">
+      <FocoRejilla control={nodo.id} fuente={p.fuente} filas={pagina.registros as Record<string, unknown>[]} campoClave={datos.campoClave ?? null}>
       <table>
         <thead>
           <tr>
@@ -432,7 +433,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
           {pagina.registros.map((fila, indiceFila) => {
             const clave = datos.campoClave ? String(fila[datos.campoClave]) : `dir:${fila._dir}`;
             return (
-              <tr key={fila._dir} className={claseResaltado(fila)}>
+              <tr key={fila._dir} className={claseResaltado(fila)} data-i={indiceFila}>
                 {conSeleccion && (
                   <td className="col-seleccion">
                     <CasillaFila clave={fila[datos.campoClave!] as string | number} indice={indiceFila} />
@@ -495,7 +496,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
         )}
       </table>
       {(prefs?.fijas ?? 0) > 0 && <FijarColumnas n={prefs!.fijas!} conSeleccion={conSeleccion} />}
-      </div>
+      </FocoRejilla>
       </SeleccionRejilla>
       <nav className="paginacion">
         <span>

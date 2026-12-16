@@ -35,6 +35,11 @@ main { flex: 1; padding: 24px; max-width: 1200px; width: 100%; margin: 0 auto; }
 
 .rejilla { overflow: visible; }
 .rejilla-tabla { overflow-x: auto; }
+.rejilla-tabla:focus-visible { outline: 2px solid var(--principal); outline-offset: 2px; }
+/* Fila en curso (FocoRejilla) */
+.rejilla-tabla tbody tr[data-i] { cursor: default; }
+.rejilla-tabla tbody tr.fila-foco > td { background: color-mix(in srgb, var(--principal) 10%, #fff); }
+.rejilla-tabla tbody tr.fila-foco > td:first-child { box-shadow: inset 3px 0 0 var(--principal); }
 .rejilla table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .rejilla th { text-align: left; font-weight: 600; color: var(--suave); padding: 8px 10px; border-bottom: 2px solid var(--borde); white-space: nowrap; }
 .rejilla td { padding: 8px 10px; border-bottom: 1px solid var(--borde); vertical-align: middle; }

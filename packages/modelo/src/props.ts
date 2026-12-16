@@ -79,7 +79,7 @@ export type Control =
   /** Columnas de una rejilla: campos de la fuente de la prop hermana, con título y ancho. */
   | { control: "columnas"; propFuente: string }
   /** Mapa campo → fórmula (p. ej. valoresAlta): claves = campos de la tabla del formulario. */
-  | { control: "valoresCampos"; de: "ficha" | { propTabla: string } }
+  | { control: "valoresCampos"; de: "ficha" | { propTabla: string } | { propControl: string } }
   /** Lista de objetos con sus propias propiedades (p. ej. acciones de fila). `titulo` = prop que da nombre a cada uno. */
   | { control: "lista"; elemento: Record<string, z.ZodType>; titulo: string; nuevo: () => Record<string, unknown> };
 
@@ -370,6 +370,10 @@ export const prop = {
   filtrosCampos(o: Base & { propFuente: string }) {
     const F = z.union([idVelneo, z.object({ campo: idVelneo, titulo: z.string().optional(), control: z.enum(["texto", "rango", "fechas", "sino"]).optional() })]);
     return cerrar(z.array(F), o, { control: "columnas", propFuente: o.propFuente });
+  },
+  /** Campo de la tabla de la rejilla del prop hermano `propControl` → fórmula. */
+  valoresRejilla(o: Base & { propControl: string }) {
+    return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "valoresCampos", de: { propControl: o.propControl } });
   },
   valoresCampos(o: Base) {
     return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "valoresCampos", de: "ficha" });

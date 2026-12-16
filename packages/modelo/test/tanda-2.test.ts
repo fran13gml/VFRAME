@@ -1,3 +1,4 @@
+import { coincide, peticionFilas, type ApiRejilla } from "../src/index.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -317,5 +318,161 @@ describe("tanda 2: validador, código y autorización", () => {
     expect(autorizarComando(p, "admin", { conexion, cadena: ["M"], ruta: [0] }, ["cargarLista"]).ok).toBe(true);
     expect(autorizarComando(p, "admin", { conexion, cadena: ["M"], ruta: [0] }, ["ejecutarProceso"]).ok).toBe(false);
     expect(autorizarComando(p, "admin", { conexion, cadena: ["M"], ruta: [1] }, ["cargarLista"]).ok).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- segunda parte: rejillas, Según y listas
+
+
+function rejillaFalsa(filas: Record<string, unknown>[]) {
+  let foco: number | null = null;
+  let sel: (string | number)[] = [];
+  const api: ApiRejilla = {
+    fuente: "arts",
+    fila: () => (foco === null ? null : { registro: filas[foco]!, posicion: foco, clave: filas[foco]!.ID as number }),
+    irA: (n) => {
+      const k = n < 0 ? filas.length + n : n;
+      if (k < 0 || k >= filas.length) return false;
+      foco = k;
+      return true;
+    },
+    seleccion: () => sel,
+    ponerSeleccion: (c) => void (sel = c),
+    seleccionarPagina: () => void (sel = [...new Set([...sel, ...filas.map((f) => f.ID as number)])]),
+  };
+  return api;
+}
+
+describe("tanda 2 (segunda parte) en el intérprete", () => {
+  it("Según: el primer caso que coincide ('7' = 7, listas); si no, Otro caso", async () => {
+    const prueba = async (v: string) =>
+      (
+        await correr(
+          [
+            { cmd: "segun", valor: v },
+            { cmd: "caso", valores: "listNew('A')", cuerpo: [{ cmd: "mensaje", texto: "'es A'" }] },
+            { cmd: "caso", valores: "7", cuerpo: [{ cmd: "mensaje", texto: "'siete'" }] },
+            { cmd: "caso", valores: "7", cuerpo: [{ cmd: "mensaje", texto: "'no llega'" }] },
+            { cmd: "otroCaso", cuerpo: [{ cmd: "mensaje", texto: "'otro'" }] },
+          ],
+          {},
+        )
+      ).log;
+    expect(await prueba("'7'")).toEqual(["mensaje: siete"]);
+    expect(await prueba("'A'")).toEqual(["mensaje: es A"]);
+    expect(await prueba("'a'")).toEqual(["mensaje: otro"]);
+    expect(coincide(null, null)).toBe(true);
+    expect(coincide("", 0)).toBe(false);
+  });
+  it("Poner en lista, lista desde texto y lista a texto", async () => {
+    const r = await correr(
+      [
+        { cmd: "listaDesdeTexto", texto: "'a, b,,c '", variable: "L" },
+        { cmd: "ponerEnLista", variable: "L", posicion: "-1", valor: "'z'" },
+        { cmd: "listaATexto", lista: "L", separador: "|", variable: "T" },
+        { cmd: "mensaje", texto: "T" },
+        { cmd: "ponerEnLista", variable: "L", posicion: "9", valor: "1" },
+      ],
+      { L: { tipo: "lista" }, T: { tipo: "texto" } },
+    );
+    expect(r.log[0]).toBe("mensaje: a|b|z");
+    expect(r.error?.codigo).toBe("posicion");
+  });
+  it("fila en curso, posición y selección", async () => {
+    const filas = [{ ID: 1, NAME: "uno" }, { ID: 2, NAME: "dos" }];
+    const rj = rejillaFalsa(filas);
+    const h = anfitrion();
+    h.a.rejilla = (c) => (c === "rj" ? rj : null);
+    const r = await correr(
+      [
+        { cmd: "leerFilaRejilla", control: "rj", variable: "R", siNo: [{ cmd: "mensaje", texto: "'ninguna'" }] },
+        { cmd: "seleccionarFila", control: "rj", posicion: "-1" },
+        { cmd: "leerFilaRejilla", control: "rj", variable: "R", posicion: "N", siOk: [{ cmd: "mensaje", texto: "jsonGet(R, 'NAME') + ' ' + N" }] },
+        { cmd: "seleccionRejilla", control: "rj", operacion: "anadir", claves: "listNew(5)" },
+        { cmd: "seleccionRejilla", control: "rj", operacion: "pagina" },
+        { cmd: "seleccionRejilla", control: "rj", operacion: "quitar", claves: "1" },
+        { cmd: "seleccionRejilla", control: "rj", operacion: "leer", variable: "S" },
+        { cmd: "listaATexto", lista: "S", separador: ",", variable: "T" },
+        { cmd: "mensaje", texto: "T" },
+        { cmd: "seleccionarFila", control: "otra", posicion: "0" },
+      ],
+      { R: { tipo: "objeto" }, N: { tipo: "numero" }, S: { tipo: "lista" }, T: { tipo: "texto" } },
+      h,
+    );
+    expect(r.log).toEqual(["mensaje: ninguna", "mensaje: dos 1", "mensaje: 5,2", expect.stringMatching(/otra no está en pantalla/)]);
+  });
+  it("modificar y eliminar filas: claves de la selección, valores calculados, refresco y selección sin las borradas", async () => {
+    const rj = rejillaFalsa([{ ID: 1 }, { ID: 2 }]);
+    rj.ponerSeleccion([1, 2]);
+    const h = anfitrion();
+    const llamadas: unknown[] = [];
+    h.a.rejilla = () => rj;
+    h.a.refrescar = async (f) => void h.log.push(`refrescar ${f.join(",")}`);
+    h.a.filasRejilla = async (_p, v) => {
+      llamadas.push(v);
+      return { hechas: v.claves.length };
+    };
+    await correr(
+      [
+        { cmd: "modificarFilasRejilla", control: "rj", filas: "seleccionadas", valores: { PVP: "2 * 3" } },
+        { cmd: "seleccionarFila", control: "rj", posicion: "0" },
+        { cmd: "eliminarFilasRejilla", control: "rj", filas: "enCurso", siOk: [{ cmd: "mensaje", texto: "'borrada'" }] },
+      ],
+      {},
+      h,
+    );
+    expect(llamadas).toEqual([
+      { fuente: "arts", claves: [1, 2], valores: { PVP: 6 } },
+      { fuente: "arts", claves: [1] },
+    ]);
+    expect(rj.seleccion()).toEqual([2]);
+    expect(h.log).toEqual(["refrescar arts", "refrescar arts", "mensaje: borrada"]);
+    // Sin fila en curso: falla con su código.
+    const vacia = rejillaFalsa([]);
+    const h2 = anfitrion();
+    h2.a.rejilla = () => vacia;
+    h2.a.filasRejilla = async () => ({ hechas: 0 });
+    expect((await correr([{ cmd: "eliminarFilasRejilla", control: "rj" }], {}, h2)).error?.codigo).toBe("sinFilas");
+  });
+});
+
+describe("peticionFilas: la tabla sale de la rejilla de la definición", () => {
+  const pagina = {
+    raiz: { id: "r", tipo: "seccion", hijos: [{ id: "rj", tipo: "rejilla", props: { fuente: "arts", vistas: [{ id: "v", texto: "V", fuente: "otras" }] } }, { id: "t", tipo: "texto" }] },
+    fuentes: { arts: { tabla: "ART_M" }, otras: { tabla: "FAM_M" }, ajena: { tabla: "SECRETA" } },
+  } as never;
+  const mod: Instruccion = { cmd: "modificarFilasRejilla", control: "rj", filas: "seleccionadas", valores: { PVP: "1" } };
+  it("solo fuentes de la rejilla, claves simples y sin repetir, solo campos declarados", () => {
+    expect(peticionFilas(pagina, mod, { fuente: "otras", claves: [1, "1", 2, { x: 1 }, ""], valores: { PVP: 3, NAME: "colado" } })).toEqual({ ok: true, peticion: { tabla: "FAM_M", claves: [1, 2], valores: { PVP: 3 } } });
+    expect(peticionFilas(pagina, mod, { fuente: "ajena", claves: [1] })).toMatchObject({ ok: false });
+    expect(peticionFilas(pagina, { ...mod, control: "t" }, { fuente: "arts", claves: [1] })).toMatchObject({ ok: false });
+    expect(peticionFilas(pagina, { cmd: "eliminarFilasRejilla", control: "rj" }, { fuente: "arts", claves: Array.from({ length: 501 }, (_, k) => k + 1) })).toMatchObject({ ok: false, motivo: expect.stringMatching(/máximo 500/) });
+    expect(peticionFilas(pagina, { cmd: "eliminarFilasRejilla", control: "rj" }, { fuente: "arts", claves: [7] })).toEqual({ ok: true, peticion: { tabla: "ART_M", claves: [7], valores: null } });
+  });
+});
+
+describe("validador de los comandos de rejilla", () => {
+  const base = JSON.parse(readFileSync(fileURLToPath(new URL("../../../ejemplos/articulos/app.json", import.meta.url)), "utf8"));
+  const errores = (instrucciones: Instruccion[], seleccion = "varias", lock = esquema()) => {
+    const pagina = {
+      id: "articulos",
+      ruta: "/",
+      fuentes: { arts: { tipo: "lista", tabla: "ART_M" } },
+      conexiones: [{ control: "b", senal: "alPulsar", manejador: "M" }],
+      manejadores: { M: { lenguaje: "velneo", variables: { R: { tipo: "objeto" } }, instrucciones } },
+      raiz: { id: "r", tipo: "seccion", hijos: [{ id: "rj", tipo: "rejilla", props: { fuente: "arts", columnas: ["NAME"], seleccion } }, { id: "b", tipo: "boton", props: { texto: "B" } }] },
+    };
+    const r = validarEstructura(base, [{ fichero: "paginas/articulos.json", datos: pagina }]);
+    return [...r.problemas, ...(r.cargada ? validar(r.cargada, lock) : [])].filter((x) => x.nivel === "error").map((x) => x.mensaje);
+  };
+  it("rejilla, selección, campos y permisos", () => {
+    expect(errores([{ cmd: "leerFilaRejilla", control: "rj", variable: "R" }, { cmd: "modificarFilasRejilla", control: "rj", filas: "seleccionadas", valores: { PVP: "1" } }])).toEqual([]);
+    expect(errores([{ cmd: "leerFilaRejilla", control: "b", variable: "R" }])[0]).toMatch(/b no es una rejilla/);
+    expect(errores([{ cmd: "seleccionRejilla", control: "rj", operacion: "limpiar" }], "ninguna")[0]).toMatch(/no tiene selección/);
+    expect(errores([{ cmd: "modificarFilasRejilla", control: "rj", valores: { NOPE: "1" } }])[0]).toMatch(/no tiene el campo NOPE/);
+    const lock = esquema();
+    lock.roles.admin!.tablas.ART_M = ["GET", "PATCH"];
+    expect(errores([{ cmd: "eliminarFilasRejilla", control: "rj" }], "varias", lock).join("|")).toMatch(/No puede eliminar en ART_M \(manejador M\)/);
+    expect(errores([{ cmd: "segun", valor: "1" }, { cmd: "otroCaso", cuerpo: [] }])[0]).toMatch(/justo después de «Caso»/);
   });
 });

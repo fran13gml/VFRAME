@@ -5,6 +5,49 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Comandos, tanda 2 (segunda parte): fila en curso, selección, Según y listas
+
+Decisiones preguntadas a Frankie (detalle en `claude/COMANDOS-TANDA-2.md` §6 y §7).
+
+**Rejilla**
+- **Fila en curso** (`componentes/FocoRejilla.tsx`), aparte de las casillas, como la ficha en curso de Velneo:
+  - se pone con un clic o con las flechas, Inicio y Fin; Intro y el doble clic la abren;
+  - se marca con una banda de color y `aria-selected`;
+  - si la página de datos cambia, se conserva por clave.
+  - Señales nuevas: «Al cambiar de fila» y «Al hacer doble clic (o Intro)», con `#CAMPO` = la fila.
+- Comandos (carpeta Interfaz › Rejillas):
+  - Leer fila en curso;
+  - Seleccionar fila por posición;
+  - Selección de la rejilla: leer, poner, añadir, quitar, limpiar y seleccionar la página;
+  - Modificar y Eliminar fila de la rejilla, sobre la fila en curso o las seleccionadas.
+- **Grabar filas, seguro:**
+  - la tabla sale de la rejilla de la definición (`peticionFilas`); el navegador solo puede elegir entre la fuente principal y las de sus vistas;
+  - las claves se sanean: solo textos y números, sin repetir, hasta 500;
+  - solo se graban los campos declarados;
+  - en el servidor se graba de 4 en 4 (`ejecutarFilas`), los fallos se acumulan sin parar a las demás y después se refresca la rejilla.
+- La selección ya puede ponerla un manejador (`busSeleccion.poner`); con selección «una», solo cuenta la última clave.
+
+**Flujo y listas**
+- Según, Caso y Otro caso: líneas hermanas, como Si. Compara como el `=` de Velneo ('7' = 7) y un caso puede ser una lista.
+- Lo que faltaba de los Array de Velneo, sin tipo nuevo: Poner en lista, Lista desde texto y Lista a texto.
+- «Variables de otra vista»: cubierto (los formularios comparten las variables de la página; las ventanas tienen Set/Get variable de objeto).
+
+**Validador y editor**
+- El validador comprueba los comandos de rejilla: que el control sea una rejilla, que tenga selección y clave durable, que los campos existan y los permisos de PATCH y DELETE por rol.
+- Los parámetros obligatorios ocultos por `soloSi` ya no dan «Falta…».
+- En el editor, los «Campos» de «Modificar fila» salen de la tabla de la rejilla elegida.
+
+**Decidido para las siguientes tandas:**
+- Imprimir informe: PDF en base64 en una variable de salida del proceso. **[VALIDAR]** el tamaño máximo.
+- Escáner: `BarcodeDetector` nativo, con zxing-wasm de respaldo cargado solo al escanear.
+- Manejadores TypeScript: en un Web Worker aislado, solo con la API `vf`.
+
+**Pruebas:**
+- unitarias: modelo 285 (7 nuevas), runtime 64 (1 nueva);
+- punta a punta: `rejilla-comandos.spec.ts` (página `rejilla_comandos`); 64 en total, todas pasan.
+
+---
+
 ## 2026-12-16 — Comandos, tanda 2: Cargar lista (tabla o búsqueda), registros y 30 comandos más
 
 Sigue `claude/CATALOGO-COMANDOS.md` §6 (T2). Sin conexión a la API REST real (licencia sin HTTPS): todo probado contra el simulador.

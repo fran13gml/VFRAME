@@ -4,6 +4,8 @@ export * from "./senales.js";
 export * from "./codigo.js";
 import "./serie.js";
 import "./serie2.js";
+import "./serie3.js";
+export { FILAS_REJILLA, OPERACIONES_SELECCION } from "./serie3.js";
 export * from "./datos.js";
 export { OPERACIONES_LISTA, TIPOS_DATO_PEDIDO } from "./serie2.js";
 export * from "./objetos.js";

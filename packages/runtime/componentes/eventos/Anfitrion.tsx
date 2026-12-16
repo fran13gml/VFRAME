@@ -29,6 +29,7 @@ import { abrirPaginaComoObjeto, avisarComoVentana, esMensajeDeSuperior, HostVent
 import { salir } from "@/app/entrar/acciones";
 import { useNotificar, type TipoAviso } from "./Notificaciones";
 import * as t2 from "./tanda2";
+import { rejillaEnPantalla } from "../FocoRejilla";
 
 export interface Senal {
   control: string;
@@ -124,7 +125,11 @@ export function AnfitrionEventos(p: Props) {
     async (s: Senal, registro: Record<string, unknown> | null): Promise<ResultadoManejador | null> => {
       const cx = p.conexiones.find((c) => mismaSenal(c, s));
       if (!cx) return null;
-      const servidor = async (cadena: string[], ruta: (number | string)[], extra: { argumentos?: Record<string, unknown>; valor?: unknown; datos?: ValoresDatos; texto?: string }) => {
+      const servidor = async (
+        cadena: string[],
+        ruta: (number | string)[],
+        extra: { argumentos?: Record<string, unknown>; valor?: unknown; datos?: ValoresDatos; texto?: string; filas?: { fuente: string; claves: unknown[]; valores?: Record<string, unknown> } },
+      ) => {
         const r = await comandoServidor({ pagina: p.pagina, conexion: s, cadena, ruta, ...extra });
         if (!r.ok) {
           if (r.codigo === "sesion") window.location.href = `/entrar?volver=${encodeURIComponent(window.location.pathname)}`;
@@ -204,6 +209,9 @@ export function AnfitrionEventos(p: Props) {
           const r = await servidor(q.cadena, q.ruta, { argumentos: entradas });
           return { valor: r.valor, variables: r.variables, ...(r.registros ? { registros: r.registros } : {}), ...(r.total !== undefined ? { total: r.total } : {}) };
         },
+        // Rejillas: fila en curso y selección (en el navegador); grabar filas, en el servidor.
+        rejilla: rejillaEnPantalla,
+        filasRejilla: async (q, filas) => ({ hechas: Number((await servidor(q.cadena, q.ruta, { filas })).valor) || 0 }),
         // Tanda 2 (CATALOGO-COMANDOS.md §6).
         datos: async (q, valores) => (await servidor(q.cadena, q.ruta, { datos: valores })).datos ?? {},
         auditar: async (q, texto) => {
