@@ -1001,3 +1001,29 @@ select.entrada { padding-right: 26px; }
 .diag-pasos svg, .diag-paso > svg { margin-top: 1px; }
 .diag-probando, .diag-nota { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--texto-2); }
 .diag-resumen { font-weight: 600; }
+
+/* Validando en segundo plano: el contador baja un poco el tono hasta que llega el resultado (sin bloquear nada). */
+.estado-validacion.validando { opacity: 0.7; transition: opacity 0.15s ease 0.25s; }
+
+/* ---------------------------------------------------------------- datos de la página */
+.dp-pagina { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.dp-pagina.vacio { padding: 24px; color: var(--texto-2); }
+.dp-barra { gap: 14px; }
+.dp-rol { display: flex; gap: 6px; align-items: center; font-size: 12.5px; }
+.dp-resumen { font-size: 12.5px; color: var(--texto-2); }
+.dp-cuerpo { overflow: auto; padding: 12px 16px 24px; }
+.dp-avisos { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
+.dp-avisos li { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; padding: 6px 8px; border-radius: 6px; }
+.dp-avisos .aviso-aviso { background: #fdf7e8; }
+.dp-avisos .aviso-info { background: #f1f4f9; }
+.dp-tabla { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 14px; }
+.dp-tabla th { text-align: left; font-weight: 600; color: var(--texto-2); border-bottom: 1px solid var(--borde); padding: 6px 8px; white-space: nowrap; }
+.dp-tabla td { border-bottom: 1px solid var(--borde); padding: 6px 8px; vertical-align: top; }
+.dp-tabla tr.dp-noSePide td { opacity: 0.6; }
+.dp-fuente { display: inline-flex; gap: 4px; align-items: center; font-weight: 600; margin-right: 6px; }
+.dp-campos code, .dp-filtro { display: inline-flex; gap: 3px; align-items: center; margin: 0 4px 4px 0; padding: 1px 5px; border-radius: 4px; background: #f1f4f9; font-size: 11.5px; }
+.dp-filtro.filtro-regla { background: #fdf0ef; color: #8a2a1c; }
+.dp-usos .enlace-mini { margin: 0 4px 2px 0; }
+.dp-nota { margin-top: 8px; }
+.enlace-mini { background: none; border: 0; padding: 0; color: var(--acento, #2f6fed); cursor: pointer; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.enlace-mini:disabled { color: var(--texto-2); cursor: default; text-decoration: none; }

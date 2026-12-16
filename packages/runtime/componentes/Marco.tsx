@@ -1,5 +1,5 @@
 /** Marco de la app: cabecera con el menú, contenido y pie con la sesión. */
-import { salir } from "@/app/entrar/acciones";
+import { salir, salirDeTodo } from "@/app/entrar/acciones";
 
 export function Marco(props: {
   nombre: string;
@@ -34,6 +34,12 @@ export function Marco(props: {
             <form action={salir}>
               <button type="submit" className="enlace">
                 Salir
+              </button>
+            </form>
+            {" · "}
+            <form action={salirDeTodo}>
+              <button type="submit" className="enlace" title="Cierra tu sesión también en los demás ordenadores y móviles">
+                Salir en todos los dispositivos
               </button>
             </form>
           </>

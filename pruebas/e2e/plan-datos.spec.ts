@@ -29,6 +29,8 @@ test.describe("plan de datos", () => {
     // Cuatro gráficos de la fuente: antes, cuatro lecturas completas con campos distintos; ahora una con la unión.
     expect(completas).toHaveLength(1);
     expect(decodeURIComponent(completas[0]!.ruta)).toContain("fields=ALT_TIM,EMP,FAM,PVP");
+    // Y nada más: la lista de la página solo la usan los gráficos, así que su primera página no se pide.
+    expect((await peticionesVelneo()).filter((p) => p.metodo === "GET")).toHaveLength(1);
   });
 
   test("lo que tarda llega aparte: el marco y lo demás se ven ya, con un esqueleto en su sitio", async ({ page }) => {

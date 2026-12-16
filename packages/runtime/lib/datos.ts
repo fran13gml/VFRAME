@@ -2,9 +2,12 @@
 import { codigoError, mensajeError } from "@/lib/errores";
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { declaracion, propiedadesDe, filtrosDePanel, rolesEfectivos, rolPermitido, type FiltroPanel, type ResultadoPanel, COMPONENTES_CAMPO, camposDeInstrucciones, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, formula, fuentesPermitidas, subramasDe, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Instruccion, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
+import { camposUsados, fuentesSoloEnteras, filtrosDePanel, rolesEfectivos, rolPermitido, type FiltroPanel, type ResultadoPanel, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, fuentesPermitidas, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { ejecutarBusqueda } from "./reglas";
+
+/** Los campos que la página usa de cada fuente viven en el modelo (también los enseña el editor). */
+export { camposUsados };
 import { campoClave, clienteVelneo, reglasDe, tablaEsquema } from "./velneo";
 import { columnasVisiblesFiltrables } from "./personalizacion";
 
@@ -87,118 +90,6 @@ export function filtrosUsuarioDePagina(app: AppEnEjecucion, pagina: Pagina, quer
   return res;
 }
 
-/** Campos que la página usa de cada fuente (para `campos: "auto"`). */
-export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
-  const usados = new Map<string, Set<string>>();
-  const anadir = (fuente: string, campo: string) => {
-    let s = usados.get(fuente);
-    if (!s) usados.set(fuente, (s = new Set()));
-    s.add(campo);
-  };
-  const camposFormula = (fuente: string, texto: string | undefined) => {
-    const f = texto ? formula(texto) : null;
-    if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c.split(".")[0]!);
-  };
-  /** Dentro de un formulario: sus campos y los #CAMPO de las condiciones de todo lo que contiene. */
-  const recogerFormulario = (fuente: string, n: Nodo) => {
-    if (COMPONENTES_CAMPO.has(n.tipo) && typeof n.props?.campo === "string") anadir(fuente, n.props.campo);
-    for (const t of [n.visibleSi, n.activoSi, n.soloLecturaSi, n.obligatorioSi, ...(n.estiloSi ?? []).map((e) => e.condicion)]) camposFormula(fuente, t);
-    // Fórmulas con #CAMPO de la cabecera: filtros y variables de combos y buscadores; enlace, valores y totales de las líneas.
-    const pr = (n.props ?? {}) as Record<string, unknown>;
-    // Cualquier propiedad que es una fórmula (etiqueta y valor, textos con datos, contadores…) puede leer #CAMPO.
-    const decl = declaracion(n.tipo);
-    for (const [k, , meta] of decl ? propiedadesDe(decl.propiedades) : []) if (meta.editor.control === "formula" && typeof pr[k] === "string") camposFormula(fuente, pr[k] as string);
-    if (n.tipo === "imagen" && pr.origen !== "recurso" && typeof pr.campo === "string") anadir(fuente, pr.campo);
-    const deMapa = (m: unknown) => {
-      for (const v of Object.values((m as Record<string, unknown>) ?? {})) if (typeof v === "string") camposFormula(fuente, v);
-    };
-    if (n.tipo === "combo" || n.tipo === "opciones" || n.tipo === "buscadorMaestro") {
-      deMapa(pr.filtros);
-      deMapa(pr.variables);
-    }
-    if (n.tipo === "subrejilla") {
-      camposFormula(fuente, typeof pr.valorEnlace === "string" ? pr.valorEnlace : "#ID");
-      deMapa(pr.valoresAlta);
-      for (const c of (pr.columnas as { totalFormula?: string }[] | undefined) ?? []) camposFormula(fuente, c.totalFormula);
-    }
-    for (const h of n.hijos ?? []) recogerFormulario(fuente, h);
-  };
-  /** Fuente cuyo registro ve cada control en sus señales (#CAMPO): la de la ficha que lo contiene o la de la rejilla. */
-  const fuenteDeControl = new Map<string, string>();
-  const visitar = (n: Nodo, ficha: string | null = null) => {
-    if (ficha) fuenteDeControl.set(n.id, ficha);
-    if (n.tipo === "formulario" && n.props) {
-      const fuente = String(n.props.fuente);
-      fuenteDeControl.set(n.id, fuente);
-      recogerFormulario(fuente, n);
-      ficha = fuente;
-    }
-    if (n.tipo === "rejilla" && n.props) {
-      const fuente = String(n.props.fuente);
-      fuenteDeControl.set(n.id, fuente);
-      for (const c of (n.props.columnas as (string | { campo: string })[]) ?? []) anadir(fuente, typeof c === "string" ? c : c.campo);
-      for (const af of (n.props.accionesFila as { visibleSi?: string; activoSi?: string }[] | undefined) ?? []) {
-        for (const cond of [af.visibleSi, af.activoSi]) {
-          const f = cond ? formula(cond) : null;
-          if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c.split(".")[0]!);
-        }
-      }
-    }
-    if (n.tipo === "tarjetas" && n.props) {
-      const fuente = String(n.props.fuente);
-      fuenteDeControl.set(n.id, fuente);
-      recogerTarjeta(fuente, n, true);
-    }
-    for (const h of n.hijos ?? []) visitar(h, n.tipo === "tarjetas" && n.props ? String(n.props.fuente) : ficha);
-  };
-  /** Tarjetas: los #CAMPO de sus huecos, la imagen, el campo de las columnas y, desde cero, lo que pintan sus componentes. */
-  const recogerTarjeta = (fuente: string, n: Nodo, raiz: boolean) => {
-    const pr = (n.props ?? {}) as Record<string, unknown>;
-    for (const [k, v] of Object.entries(pr)) {
-      if (typeof v !== "string" || !v) continue;
-      if (k === "campo" || (raiz && (k === "imagen" || k === "agruparPor"))) anadir(fuente, v);
-      else if (v.includes("#")) camposFormula(fuente, v);
-    }
-    for (const v of Object.values((pr.enlaceParametros as Record<string, unknown>) ?? {})) if (typeof v === "string") camposFormula(fuente, v);
-    for (const t of [n.visibleSi, n.activoSi, ...(n.estiloSi ?? []).map((e) => e.condicion)]) camposFormula(fuente, t);
-    for (const h of n.hijos ?? []) recogerTarjeta(fuente, h, false);
-  };
-  visitar(pagina.raiz);
-
-  // Manejadores: los #CAMPO que usan se piden a la fuente del control que los dispara (y a la de quien los llama).
-  const fuentesDe = new Map<string, Set<string>>();
-  const pendientes: [string, string][] = pagina.conexiones.flatMap((cx) => {
-    const f = fuenteDeControl.get(cx.control);
-    return f ? [[cx.manejador, f] as [string, string]] : [];
-  });
-  while (pendientes.length) {
-    const [id, fuente] = pendientes.pop()!;
-    const vistas = fuentesDe.get(id) ?? new Set();
-    if (vistas.has(fuente) || !pagina.manejadores[id]) continue;
-    vistas.add(fuente);
-    fuentesDe.set(id, vistas);
-    const llamar = (l: readonly Instruccion[]) =>
-      l.forEach((i) => {
-        if (i.cmd === "ejecutarManejador" && typeof i.manejador === "string") pendientes.push([i.manejador, fuente]);
-        subramasDe(i).forEach((s) => llamar(s.lista));
-      });
-    llamar(pagina.manejadores[id]!.instrucciones);
-  }
-  for (const [id, fuentes] of fuentesDe) {
-    const campos = camposDeInstrucciones(pagina.manejadores[id]!.instrucciones);
-    for (const f of fuentes) for (const c of campos) anadir(f, c);
-  }
-  // Vistas de una rejilla: la misma tabla y las mismas columnas → los mismos campos que la fuente principal.
-  const vistas = (n: Nodo) => {
-    if (n.tipo === "rejilla" && n.props) {
-      const base = usados.get(String(n.props.fuente)) ?? new Set<string>();
-      for (const v of (n.props.vistas as { fuente: string }[] | undefined) ?? []) for (const c of base) anadir(v.fuente, c);
-    }
-    for (const h of n.hijos ?? []) vistas(h);
-  };
-  vistas(pagina.raiz);
-  return usados;
-}
 
 export function filtroDe(f: { campo: string; op: string; valor?: unknown }, ctx: ContextoValores): Filtro | null {
   if (f.op === "empty" || f.op === "notEmpty") return { campo: f.campo, op: f.op };
@@ -237,6 +128,8 @@ export async function cargarFuentes(
   const velneo = clienteVelneo(app, rolDatos, ctx);
   const reglas = reglasDe(app, rolDatos, ctx);
   const usados = camposUsados(pagina);
+  // Listas que solo leen enteras los indicadores y gráficos: sus filtros sí, su primera página no (modelo › plan-datos).
+  const soloEnteras = fuentesSoloEnteras(pagina);
   // Seguridad: las fuentes que solo usan nodos prohibidos para el rol no se piden a Velneo.
   const permitidas = ctx.usuario ? fuentesPermitidas(pagina, ctx.usuario.rol) : new Set(Object.keys(pagina.fuentes));
   const entradas = await Promise.all(
@@ -257,7 +150,7 @@ export async function cargarFuentes(
           const p = panel?.porFuente.get(nombre);
           datos.extra = [...((u?.filtros ?? []) as Filtro[]), ...((p?.actual ?? []) as Filtro[])];
           datos.extraAnterior = panel?.periodoAnterior ? [...((u?.filtros ?? []) as Filtro[]), ...((p?.anterior ?? []) as Filtro[])] : null;
-          datos.pagina = await velneo.tablas.listar(f.tabla, {
+          if (!soloEnteras.has(nombre)) datos.pagina = await velneo.tablas.listar(f.tabla, {
             campos: [...campos],
             orden: u?.orden ?? f.orden,
             // Los del usuario y los del panel se SUMAN a los fijos: un filtro fijo puede ser seguridad (EMP = $EMPRESA).

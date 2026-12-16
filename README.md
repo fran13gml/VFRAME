@@ -130,6 +130,10 @@ npm run e2e:informe      # informe de la última ejecución (con trazas de las q
 | `VFRAME_PLAZO_PAGINA_MS` / `VFRAME_PLAZO_LECTURA_MS` | Tiempo máximo esperando a Velneo por página / por lectura | 8000 / 10000 |
 | `VFRAME_CORTACIRCUITOS_FALLOS` / `_ESPERA_MS` | Fallos seguidos que hacen dejar de insistir / cuánto tiempo | 5 / 10000 |
 | `VFRAME_DETALLE_ERRORES` | `1`: en producción, el usuario ve el diagnóstico de conexión completo (para la puesta en marcha) | — |
+| `VFRAME_VERSION_FIJA` | `1`: la app se carga una vez; cambia solo al publicar (SIGHUP) y solo si la nueva es válida | — |
+| `VFRAME_SESIONES` | Carpeta de las sesiones cifradas (sobreviven a reinicios); sin ella, en memoria | — |
+| `VFRAME_CLAVE_SESIONES` | Clave de ese fichero (32 bytes en base64); si no, se genera junto a él | — |
+| `VFRAME_SESION_MAXIMA_HORAS` | Caducidad absoluta de una sesión | 24 |
 | `VFRAME_ORIGENES_PERMITIDOS` | Hosts extra (separados por comas) si el proxy no reenvía `x-forwarded-host` | — |
 
 ## Documentación

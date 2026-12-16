@@ -1,21 +1,19 @@
 "use client";
 /**
  * Estado del editor: la app en memoria, el historial (deshacer/rehacer con operaciones), la selección, la
- * validación al instante (en el navegador, con el mismo validador que el runtime) y el guardado.
+ * validación al instante (con el mismo validador que el runtime, en segundo plano: lib/validar.ts) y el guardado.
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import {
   ErrorOperacion,
   Historial,
-  validarApp,
-  validarEstructura,
-  ficheroDe,
   type AppCargada,
   type Operacion,
   type Pagina,
   type Problema,
 } from "@velneo-builder/modelo";
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { validar, type PeticionValidar, type RespuestaValidar } from "@/lib/validar";
 import { ubicarProblemas, type ProblemaUbicado, type Seleccion, registrarPaginas } from "@/lib/contexto";
 
 interface Estado {
@@ -84,6 +82,8 @@ export interface ContextoEditor {
   seleccion: Seleccion;
   pagina: Pagina | null;
   problemas: ProblemaUbicado[];
+  /** Hay cambios que el validador en segundo plano aún no ha comprobado. */
+  validando: boolean;
   historial: Historial;
   cambios: number;
   guardados: number;
@@ -111,7 +111,7 @@ export interface ContextoEditor {
   limpiarConsola(): void;
 }
 
-export type Centro = "vista" | "diseno" | "mapa" | "eventos";
+export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos";
 
 export interface LineaConsola {
   n: number;
@@ -135,11 +135,111 @@ export function useEditor(): ContextoEditor {
   return c;
 }
 
-/** Problemas del validador: estructura (Zod) y, si la estructura es válida, contra el esquema de Velneo. */
-export function validar(app: AppCargada, esquema: EsquemaLock | null): Problema[] {
-  const r = validarEstructura(app.app, app.paginas.map((p) => ({ fichero: ficheroDe(p), datos: p })));
-  if (!r.cargada) return r.problemas;
-  return [...r.problemas, ...validarApp(r.cargada, esquema)];
+
+
+/**
+ * Validación sin bloquear la pantalla (AUDITORIA-PROPUESTAS §10). La primera vez, al momento (para pintar los
+ * problemas desde el principio). Después, en un Web Worker: solo viaja lo que ha cambiado (las páginas son objetos
+ * nuevos solo si se tocan) y nunca hay más de una validación en marcha; los cambios que llegan mientras tanto se
+ * juntan en la siguiente. Sin Worker (o si falla), en el hilo de la pantalla como antes.
+ */
+function useValidacion(app: AppCargada, esquema: EsquemaLock | null): { problemas: Problema[]; validando: boolean } {
+  const [resultado, setResultado] = useState(() => ({ problemas: validar(app, esquema), de: app }));
+  const [validando, setValidando] = useState(false);
+  const w = useRef<{
+    worker: Worker | null;
+    enVuelo: number | null;
+    pendiente: { app: AppCargada; esquema: EsquemaLock | null } | null;
+    version: number;
+    enviadas: WeakSet<Pagina>;
+    app: AppCargada["app"] | null;
+    esquema: EsquemaLock | null | undefined;
+    apps: Map<number, AppCargada>;
+  }>({ worker: null, enVuelo: null, pendiente: null, version: 0, enviadas: new WeakSet(), app: null, esquema: undefined, apps: new Map() });
+
+  const bombear = useCallback(() => {
+    const e = w.current;
+    if (!e.worker || e.enVuelo !== null || !e.pendiente) return;
+    const { app: a, esquema: q } = e.pendiente;
+    e.pendiente = null;
+    const m: PeticionValidar = { version: ++e.version, orden: a.paginas.map((p) => p.id) };
+    if (e.esquema !== q) m.esquema = e.esquema = q;
+    if (e.app !== a.app) m.app = e.app = a.app;
+    const nuevas = a.paginas.filter((p) => !e.enviadas.has(p));
+    if (nuevas.length) m.paginas = nuevas;
+    for (const p of nuevas) e.enviadas.add(p);
+    e.enVuelo = m.version;
+    e.apps.set(m.version, a);
+    e.worker.postMessage(m);
+  }, []);
+
+  useEffect(() => {
+    const e = w.current;
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./validador.worker.ts", import.meta.url), { type: "module", name: "vframe-validador" });
+    } catch {
+      return; // sin Worker: se valida en el hilo de la pantalla
+    }
+    const caer = () => {
+      // Si el validador en segundo plano falla, se sigue validando aquí: nunca se pierde la validación.
+      worker.terminate();
+      e.worker = null;
+      e.enVuelo = null;
+      setValidando(false);
+      if (e.pendiente) {
+        const { app: a, esquema: q } = e.pendiente;
+        e.pendiente = null;
+        setResultado({ problemas: validar(a, q), de: a });
+      }
+    };
+    worker.onmessage = (ev: MessageEvent<RespuestaValidar & { error?: string }>) => {
+      const a = e.apps.get(ev.data.version);
+      e.apps.delete(ev.data.version);
+      e.enVuelo = null;
+      if (ev.data.error || !a) {
+        console.error(`[vframe] validador en segundo plano: ${ev.data.error ?? "respuesta desconocida"}`);
+        if (a) e.pendiente ??= { app: a, esquema: e.esquema ?? null };
+        caer();
+        return;
+      }
+      setResultado({ problemas: ev.data.problemas, de: a });
+      if (e.pendiente) bombear();
+      else setValidando(false);
+    };
+    worker.onerror = (ev) => {
+      ev.preventDefault();
+      console.error(`[vframe] validador en segundo plano: ${ev.message}`);
+      caer();
+    };
+    e.worker = worker;
+    if (e.pendiente) bombear();
+    return () => {
+      worker.terminate();
+      e.worker = null;
+      e.enVuelo = null;
+      e.enviadas = new WeakSet();
+      e.app = null;
+      e.esquema = undefined;
+    };
+  }, [bombear]);
+
+  // Lo último que se ha pedido validar (al empezar, lo validado al momento).
+  const pedido = useRef({ app, esquema });
+  useEffect(() => {
+    if (pedido.current.app === app && pedido.current.esquema === esquema) return;
+    pedido.current = { app, esquema };
+    const e = w.current;
+    if (!e.worker) {
+      setResultado({ problemas: validar(app, esquema), de: app });
+      return;
+    }
+    e.pendiente = { app, esquema };
+    setValidando(true);
+    bombear();
+  }, [app, esquema, bombear]);
+
+  return { problemas: resultado.problemas, validando };
 }
 
 export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; children: ReactNode }) {
@@ -154,7 +254,8 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
 
   // Ids de los formularios relacionados (al añadir componentes no se repiten): siempre con la app al día.
   registrarPaginas(s.app.paginas);
-  const problemas = useMemo(() => ubicarProblemas(s.app, validar(s.app, props.esquema)), [s.app, props.esquema]);
+  const validacion = useValidacion(s.app, props.esquema);
+  const problemas = useMemo(() => ubicarProblemas(s.app, validacion.problemas), [s.app, validacion.problemas]);
   const pagina = s.seleccion.tipo === "app" ? null : (s.app.paginas.find((p) => p.id === (s.seleccion as { pagina: string }).pagina) ?? null);
 
   const [centro, setCentro] = useState<Centro>("vista");
@@ -190,6 +291,7 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     seleccion: s.seleccion,
     pagina,
     problemas,
+    validando: validacion.validando,
     historial: s.historial,
     cambios: s.cambios,
     guardados: s.guardados,

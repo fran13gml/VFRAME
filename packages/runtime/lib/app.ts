@@ -103,7 +103,16 @@ function firma(): string {
   return partes.join("|");
 }
 
+/**
+ * Versión fija (AUDITORIA-PROPUESTAS §7, con VFRAME_VERSION_FIJA=1; la pondrá el agente en producción): la app se
+ * carga UNA vez y no se mira el disco en cada petición (más rápido, y un fichero a medio copiar no rompe nada).
+ * Cambia solo al publicar: `recargarApp()` (o la señal SIGHUP al proceso), y solo si la versión nueva es válida;
+ * si no, se sigue sirviendo la anterior y se avisa. Las sesiones no se pierden: no hace falta reiniciar.
+ */
+const versionFija = () => process.env.VFRAME_VERSION_FIJA === "1";
+
 export function cargarApp(): ResultadoCarga {
+  if (versionFija() && cache) return cache;
   // Se relee solo si cambió algún fichero (lo guarda el editor o se edita a mano): la vista previa del editor
   // ve los cambios al instante, también con `next start`.
   const f = firma();
@@ -111,6 +120,33 @@ export function cargarApp(): ResultadoCarga {
   cache = cargar();
   firmaCache = f;
   return cache;
+}
+
+/** Publicar con versión fija: carga la definición del disco y la pone en marcha si es válida. */
+export function recargarApp(): { ok: true } | { ok: false; problemas: Problema[] } {
+  const nueva = cargar();
+  if (!nueva.ok) {
+    const n = nueva.problemas.filter((p) => p.nivel === "error").length;
+    console.error(`[vframe] la versión nueva tiene ${n} ${n === 1 ? "error" : "errores"}: se sigue sirviendo la anterior`);
+    if (!cache) cache = nueva;
+    return { ok: false, problemas: nueva.problemas };
+  }
+  cache = nueva;
+  firmaCache = firma();
+  console.info(`[vframe] versión nueva en marcha (${nueva.app.app.id})`);
+  return { ok: true };
+}
+
+const g = globalThis as typeof globalThis & { __vframeSighup?: boolean };
+if (!g.__vframeSighup && typeof process !== "undefined" && typeof process.on === "function") {
+  g.__vframeSighup = true;
+  try {
+    process.on("SIGHUP", () => {
+      if (versionFija()) recargarApp();
+    });
+  } catch {
+    /* sin señales (Windows sin consola): el agente llamará a recargarApp */
+  }
 }
 
 /** Lo que una app tiene en disco además de su definición: carpeta, .env y esquema. */

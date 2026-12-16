@@ -5,6 +5,52 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Auditoría (8): editor sin bloqueos, datos de la página, versión fija y sesiones duraderas
+
+Cierra las propuestas 8, 10, 6 y 7 de `claude/AUDITORIA-PROPUESTAS.md` (las dos últimas, en la parte que no depende del agente).
+
+**Validación en segundo plano (§10)**
+- Medido: validar la app entera en cada cambio cuesta unos 120 ms con 220 páginas (más en un portátil), en el hilo de la pantalla.
+- Ahora va en un **Web Worker** (`componentes/validador.worker.ts`, `lib/validar.ts`):
+  - solo viajan las páginas que han cambiado (son objetos nuevos solo si se tocan), la definición si cambia y el orden; el esquema, una vez;
+  - nunca hay más de una validación en marcha: los cambios que llegan mientras tanto se juntan en la siguiente;
+  - la primera validación, al momento; sin Worker o si falla, en el hilo de la pantalla como antes (nunca se pierde);
+  - el contador de problemas baja el tono mientras valida (`aria-busy`).
+- No se hace validación por página («incremental»): hay comprobaciones entre páginas y, medido, no compensa el riesgo.
+
+**Datos de la página (§8)**
+- **Modelo, `plan-datos.ts`:** una sola fuente de verdad para el runtime y el editor. Pasan al modelo `camposUsados`, `camposLecturaCompleta` y `campoClaveDurable`, y es nuevo `planDeDatos(app, pagina, esquema, rol)`:
+  - cada llamada: fuente, tabla, campos, filtros (los de las reglas de datos marcados con candado), orden, filas, quién la usa;
+  - lo que no se pide y por qué: rol que no ve el componente, pestaña cerrada o vista no elegida, solo el total;
+  - avisos de diseño: fuente sin usar, clave no durable (`_dir`), campos a mano que nadie usa, demasiadas filas, dos fuentes que leen lo mismo, lista sin orden.
+- **Editor:** pestaña «Datos» en el centro, con selector de rol; un clic en quien usa una fuente selecciona ese componente.
+- **Mejora encontrada con el propio panel:** en `/graficos` la página pedía 20 filas de una lista que solo usan los gráficos (que la leen entera aparte). `fuentesSoloEnteras`: esas listas ya no se piden (sí sus filtros de usuario y de panel). `/graficos`: de 2 lecturas a 1.
+
+**Versión fija (§7, base para el agente)**
+- Con `VFRAME_VERSION_FIJA=1` la app se carga una vez y no se mira el disco en cada petición.
+- Publicar: `recargarApp()` o la señal SIGHUP. Solo se pone si la versión nueva es válida; si no, se sigue sirviendo la anterior y se avisa. No hace falta reiniciar, así que nadie pierde la sesión.
+
+**Sesiones duraderas (§6)**
+- Caducidad absoluta además de la de inactividad (`VFRAME_SESION_MAXIMA_HORAS`, 24 h).
+- Con `VFRAME_SESIONES=<carpeta>`, fichero **cifrado** (AES-256-GCM, autenticado; escritura atómica; permisos 0600):
+  - sobreviven a reinicios;
+  - en el disco va la huella (SHA-256) del identificador de la cookie, nunca el identificador;
+  - clave en `VFRAME_CLAVE_SESIONES` o generada junto al fichero;
+  - el último uso no se escribe en cada clic (como mucho, al minuto); entrar y salir, en un segundo; al parar el proceso, lo pendiente.
+- «Salir en todos los dispositivos» en el pie de la app.
+
+**Pruebas:**
+- modelo 262 (5 nuevos), editor 60 (1 nuevo), runtime 58 (5 nuevos);
+- punta a punta: `datos-pagina.spec.ts` y comprobación del Worker en `editor.spec.ts`; `/graficos` hace una sola lectura. 57 en total, todas pasan.
+- Una vez, con la máquina cargada (ejecución de 6,9 min frente a 4,5), `rejilla-vistas` agotó su tiempo y pasó al repetirla. Vigilarlo.
+
+**Pendiente (con el agente):**
+- paquete publicado con firma y vuelta atrás;
+- canal con la nube que llame a `recargarApp`;
+- sesiones compartidas si algún día hay varios procesos (Redis detrás de la misma interfaz).
+
+---
+
 ## 2026-12-16 — Auditoría (7): «Probar conexión» paso a paso
 
 Primera mitad de la propuesta 10 de `claude/AUDITORIA-PROPUESTAS.md` (la otra, la validación en segundo plano, queda pendiente).

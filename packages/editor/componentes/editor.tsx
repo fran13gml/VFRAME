@@ -5,12 +5,13 @@
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Redo2, RotateCw, Save, Undo2, Zap, PenTool } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
 import { Arbol, ArbolComponentes } from "./arbol";
 import { CentroEventos } from "./eventos";
+import { DatosPagina } from "./datos-pagina";
 import { ProveedorEditor, useEditor } from "./estado";
 import { Icono } from "./iconos";
 import { MapaApp } from "./mapa";
@@ -60,6 +61,9 @@ function Marco(p: { origen: string; avisos: string[] }) {
             <button type="button" role="tab" aria-selected={centro === "mapa"} className={centro === "mapa" ? "activa" : ""} onClick={() => setCentro("mapa")}>
               <Network size={14} /> Mapa
             </button>
+            <button type="button" role="tab" aria-selected={centro === "datos"} className={centro === "datos" ? "activa" : ""} onClick={() => setCentro("datos")} title="Qué pide esta página a Velneo, por rol">
+              <Database size={14} /> Datos
+            </button>
             {centro === "eventos" && (
               <button type="button" className={`pestana-accion ${dividir ? "activa" : ""}`} aria-pressed={dividir} title="Ver el código y la vista previa a la vez (para probar)" onClick={() => setDividir(!dividir)}>
                 <Columns2 size={14} /> Dividir
@@ -69,6 +73,7 @@ function Marco(p: { origen: string; avisos: string[] }) {
           {centro === "vista" && <VistaPrevia />}
           {centro === "diseno" && <Lienzo />}
           {centro === "mapa" && <MapaApp alAbrirVistaPrevia={() => setCentro("vista")} />}
+          {centro === "datos" && <DatosPagina />}
           {centro === "eventos" &&
             (dividir ? (
               <div className="centro-dividido">
@@ -269,7 +274,7 @@ function VistaPrevia() {
  * lista. No ocupa alto del lienzo. Se abre solo si aparecen errores nuevos.
  */
 function Problemas(p: { origen: string }) {
-  const { problemas, seleccionar, setCentro, centro } = useEditor();
+  const { problemas, validando, seleccionar, setCentro, centro } = useEditor();
   const [abierto, setAbierto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const errores = problemas.filter((x) => x.nivel === "error");
@@ -297,8 +302,10 @@ function Problemas(p: { origen: string }) {
     <div className="problemas-boton" ref={ref}>
       <button
         type="button"
-        className={`estado-validacion ${errores.length ? "con-errores" : ""}`}
+        className={`estado-validacion ${errores.length ? "con-errores" : ""} ${validando ? "validando" : ""}`}
         aria-expanded={abierto}
+        aria-busy={validando}
+        data-validando={validando ? "1" : undefined}
         title={`Problemas de la app · ${p.origen}`}
         onClick={() => setAbierto(!abierto)}
       >

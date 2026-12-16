@@ -10,7 +10,7 @@ import { codigoError, mensajeError } from "@/lib/errores";
 import "server-only";
 import type { Filtro, Registro } from "@velneo-builder/conector";
 import { LIMITE_MAXIMO } from "@velneo-builder/conector";
-import { agregarParaGrafico, camposDeMapa, estadoBusqueda, evaluarValor, FAMILIAS, tipoGrafico, validarDatosGrafico, type ContextoValores, type MapaGrafico, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
+import { agregarParaGrafico, camposDeMapa, camposLecturaCompleta, estadoBusqueda, evaluarValor, FAMILIAS, tipoGrafico, validarDatosGrafico, type ContextoValores, type MapaGrafico, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import { filtroDe, type DatosFuente } from "@/lib/datos";
 import { ejecutarBusqueda } from "@/lib/reglas";
@@ -46,45 +46,6 @@ interface PropsGraficoRt {
 }
 
 /** Todos los registros de una fuente (lista o búsqueda), con los campos pedidos y sus filtros. */
-/**
- * Plan de datos (AUDITORIA-PROPUESTAS §1): campos de cada fuente que leen ENTERA los indicadores y los gráficos de
- * la página. Todos piden la unión: con los mismos filtros, la lectura es idéntica y la memoria de la petición la
- * hace una sola vez (antes, un indicador y dos gráficos de la misma fuente eran tres lecturas completas).
- */
-const planes = new WeakMap<Pagina, Map<string, string[]>>();
-export function camposLecturaCompleta(pagina: Pagina): Map<string, string[]> {
-  let plan = planes.get(pagina);
-  if (plan) return plan;
-  const m = new Map<string, Set<string>>();
-  const anadir = (fuente: unknown, campos: unknown[]) => {
-    if (typeof fuente !== "string" || !fuente) return;
-    const cs = campos.filter((c): c is string => typeof c === "string" && !!c);
-    if (!cs.length) return;
-    let x = m.get(fuente);
-    if (!x) m.set(fuente, (x = new Set()));
-    for (const c of cs) x.add(c);
-  };
-  const visitar = (n: Nodo) => {
-    const pr = (n.props ?? {}) as Record<string, unknown>;
-    if (n.tipo === "kpi") {
-      for (const pre of ["", "comp"]) {
-        const k = (x: string) => (pre ? `${pre}${x[0]!.toUpperCase()}${x.slice(1)}` : x);
-        if (pr[k("origen")] === "agregado" && pr[k("agregacion")] !== "cuenta") anadir(pr[k("fuente")], [pr[k("campo")]]);
-      }
-      if (pr.tendenciaFecha) anadir(pr.tendenciaFuente, [pr.tendenciaFecha, pr.tendenciaCampo]);
-    }
-    if (n.tipo === "grafico" && (pr.origen === undefined || pr.origen === "fuente")) {
-      const series = Array.isArray(pr.series) ? (pr.series as { campo?: string }[]) : [];
-      anadir(pr.fuente, [pr.dimension, pr.seriePor, pr.campoX, pr.campoY, pr.campoTamano, pr.campoInicio, pr.campoFin, ...series.map((x) => x.campo)]);
-    }
-    for (const h of n.hijos ?? []) visitar(h);
-  };
-  visitar(pagina.raiz);
-  plan = new Map([...m].map(([f, cs]) => [f, [...cs].sort()]));
-  planes.set(pagina, plan);
-  return plan;
-}
-
 export async function leerTodos(app: AppEnEjecucion, pagina: Pagina, nombre: string, campos: string[], ctx: ContextoValores, query: Record<string, string>, maximo: number, extra: Filtro[] = []): Promise<{ registros: Registro[]; truncado: boolean }> {
   const f = pagina.fuentes[nombre];
   if (!f || f.tipo === "registro") return { registros: [], truncado: false };

@@ -103,6 +103,18 @@ export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<E
   };
 }
 
+/** Cerrar la sesión en todos los dispositivos de este usuario (en esta app). */
+export async function salirDeTodo(): Promise<void> {
+  const c = await cookies();
+  const app = cargarApp();
+  const id = c.get(COOKIE_SESION)?.value;
+  const s = app.ok && app.app.app.login ? almacen.obtener(id, app.app.app.login.caducidadHoras) : null;
+  if (s) almacen.borrarDeUsuario(s.usuario.id, s.app);
+  else almacen.borrar(id);
+  c.delete(COOKIE_SESION);
+  redirect("/entrar");
+}
+
 export async function salir(): Promise<void> {
   const c = await cookies();
   almacen.borrar(c.get(COOKIE_SESION)?.value);

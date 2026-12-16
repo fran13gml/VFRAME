@@ -85,6 +85,9 @@ test.describe("editor", () => {
     await aDiseno(page);
     await expect(lienzo(page).locator(".vf-pasos-indicador")).toBeVisible();
     await expect(page.locator(".estado-validacion").first()).toContainText("Sin errores");
+    // La validación de cada cambio va en segundo plano (Web Worker), sin bloquear la pantalla.
+    expect(page.workers().some((w) => w.url().includes("validador_worker"))).toBe(true);
+    await expect(page.locator(".estado-validacion").first()).toHaveAttribute("aria-busy", "false");
     await page.keyboard.press("Control+z");
     await expect(page.locator(".formularios-reutilizables .arbol-principal", { hasText: "por pasos" })).toHaveCount(0);
   });

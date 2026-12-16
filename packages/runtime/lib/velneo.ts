@@ -12,7 +12,7 @@ import { clienteMuestra } from "./muestra";
 import { conReglas, reglasActivas } from "./reglas";
 import { conAuditoria } from "./auditoria";
 import { conMemoria, type Memoria } from "./memoria";
-import type { ContextoValores } from "@velneo-builder/modelo";
+import { campoClaveDurable, type ContextoValores } from "@velneo-builder/modelo";
 
 const clientes = new Map<string, ClienteVelneo>();
 
@@ -99,12 +99,7 @@ export function tablaEsquema(app: AppEnEjecucion, tabla: string): TablaEsquema |
   return app.esquema?.tablas.find((t) => t.id === tabla);
 }
 
-/**
- * Campo con el que identificar registros de forma durable.
- * v0: si la tabla tiene índice ID y campo ID, se usa ID (convención vERP). Sin inspector no conocemos
- * las partes de los índices; el resto de casos usa _dir (válido solo en la sesión). [VALIDAR] con el inspector.
- */
+/** Campo con el que identificar registros de forma durable (ver modelo › campoClaveDurable). */
 export function campoClave(t: TablaEsquema | undefined): string | null {
-  if (t?.tieneIndiceId && t.campos.some((c) => c.id === "ID")) return "ID";
-  return null;
+  return campoClaveDurable(t);
 }

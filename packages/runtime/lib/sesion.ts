@@ -9,7 +9,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import type { AppEnEjecucion } from "./app";
 import { sigueActiva } from "./login";
-import { AlmacenSesiones, type Sesion } from "./sesiones";
+import { join } from "node:path";
+import { AlmacenSesiones, claveSesiones, PersistenciaCifrada, type Sesion } from "./sesiones";
 import { llamarLogin } from "./velneo";
 
 export const COOKIE_SESION = "vframe_sesion";
@@ -17,7 +18,19 @@ export const COOKIE_PENDIENTE = "vframe_pendiente";
 
 // Un único almacén por proceso del servidor (globalThis: sobrevive a las recargas de `next dev`).
 const g = globalThis as unknown as { __vframeSesiones?: AlmacenSesiones; __vframeVariablesDev?: Map<string, Record<string, unknown>> };
-export const almacen: AlmacenSesiones = (g.__vframeSesiones ??= new AlmacenSesiones());
+export const almacen: AlmacenSesiones = (g.__vframeSesiones ??= crearAlmacen());
+
+/** Con VFRAME_SESIONES=<carpeta>, las sesiones sobreviven a reinicios (fichero cifrado); si no, en memoria. */
+function crearAlmacen(): AlmacenSesiones {
+  const maxima = Number(process.env.VFRAME_SESION_MAXIMA_HORAS);
+  const maximaHoras = Number.isFinite(maxima) && maxima > 0 ? maxima : 24;
+  const dir = process.env.VFRAME_SESIONES;
+  if (!dir) return new AlmacenSesiones(Date.now, { maximaHoras });
+  const a = new AlmacenSesiones(Date.now, { maximaHoras, persistencia: new PersistenciaCifrada(join(dir, "sesiones.json"), claveSesiones(dir)) });
+  // Al parar el proceso se escribe lo pendiente (el último uso de cada sesión).
+  process.once("exit", () => a.guardarYa());
+  return a;
+}
 /** Sin login (modo desarrollo) las variables de sesión viven por app mientras dure el servidor. */
 const variablesDev = (g.__vframeVariablesDev ??= new Map());
 
@@ -51,7 +64,7 @@ export async function sesionActual(app: AppEnEjecucion): Promise<SesionActual | 
   if (almacen.necesitaValidacion(s, login.validarCadaMinutos)) {
     try {
       if (!(await sigueActiva(s.usuario.id, llamarLogin(app)))) {
-        almacen.borrar(s.id);
+        almacen.borrarSesion(s);
         return null;
       }
       almacen.validada(s);
@@ -77,5 +90,6 @@ export async function cambiarVariableSesion(app: AppEnEjecucion, nombre: string,
   const s = almacen.obtener((await cookies()).get(COOKIE_SESION)?.value, app.app.login.caducidadHoras);
   if (!s || (s.app && s.app !== app.dir)) return false;
   s.variables = { ...s.variables, [nombre]: valor };
+  almacen.actualizada();
   return true;
 }
