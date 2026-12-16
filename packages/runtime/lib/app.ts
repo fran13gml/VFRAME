@@ -85,7 +85,7 @@ function leerJson(ruta: string): unknown {
 
 let firmaCache = "";
 
-/** Firma barata de la definición: fecha de cambio de app.json, las páginas y el esquema. */
+/** Firma barata de la definición: fecha de cambio de app.json, las páginas, los formularios y el esquema. */
 function firma(): string {
   const c = carpetaApp();
   if (!("dir" in c)) return c.problema;
@@ -95,8 +95,11 @@ function firma(): string {
     const r = join(dir, f);
     if (existsSync(r)) partes.push(`${f}:${statSync(r).mtimeMs}`);
   }
-  const paginas = join(dir, "paginas");
-  if (existsSync(paginas)) for (const f of readdirSync(paginas).sort()) partes.push(`${f}:${statSync(join(paginas, f)).mtimeMs}`);
+  // Páginas y formularios reutilizables: un cambio en cualquiera invalida la caché.
+  for (const carpeta of ["paginas", "formularios"]) {
+    const d = join(dir, carpeta);
+    if (existsSync(d)) for (const f of readdirSync(d).sort()) partes.push(`${carpeta}/${f}:${statSync(join(d, f)).mtimeMs}`);
+  }
   return partes.join("|");
 }
 

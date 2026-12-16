@@ -5,6 +5,26 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Auditoría de arquitectura: 10 propuestas
+
+Frankie pide priorizar rapidez, seguridad y usabilidad (usuario y desarrollador) y auditar antes de seguir. Propuestas en `claude/AUDITORIA-PROPUESTAS.md`:
+1. plan de datos único por página con streaming;
+2. plazos, cortacircuitos y errores con diagnóstico;
+3. concurrencia optimista campo a campo;
+4. reglas de datos por tabla (aislamiento por empresa);
+5. endurecer el servidor (cabeceras, límite de intentos de login, auditoría);
+6. sesiones duraderas;
+7. versión publicada inmutable;
+8. auditor de flujos en el editor;
+9. e2e y simulador en el repo con integración continua;
+10. validación incremental y «Probar conexión».
+
+**Arreglado:** la firma de la caché de la definición no incluía `formularios/`, así que un cambio en un formulario reutilizable no se veía hasta tocar otro fichero.
+
+**Conexión con la instancia de Frankie:** la licencia nueva del vServer no permite el servicio HTTPS. La ruta `/fwk_api` no se sirve (404 sin cuerpo, «La licencia no permite configurar el servicio HTTPS»). Pendiente de licencia.
+
+---
+
 ## 2026-12-15 — Asistente de formularios y formulario por pasos
 
 **Decisiones de Frankie:**
