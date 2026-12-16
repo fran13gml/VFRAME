@@ -123,7 +123,7 @@ export function conAuditoria(c: ClienteVelneo, quien: Quien, destino: DestinoAud
     },
   });
   const r = Object.create(c) as ClienteVelneo;
-  Object.defineProperty(r, "tablas", { value: tablas });
-  Object.defineProperty(r, "procesos", { value: procesos });
+  Object.defineProperty(r, "tablas", { value: tablas, enumerable: true });
+  Object.defineProperty(r, "procesos", { value: procesos, enumerable: true });
   return r;
 }

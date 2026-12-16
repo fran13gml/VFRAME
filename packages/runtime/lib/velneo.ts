@@ -11,6 +11,7 @@ import type { LlamarProceso } from "./login";
 import { clienteMuestra } from "./muestra";
 import { conReglas, reglasActivas } from "./reglas";
 import { conAuditoria } from "./auditoria";
+import { conMemoria, type Memoria } from "./memoria";
 import type { ContextoValores } from "@velneo-builder/modelo";
 
 const clientes = new Map<string, ClienteVelneo>();
@@ -26,6 +27,19 @@ const numero = (v: string | undefined, defecto: number) => {
  * «no ha llegado a tiempo» en su bloque y el resto de la página se ve. `cache` de React lo hace por petición; fuera
  * de una (acciones, rutas de la API), cada llamada empieza su propio plazo.
  */
+/** Memoria de lecturas de la petición en curso, una por cliente (clave de rol). Fuera de una petición, ninguna. */
+const memoriasPeticion = cache(() => new WeakMap<ClienteVelneo, Memoria>());
+function memoriaDe(c: ClienteVelneo): Memoria | null {
+  try {
+    const m = memoriasPeticion();
+    let x = m.get(c);
+    if (!x) m.set(c, (x = new Map()));
+    return x;
+  } catch {
+    return null;
+  }
+}
+
 const plazoPeticion = cache(() => Date.now() + numero(process.env.VFRAME_PLAZO_PAGINA_MS, 8000));
 
 function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): ClienteVelneo {
@@ -60,7 +74,9 @@ export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoV
   if (app.diseno && app.diseno.datos !== "reales") return clienteMuestra(app, app.diseno.datos);
   const rol = app.app.roles.find((r) => r.id === rolId);
   if (!rol) throw new Error(`El rol "${rolId}" no existe en app.json`);
-  const conRegla = conReglas(cliente(app, rol.apiKeyEnv, `del rol "${rol.id}"`), reglasActivas(app.app, rolId, ctx));
+  const base = cliente(app, rol.apiKeyEnv, `del rol "${rol.id}"`);
+  // De dentro afuera: memoria de la petición (lecturas iguales, una vez), reglas de datos, auditoría y límites.
+  const conRegla = conReglas(conMemoria(base, memoriaDe(base)), reglasActivas(app.app, rolId, ctx));
   // Por fuera, el registro de quién cambia qué y el límite de escrituras por usuario (lib/auditoria.ts).
   return conAuditoria(conRegla, { app: app.app.id, usuario: String(ctx.usuario?.id ?? ""), rol: rolId });
 }

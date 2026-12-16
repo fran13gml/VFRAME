@@ -5,6 +5,33 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Auditoría (6): plan de datos y páginas por bloques
+
+Propuesta 1 de `claude/AUDITORIA-PROPUESTAS.md`. Cierra el bloque de rapidez, seguridad y fiabilidad.
+
+**Hecho**
+- **Por bloques (streaming):**
+  - el marco y el menú salen al momento; el contenido de la página, en cuanto llegan sus fuentes (`Contenido` dentro de `Suspense` en `app/[[...ruta]]/page.tsx`);
+  - indicadores, gráficos y líneas piden sus datos aparte: el resto de la página no los espera y ellos llegan después, cada uno con su esqueleto (`componentes/Esqueleto.tsx`); en el lienzo no se difieren;
+  - los esqueletos solo aparecen si tarda más de 0,3 s: en las páginas rápidas no hay parpadeo. Respetan «reducir movimiento».
+- **Lecturas iguales, una vez por petición (`lib/memoria.ts`):** el cliente de Velneo va envuelto con una memoria de la petición (`cache` de React): dos componentes que piden lo mismo comparten la llamada, y cada uno recibe su copia.
+  - Una alta, modificación o baja la vacía.
+  - Los procesos no: al pintar son fuentes de datos, y cada acción del usuario es su propia petición.
+- **Plan de lecturas completas:** los indicadores y gráficos que leen entera una misma fuente piden la UNIÓN de sus campos (`camposLecturaCompleta`). Con los mismos filtros la lectura es idéntica y se hace una vez.
+  - `/graficos`: de 5 lecturas a 2; `/cuadro`: de 5 a 4; `/tarjetas`: de 6 a 5.
+- **Arreglado por el camino:** las reglas de datos copiaban el cliente con `...c`, que pierde lo heredado; al encadenar envoltorios se perdían los procesos. Ahora se hereda (prueba unitaria de la cadena completa).
+
+**Pruebas:**
+- runtime 53 (4 nuevos);
+- punta a punta `plan-datos.spec.ts`: en 10 páginas ninguna lectura se pide dos veces; los gráficos de una fuente comparten una lectura completa; con lo lento a 2 s, el marco sale antes y los esqueletos se sustituyen solos. 54 en total, todas pasan;
+- compilación de producción correcta.
+
+**Deuda / pendiente:**
+- la relectura de la ficha al guardar sigue pidiendo el registro entero (lo que vuelve al navegador ya se recorta). Para pedir solo sus campos hay que reunir también los de `valoresAlta` y `valoresModificacion`; se deja para cuando se toque guardar;
+- el total del periodo anterior de un indicador (`limit=1`) podría salir de su lectura completa; ganancia pequeña.
+
+---
+
 ## 2026-12-16 — Auditoría (5): Velneo lento o caído — plazos, cortacircuitos y errores claros
 
 Propuesta 2 de `claude/AUDITORIA-PROPUESTAS.md`.

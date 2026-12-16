@@ -203,14 +203,17 @@ export function conReglas(c: ClienteVelneo, reglas: Map<string, ReglaActiva>): C
     },
   });
 
-  return {
-    ...c,
-    tablas,
-    objetos,
-    get http(): never {
-      throw new Error("Con reglas de datos no se usa el acceso de bajo nivel a Velneo");
+  // Sobre el cliente que llega (sea el de Velneo u otro envoltorio): lo que no se toca, se hereda.
+  return Object.create(c, {
+    tablas: { value: tablas, enumerable: true },
+    objetos: { value: objetos, enumerable: true },
+    http: {
+      enumerable: true,
+      get(): never {
+        throw new Error("Con reglas de datos no se usa el acceso de bajo nivel a Velneo");
+      },
     },
-  } as ClienteVelneo;
+  }) as ClienteVelneo;
 }
 
 /**

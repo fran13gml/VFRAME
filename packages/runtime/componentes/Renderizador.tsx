@@ -37,6 +37,7 @@ import { buscarOpciones, dependenciasOpciones, opcionesFijas, propsBuscador, pro
 import { cargarLineas, propsLineas } from "@/lib/lineas";
 import { LineasCliente } from "./Lineas";
 import { GraficoCliente } from "./Grafico";
+import { EsqueletoComponente } from "./Esqueleto";
 import { datosGrafico } from "@/lib/graficos/datos";
 import { formateador } from "@/lib/graficos/opcion";
 import { valoresKpi } from "@/lib/kpi";
@@ -116,6 +117,12 @@ const componentes: Record<string, ComponenteRuntime> = {
  * Pinta un nodo aplicando las propiedades comunes. Sin el rol, el nodo y sus hijos NO se envían al navegador
  * (seguridad, en el servidor). Con visibleSi falso no se pinta; con activoSi falso se pinta inactivo.
  */
+/**
+ * Componentes que piden datos propios a Velneo al pintarse. Los combos no: van dentro de las fichas y su texto
+ * tiene que estar al enviar el formulario.
+ */
+const DIFERIBLES = new Set(["kpi", "grafico", "subrejilla"]);
+
 export function Renderizar({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
   const estado = estadoNodo(nodo, ctx.padre, ctx.valores);
   if (!estado.permitido) return null;
@@ -126,9 +133,15 @@ export function Renderizar({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
   if (!C) return <div className="aviso aviso-error">Componente sin implementar en el runtime: {nodo.tipo}</div>;
   const hijo: ContextoRender = { ...ctx, padre: { roles: estado.roles, activo: estado.activo, soloLectura: estado.soloLectura } };
   if (nodo.tipo !== "espaciador") delete hijo.enLayout;
+  const componente = <C nodo={nodo} ctx={hijo} estado={estado} />;
   const contenido = (
     <Controlado id={nodo.id}>
-      <C nodo={nodo} ctx={hijo} estado={estado} />
+      {/* Lo que pide sus propios datos llega aparte: el resto de la página no lo espera (salvo en el lienzo). */}
+      {DIFERIBLES.has(nodo.tipo) && !ctx.diseno ? (
+        <Suspense fallback={<EsqueletoComponente tipo={nodo.tipo} alto={typeof nodo.props?.alto === "number" ? nodo.props.alto : undefined} />}>{componente}</Suspense>
+      ) : (
+        componente
+      )}
     </Controlado>
   );
   return oculto ? <div className="vf-oculto-diseno">{contenido}</div> : contenido;

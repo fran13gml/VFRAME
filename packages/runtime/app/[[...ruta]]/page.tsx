@@ -1,6 +1,9 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { construirRuta, CSS_MAQUETACION, cumpleCondicion, esFormulario, evaluarValor, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores } from "@velneo-builder/modelo";
+import { construirRuta, CSS_MAQUETACION, cumpleCondicion, esFormulario, evaluarValor, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores, type Pagina } from "@velneo-builder/modelo";
+import { EsqueletoPagina } from "@/componentes/Esqueleto";
+import type { AppEnEjecucion } from "@/lib/app";
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
 import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
@@ -100,47 +103,30 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   const panel = panelDePagina(app, pagina, query, rol.id);
   valores.filtros = panel.valores as Record<string, unknown>;
   valores.filtrosAnteriores = panel.valoresAnterior as Record<string, unknown>;
-  const datos = await cargarFuentes(
-    app,
-    pagina,
-    valores,
-    (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1),
-    filtrosUsuarioDePagina(app, pagina, query, rol.id, preferencias),
-    diferidas.omitir,
-    query,
-    camposExtraDePagina(app, pagina, query, rol.id, preferencias),
-    limitesDePagina(app, pagina, query, rol.id, preferencias),
-    diferidas.soloTotal,
-    panel,
-  );
-  // Los componentes ven las fuentes en sus fórmulas: fuentes.lista.total, fuentes.pedido.NUM.
-  valores.fuentes = valoresDeFuentes(datos);
-
-  const avisos = app.problemas.filter((p) => p.nivel === "aviso");
-  // Al navegador solo van los manejadores que este rol puede disparar.
-  const eventos = manejadoresParaRol(pagina, rol.id);
-  const rutas = Object.fromEntries(app.paginas.map((p) => [p.id, p.ruta]));
-  const contenido = (
-    <AnfitrionEventos
-      key={camino}
-      pagina={pagina.id}
-      manejadores={eventos.manejadores}
-      conexiones={eventos.conexiones}
-      variables={pagina.variables}
-      rutas={rutas}
-      valores={valores}
-      origenEditor={process.env.NODE_ENV !== "production" ? (process.env.VFRAME_EDITOR_ORIGIN ?? null) : null}
-      ventana={ventana}
-      entradas={{ ...incluidas, ...(entradas ?? {}) }}
-    >
-      <style>{CSS_MAQUETACION}</style>
-      <div className="vf-pagina">
-        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, panel, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias, compartidas }} />
-      </div>
-    </AnfitrionEventos>
+  // Lo de arriba es rápido (sin Velneo): el marco y el menú salen ya. El contenido, en cuanto llegan sus datos
+  // (AUDITORIA-PROPUESTAS §1); mientras, un esqueleto que solo se ve si tarda (no parpadea en las páginas rápidas).
+  const cuerpo = (
+    <Suspense fallback={<EsqueletoPagina />}>
+      <Contenido
+        app={app}
+        pagina={pagina}
+        valores={valores}
+        query={query}
+        preferencias={preferencias}
+        compartidas={compartidas}
+        pestanas={pestanas}
+        diferidas={diferidas}
+        panel={panel}
+        rol={rol.id}
+        camino={camino}
+        ventana={ventana}
+        entradas={{ ...incluidas, ...(entradas ?? {}) }}
+      />
+    </Suspense>
   );
   // En una ventana, la página va sola: el título y el × los pone la ventana que la aloja.
-  if (ventana) return <main className="vf-ventana-pagina">{contenido}</main>;
+  if (ventana) return <main className="vf-ventana-pagina">{cuerpo}</main>;
+  const avisos = app.problemas.filter((p) => p.nivel === "aviso");
   return (
     <Marco {...marco}>
       {avisos.length > 0 && process.env.NODE_ENV !== "production" && (
@@ -155,8 +141,65 @@ export default async function PaginaApp({ params, searchParams }: Props) {
           </ul>
         </details>
       )}
-      {contenido}
+      {cuerpo}
     </Marco>
+  );
+}
+
+/** Datos de la página (todas sus fuentes a la vez) y su dibujo. */
+async function Contenido(p: {
+  app: AppEnEjecucion;
+  pagina: Pagina;
+  valores: ContextoValores & { usuario: { rol: string } };
+  query: Record<string, string>;
+  preferencias: Record<string, unknown>;
+  compartidas: Record<string, unknown>;
+  pestanas: ReturnType<typeof pestanasActivas>;
+  diferidas: ReturnType<typeof fuentesDiferidas>;
+  panel: ReturnType<typeof panelDePagina>;
+  rol: string;
+  camino: string;
+  ventana: { id: string; token: string } | null;
+  entradas: Record<string, unknown>;
+}) {
+  const { app, pagina, query, preferencias, compartidas, pestanas, diferidas, panel, rol, camino } = p;
+  const valores = { ...p.valores };
+  const datos = await cargarFuentes(
+    app,
+    pagina,
+    valores,
+    (fuente) => Math.max(1, Number.parseInt(query[`${fuente}.p`] ?? "1", 10) || 1),
+    filtrosUsuarioDePagina(app, pagina, query, rol, preferencias),
+    diferidas.omitir,
+    query,
+    camposExtraDePagina(app, pagina, query, rol, preferencias),
+    limitesDePagina(app, pagina, query, rol, preferencias),
+    diferidas.soloTotal,
+    panel,
+  );
+  // Los componentes ven las fuentes en sus fórmulas: fuentes.lista.total, fuentes.pedido.NUM.
+  valores.fuentes = valoresDeFuentes(datos);
+  // Al navegador solo van los manejadores que este rol puede disparar.
+  const eventos = manejadoresParaRol(pagina, rol);
+  const rutas = Object.fromEntries(app.paginas.map((x) => [x.id, x.ruta]));
+  return (
+    <AnfitrionEventos
+      key={camino}
+      pagina={pagina.id}
+      manejadores={eventos.manejadores}
+      conexiones={eventos.conexiones}
+      variables={pagina.variables}
+      rutas={rutas}
+      valores={valores}
+      origenEditor={process.env.NODE_ENV !== "production" ? (process.env.VFRAME_EDITOR_ORIGIN ?? null) : null}
+      ventana={p.ventana}
+      entradas={p.entradas}
+    >
+      <style>{CSS_MAQUETACION}</style>
+      <div className="vf-pagina">
+        <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, panel, padre: { ...RAIZ, roles: pagina.roles }, camino, preferencias: preferencias, compartidas: compartidas }} />
+      </div>
+    </AnfitrionEventos>
   );
 }
 
