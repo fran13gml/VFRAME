@@ -6,7 +6,7 @@
  */
 import { defineConfig, devices } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA_APPS, CARPETA_PREFERENCIAS, CLAVE_SIMULADOR, PUERTO_EDITOR, PUERTO_RUNTIME, PUERTO_SIMULADOR, URL_EDITOR, URL_RUNTIME, URL_SIMULADOR } from "./pruebas/e2e/rutas.mjs";
+import { CARPETA_APPS, CARPETA_PREFERENCIAS, CARPETA_AUDITORIA, CLAVE_SIMULADOR, PUERTO_EDITOR, PUERTO_RUNTIME, PUERTO_SIMULADOR, URL_EDITOR, URL_RUNTIME, URL_SIMULADOR } from "./pruebas/e2e/rutas.mjs";
 
 const ci = !!process.env.CI;
 const reutilizar = !ci && process.env.VFRAME_E2E_REUTILIZAR === "1";
@@ -43,6 +43,7 @@ export default defineConfig({
       env: {
         VFRAME_APPS: CARPETA_APPS,
         VFRAME_PREFERENCIAS: CARPETA_PREFERENCIAS,
+        VFRAME_AUDITORIA: CARPETA_AUDITORIA,
         VFRAME_EDITOR_ORIGIN: URL_EDITOR,
         VELNEO_URL: `${URL_SIMULADOR}/fwk_api/`,
         VELNEO_KEY: CLAVE_SIMULADOR,

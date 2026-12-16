@@ -22,6 +22,7 @@ import { buscarPagina, cargarApp } from "@/lib/app";
 import { filtroDe, filtrosUsuarioDePagina, panelDePagina } from "@/lib/datos";
 import { contextoPersonalizacion } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
+import { limites, textoEspera } from "@/lib/limites";
 import { sesionActual } from "@/lib/sesion";
 import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
 
@@ -49,6 +50,10 @@ export async function GET(req: Request) {
   const nodo = camino?.at(-1);
   if (!camino || !nodo || nodo.tipo !== "rejilla" || !rolPermitido(rolesDelCamino(pagina, camino), rol) || !rolPermitido(pagina.roles, rol)) return new Response("No encontrado", { status: 404 });
   if (!puedeExportar((nodo.props ?? {}) as ConfigPersonalizacion, rol)) return new Response("No puedes exportar esta rejilla", { status: 403 });
+  // Cada exportación puede leer 10.000 filas: pocas por minuto y usuario.
+  const permiso = limites.exportaciones.intentar(`${app.app.id}|${sesion.usuario.id || `rol:${rol}`}`);
+  if (!permiso.ok)
+    return new Response(`Demasiadas exportaciones seguidas. Espera ${textoEspera(permiso.esperaSegundos)}`, { status: 429, headers: { "retry-after": String(permiso.esperaSegundos) } });
 
   const prefsTodas = almacenPreferencias().leerTodas(app.dir, sesion.usuario.id);
   const pr = PreferenciasRejilla.safeParse(prefsTodas[clavePreferencias(pagina.id, nodo.id)] ?? null);

@@ -5,6 +5,7 @@ import { join } from "node:path";
 const BASE = process.env.VFRAME_E2E_DIR ?? join(tmpdir(), "vframe-e2e");
 export const CARPETA_APPS = join(BASE, "apps");
 export const CARPETA_PREFERENCIAS = join(BASE, "preferencias");
+export const CARPETA_AUDITORIA = join(BASE, "auditoria");
 export const PUERTO_SIMULADOR = Number(process.env.VFRAME_E2E_SIM ?? 8799);
 export const PUERTO_RUNTIME = Number(process.env.VFRAME_E2E_RUNTIME ?? 3901);
 export const PUERTO_EDITOR = Number(process.env.VFRAME_E2E_EDITOR ?? 3902);

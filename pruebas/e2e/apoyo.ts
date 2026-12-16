@@ -8,11 +8,13 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { test as base, expect, type Page } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA_PREFERENCIAS, CLAVE_SIMULADOR, URL_EDITOR, URL_RUNTIME, URL_SIMULADOR } from "./rutas.mjs";
+import { CARPETA_AUDITORIA, CARPETA_PREFERENCIAS, CLAVE_SIMULADOR, URL_EDITOR, URL_RUNTIME, URL_SIMULADOR } from "./rutas.mjs";
 
 export { expect };
 export const RUNTIME = URL_RUNTIME as string;
 export const EDITOR = URL_EDITOR as string;
+/** Carpeta del registro de auditoría del runtime de pruebas. */
+export const AUDITORIA = CARPETA_AUDITORIA as string;
 
 /** Mensajes de consola que no son fallos (recursos que faltan a propósito, avisos de desarrollo de Next). */
 const IGNORAR = [/Failed to load resource/, /WebSocket/, /favicon/, /hydrat/i, /Download the React DevTools/];

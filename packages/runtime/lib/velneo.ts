@@ -9,6 +9,7 @@ import type { AppEnEjecucion } from "./app";
 import type { LlamarProceso } from "./login";
 import { clienteMuestra } from "./muestra";
 import { conReglas, reglasActivas } from "./reglas";
+import { conAuditoria } from "./auditoria";
 import type { ContextoValores } from "@velneo-builder/modelo";
 
 const clientes = new Map<string, ClienteVelneo>();
@@ -34,7 +35,7 @@ function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): Cl
 }
 
 /**
- * Cliente con la clave del rol activo de la sesión y las REGLAS DE DATOS de la app ya aplicadas (lib/reglas.ts):
+ * Cliente con la clave del rol activo de la sesión, la auditoría de escrituras y las REGLAS DE DATOS de la app ya aplicadas (lib/reglas.ts):
  * `ctx` (usuario y sesión) da sus valores. No hay otra forma de llegar a Velneo con datos: nadie se las salta.
  */
 export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoValores): ClienteVelneo {
@@ -42,7 +43,9 @@ export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoV
   if (app.diseno && app.diseno.datos !== "reales") return clienteMuestra(app, app.diseno.datos);
   const rol = app.app.roles.find((r) => r.id === rolId);
   if (!rol) throw new Error(`El rol "${rolId}" no existe en app.json`);
-  return conReglas(cliente(app, rol.apiKeyEnv, `del rol "${rol.id}"`), reglasActivas(app.app, rolId, ctx));
+  const conRegla = conReglas(cliente(app, rol.apiKeyEnv, `del rol "${rol.id}"`), reglasActivas(app.app, rolId, ctx));
+  // Por fuera, el registro de quién cambia qué y el límite de escrituras por usuario (lib/auditoria.ts).
+  return conAuditoria(conRegla, { app: app.app.id, usuario: String(ctx.usuario?.id ?? ""), rol: rolId });
 }
 
 /** Reglas de datos activas para el rol (en el lienzo con datos de muestra, ninguna: no hay datos reales). */

@@ -3,11 +3,12 @@
  * Entrar y salir. La contraseña solo pasa por aquí de camino a Velneo (FWK_LOGIN): no se guarda ni se registra.
  */
 import { VelneoError } from "@velneo-builder/conector";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cargarApp, type AppEnEjecucion } from "@/lib/app";
 import { comprobarCredenciales, destinoSeguro, variablesSesion, type UsuarioSesionLogin } from "@/lib/login";
 import { almacen, COOKIE_PENDIENTE, COOKIE_SESION, opcionesCookie } from "@/lib/sesion";
+import { direccionDe, limites, textoEspera } from "@/lib/limites";
 import { llamarLogin } from "@/lib/velneo";
 
 export type EstadoEntrada =
@@ -30,8 +31,11 @@ function inicio(app: AppEnEjecucion): string {
 
 async function abrirSesion(app: AppEnEjecucion, usuario: UsuarioSesionLogin, rol: string): Promise<void> {
   const variables = await variablesSesion(app.app, usuario.id, rol, llamarLogin(app));
+  const c = await cookies();
+  // Sesión nueva siempre (id nuevo): la anterior de este navegador, si la había, deja de valer.
+  almacen.borrar(c.get(COOKIE_SESION)?.value);
   const s = almacen.crear({ ...usuario, rol }, variables, app.dir);
-  (await cookies()).set(COOKIE_SESION, s.id, opcionesCookie(app));
+  c.set(COOKIE_SESION, s.id, opcionesCookie(app));
   almacen.limpiar(app.app.login?.caducidadHoras ?? 8);
 }
 
@@ -60,13 +64,26 @@ export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<E
   // Paso 1: usuario y contraseña.
   const usuario = String(datos.get("usuario") ?? "");
   const clave = String(datos.get("clave") ?? "");
+  // Límite de intentos (lib/limites.ts): por usuario y por dirección, con espera creciente. Mismo mensaje exista
+  // o no el usuario. Durante la espera ni se pregunta a Velneo.
+  const llaveUsuario = `${app.app.id}|${usuario.trim().toLowerCase()}`;
+  const llaveDireccion = `${app.app.id}|${direccionDe(await headers())}`;
+  for (const p of [limites.loginUsuario.puede(llaveUsuario), limites.loginDireccion.puede(llaveDireccion)])
+    if (!p.ok) return { paso: "credenciales", mensaje: `Demasiados intentos fallidos. Espera ${textoEspera(p.esperaSegundos)} y vuelve a intentarlo`, usuario };
   let r;
   try {
     r = await comprobarCredenciales(app.app, usuario, clave, llamarLogin(app));
   } catch (e) {
     return { paso: "credenciales", mensaje: sinVelneo(e), usuario };
   }
-  if (!r.ok) return { paso: "credenciales", mensaje: r.mensaje, usuario };
+  if (!r.ok) {
+    if (!usuario.trim() || !clave) return { paso: "credenciales", mensaje: r.mensaje, usuario };
+    limites.loginUsuario.fallo(llaveUsuario);
+    limites.loginDireccion.fallo(llaveDireccion);
+    console.warn(`[vframe] login fallido (${llaveDireccion.split("|")[1]})`);
+    return { paso: "credenciales", mensaje: r.mensaje, usuario };
+  }
+  limites.loginUsuario.acierto(llaveUsuario);
 
   if (r.usuario.roles.length === 1) {
     try {

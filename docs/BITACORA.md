@@ -5,6 +5,45 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-16 — Auditoría (4): servidor endurecido
+
+Propuesta 5 de `claude/AUDITORIA-PROPUESTAS.md`.
+
+**Hecho**
+- **Cabeceras de seguridad** (`packages/runtime/proxy.ts` y `next.config.ts`):
+  - CSP con nonce por petición: solo se ejecutan los scripts de la app (`'strict-dynamic'`), sin `object`, sin `base` ajeno, formularios solo a la app;
+  - `frame-ancestors`: la propia app y el editor (`VFRAME_EDITOR_ORIGIN`, validado como origen), nadie más;
+  - `nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy` (cámara solo la app), `Cross-Origin-Opener-Policy`, sin `X-Powered-By`;
+  - HSTS y `upgrade-insecure-requests` **solo si la petición llega por https** (directa o con `x-forwarded-proto`): el agente puede servirse por http en la red del cliente y no se rompe.
+- **Login** (`lib/limites.ts`, `app/entrar/acciones.ts`):
+  - fallos por usuario (5 gratis) y por dirección (20 gratis); después, espera de 30 s que se dobla hasta 15 min; entrar bien borra los fallos del usuario;
+  - durante la espera no se pregunta a Velneo; el mensaje es el mismo exista o no el usuario;
+  - al entrar, la sesión anterior del navegador se borra (id nuevo siempre).
+- **Límites por usuario y minuto**: 300 escrituras, 120 procesos, 10 exportaciones (`VFRAME_LIMITE_*`). El de escrituras y procesos lo aplica el propio cliente de Velneo: no hay forma de saltárselo.
+- **Registro de quién cambia qué** (`lib/auditoria.ts`):
+  - el cliente de Velneo va envuelto (por fuera de las reglas de datos): cada alta, modificación, baja y proceso deja una línea JSONL con fecha, app, usuario, rol, tabla o proceso, clave, **nombres** de campos (nunca valores), si salió bien y cuánto tardó;
+  - también los intentos rechazados (por reglas de datos o por Velneo);
+  - destino detrás de una interfaz; por defecto `~/.vframe/auditoria/auditoria-AAAA-MM-DD.jsonl` (`VFRAME_AUDITORIA`; `no` lo apaga);
+  - si no se puede escribir, se avisa en el registro del servidor y se sigue trabajando.
+- **Acciones del servidor**: cuerpo máximo de 1 MB; `VFRAME_ORIGENES_PERMITIDOS` para un proxy que no reenvíe el host (protección CSRF de Next).
+
+**Pruebas:**
+- runtime 46 (6 nuevos: ventana, espera creciente, auditoría sin valores, límite sin llegar a Velneo);
+- punta a punta: `seguridad.spec.ts` (cabeceras, nonce distinto en cada carga, ningún script en línea sin nonce, línea de auditoría tras guardar); 38 en total, todas pasan;
+- compilación de producción comprobada en el navegador: la app se hidrata con la CSP y sin errores.
+
+**Decisiones:**
+- `style-src 'unsafe-inline'`: React pone anchos y colores en `style`; un estilo no ejecuta código. Quitarlo exigiría reescribir todos los componentes.
+- Límites en memoria del proceso (el agente es uno). Si un día hay varios, se cambia el almacén detrás de la misma interfaz.
+- Sin proxy delante, `x-forwarded-for` lo puede inventar cualquiera: el límite que de verdad protege es el de usuario.
+
+**Pendiente:**
+- el mensaje «Tu usuario entra con …» del login revela que el usuario existe (viene de antes); revisarlo con la propuesta 6 (sesiones);
+- **[VALIDAR]** detrás del proxy real del cliente: `x-forwarded-host` y `x-forwarded-proto`;
+- leer y filtrar el registro de auditoría desde el editor (con la nube).
+
+---
+
 ## 2026-12-16 — Auditoría (3): reglas de datos (aislamiento por diseño)
 
 Propuesta 4 de `claude/AUDITORIA-PROPUESTAS.md`.
