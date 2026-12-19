@@ -2,7 +2,7 @@
  * Lógica del login (método Velneo), sin Next: se prueba con un Velneo falso.
  * Contrato de procesos: claude/VISION-PRODUCTO.md §11 y claude/VELNEO-LOGIN-PROCESOS.md.
  */
-import type { App } from "@velneo-builder/modelo";
+import { leerEmpresas, type App, type Empresa } from "@velneo-builder/modelo";
 import type { UsuarioSesion } from "./sesiones";
 
 /** Ejecuta un proceso con la clave de login y devuelve sus variables. */
@@ -46,13 +46,37 @@ export async function comprobarCredenciales(app: App, usuario: string, clave: st
   return { ok: true, usuario: { id, nombre: texto(r.NOMBRE) || id, roles } };
 }
 
-/** Valores iniciales de las variables de sesión declaradas en app.json (solo esas). */
-export async function variablesSesion(app: App, idUsuario: string, rol: string, llamar: LlamarProceso): Promise<Record<string, unknown>> {
+/**
+ * Valores iniciales de las variables de sesión declaradas en app.json (solo esas). Con empresas, FWK_SESION_INICIO
+ * recibe también la elegida (en la variable de `sesion.empresas.variable`) y esa variable de sesión vale SIEMPRE la
+ * empresa elegida y comprobada, devuelva lo que devuelva el proceso.
+ */
+export async function variablesSesion(app: App, idUsuario: string, rol: string, llamar: LlamarProceso, empresa?: string): Promise<Record<string, unknown>> {
   const declaradas = app.sesion?.variables ?? {};
   if (Object.keys(declaradas).length === 0) return {};
-  const r = await llamar(app.sesion!.inicio, { ID_USUARIO: idUsuario, ROL: rol });
-  return Object.fromEntries(Object.keys(declaradas).map((k) => [k, r[k] ?? null]));
+  const variable = app.sesion?.empresas?.variable;
+  const args: Record<string, string> = { ID_USUARIO: idUsuario, ROL: rol };
+  if (variable && empresa !== undefined) args[variable] = empresa;
+  const r = await llamar(app.sesion!.inicio, args);
+  const v = Object.fromEntries(Object.keys(declaradas).map((k) => [k, r[k] ?? null]));
+  if (variable && empresa !== undefined) v[variable] = empresa;
+  return v;
 }
+
+/**
+ * Empresas en las que puede entrar el usuario con ese rol (FWK_SESION_EMPRESAS → EMPRESAS), o null si la app no
+ * trabaja con empresas. Velneo decide la lista; el navegador solo elige una de ellas.
+ */
+export async function empresasDe(app: App, idUsuario: string, rol: string, llamar: LlamarProceso): Promise<Empresa[] | null> {
+  const e = app.sesion?.empresas;
+  if (!e) return null;
+  const r = await llamar(e.proceso, { ID_USUARIO: idUsuario, ROL: rol });
+  return leerEmpresas(r.EMPRESAS);
+}
+
+/** La empresa elegida, solo si está en la lista del usuario (si no, null). */
+export const empresaValida = (empresas: readonly Empresa[] | undefined, id: unknown): Empresa | null =>
+  (typeof id === "string" && empresas?.find((e) => e.id === id)) || null;
 
 /** ¿El usuario sigue pudiendo entrar? (FWK_SESION_VALIDA) */
 export async function sigueActiva(idUsuario: string, llamar: LlamarProceso): Promise<boolean> {

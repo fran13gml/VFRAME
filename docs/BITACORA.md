@@ -5,6 +5,27 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-19 — Entrada con empresa, marco nuevo, buscador universal (Ctrl+K) y navegación generable
+
+Diseño y decisiones: `claude/ENTRADA-Y-NAVEGACION.md` (§8, implementado).
+
+**Hecho**
+- Modelo: `navegacion` con menú por grupos (`grupo`, `parametros`), `inicioPorRol`, `acciones` (acciones rápidas) y `buscador` (tablas de registros); `sesion.empresas`. Validador de todo ello.
+- `modelo/src/navegacion.ts`: árbol del menú por rol, inicio del rol, acciones y buscador por rol, `leerEmpresas` y las **operaciones** `ponerEnMenu`, `quitarDelMenu`, `ponerAccionRapida`, `ponerEnBuscador` y `navegacionPropuesta` (lo que usan editor, asistente, conceptos e IA).
+- Entrada: recordar usuario (solo el nombre, en el navegador), mostrar u ocultar la contraseña, paso de **empresa** con `FWK_SESION_EMPRESAS` (validada contra la lista; la variable de sesión vale siempre la elegida), «Preparando…» y **cambiar de empresa** desde la cabecera.
+- Marco nuevo pintado en el servidor: menú lateral con grupos `<details>` e iconos, plegable y cajón en el móvil; cabecera con buscador, favorito, empresa y menú del usuario; `/` al inicio del rol.
+- Favoritos y recientes por usuario (preferencias del servidor), comprobados contra el rol al leerlos.
+- Buscador universal Ctrl+K / «/»: acciones, páginas, favoritos, recientes y **registros de Velneo** (`buscarRegistros`, lista blanca de la definición, 5 por tabla en paralelo, reglas de datos, límite `VFRAME_LIMITE_BUSQUEDAS`).
+- Editor: grupos *Menú*, *Inicio por rol*, *Acciones rápidas*, *Buscador universal* y *Empresas* en la app; *Navegación* en cada página. El asistente de formularios propone «Nuevo …» y buscador al crear una página.
+- Pruebas: 311 modelo, 65 runtime, 60 editor, 70 conector; e2e nuevas de navegación y editor.
+
+**Pendiente**
+- e2e del login con empresas (simulador con procesos de login y app con login).
+- Lenguaje natural en el buscador: decisión §6.1 **[A DECIDIR]**.
+- [VALIDAR] formato real de `EMPRESAS` en vERP.
+
+---
+
 ## 2026-12-19 — Imprimir informe, localizador, NFC, RFID por serie y OCR
 
 Detalle en `claude/LECTORES.md` §8-§13.

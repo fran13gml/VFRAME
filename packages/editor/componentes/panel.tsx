@@ -23,7 +23,7 @@ import {
   usosDeObjeto,
   propVisible,
 } from "@velneo-builder/modelo";
-import { esFormulario, operacionesDesvincular, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
+import { esFormulario, navegacionPropuesta, operacionesDesvincular, parametrosRuta, ponerEnMenu, quitarDelMenu, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2, WandSparkles } from "lucide-react";
 import { Asistente } from "./asistente";
 import { useState, type ReactNode } from "react";
@@ -417,6 +417,7 @@ function PanelPagina(p: { pagina: Pagina }) {
       <Grupo titulo="Eventos" contador={pagina.conexiones.filter((c) => c.control === "").length}>
         <GrupoEventos pagina={pagina} control="" />
       </Grupo>
+      {!formulario && <NavegacionPagina pagina={pagina} />}
       <QuienUsa pagina={pagina} />
       {app.app.inicio !== pagina.id && !enMenu && (
         <div className="panel-acciones-pie">
@@ -709,8 +710,153 @@ function PanelApp() {
         ))}
         <div className="prop-ayuda">Los roles y sus claves se configuran en app.json y en el .env (las claves nunca pasan por el editor).</div>
       </Grupo>
+      <NavegacionApp />
       <ProblemasGenerales problemas={mios} />
     </div>
+  );
+}
+
+/**
+ * Navegación de la app (ENTRADA-Y-NAVEGACION.md): menú con grupos, inicio por rol, acciones rápidas, buscador y
+ * empresas. Cada cambio es una operación `cambiarApp` (se deshace con Ctrl+Z y la puede generar la IA igual).
+ */
+function NavegacionApp() {
+  const { app, hacer } = useEditor();
+  const nav = app.app.navegacion ?? { menu: [] };
+  const menu = nav.menu ?? [];
+  const acciones = nav.acciones ?? [];
+  const buscador = nav.buscador ?? [];
+  const paginas = app.paginas.filter((p) => !esFormulario(p)).map((p) => ({ valor: p.id, etiqueta: p.titulo ?? p.id }));
+  const cambiarMenu = (l: typeof menu, que: string) => hacer({ op: "cambiarApp", ruta: ["navegacion", "menu"], valor: l }, `Menú: ${que}`);
+  const sesion = app.app.sesion;
+  return (
+    <>
+      <Grupo titulo="Menú" contador={menu.length}>
+        {menu.map((m, i) => (
+          <div className="fila-lista" key={m.id} data-menu={m.id}>
+            <input className="entrada" value={m.texto} aria-label="Texto" onChange={(e) => cambiarMenu(menu.map((x) => (x.id === m.id ? { ...x, texto: e.target.value } : x)), "texto")} />
+            <input className="entrada" value={m.grupo ?? ""} placeholder="Grupo (Ventas/Clientes)" aria-label="Grupo" onChange={(e) => cambiarMenu(menu.map((x) => (x.id === m.id ? { ...x, grupo: e.target.value || undefined } : x)), "grupo")} />
+            <input className="entrada" value={m.icono ?? ""} placeholder="Icono (package)" aria-label="Icono" onChange={(e) => cambiarMenu(menu.map((x) => (x.id === m.id ? { ...x, icono: e.target.value || undefined } : x)), "icono")} />
+            <Selector opciones={paginas} valor={m.pagina} alCambiar={(v) => v && cambiarMenu(menu.map((x) => (x.id === m.id ? { ...x, pagina: v } : x)), "página")} />
+            <BotonesFila indice={i} total={menu.length} mover={(de, a) => cambiarMenu(mover(menu, de, a), "orden")} quitar={() => cambiarMenu(menu.filter((x) => x.id !== m.id), `quitar ${m.texto}`)} />
+          </div>
+        ))}
+        <div className="prop-ayuda">Los grupos se anidan con «/». Lo que ve cada rol se filtra solo (roles del elemento o de la página).</div>
+      </Grupo>
+      <Grupo titulo="Inicio por rol" plegado>
+        {app.app.roles.map((r) => (
+          <Fila key={r.id} etiqueta={r.nombre}>
+            <Selector
+              opciones={paginas}
+              valor={nav.inicioPorRol?.[r.id]}
+              vacio={`(la de la app)`}
+              alCambiar={(v) => {
+                const m = { ...(nav.inicioPorRol ?? {}) };
+                if (v) m[r.id] = v;
+                else delete m[r.id];
+                hacer({ op: "cambiarApp", ruta: ["navegacion", "inicioPorRol"], valor: Object.keys(m).length ? m : undefined }, `Inicio de ${r.nombre}`);
+              }}
+            />
+          </Fila>
+        ))}
+      </Grupo>
+      <Grupo titulo="Acciones rápidas" contador={acciones.length} plegado={!acciones.length}>
+        {acciones.map((a) => (
+          <div className="fila-lista" key={a.id}>
+            <input className="entrada" value={a.texto} aria-label="Texto" onChange={(e) => hacer({ op: "cambiarApp", ruta: ["navegacion", "acciones"], valor: acciones.map((x) => (x.id === a.id ? { ...x, texto: e.target.value } : x)) }, "Acción rápida: texto")} />
+            <input
+              className="entrada"
+              value={(a.palabras ?? []).join(", ")}
+              placeholder="Palabras (alta, crear)"
+              aria-label="Palabras"
+              onChange={(e) => {
+                const palabras = e.target.value.split(",").map((x) => x.trim()).filter(Boolean);
+                hacer({ op: "cambiarApp", ruta: ["navegacion", "acciones"], valor: acciones.map((x) => (x.id === a.id ? { ...x, palabras: palabras.length ? palabras : undefined } : x)) }, "Acción rápida: palabras");
+              }}
+            />
+            <code>{a.pagina}</code>
+            <button type="button" className="boton-icono" title="Quitar" onClick={() => hacer({ op: "cambiarApp", ruta: ["navegacion", "acciones"], valor: acciones.filter((x) => x.id !== a.id) }, `Quitar acción ${a.texto}`)}>
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))}
+        <div className="prop-ayuda">Se añaden desde cada página (grupo «Navegación») o con el asistente.</div>
+      </Grupo>
+      <Grupo titulo="Buscador universal" contador={buscador.length} plegado={!buscador.length}>
+        {buscador.map((b) => (
+          <div className="fila-lista" key={b.id}>
+            <input className="entrada" value={b.texto} aria-label="Texto" onChange={(e) => hacer({ op: "cambiarApp", ruta: ["navegacion", "buscador"], valor: buscador.map((x) => (x.id === b.id ? { ...x, texto: e.target.value } : x)) }, "Buscador: texto")} />
+            <span className="prop-ayuda">
+              {b.tabla} · {b.busqueda ? `búsqueda ${b.busqueda}` : `campo ${b.campo}`} → {b.pagina}
+            </span>
+            <button type="button" className="boton-icono" title="Quitar" onClick={() => hacer({ op: "cambiarApp", ruta: ["navegacion", "buscador"], valor: buscador.filter((x) => x.id !== b.id) }, `Quitar ${b.texto} del buscador`)}>
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))}
+      </Grupo>
+      {app.app.login && sesion && (
+        <Grupo titulo="Empresas" plegado={!sesion.empresas}>
+          <label className="casilla">
+            <input
+              type="checkbox"
+              checked={!!sesion.empresas}
+              onChange={(e) => hacer({ op: "cambiarApp", ruta: ["sesion", "empresas"], valor: e.target.checked ? { proceso: "FWK_SESION_EMPRESAS", variable: "EMPRESA" } : undefined }, e.target.checked ? "Elegir empresa al entrar" : "Sin elegir empresa")}
+            />{" "}
+            Elegir empresa al entrar (FWK_SESION_EMPRESAS)
+          </label>
+          {sesion.empresas && (
+            <Fila etiqueta="Variable de sesión" ayuda="Recibe la empresa elegida; tiene que estar declarada en las variables de sesión.">
+              <Selector opciones={Object.keys(sesion.variables).map((v) => ({ valor: v, etiqueta: v }))} valor={sesion.empresas.variable} alCambiar={(v) => v && hacer({ op: "cambiarApp", ruta: ["sesion", "empresas", "variable"], valor: v }, "Variable de empresa")} />
+            </Fila>
+          )}
+        </Grupo>
+      )}
+    </>
+  );
+}
+
+/** Navegación de una página: ponerla en el menú, «Nuevo …» y buscador (las mismas operaciones que el asistente). */
+function NavegacionPagina({ pagina }: { pagina: Pagina }) {
+  const { app, hacer, esquema } = useEditor();
+  const nav = app.app.navegacion;
+  const enMenu = (nav?.menu ?? []).find((m) => m.pagina === pagina.id && !m.parametros);
+  const accion = (nav?.acciones ?? []).find((a) => a.pagina === pagina.id);
+  const enBuscador = (nav?.buscador ?? []).find((b) => b.pagina === pagina.id);
+  const params = parametrosRuta(pagina.ruta);
+  const registro = Object.values(pagina.fuentes).find((f) => f.tipo === "registro") as { tabla: string } | undefined;
+  const t = registro ? esquema?.tablas.find((x) => x.id === registro.tabla) : undefined;
+  const textos = (t?.campos ?? []).filter((c) => c.tipo === "texto" && !c.calculado).map((c) => c.id);
+  const parametroClave = params.find((x) => x === "clave") ?? params[0];
+  const obligatorios = /:[a-z0-9_]+(\/|$)/i.test(pagina.ruta);
+  return (
+    <Grupo titulo="Navegación" plegado={!enMenu && !accion && !enBuscador}>
+      <label className="casilla">
+        <input
+          type="checkbox"
+          checked={!!enMenu}
+          disabled={obligatorios && !enMenu}
+          onChange={(e) => hacer(e.target.checked ? ponerEnMenu(app.app, { texto: pagina.titulo ?? pagina.id, pagina: pagina.id, ...(pagina.carpeta ? { grupo: pagina.carpeta } : {}) }) : quitarDelMenu(app.app, pagina.id), e.target.checked ? `Poner ${pagina.id} en el menú` : `Quitar ${pagina.id} del menú`)}
+        />{" "}
+        En el menú{obligatorios ? " (necesita parámetros: no se puede)" : ""}
+      </label>
+      {!accion && (!obligatorios || !params.length) && (
+        <button type="button" className="boton-secundario" onClick={() => hacer(navegacionPropuesta(app.app, { pagina, alta: {} }), `Acción rápida para ${pagina.id}`)}>
+          <Plus size={13} /> Acción rápida «Nuevo …»
+        </button>
+      )}
+      {accion && <div className="fila-info">Acción rápida: {accion.texto}</div>}
+      {!enBuscador && t && parametroClave && textos.length > 0 && (
+        <button
+          type="button"
+          className="boton-secundario"
+          onClick={() => hacer(navegacionPropuesta(app.app, { pagina, tabla: t.id, plural: t.nombre, buscador: { campo: textos[0]!, columnas: textos.slice(0, 3), parametro: parametroClave } }), `${pagina.id} en el buscador`)}
+        >
+          <Search size={13} /> Buscar {t.nombre} en el buscador universal
+        </button>
+      )}
+      {enBuscador && <div className="fila-info">En el buscador como «{enBuscador.texto}» (campo {enBuscador.campo ?? enBuscador.busqueda})</div>}
+    </Grupo>
   );
 }
 

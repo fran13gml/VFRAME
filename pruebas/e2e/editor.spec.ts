@@ -92,6 +92,35 @@ test.describe("editor", () => {
     await expect(page.locator(".formularios-reutilizables .arbol-principal", { hasText: "por pasos" })).toHaveCount(0);
   });
 
+  test("navegación desde la página: ponerla en el menú y en el buscador (operaciones con deshacer)", async ({ page }) => {
+    await abrirEditor(page);
+    await page.click(".paginas-carpetas .arbol-principal[title^='/tarjetas']");
+    await page.getByRole("button", { name: /^Página ruta/ }).click();
+    const panel = page.locator(".lado-der");
+    const abrirNavegacion = async () => {
+      const b = panel.locator("button.grupo-titulo", { hasText: "Navegación" });
+      await expect(async () => {
+        if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+        await expect(b).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
+      }).toPass();
+    };
+    await abrirNavegacion();
+    const enMenu = panel.getByLabel(/En el menú/);
+    await expect(enMenu).not.toBeChecked();
+    await enMenu.check();
+    await expect(enMenu).toBeChecked();
+    await expect(page.locator(".estado-validacion").first()).toContainText("Sin errores");
+    await enMenu.blur(); // con el foco en una casilla, Ctrl+Z es del navegador
+    await page.keyboard.press("Control+z");
+    await expect(enMenu).not.toBeChecked();
+    // La ficha de artículo (clave en la ruta): al buscador universal con un clic.
+    await page.click(".paginas-carpetas .arbol-principal[title^='/articulo/']");
+    await page.getByRole("button", { name: /^Página ruta/ }).click();
+    await expect(panel.locator(".panel-sub")).toContainText("ficha_articulo");
+    await abrirNavegacion();
+    await expect(panel.locator(".fila-info", { hasText: "En el buscador" })).toBeVisible();
+  });
+
   test("asistente desde una ficha: no propone los campos que ya tiene", async ({ page }) => {
     await abrirEditor(page);
     await page.click(".paginas-carpetas .arbol-principal[title^='/pasos/']");

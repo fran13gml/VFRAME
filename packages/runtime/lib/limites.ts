@@ -105,9 +105,12 @@ function crearLimites() {
     escrituras: new Ventana(numero(process.env.VFRAME_LIMITE_ESCRITURAS, 300), 60_000),
     procesos: new Ventana(numero(process.env.VFRAME_LIMITE_PROCESOS, 120), 60_000),
     exportaciones: new Ventana(numero(process.env.VFRAME_LIMITE_EXPORTACIONES, 10), 60_000),
+    /** Buscador universal: cada búsqueda consulta varias tablas a la vez. */
+    busquedas: new Ventana(numero(process.env.VFRAME_LIMITE_BUSQUEDAS, 120), 60_000),
   };
 }
-export const limites = (g.__vframeLimites ??= crearLimites());
+// Con la recarga en caliente, una instancia vieja sin los límites nuevos se cambia por una completa.
+export const limites = (g.__vframeLimites = g.__vframeLimites && "busquedas" in g.__vframeLimites ? g.__vframeLimites : crearLimites());
 
 /** Texto para el usuario cuando le toca esperar. */
 export function textoEspera(segundos: number): string {

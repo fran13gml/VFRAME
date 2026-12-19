@@ -7,15 +7,20 @@ import { VelneoError } from "@velneo-builder/conector";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cargarApp, type AppEnEjecucion } from "@/lib/app";
-import { comprobarCredenciales, destinoSeguro, variablesSesion, type UsuarioSesionLogin } from "@/lib/login";
-import { almacen, COOKIE_PENDIENTE, COOKIE_SESION, opcionesCookie } from "@/lib/sesion";
+import { comprobarCredenciales, destinoSeguro, empresasDe, empresaValida, variablesSesion, type UsuarioSesionLogin } from "@/lib/login";
+import { almacen, cambiarEmpresaSesion, COOKIE_PENDIENTE, COOKIE_SESION, opcionesCookie, sesionActual } from "@/lib/sesion";
+import { construirRuta, inicioDe, type Empresa } from "@velneo-builder/modelo";
 import { direccionDe, limites, textoEspera } from "@/lib/limites";
 import { llamarLogin } from "@/lib/velneo";
 
 export type EstadoEntrada =
   | { paso: "credenciales"; mensaje?: string; usuario?: string }
   | { paso: "rol"; roles: { id: string; nombre: string }[]; mensaje?: string }
+  | { paso: "empresa"; empresas: Empresa[]; ultima?: string; mensaje?: string }
   | null;
+
+/** Última empresa usada en este navegador (solo para preseleccionarla; no da acceso a nada). */
+const cookieEmpresa = (app: AppEnEjecucion) => `vframe_empresa_${app.app.id.replace(/[^a-z0-9_-]/gi, "")}`;
 
 const SIN_VELNEO = "No se puede conectar con Velneo. Inténtalo de nuevo en unos minutos";
 
@@ -27,40 +32,80 @@ function sinVelneo(e: unknown): string {
   return e instanceof VelneoError && !e.deConexion ? SIN_VELNEO : m;
 }
 
-function inicio(app: AppEnEjecucion): string {
-  return app.paginas.find((p) => p.id === app.app.inicio)?.ruta ?? "/";
+/** Inicio del rol (navegacion.inicioPorRol) o el de la app. */
+function inicio(app: AppEnEjecucion, rol?: string): string {
+  const id = rol ? inicioDe(app.app, rol, app.paginas) : app.app.inicio;
+  const p = app.paginas.find((x) => x.id === id);
+  return p ? construirRuta(p.ruta, {}) : "/";
 }
 
-async function abrirSesion(app: AppEnEjecucion, usuario: UsuarioSesionLogin, rol: string): Promise<void> {
-  const variables = await variablesSesion(app.app, usuario.id, rol, llamarLogin(app));
+async function abrirSesion(app: AppEnEjecucion, usuario: UsuarioSesionLogin, rol: string, empresas: Empresa[] | null, empresa?: Empresa): Promise<void> {
+  const variables = await variablesSesion(app.app, usuario.id, rol, llamarLogin(app), empresa?.id);
   const c = await cookies();
   // Sesión nueva siempre (id nuevo): la anterior de este navegador, si la había, deja de valer.
   almacen.borrar(c.get(COOKIE_SESION)?.value);
-  const s = almacen.crear({ ...usuario, rol }, variables, app.dir);
+  const s = almacen.crear({ ...usuario, rol }, variables, app.dir, empresas ? { lista: empresas, ...(empresa ? { actual: empresa.id } : {}) } : undefined);
   c.set(COOKIE_SESION, s.id, opcionesCookie(app));
+  if (empresa) c.set(cookieEmpresa(app), empresa.id, { ...opcionesCookie(app), maxAge: 365 * 24 * 3600 });
   almacen.limpiar(app.app.login?.caducidadHoras ?? 8);
+}
+
+/**
+ * Con el rol ya decidido: si la app trabaja con empresas, Velneo dice en cuáles puede entrar. Una → directa; varias
+ * → paso «empresa» (la última usada, preseleccionada); ninguna → no puede entrar. Devuelve el estado o null si ya
+ * ha abierto la sesión.
+ */
+async function conRol(app: AppEnEjecucion, usuario: UsuarioSesionLogin, rol: string): Promise<EstadoEntrada> {
+  const empresas = await empresasDe(app.app, usuario.id, rol, llamarLogin(app));
+  if (empresas && empresas.length === 0) return { paso: "credenciales", mensaje: "Tu usuario no tiene acceso a ninguna empresa" };
+  if (!empresas || empresas.length === 1) {
+    await abrirSesion(app, usuario, rol, empresas, empresas?.[0]);
+    return null;
+  }
+  const c = await cookies();
+  const pendiente = almacen.crearPendiente(usuario, { rol, empresas });
+  c.set(COOKIE_PENDIENTE, pendiente.id, { ...opcionesCookie(app), maxAge: 300 });
+  const ultima = empresaValida(empresas, c.get(cookieEmpresa(app))?.value)?.id;
+  return { paso: "empresa", empresas, ...(ultima ? { ultima } : {}) };
 }
 
 export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<EstadoEntrada> {
   const carga = cargarApp();
   if (!carga.ok || !carga.app.app.login) redirect("/");
   const app = carga.app;
-  const volver = destinoSeguro(datos.get("volver"), inicio(app));
   const almacenCookies = await cookies();
+
+  // Paso 3: elegir empresa (solo si puede entrar en varias).
+  const empresaElegida = datos.get("empresa");
+  if (typeof empresaElegida === "string") {
+    const pendiente = almacen.tomarPendiente(almacenCookies.get(COOKIE_PENDIENTE)?.value);
+    almacenCookies.delete(COOKIE_PENDIENTE);
+    if (!pendiente?.rol || !pendiente.empresas) return { paso: "credenciales", mensaje: "Ha pasado demasiado tiempo. Vuelve a entrar" };
+    const empresa = empresaValida(pendiente.empresas, empresaElegida);
+    if (!empresa) return { paso: "credenciales", mensaje: "Empresa no válida. Vuelve a entrar" };
+    try {
+      await abrirSesion(app, pendiente.usuario, pendiente.rol, pendiente.empresas, empresa);
+    } catch (e) {
+      return { paso: "credenciales", mensaje: sinVelneo(e) };
+    }
+    redirect(destinoSeguro(datos.get("volver"), inicio(app, pendiente.rol)));
+  }
 
   // Paso 2: elegir rol (solo si el usuario tiene varios).
   const rolElegido = datos.get("rol");
   if (typeof rolElegido === "string") {
     const pendiente = almacen.tomarPendiente(almacenCookies.get(COOKIE_PENDIENTE)?.value);
     almacenCookies.delete(COOKIE_PENDIENTE);
-    if (!pendiente) return { paso: "credenciales", mensaje: "Ha pasado demasiado tiempo. Vuelve a entrar" };
+    if (!pendiente || pendiente.rol) return { paso: "credenciales", mensaje: "Ha pasado demasiado tiempo. Vuelve a entrar" };
     if (!pendiente.usuario.roles.includes(rolElegido)) return { paso: "credenciales", mensaje: "Rol no válido. Vuelve a entrar" };
+    let estado: EstadoEntrada;
     try {
-      await abrirSesion(app, pendiente.usuario, rolElegido);
+      estado = await conRol(app, pendiente.usuario, rolElegido);
     } catch (e) {
       return { paso: "credenciales", mensaje: sinVelneo(e) };
     }
-    redirect(volver);
+    if (estado) return estado;
+    redirect(destinoSeguro(datos.get("volver"), inicio(app, rolElegido)));
   }
 
   // Paso 1: usuario y contraseña.
@@ -88,12 +133,15 @@ export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<E
   limites.loginUsuario.acierto(llaveUsuario);
 
   if (r.usuario.roles.length === 1) {
+    const rol = r.usuario.roles[0]!;
+    let estado: EstadoEntrada;
     try {
-      await abrirSesion(app, r.usuario, r.usuario.roles[0]!);
+      estado = await conRol(app, r.usuario, rol);
     } catch (e) {
       return { paso: "credenciales", mensaje: sinVelneo(e), usuario };
     }
-    redirect(volver);
+    if (estado) return estado.paso === "credenciales" ? { ...estado, usuario } : estado;
+    redirect(destinoSeguro(datos.get("volver"), inicio(app, rol)));
   }
   const pendiente = almacen.crearPendiente(r.usuario);
   almacenCookies.set(COOKIE_PENDIENTE, pendiente.id, { ...opcionesCookie(app), maxAge: 300 });
@@ -101,6 +149,26 @@ export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<E
     paso: "rol",
     roles: r.usuario.roles.map((id) => ({ id, nombre: app.app.roles.find((x) => x.id === id)?.nombre ?? id })),
   };
+}
+
+/** Cambiar de empresa (cabecera): solo a una de las suyas; Velneo recalcula las variables de sesión. */
+export async function cambiarEmpresa(datos: FormData): Promise<void> {
+  const carga = cargarApp();
+  if (!carga.ok) redirect("/");
+  const app = carga.app;
+  const id = String(datos.get("empresa") ?? "");
+  const actual = await sesionActual(app);
+  if (!actual) redirect("/entrar");
+  let ok = false;
+  try {
+    ok = await cambiarEmpresaSesion(app, id, (s) => variablesSesion(app.app, s.usuario.id, s.usuario.rol, llamarLogin(app), id));
+  } catch (e) {
+    // Velneo no responde: se queda en la empresa en la que estaba.
+    console.error(`[vframe] cambiar de empresa: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (ok) (await cookies()).set(cookieEmpresa(app), id, { ...opcionesCookie(app), maxAge: 365 * 24 * 3600 });
+  // Al inicio: la página en la que estaba puede tener datos de la otra empresa.
+  redirect(inicio(app, actual.usuario.rol));
 }
 
 /** Cerrar la sesión en todos los dispositivos de este usuario (en esta app). */

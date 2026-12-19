@@ -23,7 +23,49 @@
         "id": "m_articulos",
         "texto": "Artículos",
         "icono": "package",
-        "pagina": "articulos"
+        "pagina": "articulos",
+        "grupo": "Almacén"
+      },
+      {
+        "id": "m_cuadro",
+        "texto": "Cuadro de mando",
+        "icono": "layout-dashboard",
+        "pagina": "cuadro_prueba"
+      },
+      {
+        "id": "m_graficos",
+        "texto": "Gráficos",
+        "icono": "chart-column",
+        "pagina": "graficos_prueba",
+        "grupo": "Almacén/Informes"
+      }
+    ],
+    "acciones": [
+      {
+        "id": "nuevo_articulo",
+        "texto": "Nuevo artículo",
+        "icono": "plus",
+        "palabras": [
+          "alta",
+          "crear"
+        ],
+        "pagina": "ficha_articulo"
+      }
+    ],
+    "buscador": [
+      {
+        "id": "articulos",
+        "texto": "Artículos",
+        "icono": "package",
+        "tabla": "ART_M",
+        "campo": "NAME",
+        "columnas": [
+          "NAME",
+          "REF"
+        ],
+        "pagina": "ficha_articulo",
+        "parametro": "clave",
+        "minimo": 2
       }
     ]
   },

@@ -5,6 +5,7 @@
 import { notFound } from "next/navigation";
 import { CSS_MAQUETACION, cumpleCondicion, fuentesDiferidas, pestanasActivas, parametrosRuta, RAIZ, type ContextoValores } from "@velneo-builder/modelo";
 import { Marco } from "@/componentes/Marco";
+import { datosNavegacion } from "@/lib/navegacion";
 import { PuenteDiseno } from "@/componentes/PuenteDiseno";
 import { Renderizar } from "@/componentes/Renderizador";
 import type { DatosDiseno } from "@/lib/app";
@@ -67,10 +68,10 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
   );
   // Los componentes ven las fuentes en sus fórmulas: fuentes.lista.total, fuentes.pedido.NUM.
   valores.fuentes = valoresDeFuentes(datos);
-  const menu = (app.app.navegacion?.menu ?? []).map((m) => ({ id: m.id, texto: m.texto, pagina: m.pagina }));
+  const navegacion = datosNavegacion(app, rol.id, "", "/");
   return (
     <>
-      <Marco nombre={app.app.nombre} menu={menu} paginas={app.paginas} actual={pagina.id} rol={rol.nombre} usuario={null} color={app.app.tema?.colorPrincipal}>
+      <Marco nombre={app.app.nombre} navegacion={{ ...navegacion, favoritos: [], recientes: [] }} actual={null} rol={rol.nombre} usuario={null} color={app.app.tema?.colorPrincipal} diseno>
         <style>{CSS_MAQUETACION}</style>
         <div className="vf-pagina">
           <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, panel, padre: { ...RAIZ, roles: pagina.roles }, camino: `/vf-diseno/${token}/${id}`, preferencias: {}, compartidas: {}, diseno: { ocultos: query.ocultos === "1" } }} />

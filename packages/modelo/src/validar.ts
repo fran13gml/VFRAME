@@ -19,7 +19,7 @@ import { describirTipo, ETIQUETAS_TIPO, type DeclaracionVariable } from "./event
 import { propiedadesDe, propVisible } from "./props.js";
 import { esComandoDatos, ETIQUETAS_OPERADOR, filtrosDe, OPERADORES_DATOS, ordenDe, origenDe, sinValor } from "./eventos/datos.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
-import { segmentosRuta } from "./rutas.js";
+import { parametrosRuta, segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
 import { CONTENEDORES_FORMULARIO, esFormulario, expandirPagina, formulariosDe, rutaFormulario } from "./formularios.js";
 import { buscarNodo } from "./operaciones.js";
@@ -121,6 +121,62 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   for (const m of c.app.navegacion?.menu ?? []) {
     if (!idsPagina.has(m.pagina)) err(`app.json › menú › ${m.id}`, `La página "${m.pagina}" no existe`);
     else if (formularios.has(m.pagina)) err(`app.json › menú › ${m.id}`, `"${m.pagina}" es un formulario reutilizable: en el menú van páginas`);
+  }
+  // Navegación (ENTRADA-Y-NAVEGACION.md): menú con parámetros, inicio por rol, acciones rápidas y buscador.
+  const paginaDe = (id: string) => c.paginas.find((x) => x.id === id && !formularios.has(x.id));
+  const comprobarDestino = (pagina: string, parametros: Record<string, string> | undefined, donde: string) => {
+    const pg = paginaDe(pagina);
+    if (!pg) {
+      err(donde, idsPagina.has(pagina) ? `"${pagina}" es un formulario reutilizable: aquí va una página` : `La página "${pagina}" no existe`);
+      return undefined;
+    }
+    const permitidos = parametrosRuta(pg.ruta);
+    for (const k of Object.keys(parametros ?? {})) if (!permitidos.includes(k)) err(donde, `La ruta de ${pagina} (${pg.ruta}) no tiene el parámetro ${k}`);
+    return pg;
+  };
+  for (const m of c.app.navegacion?.menu ?? []) if (m.parametros) comprobarDestino(m.pagina, m.parametros, `app.json › menú › ${m.id}`);
+  for (const [rol, pagina] of Object.entries(c.app.navegacion?.inicioPorRol ?? {})) {
+    const d = `app.json › navegación › inicio de ${rol}`;
+    if (!idsRol.has(rol)) err(d, `El rol "${rol}" no existe en app.json`);
+    const pg = comprobarDestino(pagina, undefined, d);
+    if (pg && pg.roles && !pg.roles.includes(rol)) err(d, `El rol ${rol} no puede abrir la página ${pagina}`);
+    if (pg && /:[a-z0-9_]+(\/|$)/i.test(pg.ruta)) err(d, `La página de inicio no puede pedir parámetros (${pg.ruta})`);
+  }
+  const idsAccion = new Set<string>();
+  for (const a of c.app.navegacion?.acciones ?? []) {
+    const d = `app.json › acciones rápidas › ${a.id}`;
+    if (idsAccion.has(a.id)) err(d, `id de acción repetido: ${a.id}`);
+    idsAccion.add(a.id);
+    comprobarRoles(a.roles, `${d} › roles`);
+    comprobarDestino(a.pagina, a.parametros, d);
+  }
+  const idsBuscador = new Set<string>();
+  for (const b of c.app.navegacion?.buscador ?? []) {
+    const d = `app.json › buscador › ${b.id}`;
+    if (idsBuscador.has(b.id)) err(d, `id repetido en el buscador: ${b.id}`);
+    idsBuscador.add(b.id);
+    comprobarRoles(b.roles, `${d} › roles`);
+    const pg = comprobarDestino(b.pagina, undefined, d);
+    if (pg && !parametrosRuta(pg.ruta).includes(b.parametro)) err(d, `La ruta de ${b.pagina} (${pg.ruta}) no tiene el parámetro ${b.parametro} para la clave`);
+    if (!!b.campo === !!b.busqueda) err(d, "Indica dónde buscar: un campo o una búsqueda de Velneo (una de las dos)");
+    if (b.busqueda && !b.variable) err(d, "Indica la variable de la búsqueda que recibe lo escrito");
+    const t = tablas.get(b.tabla);
+    if (esquema && !t) err(d, `La tabla ${b.tabla} no existe en el esquema`);
+    if (t) {
+      for (const campo of [b.campo, ...b.columnas].filter((x): x is string => !!x)) if (!t.campos.some((x) => x.id === campo)) err(d, `${b.tabla} no tiene el campo ${campo}`);
+      if (!campoClaveDurable(t)) err(d, `${b.tabla} no tiene clave durable (ID): los resultados no se podrían abrir`);
+    }
+    if (b.busqueda && esquema) {
+      const bq = busquedas.get(b.busqueda);
+      if (!bq) err(d, `La búsqueda ${b.busqueda} no existe en el esquema`);
+      else if (b.variable && !bq.variables.some((v) => v.id === b.variable)) err(d, `La búsqueda ${b.busqueda} no tiene la variable ${b.variable}`);
+    }
+  }
+  const emp = c.app.sesion?.empresas;
+  if (emp) {
+    if (!c.app.sesion?.variables[emp.variable]) err("app.json › sesion › empresas", `La variable de sesión ${emp.variable} no está declarada (sesion › variables)`);
+    if (!c.app.login) aviso("app.json › sesion › empresas", "Elegir empresa solo se usa con login");
+    if (esquema && !procesos.has(emp.proceso)) aviso("app.json › sesion › empresas", `El proceso ${emp.proceso} no está en el esquema (créalo con la variable EMPRESAS y acceso web)`);
   }
   for (const p of c.paginas) {
     if (esFormulario(p)) continue;

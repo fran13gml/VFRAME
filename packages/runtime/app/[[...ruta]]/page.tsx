@@ -1,7 +1,7 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { construirRuta, CSS_MAQUETACION, cumpleCondicion, esFormulario, evaluarValor, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores, type Pagina } from "@velneo-builder/modelo";
+import { construirRuta, CSS_MAQUETACION, inicioDe, cumpleCondicion, esFormulario, evaluarValor, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores, type Pagina } from "@velneo-builder/modelo";
 import { EsqueletoPagina } from "@/componentes/Esqueleto";
 import type { AppEnEjecucion } from "@/lib/app";
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
@@ -9,6 +9,7 @@ import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
 import { cargarFuentes, filtrosUsuarioDePagina, panelDePagina, valoresDeFuentes } from "@/lib/datos";
 import { Marco } from "@/componentes/Marco";
+import { apuntarReciente, datosNavegacion, textoDePagina } from "@/lib/navegacion";
 import { sesionActual } from "@/lib/sesion";
 import { camposExtraDePagina, consultaConVistaPorDefecto, limitesDePagina, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
@@ -28,26 +29,27 @@ export default async function PaginaApp({ params, searchParams }: Props) {
 
   const { ruta = [] } = await params;
   const camino = `/${ruta.map(encodeURIComponent).join("/")}`;
-  if (camino === "/") {
-    const inicio = app.paginas.find((p) => p.id === app.app.inicio)!;
-    redirect(construirRuta(inicio.ruta, {}));
-  }
+  const sesion = await sesionActual(app);
+  if (!sesion) redirect(camino === "/" ? "/entrar" : `/entrar?volver=${encodeURIComponent(camino)}`);
+  const rol = app.app.roles.find((r) => r.id === sesion.usuario.rol)!;
+  // «/»: el inicio del rol (navegacion.inicioPorRol) o el de la app.
+  const paginaInicio = app.paginas.find((p) => p.id === inicioDe(app.app, rol.id, app.paginas))!;
+  const hrefInicio = construirRuta(paginaInicio.ruta, {});
+  if (camino === "/") redirect(hrefInicio);
   const encontrada = buscarPagina(app, camino);
   if (!encontrada) notFound();
   const { pagina, param } = encontrada;
-
-  const sesion = await sesionActual(app);
-  if (!sesion) redirect(`/entrar?volver=${encodeURIComponent(camino)}`);
-  const rol = app.app.roles.find((r) => r.id === sesion.usuario.rol)!;
-  const menu = (app.app.navegacion?.menu ?? []).filter((m) => rolPermitido(m.roles ?? app.paginas.find((x) => x.id === m.pagina)?.roles, rol.id));
+  const objeto = typeof (await searchParams)._o === "string";
+  // Recientes: solo páginas de verdad (no formularios abiertos como objeto) que el rol puede ver.
+  if (!objeto && !esFormulario(pagina) && rolPermitido(pagina.roles, rol.id)) apuntarReciente(app, sesion.usuario.id, { href: camino, texto: textoDePagina(app, pagina.id, param) });
   const marco = {
     nombre: app.app.nombre,
-    menu,
-    paginas: app.paginas,
-    actual: pagina.id,
+    color: app.app.tema?.colorPrincipal,
+    actual: camino,
+    navegacion: datosNavegacion(app, rol.id, sesion.usuario.id, hrefInicio),
     rol: rol.nombre,
     usuario: sesion.conLogin ? sesion.usuario.nombre : null,
-    color: app.app.tema?.colorPrincipal,
+    ...(sesion.empresas ? { empresas: sesion.empresas, ...(sesion.empresa !== undefined ? { empresa: sesion.empresa } : {}) } : {}),
   };
   // Seguridad: una página con roles no se muestra (ni se piden sus datos) a otros roles.
   if (!rolPermitido(pagina.roles, rol.id)) {

@@ -1,6 +1,6 @@
 import type { App } from "@velneo-builder/modelo";
 import { describe, expect, it } from "vitest";
-import { comprobarCredenciales, destinoSeguro, rolesDeApp, sigueActiva, variablesSesion, type LlamarProceso } from "../lib/login";
+import { comprobarCredenciales, destinoSeguro, empresasDe, empresaValida, rolesDeApp, sigueActiva, variablesSesion, type LlamarProceso } from "../lib/login";
 import { AlmacenSesiones } from "../lib/sesiones";
 
 const app = {
@@ -24,6 +24,7 @@ function velneo(roles = "admin, otro", metodo = "velneo") {
         : { OK: false, ID_USUARIO: "", MENSAJE: "Usuario o contraseña incorrectos", CLAVE: "" };
     }
     if (proceso === "FWK_SESION_INICIO") return { EMPRESA: "01", EJERCICIO: 2026, OTRA: "no declarada" };
+    if (proceso === "FWK_SESION_EMPRESAS") return { EMPRESAS: args.ROL === "admin" ? '[{"id":"01","nombre":"Granja Norte"},{"id":"02","nombre":"Granja Sur"},{"id":"01","nombre":"repetida"}]' : "" };
     if (proceso === "FWK_SESION_VALIDA") return { OK: args.ID_USUARIO === "FRAN" ? 1 : 0 };
     throw new Error(`proceso inesperado ${proceso}`);
   };
@@ -69,6 +70,25 @@ describe("login con Velneo", () => {
     expect(v.llamadas[0]).toEqual(["FWK_SESION_INICIO", { ID_USUARIO: "FRAN", ROL: "admin" }]);
     const sinSesion = { ...app, sesion: undefined } as App;
     expect(await variablesSesion(sinSesion, "FRAN", "admin", v.llamar)).toEqual({});
+  });
+
+  it("empresas: Velneo da la lista; la elegida va a FWK_SESION_INICIO y la variable vale siempre la elegida", async () => {
+    const conEmp = { ...app, sesion: { ...app.sesion!, empresas: { proceso: "FWK_SESION_EMPRESAS", variable: "EMPRESA" } } } as App;
+    const v = velneo();
+    const lista = await empresasDe(conEmp, "FRAN", "admin", v.llamar);
+    expect(lista).toEqual([
+      { id: "01", nombre: "Granja Norte" },
+      { id: "02", nombre: "Granja Sur" },
+    ]);
+    expect(v.llamadas[0]).toEqual(["FWK_SESION_EMPRESAS", { ID_USUARIO: "FRAN", ROL: "admin" }]);
+    expect(await empresasDe(conEmp, "FRAN", "almacen", v.llamar)).toEqual([]);
+    expect(await empresasDe(app, "FRAN", "admin", v.llamar)).toBeNull();
+    // FWK_SESION_INICIO devuelve EMPRESA 01, pero se eligió la 02: manda la elegida (y comprobada).
+    expect(await variablesSesion(conEmp, "FRAN", "admin", v.llamar, "02")).toEqual({ EMPRESA: "02" });
+    expect(v.llamadas.at(-1)).toEqual(["FWK_SESION_INICIO", { ID_USUARIO: "FRAN", ROL: "admin", EMPRESA: "02" }]);
+    expect(empresaValida(lista!, "02")?.nombre).toBe("Granja Sur");
+    expect(empresaValida(lista!, "99")).toBeNull();
+    expect(empresaValida(lista!, ["01"])).toBeNull();
   });
 
   it("FWK_SESION_VALIDA", async () => {

@@ -57,7 +57,8 @@ test.describe("cuadro de mando: panel de filtros y barra de acciones", () => {
     await page.locator(".vf-barra-seleccion button").click();
     await expect(page.locator("[data-nodo='rj'] input.casilla-fila:checked")).toHaveCount(0);
 
-    await page.setViewportSize({ width: 760, height: 900 });
+    // Estrecho (en el móvil el menú lateral pasa a cajón y deja el ancho entero a la página).
+    await page.setViewportSize({ width: 520, height: 900 });
     await expect(page.locator(".vf-barra-mas")).toBeVisible();
     await page.locator(".vf-barra-mas").click();
     await page.locator(".vf-barra-desplegable button", { hasText: "Imprimir" }).click();

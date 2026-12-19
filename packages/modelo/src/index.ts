@@ -26,3 +26,4 @@ export * from "./maquetacion.js";
 export * from "./asistente.js";
 export * from "./plan-datos.js";
 export * from "./codigos/index.js";
+export * from "./navegacion.js";

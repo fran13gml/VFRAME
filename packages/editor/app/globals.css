@@ -233,6 +233,8 @@ select.entrada { padding-right: 26px; }
 .fila-estilo { display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; align-items: start; }
 .fila-nueva { display: flex; gap: 6px; }
 .fila-info { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+.fila-lista { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eef0f3; }
+.fila-lista .botones-fila, .fila-lista code { justify-self: end; }
 .icono { flex: none; }
 
 /* Ajustes de ancho: nada se sale del panel (los textos largos se recortan con «…»). */

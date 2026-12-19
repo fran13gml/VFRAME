@@ -27,6 +27,9 @@ export interface Sesion {
   usuario: UsuarioSesion & { rol: string };
   /** Variables de sesión ($EMPRESA…), solo las declaradas en app.json. */
   variables: Record<string, unknown>;
+  /** Empresas en las que puede trabajar (FWK_SESION_EMPRESAS) y la actual: para cambiar de empresa sin volver a entrar. */
+  empresas?: { id: string; nombre: string }[];
+  empresa?: string;
   /** Carpeta de la app en la que se entró: una sesión no vale en otra app (el editor cambia de app en la vista previa). */
   app?: string;
   creada: number;
@@ -38,6 +41,9 @@ export interface Sesion {
 export interface Pendiente {
   id: string;
   usuario: UsuarioSesion;
+  /** Ya elegido el rol, falta la empresa. */
+  rol?: string;
+  empresas?: { id: string; nombre: string }[];
   creada: number;
 }
 
@@ -83,10 +89,20 @@ export class AlmacenSesiones {
     return randomBytes(32).toString("base64url");
   }
 
-  crear(usuario: Sesion["usuario"], variables: Record<string, unknown>, app?: string): Sesion {
+  crear(usuario: Sesion["usuario"], variables: Record<string, unknown>, app?: string, empresas?: { lista: { id: string; nombre: string }[]; actual?: string }): Sesion {
     const t = this.ahora();
     const id = AlmacenSesiones.nuevoId();
-    const s: Sesion = { id, huella: huellaDe(id), usuario, variables, ...(app ? { app } : {}), creada: t, ultimoUso: t, ultimaValidacion: t };
+    const s: Sesion = {
+      id,
+      huella: huellaDe(id),
+      usuario,
+      variables,
+      ...(empresas ? { empresas: empresas.lista, ...(empresas.actual !== undefined ? { empresa: empresas.actual } : {}) } : {}),
+      ...(app ? { app } : {}),
+      creada: t,
+      ultimoUso: t,
+      ultimaValidacion: t,
+    };
     this.sesiones.set(s.huella, s);
     this.cambio(true);
     return s;
@@ -147,8 +163,8 @@ export class AlmacenSesiones {
     return n;
   }
 
-  crearPendiente(usuario: UsuarioSesion): Pendiente {
-    const p: Pendiente = { id: AlmacenSesiones.nuevoId(), usuario, creada: this.ahora() };
+  crearPendiente(usuario: UsuarioSesion, extra: { rol?: string; empresas?: { id: string; nombre: string }[] } = {}): Pendiente {
+    const p: Pendiente = { id: AlmacenSesiones.nuevoId(), usuario, ...extra, creada: this.ahora() };
     this.pendientes.set(p.id, p);
     return p;
   }

@@ -17,7 +17,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<R
     <main className="entrada" style={app.app.tema?.colorPrincipal ? ({ "--principal": app.app.tema.colorPrincipal } as React.CSSProperties) : undefined}>
       <div className="entrada-caja">
         <h1>{app.app.nombre}</h1>
-        <FormularioEntrada volver={typeof volver === "string" ? volver : ""} />
+        <FormularioEntrada volver={typeof volver === "string" ? volver : ""} app={app.app.id} />
       </div>
     </main>
   );

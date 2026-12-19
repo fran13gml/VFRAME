@@ -34,11 +34,59 @@ export const Rol = z.object({
   apiKeyEnv: z.string().regex(/^[A-Z][A-Z0-9_]*$/, "nombre de variable de entorno en mayúsculas"),
 });
 
+/** Grupo del menú: "Ventas" o "Ventas/Clientes" (anidado). ENTRADA-Y-NAVEGACION.md §4. */
+export const GrupoMenu = z
+  .string()
+  .regex(/^[^/\s](?:[^/]*[^/\s])?(?:\/[^/\s](?:[^/]*[^/\s])?)*$/, "grupo: nombres separados por / (p. ej. Ventas/Clientes)");
+
 export const ElementoMenu = z.object({
   id: idNodo,
   texto: z.string().min(1),
+  /** Icono de Lucide en kebab-case (shopping-cart, users…). */
   icono: z.string().optional(),
   pagina: idNodo,
+  /** Grupo del menú lateral; sin grupo, arriba del todo. */
+  grupo: GrupoMenu.optional(),
+  /** Parámetros de la ruta de la página (texto fijo). */
+  parametros: z.record(z.string(), z.string()).optional(),
+  roles: z.array(idNodo).optional(),
+});
+
+/**
+ * Acción rápida del buscador universal (Ctrl+K): «Nuevo pedido», «Inventario RFID»… Abre una página con parámetros.
+ * La pueden generar el asistente, los conceptos o la IA como cualquier otra parte de la definición.
+ */
+export const AccionRapida = z.object({
+  id: idNodo,
+  texto: z.string().min(1),
+  icono: z.string().optional(),
+  /** Otras palabras con las que se encuentra («alta», «crear»…). */
+  palabras: z.array(z.string().min(1)).optional(),
+  pagina: idNodo,
+  parametros: z.record(z.string(), z.string()).optional(),
+  roles: z.array(idNodo).optional(),
+});
+
+/**
+ * Tabla que el buscador universal busca: lo escrito va a un campo (contiene) o a una variable de una búsqueda de
+ * Velneo (índice de palabras…). Cada resultado abre `pagina` con la clave del registro en `parametro`.
+ */
+export const BuscadorTabla = z.object({
+  id: idNodo,
+  /** Título del grupo de resultados: «Clientes». */
+  texto: z.string().min(1),
+  icono: z.string().optional(),
+  tabla: idVelneo,
+  campo: idVelneo.optional(),
+  busqueda: idVelneo.optional(),
+  variable: idVelneo.optional(),
+  /** Lo que se ve de cada resultado: el primero en grande, el segundo debajo. */
+  columnas: z.array(idVelneo).min(1).max(3),
+  pagina: idNodo,
+  /** Parámetro de la ruta de `pagina` que recibe la clave. */
+  parametro: z.string().min(1),
+  /** Mínimo de letras antes de buscar en esta tabla. */
+  minimo: z.number().int().min(1).max(10).default(2),
   roles: z.array(idNodo).optional(),
 });
 
@@ -84,7 +132,17 @@ export const App = z.object({
   version: z.string(),
   inicio: idNodo,
   roles: z.array(Rol).min(1),
-  navegacion: z.object({ menu: z.array(ElementoMenu) }).optional(),
+  navegacion: z
+    .object({
+      menu: z.array(ElementoMenu).default([]),
+      /** Inicio distinto por rol (rol → página). Sin él, `inicio`. */
+      inicioPorRol: z.record(idNodo, idNodo).optional(),
+      /** Acciones rápidas del buscador universal. */
+      acciones: z.array(AccionRapida).optional(),
+      /** Tablas que busca el buscador universal (registros). */
+      buscador: z.array(BuscadorTabla).optional(),
+    })
+    .optional(),
   /** Carpetas del editor (también las vacías). Cada página dice en cuál está con `carpeta`. */
   carpetas: z.array(RutaCarpeta).optional(),
   tema: z
@@ -121,6 +179,17 @@ export const App = z.object({
       variables: z.record(idVelneo, VariableSesion).default({}),
       /** Proceso que devuelve sus valores al entrar (variables con el mismo nombre). */
       inicio: idVelneo.default("FWK_SESION_INICIO"),
+      /**
+       * Elegir empresa al entrar (ENTRADA-Y-NAVEGACION.md §3): `proceso` devuelve en EMPRESAS las del usuario
+       * (JSON [{id, nombre}]); si hay varias, el usuario elige. La elegida va a `inicio` en `variable` y queda en la
+       * sesión. Solo vale una de la lista que dio Velneo.
+       */
+      empresas: z
+        .object({
+          proceso: idVelneo.default("FWK_SESION_EMPRESAS"),
+          variable: idVelneo.default("EMPRESA"),
+        })
+        .optional(),
     })
     .optional(),
   /** Reglas de datos por tabla: aislamiento que ninguna página se puede saltar (ver ReglaDatos). */
@@ -304,3 +373,7 @@ export const Pagina = z.object({
   variables: z.record(idMayusculas, VariablePagina).default({}),
 });
 export type Pagina = z.infer<typeof Pagina>;
+
+export type ElementoMenu = z.infer<typeof ElementoMenu>;
+export type AccionRapida = z.infer<typeof AccionRapida>;
+export type BuscadorTabla = z.infer<typeof BuscadorTabla>;

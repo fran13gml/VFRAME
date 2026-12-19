@@ -29,6 +29,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Database, Footprints,
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { createPortal } from "react-dom";
 import { operacionesAsistente, type DestinoAsistente } from "@/lib/asistente";
+import { navegacionPropuesta, type Operacion } from "@velneo-builder/modelo";
 import { useEditor } from "./estado";
 
 export type OrigenAsistente = { tipo: "formularios" } | { tipo: "paginas"; carpeta: string } | { tipo: "ficha"; pagina: string; nodo: string; tabla: string };
@@ -76,6 +77,8 @@ export function Asistente(p: { origen: OrigenAsistente; alCerrar: () => void }) 
   const [resumen, setResumen] = useState(true);
   const [opPasos, setOpPasos] = useState<PlanAsistente["pasos"]>({ indicador: "numeros", validarAlAvanzar: true, permitirSaltar: true, textoFinalizar: "Finalizar" });
   const [botones, setBotones] = useState({ textoGuardar: "Guardar", permitirEliminar: true, volver: true });
+  /** Navegación de la página nueva (ENTRADA-Y-NAVEGACION §7): las mismas operaciones que usarán conceptos e IA. */
+  const [nav, setNav] = useState({ accion: true, buscador: true });
 
   const tabla = esquema?.tablas.find((t) => t.id === tablaId) ?? null;
   const tablas = useMemo(() => {
@@ -137,9 +140,21 @@ export function Asistente(p: { origen: OrigenAsistente; alCerrar: () => void }) 
   if (!tabla) problemas.push("Elige la tabla");
   else if (!incluidos.length) problemas.push("Marca al menos un campo");
   if (creado && "error" in creado) problemas.push(creado.error);
+  const opsNavegacion = (): Operacion[] => {
+    if (destino !== "pagina" || !creado || "error" in creado || !creado.pagina || !tabla) return [];
+    const textos = incluidos.map((c) => c.campo).filter((c) => tabla.campos.find((x) => x.id === c)?.tipo === "texto");
+    return navegacionPropuesta(app.app, {
+      pagina: creado.pagina,
+      tabla: tabla.id,
+      singular: (creado.pagina.titulo ?? tabla.nombre).toLowerCase(),
+      plural: tabla.nombre,
+      ...(nav.accion && uso !== "consulta" ? { alta: {} } : {}),
+      ...(nav.buscador && uso !== "alta" && textos.length ? { buscador: { campo: textos[0]!, columnas: incluidos.map((c) => c.campo).slice(0, 3), parametro: "clave" } } : {}),
+    });
+  };
   const crear = () => {
     if (problemas.length || !creado || "error" in creado) return;
-    hacer(creado.ops, creado.etiqueta, creado.seleccionar);
+    hacer([...creado.ops, ...opsNavegacion()], creado.etiqueta, creado.seleccionar);
     p.alCerrar();
   };
 
@@ -461,6 +476,16 @@ export function Asistente(p: { origen: OrigenAsistente; alCerrar: () => void }) 
                 {destino === "pagina" && (
                   <label className="casilla">
                     <input type="checkbox" checked={botones.volver} onChange={(e) => setBotones({ ...botones, volver: e.target.checked })} /> Botón «Volver» (a la página anterior)
+                  </label>
+                )}
+                {destino === "pagina" && uso !== "consulta" && (
+                  <label className="casilla">
+                    <input type="checkbox" checked={nav.accion} onChange={(e) => setNav({ ...nav, accion: e.target.checked })} /> Acción rápida «Nuevo …» en el buscador (Ctrl+K)
+                  </label>
+                )}
+                {destino === "pagina" && uso !== "alta" && (
+                  <label className="casilla">
+                    <input type="checkbox" checked={nav.buscador} onChange={(e) => setNav({ ...nav, buscador: e.target.checked })} /> Buscar registros de {tabla?.nombre ?? "la tabla"} en el buscador universal
                   </label>
                 )}
                 {creado && !("error" in creado) && (

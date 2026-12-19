@@ -39,6 +39,9 @@ export interface SesionActual {
   variables: Record<string, unknown>;
   /** false en modo desarrollo (app sin login). */
   conLogin: boolean;
+  /** Empresas del usuario y la actual (apps con `sesion.empresas`). */
+  empresas?: { id: string; nombre: string }[];
+  empresa?: string;
 }
 
 export function opcionesCookie(app: AppEnEjecucion) {
@@ -76,7 +79,27 @@ export async function sesionActual(app: AppEnEjecucion): Promise<SesionActual | 
 }
 
 function aActual(s: Sesion): SesionActual {
-  return { usuario: { ...s.usuario }, variables: { ...s.variables }, conLogin: true };
+  return {
+    usuario: { ...s.usuario },
+    variables: { ...s.variables },
+    conLogin: true,
+    ...(s.empresas ? { empresas: s.empresas.map((e) => ({ ...e })), ...(s.empresa !== undefined ? { empresa: s.empresa } : {}) } : {}),
+  };
+}
+
+/**
+ * Cambiar de empresa sin volver a entrar: solo a una de la lista que dio Velneo al entrar; las variables de sesión
+ * se vuelven a pedir a FWK_SESION_INICIO con la nueva. Devuelve false si no se puede.
+ */
+export async function cambiarEmpresaSesion(app: AppEnEjecucion, empresa: string, recalcular: (s: Sesion) => Promise<Record<string, unknown>>): Promise<boolean> {
+  if (!app.app.login || !app.app.sesion?.empresas) return false;
+  const s = almacen.obtener((await cookies()).get(COOKIE_SESION)?.value, app.app.login.caducidadHoras);
+  if (!s || (s.app && s.app !== app.dir) || !s.empresas?.some((e) => e.id === empresa)) return false;
+  const variables = await recalcular({ ...s, empresa });
+  s.variables = variables;
+  s.empresa = empresa;
+  almacen.actualizada();
+  return true;
 }
 
 /** «Modificar variable de sesión»: cambia una variable declarada para el resto de la sesión. */
