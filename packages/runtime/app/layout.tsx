@@ -1,15 +1,33 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import "./globals.css";
 import { Notificaciones } from "@/componentes/eventos/Notificaciones";
+import { EstiloTema } from "@/componentes/EstiloTema";
+import { resolverTema } from "@velneo-builder/modelo";
+import { cargarApp } from "@/lib/app";
+import { aspectoValido, COOKIE_ASPECTO, temaDe } from "@/lib/tema";
 
-export const metadata: Metadata = {
-  title: "VFRAME",
-  description: "App generada con VFRAME sobre Velneo",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const c = cargarApp();
+  if (!c.ok) return { title: "VFRAME" };
+  const t = temaDe(c.app);
+  return {
+    title: c.app.app.nombre,
+    description: "App generada con VFRAME sobre Velneo",
+    ...(t.favicon ? { icons: { icon: `/api/recurso/${t.favicon}` } } : {}),
+  };
+}
 
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const c = cargarApp();
+  const tema = c.ok ? temaDe(c.app) : resolverTema(undefined).tema;
+  // Lo que eligió el usuario (cookie) o, si no eligió, el modo del tema: el servidor ya pinta el correcto.
+  const aspecto = aspectoValido((await cookies()).get(COOKIE_ASPECTO)?.value) ?? tema.modo;
   return (
-    <html lang="es">
+    <html lang="es" data-aspecto={aspecto} suppressHydrationWarning>
+      <head>
+        <EstiloTema tema={tema} />
+      </head>
       <body>
         <Notificaciones>{children}</Notificaciones>
       </body>

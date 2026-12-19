@@ -16,6 +16,7 @@ import { join, relative, sep } from "node:path";
 import { componentesUsados, MAX_RECURSOS, nombreVersion, PaqueteVersion, validarApp, validarEstructura, VERSION_MODELO, VERSION_RUNTIME, ficheroDe, type PaqueteSinFirmar, type Problema } from "@velneo-builder/modelo";
 import { firmarPaquete, generarClaves, huellaClave, publicaDe } from "@velneo-builder/modelo/servidor";
 import { almacen } from "./almacen";
+import { temaResueltoParaPublicar } from "./temas";
 import { carpetaApps, carpetaDe } from "./apps";
 import { leerEnv } from "./conexion";
 
@@ -217,7 +218,8 @@ export async function congelarVersion(id: string, nota: string, minimo = 0): Pro
     componentes: componentesUsados(r.cargada.paginas),
     esquemaHuella: d.esquema?.huella ?? null,
     definicion: {
-      app: d.app,
+      // El tema viaja resuelto (sistema de diseño + retoques): el servidor no necesita la carpeta de temas.
+      app: d.app.tema ? { ...d.app, tema: temaResueltoParaPublicar(d.app.tema) } : d.app,
       paginas: d.paginas.filter((x) => !esFormulario(x)),
       formularios: d.paginas.filter(esFormulario).map(({ ruta: _r, tipo: _t, ...x }) => x),
       esquema: d.esquema ?? null,

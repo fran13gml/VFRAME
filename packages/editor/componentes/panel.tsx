@@ -3,6 +3,7 @@
  * Panel de propiedades: componente (generado por su declaración), página (con sus fuentes) o app.
  * Todo cambio es una operación de edición (se puede deshacer).
  */
+import { BotonEstilo } from "./estilo";
 import {
   buscarNodo,
   caminoA,
@@ -701,6 +702,10 @@ function PanelApp() {
         <Fila etiqueta="Zona horaria" ayuda="La de la instancia de Velneo (las fechas llegan sin zona).">
           <input className="entrada" value={(app.app as { zonaHoraria?: string }).zonaHoraria ?? ""} placeholder="Europe/Madrid" onChange={(e) => cambiar(["zonaHoraria"], e.target.value || undefined, "Zona horaria")} />
         </Fila>
+      </Grupo>
+      <Grupo titulo="Estilo">
+        <div className="prop-ayuda">{app.app.tema?.sistema ? `Sistema de diseño «${app.app.tema.sistema}»` : "Tema de serie"}: colores, letra, forma, claro y oscuro, logo y aspecto de los componentes.</div>
+        <BotonEstilo />
       </Grupo>
       <Grupo titulo="Roles" contador={app.app.roles.length}>
         {app.app.roles.map((r) => (

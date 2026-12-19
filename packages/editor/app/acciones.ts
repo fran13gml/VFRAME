@@ -6,6 +6,7 @@
 import { ficheroDe, validarEstructura } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
 import { actualizarEsquema, diagnosticarApp, type DiagnosticoApp } from "@/lib/conexion";
+import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
 
@@ -102,4 +103,18 @@ export async function accionPublicar(id: string, nota: string, destinos: string[
 
 export async function accionActivarVersion(id: string, destino: string, version: number) {
   return activarEnDestino(id, destino, version);
+}
+
+// ---------------------------------------------------------------- estilos (ESTILOS.md)
+
+export async function accionSistemas(appId: string) {
+  return { ...sistemasDisponibles(), imagenes: imagenesDe(appId) };
+}
+
+export async function accionGuardarSistema(sistema: unknown) {
+  return guardarSistema(sistema);
+}
+
+export async function accionImagenRecurso(appId: string, ruta: string) {
+  return imagenComoDatos(appId, ruta);
 }

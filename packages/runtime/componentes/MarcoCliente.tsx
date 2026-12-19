@@ -4,7 +4,7 @@
  * el móvil) y cambiar de empresa. Las páginas y acciones ya vienen filtradas por rol del servidor; los registros se
  * piden a `buscarRegistros`, que vuelve a comprobarlo todo.
  */
-import { BookOpen, Building2, Clock, Database, FileText, Menu, Search, Star, Zap } from "lucide-react";
+import { BookOpen, Building2, Clock, Database, FileText, Menu, Monitor, Moon, Search, Star, Sun, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { puntuar } from "@velneo-builder/modelo";
 import { alternarFavorito, buscarRegistros, type ResultadoBusqueda } from "@/app/navegacion";
@@ -52,6 +52,33 @@ export function BotonMenu({ app }: { app: string }) {
   return (
     <button type="button" className="vf-boton-menu" onClick={alternar} aria-label="Menú" title="Mostrar u ocultar el menú">
       <Menu size={20} aria-hidden />
+    </button>
+  );
+}
+
+// ------------------------------------------------------------------ claro / oscuro / automático
+
+const ASPECTOS = [
+  { id: "claro", texto: "Claro", Icono: Sun },
+  { id: "oscuro", texto: "Oscuro", Icono: Moon },
+  { id: "automatico", texto: "Automático (como el sistema)", Icono: Monitor },
+] as const;
+
+/** Cambia el aspecto al momento y lo recuerda (cookie: el servidor pinta ya el correcto la próxima vez). */
+export function BotonAspecto() {
+  const [actual, setActual] = useState<string>("claro");
+  useEffect(() => setActual(document.documentElement.dataset.aspecto ?? "claro"), []);
+  const i = Math.max(0, ASPECTOS.findIndex((a) => a.id === actual));
+  const siguiente = ASPECTOS[(i + 1) % ASPECTOS.length]!;
+  const A = ASPECTOS[i]!;
+  const cambiar = () => {
+    document.documentElement.dataset.aspecto = siguiente.id;
+    document.cookie = `vframe_aspecto=${siguiente.id}; path=/; max-age=31536000; SameSite=Lax`;
+    setActual(siguiente.id);
+  };
+  return (
+    <button type="button" className="vf-boton-menu" onClick={cambiar} title={`Aspecto: ${A.texto}. Pulsa para ${siguiente.texto.toLowerCase()}`} aria-label={`Aspecto: ${A.texto}`}>
+      <A.Icono size={18} aria-hidden />
     </button>
   );
 }

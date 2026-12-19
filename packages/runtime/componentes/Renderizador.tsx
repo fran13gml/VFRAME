@@ -2,6 +2,7 @@
  * Renderizado de nodos (Server Components). Cada `tipo` del modelo se asocia a un componente React.
  * Para añadir un componente: declararlo en @velneo-builder/modelo y registrarlo aquí (extensibilidad uniforme).
  */
+import { temaDe } from "@/lib/tema";
 import { codigoError, mensajeError } from "@/lib/errores";
 import Link from "next/link";
 import { Suspense, type ReactNode, type CSSProperties } from "react";
@@ -124,7 +125,8 @@ const componentes: Record<string, ComponenteRuntime> = {
  */
 const DIFERIBLES = new Set(["kpi", "grafico", "subrejilla"]);
 
-export function Renderizar({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
+export function Renderizar({ nodo: original, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
+  let nodo = original;
   const estado = estadoNodo(nodo, ctx.padre, ctx.valores);
   if (!estado.permitido) return null;
   // En el lienzo, lo oculto por «visible si» se puede enseñar (rayado) para poder diseñarlo.
@@ -132,6 +134,9 @@ export function Renderizar({ nodo, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
   if (oculto && !ctx.diseno?.ocultos) return null;
   const C = componentes[nodo.tipo];
   if (!C) return <div className="aviso aviso-error">Componente sin implementar en el runtime: {nodo.tipo}</div>;
+  // Variantes del tema (ESTILOS.md §2): el aspecto por defecto de este tipo; lo que diga el componente manda.
+  const porDefecto = temaDe(ctx.app).componentes[nodo.tipo];
+  if (porDefecto) nodo = { ...nodo, props: { ...porDefecto, ...(nodo.props ?? {}) } };
   const hijo: ContextoRender = { ...ctx, padre: { roles: estado.roles, activo: estado.activo, soloLectura: estado.soloLectura } };
   if (nodo.tipo !== "espaciador") delete hijo.enLayout;
   const componente = <C nodo={nodo} ctx={hijo} estado={estado} />;
@@ -350,7 +355,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
   const enlaceExportar = `/api/exportar?${new URLSearchParams({ ...ctx.query, _pagina: ctx.pagina.id, _nodo: nodo.id, _camino: ctx.camino }).toString()}`;
   const densidad = cx.nivel !== "ninguna" && prefs?.densidad && prefs.densidad !== "normal" ? ` densidad-${prefs.densidad}` : "";
   const rejilla = (
-    <div className={clases("rejilla", estado) + densidad} data-nodo={nodo.id}>
+    <div className={clases("rejilla", estado) + densidad + (nodo.props?.rayas === true ? " vf-rejilla-rayas" : "") + (nodo.props?.densa === true ? " vf-rejilla-densa" : "")} data-nodo={nodo.id}>
       {pestanas}
       {formBusqueda}
       <div className="herramientas-rejilla">
@@ -1129,7 +1134,7 @@ async function Kpi({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; est
   const fmt = formateador(String(p.formato ?? "numero"), typeof p.decimales === "number" ? p.decimales : 0);
   const sufijo = typeof p.sufijo === "string" && p.sufijo ? ` ${p.sufijo}` : "";
   const masEsMejor = p.masEsMejor !== false;
-  const color = ctx.app.app.tema?.colorPrincipal ?? "#185fa5";
+  const color = temaDe(ctx.app).claro.principal;
   let variacion: ReactNode = null;
   if (v.valor !== null && v.anterior !== null) {
     const dif = v.valor - v.anterior;
@@ -1240,7 +1245,7 @@ async function Grafico({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender;
           herramientas: p.herramientas !== false && !ctx.diseno,
           animacion: p.animacion !== false && !ctx.diseno,
           maximo: typeof p.maximo === "number" ? p.maximo : 100,
-          colorPrincipal: ctx.app.app.tema?.colorPrincipal ?? "#185fa5",
+          colorPrincipal: temaDe(ctx.app).claro.principal,
           extra,
         }}
         resultado={resultado}

@@ -179,3 +179,13 @@ Cambio menor (solo añade), dentro de 0.3.
   - Con reglas, una fuente de búsqueda tiene que decir su `tabla`; sin ella, el servidor no la ejecuta.
   - Avisa si una regla usa la sesión y la app no tiene login.
 - **Migración:** ninguna.
+
+### 0.3 · añadido (2026-12-19) — tema y sistema de diseño
+
+Cambio menor (solo añade), dentro de 0.3. Diseño: `claude/ESTILOS.md`.
+
+- **Añadido en `app.json › tema`:** `sistema` (id de un sistema de diseño: de serie `vframe-…` o propio en `temas/<id>.json`), `colores.claro` / `colores.oscuro` (11 colores), `tipografia` (`familia`, `titulos`, `tamano`), `forma` (`radio`, `sombra`), `densidad`, `cabecera`, `menu`, `modo` (claro, oscuro, automático), `logo`, `favicon` (en `recursos/`) y `componentes` (propiedades por defecto de cada tipo de componente; el nodo manda).
+- **Añadido:** formato `SistemaDiseno` (`id`, `nombre`, `descripcion` + los mismos campos) para los ficheros de `temas/`.
+- **Sigue valiendo:** el tema antiguo (`base`, `colorPrincipal`), que se lee como retoque del principal.
+- **Al publicar:** la versión lleva el tema resuelto, sin `sistema`.
+- **Migración:** ninguna.

@@ -6,7 +6,7 @@
  */
 import { cambiarEmpresa, salir, salirDeTodo } from "@/app/entrar/acciones";
 import type { DatosNavegacion, GrupoMarco } from "@/lib/navegacion";
-import { BotonFavorito, BotonMenu, Buscador, SelectorEmpresa } from "./MarcoCliente";
+import { BotonAspecto, BotonFavorito, BotonMenu, Buscador, SelectorEmpresa } from "./MarcoCliente";
 import { IconoVf } from "./IconoVf";
 
 export interface PropsMarco {
@@ -21,6 +21,8 @@ export interface PropsMarco {
   empresa?: string;
   /** Lienzo del editor: sin buscador ni acciones de sesión. */
   diseno?: boolean;
+  /** Logo del tema (fichero de recursos/). */
+  logo?: string;
   children: React.ReactNode;
 }
 
@@ -66,10 +68,11 @@ export function Marco(p: PropsMarco) {
       <header className="cabecera vf-cabecera">
         {conMenu && <BotonMenu app={p.nombre} />}
         <a href={n.inicio} className="vf-marca">
-          {p.nombre}
+          {p.logo ? <img src={`/api/recurso/${p.logo}`} alt={p.nombre} className="vf-logo" /> : p.nombre}
         </a>
         {!p.diseno && <Buscador paginas={n.paginas} acciones={n.acciones} tablas={n.tablas} recientes={n.recientes} favoritos={n.favoritos} />}
         <div className="vf-cabecera-derecha">
+          {!p.diseno && <BotonAspecto />}
           {p.actual && !p.diseno && <BotonFavorito href={p.actual} inicial={esFavorito} />}
           {p.empresas && p.empresas.length > 1 && !p.diseno ? (
             <SelectorEmpresa empresas={p.empresas} actual={p.empresa} accion={cambiarEmpresa} />

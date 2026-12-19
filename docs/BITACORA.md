@@ -5,6 +5,42 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-19 — Estilos: temas, sistema de diseño, claro/oscuro, desde el logo y con IA
+
+Diseño y lo construido: `claude/ESTILOS.md` (§6). Formato: `docs/CAMBIOS-MODELO.md` (0.3 · tema).
+
+**Hecho**
+- Modelo: `tema.ts`. Incluye:
+  - esquemas de tema y sistema de diseño;
+  - 6 temas de serie;
+  - resolución sistema + retoques y oscuro derivado con contraste;
+  - CSS con claro, oscuro y automático;
+  - tema resuelto al publicar;
+  - paleta desde los píxeles de un logo.
+- Runtime:
+  - toda la hoja usa variables del tema (unos 190 colores fijos convertidos);
+  - botón claro/oscuro/automático con cookie;
+  - logo y favicon;
+  - propiedades por defecto por tipo de componente;
+  - rejilla con rayas y densa;
+  - el lienzo pinta el tema del borrador.
+- Editor: botón **Estilo** (barra y ajustes de la app) con:
+  - galería, colores, letra, forma, densidad, cabecera, menú, modo, logo y favicon;
+  - aspecto por defecto de los componentes, generado de sus declaraciones;
+  - sistemas propios en `temas/` (guardar, llevar retoques, usos);
+  - colores desde el logo (en el navegador);
+  - tema con IA (solo la descripción, validado, un reintento).
+  - Todo se deshace con Ctrl+Z y se ve en el lienzo.
+- Publicar: el tema viaja resuelto.
+- Pruebas: unidad (modelo 332, editor 79) y e2e `estilos.spec.ts`. Total: 94 e2e en verde.
+
+**Pendiente**
+- Calibrar el tema con IA con Claude de verdad (`ANTHROPIC_API_KEY`).
+- Deuda menor: en el lienzo, el layout pinta también el tema guardado (manda el del borrador).
+- Siguiente según la hoja de ruta: Velneo real (bloqueado por HTTPS) → inspector → calibrar IA.
+
+---
+
 ## 2026-12-19 — Publicar y desplegar (modo directo): versiones firmadas, producción y vuelta atrás
 
 Diseño y guía: `claude/PUBLICAR-Y-DESPLEGAR.md` (copia en `despliegue/README.md`).

@@ -1,6 +1,7 @@
 "use client";
 import { BotonIA } from "./ia";
 import { BotonPublicar } from "./publicar";
+import { BotonEstilo } from "./estilo";
 /**
  * Raíz del editor: barra superior (deshacer, rehacer, añadir, guardar), árbol, vista previa, propiedades y
  * problemas. Atajos: Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, Ctrl+S, Supr, Alt+↑ / Alt+↓.
@@ -131,6 +132,7 @@ function Barra(p: { origen: string }) {
         <span className="separador" />
         <Catalogo />
         <BotonIA />
+        <BotonEstilo enBarra />
         <Desplazar />
       </div>
       <div className="barra-grupo barra-derecha">

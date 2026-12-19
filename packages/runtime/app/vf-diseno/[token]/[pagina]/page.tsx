@@ -5,6 +5,8 @@
 import { notFound } from "next/navigation";
 import { CSS_MAQUETACION, cumpleCondicion, fuentesDiferidas, pestanasActivas, parametrosRuta, RAIZ, type ContextoValores } from "@velneo-builder/modelo";
 import { Marco } from "@/componentes/Marco";
+import { EstiloTema } from "@/componentes/EstiloTema";
+import { temaDe } from "@/lib/tema";
 import { datosNavegacion } from "@/lib/navegacion";
 import { PuenteDiseno } from "@/componentes/PuenteDiseno";
 import { Renderizar } from "@/componentes/Renderizador";
@@ -71,8 +73,9 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
   const navegacion = datosNavegacion(app, rol.id, "", "/");
   return (
     <>
-      <Marco nombre={app.app.nombre} navegacion={{ ...navegacion, favoritos: [], recientes: [] }} actual={null} rol={rol.nombre} usuario={null} color={app.app.tema?.colorPrincipal} diseno>
+      <Marco nombre={app.app.nombre} navegacion={{ ...navegacion, favoritos: [], recientes: [] }} actual={null} rol={rol.nombre} usuario={null} color={undefined} logo={temaDe(app).logo} diseno>
         <style>{CSS_MAQUETACION}</style>
+        <EstiloTema tema={temaDe(app)} fijo={query.aspecto === "oscuro" ? "oscuro" : "claro"} />
         <div className="vf-pagina">
           <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, panel, padre: { ...RAIZ, roles: pagina.roles }, camino: `/vf-diseno/${token}/${id}`, preferencias: {}, compartidas: {}, diseno: { ocultos: query.ocultos === "1" } }} />
         </div>

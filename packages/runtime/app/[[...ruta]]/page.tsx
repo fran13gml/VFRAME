@@ -9,6 +9,7 @@ import { Renderizar } from "@/componentes/Renderizador";
 import { buscarPagina, cargarApp } from "@/lib/app";
 import { cargarFuentes, filtrosUsuarioDePagina, panelDePagina, valoresDeFuentes } from "@/lib/datos";
 import { Marco } from "@/componentes/Marco";
+import { temaDe } from "@/lib/tema";
 import { apuntarReciente, datosNavegacion, textoDePagina } from "@/lib/navegacion";
 import { sesionActual } from "@/lib/sesion";
 import { camposExtraDePagina, consultaConVistaPorDefecto, limitesDePagina, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
@@ -44,7 +45,8 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   if (!objeto && !esFormulario(pagina) && rolPermitido(pagina.roles, rol.id)) apuntarReciente(app, sesion.usuario.id, { href: camino, texto: textoDePagina(app, pagina.id, param) });
   const marco = {
     nombre: app.app.nombre,
-    color: app.app.tema?.colorPrincipal,
+    color: undefined,
+    logo: temaDe(app).logo,
     actual: camino,
     navegacion: datosNavegacion(app, rol.id, sesion.usuario.id, hrefInicio),
     rol: rol.nombre,

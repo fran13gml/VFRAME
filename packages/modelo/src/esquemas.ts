@@ -6,6 +6,7 @@
  * sin cambiar lo existente.
  */
 import { z } from "zod";
+import { TemaApp } from "./tema.js";
 import { Posicion, Tamano } from "./maquetacion.js";
 import { Conexion, idMayusculas, Manejador, VariablePagina } from "./eventos/tipos.js";
 import { VERSION_MODELO } from "./migraciones.js";
@@ -145,14 +146,8 @@ export const App = z.object({
     .optional(),
   /** Carpetas del editor (también las vacías). Cada página dice en cuál está con `carpeta`. */
   carpetas: z.array(RutaCarpeta).optional(),
-  tema: z
-    .object({
-      base: z.enum(["claro", "oscuro"]).default("claro"),
-      colorPrincipal: z.string().optional(),
-      logo: z.string().optional(),
-      densidad: z.enum(["compacta", "comoda"]).optional(),
-    })
-    .optional(),
+  /** Tema (ESTILOS.md): un sistema de diseño (opcional) + retoques; formato antiguo (base, colorPrincipal) aceptado. */
+  tema: TemaApp.optional(),
   /** Zona horaria IANA de la instancia (Velneo devuelve fechas en hora local sin zona). */
   zonaHoraria: z.string().default("Europe/Madrid"),
   /**

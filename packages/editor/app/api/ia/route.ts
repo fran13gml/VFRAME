@@ -6,29 +6,9 @@ import { validarEstructura, ficheroDe } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
 import { generar, type TurnoChat } from "@/lib/ia/bucle";
 import { proveedorConfigurado } from "@/lib/ia/proveedor";
+import { iaPermitida as permitido, mismoOrigen } from "@/lib/ia/acceso";
 
 export const dynamic = "force-dynamic";
-
-/** Mismo origen que el editor: otra web abierta en el navegador no puede gastar la IA del desarrollador. */
-function mismoOrigen(req: Request): boolean {
-  const origen = req.headers.get("origin");
-  if (!origen) return false;
-  try {
-    return new URL(origen).host === req.headers.get("host");
-  } catch {
-    return false;
-  }
-}
-
-// Límite sencillo por proceso: el editor es de un desarrollador; esto frena un bucle por error.
-const recientes: number[] = [];
-function permitido(): boolean {
-  const ahora = Date.now();
-  while (recientes.length && ahora - recientes[0]! > 60_000) recientes.shift();
-  if (recientes.length >= Number(process.env.VFRAME_IA_LIMITE_MINUTO ?? 20)) return false;
-  recientes.push(ahora);
-  return true;
-}
 
 export async function GET() {
   const p = proveedorConfigurado();

@@ -52,6 +52,11 @@ export class ProveedorSimulado implements ProveedorIA {
       uso,
     });
     await new Promise((ok) => setTimeout(ok, 50));
+    // «Tema con IA»: un primer intento con un principal ilegible (para probar la corrección) y luego uno bueno.
+    if (p.herramientas.some((h) => h.nombre === "proponer_tema")) {
+      if (!resultados.length && peticion.includes("corrige")) return llamar("proponer_tema", { colores: { claro: { principal: "#ffee88" } } });
+      return llamar("proponer_tema", { colores: { claro: { principal: "#7a1f2b", acento: "#b8862e", fondo: "#f8f5f1", superficie: "#ffffff", texto: "#2a1d1a" } }, tipografia: { familia: "humanista", titulos: "serif" }, forma: { radio: 4, sombra: "suave" }, cabecera: "principal", menu: "claro" });
+    }
 
     if (peticion.includes("pregunta")) return llamar("proponer", { esbozo: { resumen: "Necesito saber más", preguntas: ["¿De qué tabla salen los datos?", "¿Quién la usa?"] } });
     // Primer paso: mirar la tabla (como haría Claude).
