@@ -6,6 +6,7 @@
 import { ficheroDe, validarEstructura } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
 import { actualizarEsquema, diagnosticarApp, type DiagnosticoApp } from "@/lib/conexion";
+import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
 
 export type ResultadoGuardar = { ok: true; momento: string } | { ok: false; mensaje: string };
@@ -70,4 +71,35 @@ export async function enviarBorrador(appId: string, token: string | null, app: R
 export async function accionActualizarEsquema(id: string): Promise<{ ok: true; cambios: string[] } | { ok: false; mensaje: string }> {
   const r = await actualizarEsquema(id);
   return r.ok ? { ok: true, cambios: r.cambios } : r;
+}
+
+// ---------------------------------------------------------------- publicar (PUBLICAR-Y-DESPLEGAR.md)
+
+export interface DatosPublicacion {
+  destinos: (Destino & { estado: EstadoDestino })[];
+  versiones: ResumenLocal[];
+  clave: { publica: string; huella: string };
+}
+
+export async function accionDatosPublicacion(id: string): Promise<DatosPublicacion> {
+  const destinos = leerDestinos(id);
+  const estados = await Promise.all(destinos.map((d) => estadoDestino(id, d.id)));
+  return { destinos: destinos.map((d, i) => ({ ...d, estado: estados[i]! })), versiones: versionesLocales(id), clave: clavePublica() };
+}
+
+export async function accionGuardarDestino(id: string, d: { id: string; nombre: string; url: string; token?: string }) {
+  return guardarDestino(id, d);
+}
+
+export async function accionQuitarDestino(id: string, destino: string) {
+  quitarDestino(id, destino);
+  return { ok: true };
+}
+
+export async function accionPublicar(id: string, nota: string, destinos: string[]) {
+  return publicar(id, nota, destinos);
+}
+
+export async function accionActivarVersion(id: string, destino: string, version: number) {
+  return activarEnDestino(id, destino, version);
 }

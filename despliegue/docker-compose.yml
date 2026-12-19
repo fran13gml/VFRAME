@@ -1,0 +1,46 @@
+# VFRAME en producción: runtime + Caddy (HTTPS con Let's Encrypt). PUBLICAR-Y-DESPLEGAR.md §6.
+#   cp vframe.env.ejemplo vframe.env   (y rellénalo)
+#   DOMINIO=app.midominio.es docker compose up -d
+services:
+  runtime:
+    image: vframe-runtime:latest
+    build:
+      context: ..
+      dockerfile: despliegue/runtime.Dockerfile
+    restart: unless-stopped
+    env_file: vframe.env
+    environment:
+      VFRAME_PUBLICADAS: /srv/vframe
+      VFRAME_PREFERENCIAS: /srv/vframe/preferencias
+      VFRAME_AUDITORIA: /srv/vframe/auditoria
+      # Sesiones en disco (cifradas): sobreviven a reinicios y a cada publicación.
+      VFRAME_SESIONES: /srv/vframe/sesiones
+      # Detrás de Caddy: el origen que ve el navegador.
+      VFRAME_ORIGENES_PERMITIDOS: ${DOMINIO:?pon DOMINIO=app.midominio.es}
+    volumes:
+      # Carpeta del servidor: .env de Velneo, versiones publicadas, sesiones, preferencias y auditoría.
+      - ./datos:/srv/vframe
+    # El vServer está en esta misma máquina: el runtime lo alcanza por la red del anfitrión.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-datos:/data
+      - caddy-config:/config
+    depends_on:
+      - runtime
+
+volumes:
+  caddy-datos:
+  caddy-config:

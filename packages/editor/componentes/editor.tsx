@@ -1,5 +1,6 @@
 "use client";
 import { BotonIA } from "./ia";
+import { BotonPublicar } from "./publicar";
 /**
  * Raíz del editor: barra superior (deshacer, rehacer, añadir, guardar), árbol, vista previa, propiedades y
  * problemas. Atajos: Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, Ctrl+S, Supr, Alt+↑ / Alt+↓.
@@ -135,6 +136,7 @@ function Barra(p: { origen: string }) {
       <div className="barra-grupo barra-derecha">
         {e.mensaje && <span className={`mensaje mensaje-${e.mensaje.tipo}`}>{e.mensaje.texto}</span>}
         <Problemas origen={p.origen} />
+        <BotonPublicar />
         <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title="Guardar (Ctrl+S)">
           {guardando ? <Loader2 size={15} className="gira" /> : <Save size={15} />} Guardar
           {e.cambios > 0 && <span className="punto-cambios" />}

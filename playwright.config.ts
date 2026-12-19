@@ -6,7 +6,7 @@
  */
 import { defineConfig, devices } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA_APPS, CARPETA_PREFERENCIAS, CARPETA_AUDITORIA, CLAVE_SIMULADOR, PUERTO_EDITOR, PUERTO_RUNTIME, PUERTO_SIMULADOR, URL_EDITOR, URL_RUNTIME, URL_SIMULADOR } from "./pruebas/e2e/rutas.mjs";
+import { CARPETA_APPS, CARPETA_PREFERENCIAS, CARPETA_AUDITORIA, CARPETA_PUBLICADAS, CLAVE_SIMULADOR, FIRMA_PUBLICA, PUERTO_EDITOR, PUERTO_PRODUCCION, PUERTO_RUNTIME, PUERTO_SIMULADOR, TOKEN_PUBLICAR, URL_EDITOR, URL_PRODUCCION, URL_RUNTIME, URL_SIMULADOR } from "./pruebas/e2e/rutas.mjs";
 
 const ci = !!process.env.CI;
 const reutilizar = !ci && process.env.VFRAME_E2E_REUTILIZAR === "1";
@@ -60,7 +60,24 @@ export default defineConfig({
       command: `npx next dev -H 127.0.0.1 -p ${PUERTO_EDITOR}`,
       cwd: "packages/editor",
       url: URL_EDITOR,
-      env: { VFRAME_APPS: CARPETA_APPS, VFRAME_RUNTIME_URL: URL_RUNTIME, VFRAME_DIST_DIR: ".next-e2e", VFRAME_IA: "simulado" },
+      env: { VFRAME_APPS: CARPETA_APPS, VFRAME_RUNTIME_URL: URL_RUNTIME, VFRAME_DIST_DIR: ".next-e2e", VFRAME_IA: "simulado", VFRAME_AUTOR: "pruebas" },
+      reuseExistingServer: reutilizar,
+      timeout: 180_000,
+      stdout: "ignore",
+    },
+    {
+      // Producción (PUBLICAR-Y-DESPLEGAR.md): sirve solo lo publicado desde el editor.
+      command: `npx next dev -H 127.0.0.1 -p ${PUERTO_PRODUCCION}`,
+      cwd: "packages/runtime",
+      url: `${URL_PRODUCCION}/api/vf-publicacion`,
+      env: {
+        VFRAME_PUBLICADAS: CARPETA_PUBLICADAS,
+        VFRAME_TOKEN_PUBLICAR: TOKEN_PUBLICAR,
+        VFRAME_CLAVE_PUBLICA: FIRMA_PUBLICA,
+        VFRAME_PREFERENCIAS: `${CARPETA_PREFERENCIAS}-produccion`,
+        VFRAME_AUDITORIA: `${CARPETA_AUDITORIA}-produccion`,
+        VFRAME_DIST_DIR: ".next-e2e-produccion",
+      },
       reuseExistingServer: reutilizar,
       timeout: 180_000,
       stdout: "ignore",

@@ -7,6 +7,7 @@ dist/
 coverage/
 .next/
 .next-e2e/
+.next-e2e-produccion/
 next-env.d.ts
 
 # Generado por "next dev" (reglas para agentes de IA, cambia con cada versión de Next.js)

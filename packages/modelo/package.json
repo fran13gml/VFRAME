@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./servidor": {
+      "types": "./dist/servidor/index.d.ts",
+      "import": "./dist/servidor/index.js"
     }
   },
   "files": [

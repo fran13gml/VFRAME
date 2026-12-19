@@ -51,3 +51,19 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  imagen:
+    name: Imagen Docker del runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construir la imagen de producción
+        run: docker build -f despliegue/runtime.Dockerfile -t vframe-runtime:ci .
+      - name: Arranca y responde (sin versión publicada todavía)
+        run: |
+          docker run -d --name vf -p 3000:3000 -e VFRAME_TOKEN_PUBLICAR=t -e VFRAME_CLAVE_PUBLICA=x vframe-runtime:ci
+          for i in $(seq 1 30); do s=$(curl -s -o /dev/null -w "%{http_code}" -H "authorization: Bearer t" localhost:3000/api/vf-publicacion || true); [ "$s" = "200" ] && break; sleep 2; done
+          curl -sf -H "authorization: Bearer t" localhost:3000/api/vf-publicacion
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/salud)" = "503"
+          docker logs vf | tail -20

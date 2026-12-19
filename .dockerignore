@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/.next-*
+**/dist
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+despliegue/datos
+despliegue/vframe.env
+.git

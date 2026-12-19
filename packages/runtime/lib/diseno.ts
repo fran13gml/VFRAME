@@ -66,5 +66,5 @@ export function appDeBorrador(token: string, datos: DatosDiseno): { ok: true; ap
   const { cargada, problemas } = prepararApp({ app: b.app, paginas: b.paginas.map((p) => ({ fichero: `${p.tipo === "formulario" ? "formularios" : "paginas"}/${String(p.id)}.json`, datos: p })) });
   if (!cargada) return { ok: false, mensaje: problemas.map((p: { donde: string; mensaje: string }) => `${p.donde}: ${p.mensaje}`).join(" · ") };
   // Con errores de esquema se pinta igual (el editor ya los enseña en Problemas): es un borrador.
-  return { ok: true, app: { dir: base.dir, env: base.env, ...cargada, ...expandirApp(cargada), esquema: base.esquema, problemas: [...problemas, ...validarApp(cargada, base.esquema)], diseno: { datos } } };
+  return { ok: true, app: { dir: base.dir, carpeta: base.dir, env: base.env, ...cargada, ...expandirApp(cargada), esquema: base.esquema, problemas: [...problemas, ...validarApp(cargada, base.esquema)], diseno: { datos } } };
 }

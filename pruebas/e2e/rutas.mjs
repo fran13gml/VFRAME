@@ -1,4 +1,5 @@
 /** Carpetas y puertos de las pruebas de punta a punta (distintos de los de desarrollo para no chocar). */
+import { createPrivateKey, createPublicKey } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,3 +14,14 @@ export const CLAVE_SIMULADOR = "clave-de-pruebas";
 export const URL_SIMULADOR = `http://127.0.0.1:${PUERTO_SIMULADOR}`;
 export const URL_RUNTIME = `http://127.0.0.1:${PUERTO_RUNTIME}`;
 export const URL_EDITOR = `http://127.0.0.1:${PUERTO_EDITOR}`;
+
+// Producción (PUBLICAR-Y-DESPLEGAR.md): un runtime en modo publicadas al que publica el editor.
+export const PUERTO_PRODUCCION = Number(process.env.VFRAME_E2E_PRODUCCION ?? 3903);
+export const URL_PRODUCCION = `http://127.0.0.1:${PUERTO_PRODUCCION}`;
+export const CARPETA_PUBLICADAS = join(BASE, "produccion");
+export const TOKEN_PUBLICAR = "token-de-publicar-pruebas";
+// Clave de firma FIJA de las pruebas (semilla Ed25519 de 32 bytes): el editor firma con ella y producción la exige.
+const SEMILLA = Buffer.alloc(32, 7);
+const privada = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), SEMILLA]), format: "der", type: "pkcs8" });
+export const FIRMA_PRIVADA_PEM = privada.export({ type: "pkcs8", format: "pem" }).toString();
+export const FIRMA_PUBLICA = createPublicKey(privada).export({ type: "spki", format: "der" }).toString("base64");

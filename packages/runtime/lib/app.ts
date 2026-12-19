@@ -17,10 +17,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import type { EsquemaLock } from "@velneo-builder/conector";
+import { carpetaPublicada } from "./publicadas-carpeta";
 import { encajarRuta, esFormulario, expandirPagina, formulariosDe, prepararApp, validarApp, type App, type AppCargada, type Pagina, type PaginaExpandida, type Problema } from "@velneo-builder/modelo";
 
 export interface AppEnEjecucion {
+  /** Identidad estable de la app (sesiones, preferencias). */
   dir: string;
+  /** Carpeta de la definición en marcha (en producción, la de la versión publicada). */
+  carpeta: string;
   /** Variables del .env de la app (VELNEO_URL, claves). Solo servidor; cada app las suyas. */
   env: Record<string, string>;
   app: App;
@@ -44,9 +48,24 @@ let cache: ResultadoCarga | null = null;
 /** Fichero de la carpeta de trabajo donde el editor anota qué app está abierta. */
 export const FICHERO_ACTIVA = ".vframe-activa";
 
+export interface CarpetaApp {
+  /** Donde están app.json, paginas/, formularios/, recursos/ y esquema.lock.json. */
+  dir: string;
+  /** Identidad estable de la app (sesiones, preferencias): en producción, la carpeta base, no la de la versión. */
+  identidad: string;
+  /** El .env (VELNEO_URL y claves): en producción, el del servidor, nunca el de una versión. */
+  env: string;
+}
+
 /** Carpeta de la app que hay que servir, o el motivo por el que no hay ninguna. */
-export function carpetaApp(): { dir: string } | { problema: string } {
-  if (process.env.VFRAME_APP) return { dir: resolve(process.env.VFRAME_APP) };
+export function carpetaApp(): CarpetaApp | { problema: string } {
+  // Producción (PUBLICAR-Y-DESPLEGAR.md): la versión publicada en marcha.
+  const pub = carpetaPublicada();
+  if (pub) return pub;
+  if (process.env.VFRAME_APP) {
+    const dir = resolve(process.env.VFRAME_APP);
+    return { dir, identidad: dir, env: join(dir, ".env") };
+  }
   const apps = process.env.VFRAME_APPS;
   if (!apps) return { problema: "Define VFRAME_APP (una app) o VFRAME_APPS (carpeta de trabajo del editor)" };
   const activa = join(resolve(apps), FICHERO_ACTIVA);
@@ -54,7 +73,8 @@ export function carpetaApp(): { dir: string } | { problema: string } {
   const nombre = readFileSync(activa, "utf8").trim();
   // Solo el nombre de una carpeta dentro de la de trabajo (nada de rutas que salgan de ella).
   if (!/^[a-z0-9][a-z0-9-]*$/.test(nombre)) return { problema: `${FICHERO_ACTIVA} no es válido` };
-  return { dir: join(resolve(apps), nombre) };
+  const dir = join(resolve(apps), nombre);
+  return { dir, identidad: dir, env: join(dir, ".env") };
 }
 
 /**
@@ -91,10 +111,7 @@ function firma(): string {
   if (!("dir" in c)) return c.problema;
   const dir = c.dir;
   const partes: string[] = [dir];
-  for (const f of ["app.json", "esquema.lock.json", ".env"]) {
-    const r = join(dir, f);
-    if (existsSync(r)) partes.push(`${f}:${statSync(r).mtimeMs}`);
-  }
+  for (const r of [join(dir, "app.json"), join(dir, "esquema.lock.json"), c.env]) if (existsSync(r)) partes.push(`${r}:${statSync(r).mtimeMs}`);
   // Páginas y formularios reutilizables: un cambio en cualquiera invalida la caché.
   for (const carpeta of ["paginas", "formularios"]) {
     const d = join(dir, carpeta);
@@ -109,7 +126,7 @@ function firma(): string {
  * Cambia solo al publicar: `recargarApp()` (o la señal SIGHUP al proceso), y solo si la versión nueva es válida;
  * si no, se sigue sirviendo la anterior y se avisa. Las sesiones no se pierden: no hace falta reiniciar.
  */
-const versionFija = () => process.env.VFRAME_VERSION_FIJA === "1";
+const versionFija = () => process.env.VFRAME_VERSION_FIJA === "1" || !!process.env.VFRAME_PUBLICADAS;
 
 export function cargarApp(): ResultadoCarga {
   if (versionFija() && cache) return cache;
@@ -125,6 +142,11 @@ export function cargarApp(): ResultadoCarga {
 /** Publicar con versión fija: carga la definición del disco y la pone en marcha si es válida. */
 export function recargarApp(): { ok: true } | { ok: false; problemas: Problema[] } {
   const nueva = cargar();
+  return ponerEnMarcha(nueva);
+}
+
+/** Pone en marcha una carga si es válida (si no, sigue la anterior). */
+export function ponerEnMarcha(nueva: ResultadoCarga): { ok: true } | { ok: false; problemas: Problema[] } {
   if (!nueva.ok) {
     const n = nueva.problemas.filter((p) => p.nivel === "error").length;
     console.error(`[vframe] la versión nueva tiene ${n} ${n === 1 ? "error" : "errores"}: se sigue sirviendo la anterior`);
@@ -153,15 +175,15 @@ if (!g.__vframeSighup && typeof process !== "undefined" && typeof process.on ===
 export function baseApp(): { ok: true; dir: string; env: Record<string, string>; esquema: EsquemaLock | null } | { ok: false; problema: string } {
   const c = carpetaApp();
   if (!("dir" in c)) return { ok: false, problema: c.problema };
-  const rutaEnv = join(c.dir, ".env");
+  const rutaEnv = c.env;
   const env = existsSync(rutaEnv) ? (parseEnv(readFileSync(rutaEnv, "utf8")) as Record<string, string>) : {};
   const rutaEsquema = join(c.dir, "esquema.lock.json");
   const esquema = existsSync(rutaEsquema) ? (leerJson(rutaEsquema) as EsquemaLock) : null;
   return { ok: true, dir: c.dir, env, esquema };
 }
 
-function cargar(): ResultadoCarga {
-  const c = carpetaApp();
+/** Carga y valida la app de una carpeta (la que toca, o la que se indique: p. ej. una versión antes de activarla). */
+export function cargar(c: CarpetaApp | { problema: string } = carpetaApp()): ResultadoCarga {
   if (!("dir" in c)) return { ok: false, dir: null, problemas: [{ nivel: "error", donde: "app", mensaje: c.problema }] };
   const dir = c.dir;
   if (!existsSync(join(dir, "app.json"))) {
@@ -169,7 +191,7 @@ function cargar(): ResultadoCarga {
   }
 
   // El .env de cada app se lee aparte: al cambiar de app no se mezclan direcciones ni claves.
-  const rutaEnv = join(dir, ".env");
+  const rutaEnv = c.env;
   const env = existsSync(rutaEnv) ? (parseEnv(readFileSync(rutaEnv, "utf8")) as Record<string, string>) : {};
   // Certificado propio del vServer (solo pruebas): afecta a todo el proceso. Deuda: por cliente (dispatcher de undici).
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
@@ -186,7 +208,7 @@ function cargar(): ResultadoCarga {
     const esquema = existsSync(rutaEsquema) ? (leerJson(rutaEsquema) as EsquemaLock) : null;
     const todos = [...problemas, ...validarApp(cargada, esquema)];
     if (todos.some((p) => p.nivel === "error")) return { ok: false, dir, problemas: todos };
-    return { ok: true, app: { dir, env, ...cargada, ...expandirApp(cargada), esquema, problemas: todos } };
+    return { ok: true, app: { dir: c.identidad, carpeta: dir, env, ...cargada, ...expandirApp(cargada), esquema, problemas: todos } };
   } catch (e) {
     return { ok: false, dir, problemas: [{ nivel: "error", donde: dir, mensaje: e instanceof Error ? e.message : String(e) }] };
   }

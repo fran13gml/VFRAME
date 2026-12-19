@@ -5,6 +5,23 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-19 — Publicar y desplegar (modo directo): versiones firmadas, producción y vuelta atrás
+
+Diseño y guía: `claude/PUBLICAR-Y-DESPLEGAR.md` (copia en `despliegue/README.md`).
+
+**Hecho**
+- Modelo: paquete de versión publicada (`publicacion.ts`), JSON canónico, `VERSION_RUNTIME`; firma Ed25519 en `@velneo-builder/modelo/servidor` (node:crypto).
+- Runtime: modo producción con `VFRAME_PUBLICADAS` (versión en marcha, `.env` del servidor, identidad estable para sesiones y preferencias), `/api/vf-publicacion` (estado, recibir) y `/activar` (volver atrás) con token y firma; validación con el `.env` de producción; cambio atómico sin reiniciar; poda a 10.
+- Editor: botón **Publicar**: destinos (token en el `.env` de la app), clave pública para el servidor, nota, publicar (estado de los destinos, congelar, firmar, enviar) e historial con «Poner en …».
+- Despliegue: `despliegue/runtime.Dockerfile`, `docker-compose.yml` con Caddy, `Caddyfile`, `vframe.env.ejemplo`, guía para el Ubuntu de Contabo.
+- Pruebas: unidad en modelo, runtime y editor; e2e con un cuarto servidor (producción); CI construye la imagen Docker.
+
+**Pendiente**
+- [VALIDAR] con Velneo real (vServer en 4443, certificado propio, app real).
+- Siguiente: estilos por app.
+
+---
+
 ## 2026-12-19 — IA: la app como un todo (impacto en otras páginas) y documentación de Velneo como referencia
 
 Diseño: `claude/GENERADOR-IA.md` §9 y §10.

@@ -29,3 +29,4 @@ export * from "./codigos/index.js";
 export * from "./navegacion.js";
 export * from "./ia/index.js";
 export * from "./mapa.js";
+export * from "./publicacion.js";
