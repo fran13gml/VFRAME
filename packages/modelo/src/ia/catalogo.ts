@@ -12,6 +12,7 @@ import { SENALES_PAGINA } from "../eventos/senales.js";
 import { TIPOS_VARIABLE } from "../eventos/variables.js";
 import { propiedadesDe, type Control, type MetaProp } from "../props.js";
 import type { AppCargada } from "../validar.js";
+import { relacionesComoTexto } from "./relaciones.js";
 
 // ---------------------------------------------------------------- forma compacta de un Zod (tipo tipo TS)
 
@@ -150,6 +151,9 @@ export function resumenApp(c: AppCargada): string {
   for (const p of c.paginas) l.push(`- ${p.id} ${p.tipo === "formulario" ? "[formulario reutilizable]" : p.ruta}${p.titulo ? ` «${p.titulo}»` : ""}${p.carpeta ? ` carpeta ${p.carpeta}` : ""}${p.roles ? ` roles ${p.roles.join(",")}` : ""}`);
   const menu = a.navegacion?.menu ?? [];
   if (menu.length) l.push(`Menú: ${menu.map((m) => `${m.grupo ? `${m.grupo}/` : ""}${m.texto}→${m.pagina}`).join(", ")}.`);
+  const acciones = a.navegacion?.acciones ?? [];
+  if (acciones.length) l.push(`Acciones rápidas: ${acciones.map((x) => `${x.texto}→${x.pagina}`).join(", ")}.`);
+  l.push("Relaciones (qué usa cada página y cómo se conectan):", relacionesComoTexto(c));
   return l.join("\n");
 }
 

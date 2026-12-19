@@ -24,13 +24,21 @@ export interface TareaVelneo {
   pasos: string[];
   /** Por qué (el problema del validador o lo que dijo la IA). */
   porque?: string;
+  /** Documentación oficial de Velneo en que se apoya (solo doc.velneo.com). */
+  doc?: string[];
 }
 
 /** Lo que la IA declara en el esbozo. */
 export interface DeclaradoVelneo {
-  procesos: { id: string; objetivo: string; tabla?: string | undefined; entradas: { nombre: string; tipo: string; descripcion?: string | undefined }[]; salidas: { nombre: string; tipo: string; descripcion?: string | undefined }[]; pasos: string[] }[];
-  cambios: { tipo: "campo" | "indice" | "busqueda" | "tabla" | "otro"; id: string; tabla?: string | undefined; descripcion: string; pasos?: string[] | undefined }[];
+  procesos: { id: string; objetivo: string; tabla?: string | undefined; entradas: { nombre: string; tipo: string; descripcion?: string | undefined }[]; salidas: { nombre: string; tipo: string; descripcion?: string | undefined }[]; pasos: string[]; doc?: string[] | undefined }[];
+  cambios: { tipo: "campo" | "indice" | "busqueda" | "tabla" | "otro"; id: string; tabla?: string | undefined; descripcion: string; pasos?: string[] | undefined; doc?: string[] | undefined }[];
 }
+
+/** Solo enlaces a la documentación de Velneo (lo demás que escriba la IA no se enseña como enlace). */
+const docs = (l: readonly string[] | undefined) => {
+  const v = (l ?? []).filter((u) => /^https:\/\/doc\.velneo\.com\/[^\s?#]*$/.test(u)).slice(0, 5);
+  return v.length ? { doc: v } : {};
+};
 
 const vars = (l: { nombre: string; tipo: string; descripcion?: string | undefined }[]) => l.map((v) => `${v.nombre} (${v.tipo}${v.descripcion ? `: ${v.descripcion}` : ""})`).join(", ") || "ninguna";
 
@@ -77,11 +85,12 @@ export function tareasVelneo(app: App, problemas: readonly Problema[], declarado
         ...p.pasos.map((x) => `  ${x}`),
         "Marca «Acceso web» en el proceso",
       ],
+      ...docs(p.doc),
     });
   for (const c of declarado.cambios) {
     const objeto = c.tabla && c.tipo !== "tabla" ? `${c.tabla}.${c.id}` : c.id;
     const titulo = { campo: `Crear el campo ${objeto}`, indice: `Crear el índice ${objeto}`, busqueda: `Crear la búsqueda ${c.id}`, tabla: `Crear la tabla ${c.id}`, otro: c.id }[c.tipo];
-    poner({ clave: `${c.tipo}:${objeto}`, tipo: c.tipo, objeto, titulo, pasos: [c.descripcion, ...(c.pasos ?? []), ...(c.tipo === "busqueda" || c.tipo === "tabla" ? ["Marca «Acceso web»"] : [])] });
+    poner({ clave: `${c.tipo}:${objeto}`, tipo: c.tipo, objeto, titulo, pasos: [c.descripcion, ...(c.pasos ?? []), ...(c.tipo === "busqueda" || c.tipo === "tabla" ? ["Marca «Acceso web»"] : [])], ...docs(c.doc) });
   }
 
   // Objetos que no existen y nadie ha declarado: es un error de la IA; pedir permisos para ellos sobra.
@@ -133,7 +142,7 @@ export function tareasVelneo(app: App, problemas: readonly Problema[], declarado
 
 /** Todas las tareas en texto, para copiar y tenerlo delante en vDevelop y vAdmin. */
 export function tareasComoTexto(tareas: readonly TareaVelneo[]): string {
-  return tareas.map((t, i) => [`${i + 1}. ${t.titulo}`, ...t.pasos.map((p) => `   - ${p}`), ...(t.porque ? [`   (${t.porque})`] : [])].join("\n")).join("\n\n");
+  return tareas.map((t, i) => [`${i + 1}. ${t.titulo}`, ...t.pasos.map((p) => `   - ${p}`), ...(t.porque ? [`   (${t.porque})`] : []), ...(t.doc ?? []).map((u) => `   Documentación: ${u}`)].join("\n")).join("\n\n");
 }
 
 export type EstadoTarea = "hecha" | "pendiente" | "aMano";

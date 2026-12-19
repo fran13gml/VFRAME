@@ -5,7 +5,8 @@
  *  - «…mal…» → primera propuesta con un campo que no existe; corrige al recibir el problema.
  *  - «botón…» con página abierta → retoque: inserta un botón en la página abierta.
  *  - «proceso…» → página que usa un proceso que falta y lo describe en procesosNecesarios.
- *  - lo demás → página nueva con rejilla de artículos y menú.
+ *  - lo demás → página nueva con rejilla de artículos y menú. Al recibir el impacto (la ficha de artículo ya existe
+ *    y la lista no la abre), la conecta; con «sola» explica por qué no.
  */
 import "server-only";
 import type { BloqueIA, MensajeIA, PeticionIA, ProveedorIA, RespuestaIA } from "./proveedor";
@@ -13,7 +14,7 @@ import type { BloqueIA, MensajeIA, PeticionIA, ProveedorIA, RespuestaIA } from "
 const uso = { entrada: 100, salida: 50, cache: 0 };
 const texto = (m: MensajeIA) => m.bloques.flatMap((b) => (b.tipo === "texto" ? [b.texto] : [])).join(" ");
 
-function paginaArticulos(campo: string, proceso?: string) {
+function paginaArticulos(campo: string, proceso?: string, conectada = false) {
   return {
     id: "ia_articulos",
     ruta: "/ia-articulos",
@@ -21,7 +22,9 @@ function paginaArticulos(campo: string, proceso?: string) {
     carpeta: "Almacén",
     fuentes: { arts: { tipo: "lista", tabla: "ART_M", orden: ["NAME"] } },
     contenido: [
-      { tipo: "rejilla", id: "rejIa", props: { fuente: "arts", columnas: ["NAME", campo] } },
+      conectada
+        ? { tipo: "rejilla", id: "rejIa", props: { fuente: "arts", columnas: ["NAME", campo], accionesFila: [{ id: "abrir", texto: "Abrir" }] }, eventos: { "abrir.alPulsar": { instrucciones: [{ cmd: "navegar", pagina: "ficha_articulo", parametros: { clave: "#ID" } }] } } }
+        : { tipo: "rejilla", id: "rejIa", props: { fuente: "arts", columnas: ["NAME", campo] } },
       {
         tipo: "boton",
         id: "bIa",
@@ -32,6 +35,8 @@ function paginaArticulos(campo: string, proceso?: string) {
     navegacion: { menu: { grupo: "Almacén", icono: "sparkles" } },
   };
 }
+
+const PROCESO = [{ id: "ART_RECALCULAR_IA", objetivo: "Recalcular los precios de venta", tabla: "ART_M", entradas: [], salidas: [{ nombre: "CUANTOS", tipo: "numero" }], pasos: ["Cargar lista ( ART_M, ID )", "Recorrer lista lectura/escritura", "   Modificar campo ( PVP, #PVP * 1.02 )"], doc: ["https://doc.velneo.com/velneo-vdevelop/proyectos-objetos-y-editores/de-aplicacion-y-datos/proceso/base-de-datos/listas.md"] }];
 
 export class ProveedorSimulado implements ProveedorIA {
   readonly nombre = "IA simulada (pruebas)";
@@ -65,10 +70,15 @@ export class ProveedorSimulado implements ProveedorIA {
           esbozo: {
             resumen: "Página de artículos con un botón que recalcula precios con un proceso nuevo.",
             paginas: [paginaArticulos("PVP", "ART_RECALCULAR_IA")],
-            procesosNecesarios: [{ id: "ART_RECALCULAR_IA", objetivo: "Recalcular los precios de venta", tabla: "ART_M", entradas: [], salidas: [{ nombre: "CUANTOS", tipo: "numero" }], pasos: ["Cargar lista ( ART_M, ID )", "Recorrer lista lectura/escritura", "   Modificar campo ( PVP, #PVP * 1.02 )"] }],
+            procesosNecesarios: PROCESO,
           },
         });
       return llamar("proponer", { esbozo: { resumen: "Página con la lista de artículos y su precio, en el menú de Almacén.", paginas: [paginaArticulos(peticion.includes("mal") ? "PRECIO_INVENTADO" : "PVP")] } });
+    }
+    // Revisión del impacto: conectar la lista con la ficha que ya existe (o explicar por qué no).
+    if (r.contenido.startsWith("La propuesta es válida")) {
+      if (peticion.includes("sola")) return { bloques: [{ tipo: "texto", texto: "No la enlazo con la ficha: es una consulta rápida." }], parada: "fin", uso };
+      return llamar("proponer", { esbozo: { resumen: "Página con la lista de artículos; cada fila abre la ficha de artículo que ya existe.", paginas: [paginaArticulos(peticion.includes("proceso") ? "PVP" : "PVP", peticion.includes("proceso") ? "ART_RECALCULAR_IA" : undefined, true)], ...(peticion.includes("proceso") ? { procesosNecesarios: PROCESO } : {}) } });
     }
     // Problemas del validador: corregir (el campo inventado por PVP).
     if (r.error) return llamar("proponer", { esbozo: { resumen: "Corregido: el precio es el campo PVP.", paginas: [paginaArticulos("PVP")] } });

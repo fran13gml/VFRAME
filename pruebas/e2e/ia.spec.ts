@@ -36,7 +36,7 @@ test.describe("generador por intención (IA)", () => {
     const entrada = v.getByLabel("Petición a la IA");
     await entrada.fill("una pantalla mal hecha");
     await entrada.press("Control+Enter");
-    await expect(v.locator("[data-propuesta]").last()).toContainText("Corregido");
+    await expect(v.locator("[data-propuesta]").last()).toContainText("cada fila abre la ficha");
     await entrada.fill("con un proceso que recalcule");
     await entrada.press("Control+Enter");
     const ultima = v.locator("[data-propuesta]").last();
@@ -54,5 +54,21 @@ test.describe("generador por intención (IA)", () => {
     await entrada.fill("hazme una pregunta");
     await entrada.press("Control+Enter");
     await expect(v.getByRole("button", { name: "¿De qué tabla salen los datos?" })).toBeVisible();
+  });
+
+  test("la app como un todo: lo que afecta a otras páginas se ve, y «Hazlo también» lo pide", async ({ page }) => {
+    const v = await abrir(page);
+    const entrada = v.getByLabel("Petición a la IA");
+    await entrada.fill("una lista sola de artículos");
+    await entrada.press("Control+Enter");
+    const prop = v.locator("[data-propuesta]").last();
+    await expect(prop).toContainText("No la enlazo con la ficha: es una consulta rápida.");
+    const imp = prop.locator("[data-impactos]");
+    await expect(imp).toContainText("no abre la ficha que ya existe de ART_M");
+    await imp.getByRole("button", { name: "Hazlo también" }).click();
+    await expect(v.locator(".ia-usuario").last()).toContainText("Haz también esto, en la misma propuesta: En la página ia_articulos, que la fila de la rejilla abra la página ficha_articulo");
+    const nueva = v.locator("[data-propuesta]").last();
+    await expect(nueva).toContainText("cada fila abre la ficha");
+    await expect(nueva.locator("[data-impactos]")).toHaveCount(0);
   });
 });

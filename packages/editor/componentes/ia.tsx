@@ -4,10 +4,10 @@
  * se ve en la vista previa (un borrador aparte en el runtime) y «Aceptar» lo aplica en un solo paso de deshacer.
  * Nada se aplica sin que el desarrollador lo acepte.
  */
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Hand, Loader2, RefreshCw, Send, Sparkles, X } from "lucide-react";
+import { AlertTriangle, BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Hand, Loader2, Network, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { aplicarOperaciones, estadoTareas, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
+import { aplicarOperaciones, estadoTareas, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
 import { accionActualizarEsquema, enviarBorrador } from "@/app/acciones";
 import { useEditor } from "./estado";
 import { Ventana } from "./ventana";
@@ -20,6 +20,8 @@ interface Propuesta {
   problemas: Problema[];
   tareasVelneo: TareaVelneo[];
   declarado: DeclaradoVelneo;
+  impactos: Impacto[];
+  notaIA?: string;
   esbozo: unknown;
 }
 
@@ -175,7 +177,7 @@ function VentanaIA({ chat, setChat, alCerrar }: { chat: Entrada[]; setChat: Reac
               </div>
             )}
             {chat.map((e, i) => (
-              <MensajeChat key={i} e={e} alAceptar={aceptar} alDescartar={(p) => marcar(p, "descartada")} alResponder={(t) => setTexto(t)} />
+              <MensajeChat key={i} e={e} alAceptar={aceptar} alDescartar={(p) => marcar(p, "descartada")} alResponder={(t) => setTexto(t)} alPedir={(t) => void enviar(t)} ocupado={!!estado} />
             ))}
             {estado && (
               <div className="ia-estado">
@@ -231,7 +233,7 @@ function PieIA({ ocupado, alCancelar }: { ocupado: boolean; alCancelar: () => vo
   );
 }
 
-function MensajeChat({ e, alAceptar, alDescartar, alResponder }: { e: Entrada; alAceptar: (p: Propuesta) => void; alDescartar: (p: Propuesta) => void; alResponder: (t: string) => void }) {
+function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, ocupado }: { e: Entrada; alAceptar: (p: Propuesta) => void; alDescartar: (p: Propuesta) => void; alResponder: (t: string) => void; alPedir: (t: string) => void; ocupado: boolean }) {
   if (e.rol === "usuario") return <div className="ia-msg ia-usuario">{e.texto}</div>;
   if (e.tipo === "error")
     return (
@@ -289,6 +291,24 @@ function MensajeChat({ e, alAceptar, alDescartar, alResponder }: { e: Entrada; a
             <li key={i}>{x.mensaje}</li>
           ))}
         </Plegable>
+      )}
+      {p.notaIA && <p className="ia-nota">{p.notaIA}</p>}
+      {p.impactos.length > 0 && (
+        <div className="ia-impactos" data-impactos>
+          <div className="ia-procesos-titulo">
+            <Network size={14} /> Afecta también a otras partes de la app
+          </div>
+          <ul>
+            {p.impactos.map((i) => (
+              <li key={i.clave}>
+                <span className={`chip-mini ${i.gravedad === "rompe" ? "chip-rompe" : "chip-aviso"}`}>{i.gravedad === "rompe" ? "rompe" : "conviene"}</span> {i.mensaje}
+                <button type="button" className="enlace" disabled={ocupado} onClick={() => alPedir(`Haz también esto, en la misma propuesta: ${i.sugerencia}`)} title={i.sugerencia}>
+                  Hazlo también
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {p.tareasVelneo.length > 0 && <TareasVelneo propuesta={p} aceptada={e.estado === "aceptada"} />}
       {e.estado === "pendiente" ? (
@@ -379,6 +399,11 @@ function TareasVelneo({ propuesta, aceptada }: { propuesta: Propuesta; aceptada:
                 ))}
               </ul>
               {t.porque && <div className="prop-ayuda">Porque: {t.porque}</div>}
+              {t.doc?.map((u) => (
+                <a key={u} className="ia-doc" href={u.replace(/\.md$/, "")} target="_blank" rel="noopener noreferrer">
+                  <BookOpen size={12} /> Documentación de Velneo: {decodeURIComponent(u.replace(/^https:\/\/doc\.velneo\.com\//, "").replace(/\.md$/, "")).split("/").slice(-2).join(" › ")}
+                </a>
+              ))}
             </details>
           </li>
         ))}

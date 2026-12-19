@@ -10,6 +10,8 @@ import {
   HERRAMIENTAS_IA,
   sistemaIA,
   estadoTareas,
+  impactoComoTexto,
+  impactoDeCambios,
   tareasComoTexto,
   validarApp,
   validarEstructura,
@@ -155,7 +157,10 @@ describe("lo que se le enseña a la IA (solo estructura)", () => {
     expect(bloques[0]!.texto).toContain("# COMANDOS");
     expect(bloques[1]!.texto).toContain("ART_M");
     expect(bloques[1]!.texto).toContain("PÁGINA ABIERTA EN EL EDITOR: articulos");
-    expect(HERRAMIENTAS_IA.map((h) => h.nombre)).toEqual(["ver_tablas", "ver_procesos", "ver_pagina", "proponer"]);
+    expect(HERRAMIENTAS_IA.map((h) => h.nombre)).toEqual(["ver_tablas", "ver_procesos", "ver_pagina", "ver_relaciones", "proponer"]);
+    expect(bloques[1]!.texto).toMatch(/- articulos: tablas ART_M; .*abre ficha_articulo/);
+    expect(ejecutarHerramientaConsulta("ver_relaciones", { objeto: "ART_M" }, a, esquema())).toBe("Tabla ART_M: lo usan articulos, ficha_articulo.");
+    expect(ejecutarHerramientaConsulta("ver_relaciones", { objeto: "ficha_articulo" }, a, esquema())).toMatch(/^Página ficha_articulo \(\/articulo\/:clave\?\): la abren articulos/);
     expect(ejecutarHerramientaConsulta("ver_tablas", { tablas: ["ART_M", "NOPE"] }, a, esquema())).toMatch(/ART_M «[^»]+»[\s\S]*campos: .*NAME:texto[\s\S]*NOPE: no existe/);
     expect(ejecutarHerramientaConsulta("ver_procesos", { ids: ["FWK_PRUEBA"] }, a, esquema())).toMatch(/FWK_PRUEBA \(proceso\): variables .*TXT/);
   });
@@ -176,5 +181,42 @@ describe("estado de las tareas en Velneo", () => {
     e.tablas[0]!.campos.push({ ...e.tablas[0]!.campos[0]!, id: "PESO", nombre: "Peso" });
     const despues = estadoTareas(r.tareasVelneo, r.app.app, e, validarApp(r.app, e), declarado);
     expect(Object.fromEntries(despues)).toEqual({ "proceso:ART_RECALCULAR": "hecha", "campo:ART_M.PESO": "hecha", "otro:Revisar trigger": "aMano", "permiso:admin": "hecha", esquema: "hecha" });
+  });
+});
+
+describe("impacto en el resto de la app (la app como un todo)", () => {
+  const sin = (p: Record<string, any>, k: string) => {
+    const c = structuredClone(p);
+    delete c[k];
+    return c;
+  };
+  it("lista nueva: sin menú nadie llega; y debería abrir la ficha que ya existe de su tabla", () => {
+    const a = app();
+    const r = compilarEsbozo(a, esquema(), { resumen: "x", paginas: [sin(paginaNueva, "navegacion")] });
+    const i = impactoDeCambios(a, r.app, { creadas: r.creadas, tocadas: r.tocadas });
+    expect(i.map((x) => x.clave)).toEqual(["huerfana:caros", "enlazar:caros->ficha_articulo"]);
+    expect(i[1]!.sugerencia).toBe("En la página caros, que la fila de la rejilla abra la página ficha_articulo con clave = #ID");
+    expect(impactoComoTexto(i)).toMatch(/^- \[conviene\] Nadie llega a «Artículos caros»/);
+    // Con la acción de fila que abre la ficha («abrir.alPulsar») y en el menú: nada más que tocar.
+    const conectada = structuredClone(paginaNueva) as Record<string, any>;
+    conectada.contenido[0].props.accionesFila = [{ id: "abrir", texto: "Abrir" }];
+    conectada.contenido[0].eventos = { "abrir.alPulsar": { instrucciones: [{ cmd: "navegar", pagina: "ficha_articulo", parametros: { clave: "#ID" } }] } };
+    const r2 = compilarEsbozo(a, esquema(), { resumen: "x", paginas: [conectada] });
+    expect(errores(r2)).toEqual([]);
+    expect(r2.app.paginas.find((x) => x.id === "caros")!.conexiones).toContainEqual({ control: "rej", subcontrol: "abrir", senal: "alPulsar", manejador: "REJ_ABRIR_AL_PULSAR" });
+    expect(impactoDeCambios(a, r2.app, { creadas: r2.creadas, tocadas: r2.tocadas })).toEqual([]);
+  });
+
+  it("ficha nueva: las listas de esa tabla que no abren ninguna ficha, a enlazar; campo obligatorio nuevo: rompe las fichas de alta", () => {
+    const a = app();
+    // Sin la ficha que ya había: la lista de artículos no abre ninguna.
+    const base = { ...a, paginas: a.paginas.filter((p) => p.id !== "ficha_articulo") };
+    const ficha = { id: "ficha_nueva", ruta: "/ficha-nueva/:clave", titulo: "Artículo", fuentes: { art: { tipo: "registro", tabla: "ART_M", clave: "{param.clave}" } }, contenido: [{ tipo: "texto", props: { texto: "x" } }] };
+    const r = compilarEsbozo(base, null, { resumen: "x", paginas: [ficha] });
+    expect(errores(r)).toEqual([]);
+    const i = impactoDeCambios(base, r.app, { creadas: r.creadas, tocadas: r.tocadas });
+    expect(i.find((x) => x.clave === "enlazar:articulos->ficha_nueva")?.paginas).toEqual(["articulos"]);
+    const c = impactoDeCambios(a, a, { creadas: [], tocadas: [], declarado: { procesos: [], cambios: [{ tipo: "campo", tabla: "ART_M", id: "PESO", descripcion: "Peso, obligatorio" }] } });
+    expect(c).toEqual([expect.objectContaining({ clave: "campo:ART_M.PESO:ficha_articulo", gravedad: "rompe", sugerencia: "Añade el campo PESO a la ficha de la página ficha_articulo" })]);
   });
 });

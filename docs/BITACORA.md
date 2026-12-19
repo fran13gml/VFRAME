@@ -5,6 +5,23 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-19 — IA: la app como un todo (impacto en otras páginas) y documentación de Velneo como referencia
+
+Diseño: `claude/GENERADOR-IA.md` §9 y §10.
+
+**Hecho**
+- El mapa de la app pasa del editor al modelo (`modelo/src/mapa.ts`; el editor lo reexporta).
+- `modelo/src/ia/relaciones.ts`: qué usa cada página y cómo se conectan (en el resumen para la IA) y la herramienta `ver_relaciones`.
+- `modelo/src/ia/impacto.ts`: impacto determinista de una propuesta en el resto de la app (páginas a las que no se llega, listas y fichas sin enlazar, campos nuevos que faltan en otras fichas, enlaces rotos, roles, formularios reutilizables). La IA recibe una vuelta para completar o explicar; el desarrollador ve lo que quede con «Hazlo también».
+- Eventos de subobjetos en el esbozo (`"abrir.alPulsar"`, acción de fila).
+- `editor/lib/ia/doc-velneo.ts`: `buscar_doc_velneo` y `leer_doc_velneo` sobre doc.velneo.com (índice llms.txt, páginas .md, solo ese dominio, caché de un día). Las tareas de Velneo enlazan la documentación usada.
+- Pruebas: 322 modelo, 71 editor; e2e de impacto y «Hazlo también».
+
+**Pendiente**
+- Probar con Claude real: uso de la documentación y coste por petición.
+
+---
+
 ## 2026-12-19 — IA: «Qué hacer en Velneo para que funcione» y «Actualizar esquema»
 
 Diseño: `claude/GENERADOR-IA.md` §8.

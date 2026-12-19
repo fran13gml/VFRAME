@@ -31,13 +31,23 @@ describe("bucle del generador", () => {
     expect(f.propuesta.creadas).toEqual(["ia_articulos"]);
     expect(f.propuesta.problemas.filter((p) => p.nivel === "error")).toEqual([]);
     expect(f.propuesta.ops.map((o) => o.op)).toEqual(["crearPagina", "cambiarApp"]);
+    // La app como un todo: la lista nueva no abría la ficha de artículo que ya existe; la IA la conecta.
+    expect(ev.some((e) => e.tipo === "estado" && e.texto.startsWith("Revisando a qué más afecta"))).toBe(true);
+    expect(f.propuesta.resumen).toMatch(/abre la ficha de artículo/);
+    expect(f.propuesta.impactos).toEqual([]);
+  });
+
+  it("si la IA decide no tocar lo afectado, lo explica y el impacto queda a la vista", async () => {
+    const f = (await todo("una lista sola de artículos")).at(-1)!;
+    expect(f).toMatchObject({ tipo: "propuesta", propuesta: { notaIA: "No la enlazo con la ficha: es una consulta rápida." } });
+    expect(f.tipo === "propuesta" && f.propuesta.impactos.map((i) => i.clave)).toEqual(["enlazar:ia_articulos->ficha_articulo"]);
   });
 
   it("si el validador rechaza, la IA recibe los problemas y corrige", async () => {
     const ev = await todo("una pantalla mal hecha");
     expect(ev.some((e) => e.tipo === "estado" && e.texto.startsWith("Corrigiendo 1 problema"))).toBe(true);
     const f = ev.at(-1)!;
-    expect(f.tipo === "propuesta" && f.propuesta.resumen).toMatch(/Corregido/);
+    expect(f.tipo === "propuesta" && f.propuesta.problemas.filter((p) => p.nivel === "error")).toEqual([]);
   });
 
   it("preguntas cuando falta información; retoque de la página abierta; procesos que faltan en Velneo", async () => {
@@ -90,5 +100,47 @@ describe("proveedor Claude (API de mensajes)", () => {
     const p = new ProveedorAnthropic({ clave: "k", modelo: "m", url: "https://x", fetch: f });
     await expect(p.conversar({ sistema: [], mensajes: [], herramientas: [], maxTokens: 1 })).rejects.toThrow("ANTHROPIC_API_KEY");
     expect(n).toBe(1);
+  });
+});
+
+describe("documentación de Velneo (la biblia)", async () => {
+  const { leerIndice, buscarEnIndice, urlDocValida, buscarDocVelneo, leerDocVelneo, vaciarCacheDocVelneo } = await import("../lib/ia/doc-velneo");
+  const LLMS = `# Velneo
+
+## 38
+
+- [vDevelop](https://doc.velneo.com/velneo-vdevelop.md)
+  - [Proceso](https://doc.velneo.com/velneo-vdevelop/proceso.md)
+    - [Listas](https://doc.velneo.com/velneo-vdevelop/proceso/base-de-datos/listas.md): comandos de listas
+    - [Ejecución](https://doc.velneo.com/velneo-vdevelop/proceso/basicos/ejecucion.md)
+- [vAdmin](https://doc.velneo.com/velneo-vadmin.md)
+  - [Perfiles de seguridad](https://doc.velneo.com/velneo-vadmin/perfiles.md)
+`;
+
+  it("lee el índice anidado y busca sin tildes, con el título por delante", () => {
+    const e = leerIndice(LLMS);
+    expect(e).toHaveLength(6);
+    expect(e[2]).toEqual({ titulo: "Listas", url: "https://doc.velneo.com/velneo-vdevelop/proceso/base-de-datos/listas.md", ruta: "38 › vDevelop › Proceso", descripcion: "comandos de listas" });
+    expect(buscarEnIndice(e, "ejecución de procesos")[0]!.titulo).toBe("Ejecución");
+    expect(buscarEnIndice(e, "perfil seguridad vadmin")[0]!.titulo).toBe("Perfiles de seguridad");
+  });
+
+  it("solo doc.velneo.com, siempre en Markdown; sin el pie para agentes; con caché", async () => {
+    expect(urlDocValida("https://doc.velneo.com/velneo-vadmin/perfiles")).toBe("https://doc.velneo.com/velneo-vadmin/perfiles.md");
+    expect(urlDocValida("https://evil.example/x.md")).toBeNull();
+    expect(urlDocValida("https://doc.velneo.com/x.md?ask=algo")).toBeNull();
+    vaciarCacheDocVelneo();
+    const pedidas: string[] = [];
+    const f = (async (u: string) => {
+      pedidas.push(u);
+      return new Response(u.endsWith("llms.txt") ? LLMS : "# Perfiles\nTexto del perfil.\n\n---\n\n# Agent Instructions: Querying\nGET ...", { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await buscarDocVelneo("perfiles", f)).toMatch(/^Perfiles de seguridad — 38 › vAdmin — https:\/\/doc\.velneo\.com\/velneo-vadmin\/perfiles\.md/);
+    const t = await leerDocVelneo("https://doc.velneo.com/velneo-vadmin/perfiles", f);
+    expect(t).toBe("Fuente: https://doc.velneo.com/velneo-vadmin/perfiles.md\n\n# Perfiles\nTexto del perfil.");
+    await leerDocVelneo("https://doc.velneo.com/velneo-vadmin/perfiles.md", f);
+    await buscarDocVelneo("listas", f);
+    expect(pedidas).toEqual(["https://doc.velneo.com/llms.txt", "https://doc.velneo.com/velneo-vadmin/perfiles.md"]);
+    expect(await leerDocVelneo("https://otra.com/a", f)).toMatch(/Solo se pueden leer páginas de doc\.velneo\.com/);
   });
 });

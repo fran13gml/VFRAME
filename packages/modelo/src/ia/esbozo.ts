@@ -75,7 +75,7 @@ export const RetoqueEsbozo = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("cambiar"), pagina: z.string(), nodo: z.string(), props: z.record(z.string(), z.unknown()).optional(), comunes: z.record(z.string(), z.unknown()).optional() }),
   z.object({ tipo: z.literal("borrar"), pagina: z.string(), nodo: z.string() }),
   z.object({ tipo: z.literal("mover"), pagina: z.string(), nodo: z.string(), dentroDe: z.string(), posicion: z.number().int().min(0).optional() }),
-  z.object({ tipo: z.literal("evento"), pagina: z.string(), nodo: z.string(), senal: z.string(), evento: EventoEsbozo.nullable() }),
+  z.object({ tipo: z.literal("evento"), pagina: z.string(), nodo: z.string(), subcontrol: z.string().optional(), senal: z.string(), evento: EventoEsbozo.nullable() }),
   z.object({ tipo: z.literal("fuente"), pagina: z.string(), id: z.string(), fuente: z.unknown() }),
   z.object({ tipo: z.literal("variable"), pagina: z.string(), id: z.string(), variable: z.unknown() }),
   z.object({ tipo: z.literal("pagina"), pagina: z.string(), titulo: z.string().optional(), ruta: z.string().optional(), roles: z.array(z.string()).nullable().optional(), carpeta: z.string().nullable().optional() }),
@@ -90,6 +90,8 @@ export const ProcesoNecesario = z.object({
   entradas: z.array(z.object({ nombre: z.string(), tipo: z.string(), descripcion: z.string().optional() })).default([]),
   salidas: z.array(z.object({ nombre: z.string(), tipo: z.string(), descripcion: z.string().optional() })).default([]),
   pasos: z.array(z.string()).default([]),
+  /** Páginas de la documentación de Velneo en que se apoya. */
+  doc: z.array(z.string()).optional(),
 });
 export type ProcesoNecesario = z.infer<typeof ProcesoNecesario>;
 
@@ -99,6 +101,7 @@ export const CambioVelneo = z.object({
   tabla: z.string().optional(),
   descripcion: z.string(),
   pasos: z.array(z.string()).optional(),
+  doc: z.array(z.string()).optional(),
 });
 export type CambioVelneo = z.infer<typeof CambioVelneo>;
 
@@ -187,10 +190,12 @@ function compilarNodo(e: NodoEsbozo, ids: Set<string>, nombres: Set<string>, exi
   const nodo: Nodo = { id, tipo: e.tipo, ...(e.props ? { props: e.props } : {}) };
   for (const [k, v] of Object.entries(e)) if (COMUNES.has(k)) (nodo as unknown as Record<string, unknown>)[k] = v;
   if (e.hijos?.length) nodo.hijos = e.hijos.map((h, i) => compilarNodo(h, ids, nombres, existentes, `${donde} › ${id} › hijos[${i}]`, t).nodo);
-  for (const [senal, ev] of Object.entries(e.eventos ?? {})) {
-    const m = manejadorDe(ev, `${id}_${senal}`, nombres, { ...existentes, ...t.manejadores }, `${donde} › ${id} › eventos › ${senal}`);
+  for (const [clave, ev] of Object.entries(e.eventos ?? {})) {
+    // «senal» o «subcontrol.senal» (p. ej. «abrir.alPulsar»: la acción de fila «abrir» de una rejilla).
+    const [sub, senal] = clave.includes(".") ? (clave.split(".", 2) as [string, string]) : [undefined, clave];
+    const m = manejadorDe(ev, `${id}_${sub ? `${sub}_` : ""}${senal}`, nombres, { ...existentes, ...t.manejadores }, `${donde} › ${id} › eventos › ${clave}`);
     if (m.manejador) t.manejadores[m.nombre] = m.manejador;
-    t.conexiones.push({ control: id, senal, manejador: m.nombre });
+    t.conexiones.push({ control: id, ...(sub ? { subcontrol: sub } : {}), senal, manejador: m.nombre });
   }
   return { ...t, nodo };
 }
@@ -322,15 +327,15 @@ export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, cru
         }
         case "evento": {
           if (r.nodo !== "" && !ids.has(r.nodo)) throw new ErrorEsbozo(donde, `No hay ningún control ${r.nodo} en ${p.id}`);
-          const resto = p.conexiones.filter((c) => !(c.control === r.nodo && c.senal === r.senal));
+          const resto = p.conexiones.filter((c) => !(c.control === r.nodo && c.senal === r.senal && (c.subcontrol ?? undefined) === r.subcontrol));
           if (r.evento === null) {
             aplicar([{ op: "cambiarPagina", pagina: p.id, ruta: ["conexiones"], valor: resto }], donde);
             break;
           }
-          const m = manejadorDe(r.evento, `${r.nodo || "PAGINA"}_${r.senal}`, nombres, p.manejadores, donde);
+          const m = manejadorDe(r.evento, `${r.nodo || "PAGINA"}_${r.subcontrol ? `${r.subcontrol}_` : ""}${r.senal}`, nombres, p.manejadores, donde);
           const o: Operacion[] = [];
           if (m.manejador) o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["manejadores", m.nombre], valor: m.manejador });
-          o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["conexiones"], valor: [...resto, { control: r.nodo, senal: r.senal, manejador: m.nombre }] });
+          o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["conexiones"], valor: [...resto, { control: r.nodo, ...(r.subcontrol ? { subcontrol: r.subcontrol } : {}), senal: r.senal, manejador: m.nombre }] });
           aplicar(o, donde);
           break;
         }

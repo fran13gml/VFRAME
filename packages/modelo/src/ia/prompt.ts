@@ -7,6 +7,7 @@ import type { EsquemaLock } from "@velneo-builder/conector";
 import type { AppCargada } from "../validar.js";
 import { Fuente } from "../esquemas.js";
 import { VariablePagina } from "../eventos/tipos.js";
+import { verRelaciones } from "./relaciones.js";
 import { catalogoComandos, catalogoComponentes, catalogoSenalesPagina, formaDe, resumenApp, resumenEsquema, TIPOS_VARIABLE_IA, verPagina, verProcesos, verTablas } from "./catalogo.js";
 
 export interface BloqueSistema {
@@ -35,6 +36,13 @@ Principios:
   campos, índices, búsquedas o tablas nuevos en «cambiosVelneo» (tipo campo|indice|busqueda|tabla|otro), con pasos
   concretos de vDevelop. Úsalos en la página como si ya existieran. Los permisos de los perfiles de seguridad
   (vAdmin) los detecta VFRAME solo: no hace falta declararlos. No pidas nada a Velneo que no sea necesario.
+- La DOCUMENTACIÓN OFICIAL DE VELNEO es la referencia (si tienes buscar_doc_velneo): antes de escribir pasos de
+  vDevelop o vAdmin, comprueba ahí el nombre exacto de cada comando y cómo se configura, y pon en «doc» las URL
+  que hayas usado. Si no puedes comprobar algo, márcalo [VALIDAR] en el paso.
+- La app es un TODO conectado: antes de proponer, mira con ver_relaciones a qué más afecta el cambio (listas que
+  deberían abrir la ficha nueva, fichas que necesitan el campo nuevo, páginas que usan el formulario que tocas,
+  menú). Incluye en el mismo esbozo los retoques de otras páginas que hagan falta para que todo funcione junto, y
+  di en «resumen» qué tocas fuera de la página pedida y por qué. No toques lo que no tenga relación.
 - Registros siempre por su clave (campo ID), nunca por posición.
 - Usa los componentes de serie que mejor encajen (rejilla, ficha/formulario, filtros, indicadores, gráficos,
   pestañas, pasos, tablero…) antes que montar cosas a mano con muchos botones.
@@ -62,19 +70,21 @@ FORMATO DEL ESBOZO (entrada de «proponer»):
   "retoques": [ RETOQUE, ... ],                    // cambios en páginas que ya existen (o en las nuevas)
   "procesosNecesarios": [ { "id": "VTA_PED_SERVIR", "objetivo": "...", "tabla": "VTA_PED_G",
        "entradas": [{"nombre":"CLAVE","tipo":"texto"}], "salidas": [{"nombre":"OK","tipo":"booleano"}],
-       "pasos": ["Cargar lista ( VTA_PED_G, ID, CLAVE )", "..."] } ],
-  "cambiosVelneo": [ { "tipo": "campo", "tabla": "ART_M", "id": "PESO", "descripcion": "Peso en kg, numérico 3 decimales", "pasos": ["..."] } ],
+       "pasos": ["Cargar lista ( VTA_PED_G, ID, CLAVE )", "..."], "doc": ["https://doc.velneo.com/...md"] } ],
+  "cambiosVelneo": [ { "tipo": "campo", "tabla": "ART_M", "id": "PESO", "descripcion": "Peso en kg, numérico 3 decimales", "pasos": ["..."], "doc": ["..."] } ],
   "preguntas": []
 }
 NODO = { "id"?: "minuscula", "tipo": "<tipo del catálogo>", "props": { ... }, "hijos": [NODO...],
          "visibleSi"?/"activoSi"?/"soloLecturaSi"?/"roles"?: ...,
          "eventos": { "<señal del componente>": { "variables": { "R": {"tipo":"numero"} }, "instrucciones": [ INSTRUCCION ] } } }
+       Señal de un subobjeto (acción de fila de una rejilla): "<id de la acción>.<señal>", p. ej. "abrir.alPulsar"
+       con props.accionesFila: [{"id":"abrir","texto":"Abrir"}]. Para abrir una ficha: {"cmd":"navegar","pagina":"ficha","parametros":{"clave":"#ID"}}
 INSTRUCCION = { "cmd": "<id del comando>", ...parámetros..., "<subrama>": [INSTRUCCION...] }
 RETOQUE (campo "tipo"):
   {"tipo":"insertar","pagina":"p","dentroDe":"idControl","posicion"?:n,"nodo":NODO}
   {"tipo":"cambiar","pagina":"p","nodo":"id","props":{"k":valor|null},"comunes":{"visibleSi":"..."}}
   {"tipo":"borrar","pagina":"p","nodo":"id"}   {"tipo":"mover","pagina":"p","nodo":"id","dentroDe":"id","posicion"?:n}
-  {"tipo":"evento","pagina":"p","nodo":"id o \\"\\" para la página","senal":"alPulsar","evento":{variables,instrucciones}|null}
+  {"tipo":"evento","pagina":"p","nodo":"id o \\"\\" para la página","subcontrol"?:"idAccionFila","senal":"alPulsar","evento":{variables,instrucciones}|null}
   {"tipo":"fuente","pagina":"p","id":"f","fuente":{...}|null}   {"tipo":"variable","pagina":"p","id":"V","variable":{...}|null}
   {"tipo":"pagina","pagina":"p","titulo"?,"ruta"?,"roles"?,"carpeta"?}   {"tipo":"navegacion","pagina":"p","navegacion":{...}}
 
@@ -109,6 +119,11 @@ export const HERRAMIENTAS_IA: HerramientaIA[] = [
     entrada: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   },
   {
+    nombre: "ver_relaciones",
+    descripcion: "Qué partes de la app usan una tabla, un proceso, una búsqueda, una página o un formulario (y qué páginas abren a cuáles). Para saber a qué más afecta un cambio.",
+    entrada: { type: "object", properties: { objeto: { type: "string", description: "id de tabla, proceso, búsqueda, página o formulario" } }, required: ["objeto"] },
+  },
+  {
     nombre: "proponer",
     descripcion: "Entrega el esbozo (formato del sistema). VFRAME lo compila y lo valida: si hay problemas te los devuelve para que corrijas; si no, se lo enseña al desarrollador.",
     entrada: { type: "object", properties: { esbozo: { type: "object" } }, required: ["esbozo"] },
@@ -125,7 +140,23 @@ export function ejecutarHerramientaConsulta(nombre: string, entrada: Record<stri
       return verProcesos(esquema, lista(entrada.ids));
     case "ver_pagina":
       return verPagina(app, String(entrada.id ?? ""));
+    case "ver_relaciones":
+      return verRelaciones(app, String(entrada.objeto ?? ""));
     default:
       return `Herramienta desconocida: ${nombre}`;
   }
 }
+
+/** Herramientas de la documentación oficial de Velneo (las ejecuta el editor: necesitan red). */
+export const HERRAMIENTAS_DOC_VELNEO: HerramientaIA[] = [
+  {
+    nombre: "buscar_doc_velneo",
+    descripcion: "Busca en el índice de la documentación oficial de Velneo 38 (doc.velneo.com): comandos de proceso, objetos de vDevelop, vAdmin (perfiles, rutas de la API), funciones de fórmula. Devuelve título, sección y URL.",
+    entrada: { type: "object", properties: { texto: { type: "string", description: "palabras: nombre del comando u objeto («Recorrer lista», «perfil de seguridad», «acceso web»)" } }, required: ["texto"] },
+  },
+  {
+    nombre: "leer_doc_velneo",
+    descripcion: "Lee una página de la documentación oficial de Velneo (URL de buscar_doc_velneo).",
+    entrada: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
+  },
+];

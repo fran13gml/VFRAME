@@ -5,7 +5,8 @@
  */
 import "server-only";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { compilarEsbozo, ejecutarHerramientaConsulta, HERRAMIENTAS_IA, sistemaIA, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo } from "@velneo-builder/modelo";
+import { compilarEsbozo, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, sistemaIA, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo } from "@velneo-builder/modelo";
+import { buscarDocVelneo, docVelneoActiva, leerDocVelneo } from "./doc-velneo";
 import { ErrorProveedor, type BloqueIA, type MensajeIA, type ProveedorIA, type UsoIA } from "./proveedor";
 
 /** Un turno anterior del chat (solo texto; las propuestas viajan como su esbozo). */
@@ -25,6 +26,10 @@ export interface PropuestaIA {
   tareasVelneo: TareaVelneo[];
   /** Lo que la IA declaró (para volver a comprobar las tareas cuando se actualice el esquema). */
   declarado: DeclaradoVelneo;
+  /** Otras partes de la app afectadas que la propuesta no toca (con la sugerencia para pedirlo). */
+  impactos: Impacto[];
+  /** Lo que la IA dice al revisar el impacto (por qué no toca algo). */
+  notaIA?: string;
   /** El esbozo, para la conversación (siguientes retoques) y para depurar. */
   esbozo: unknown;
 }
@@ -40,7 +45,13 @@ const MAX_LLAMADAS = 12;
 const MAX_CORRECCIONES = 3;
 
 const describirConsulta = (nombre: string, e: Record<string, unknown>) =>
-  nombre === "ver_tablas" ? `Mirando las tablas ${(e.tablas as string[] | undefined)?.join(", ") ?? ""}` : nombre === "ver_procesos" ? `Mirando los procesos ${(e.ids as string[] | undefined)?.join(", ") ?? ""}` : nombre === "ver_pagina" ? `Leyendo la página ${String(e.id ?? "")}` : nombre;
+  nombre === "buscar_doc_velneo"
+    ? `Buscando en la documentación de Velneo: ${String(e.texto ?? "")}`
+    : nombre === "leer_doc_velneo"
+      ? `Leyendo la documentación de Velneo: ${String(e.url ?? "").replace(/^https:\/\/doc\.velneo\.com\//, "").replace(/\.md$/, "")}`
+      : nombre === "ver_relaciones"
+        ? `Mirando qué usa ${String(e.objeto ?? "")} en la app`
+        : nombre === "ver_tablas" ? `Mirando las tablas ${(e.tablas as string[] | undefined)?.join(", ") ?? ""}` : nombre === "ver_procesos" ? `Mirando los procesos ${(e.ids as string[] | undefined)?.join(", ") ?? ""}` : nombre === "ver_pagina" ? `Leyendo la página ${String(e.id ?? "")}` : nombre;
 
 const listaProblemas = (ps: Problema[]) =>
   ps
@@ -48,7 +59,7 @@ const listaProblemas = (ps: Problema[]) =>
     .map((p) => `- [${p.nivel}] ${p.donde}: ${p.mensaje}`)
     .join("\n") + (ps.length > 25 ? `\n… y ${ps.length - 25} más` : "");
 
-export async function* generar(o: { proveedor: ProveedorIA; app: AppCargada; esquema: EsquemaLock | null; paginaAbierta?: string; historial: TurnoChat[]; peticion: string; senal?: AbortSignal }): AsyncGenerator<EventoIA> {
+export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fetch; app: AppCargada; esquema: EsquemaLock | null; paginaAbierta?: string; historial: TurnoChat[]; peticion: string; senal?: AbortSignal }): AsyncGenerator<EventoIA> {
   const sistema = sistemaIA(o.app, o.esquema, o.paginaAbierta && o.app.paginas.some((p) => p.id === o.paginaAbierta) ? o.paginaAbierta : undefined);
   // El historial se pasa como texto; los turnos seguidos del mismo rol se juntan (la API pide alternarlos).
   const mensajes: MensajeIA[] = [];
@@ -61,12 +72,14 @@ export async function* generar(o: { proveedor: ProveedorIA; app: AppCargada; esq
   const uso: UsoIA = { entrada: 0, salida: 0, cache: 0 };
   let correcciones = 0;
   let ultima: PropuestaIA | null = null;
+  let impactoOfrecido = false;
+  const herramientas = docVelneoActiva() ? [...HERRAMIENTAS_IA, ...HERRAMIENTAS_DOC_VELNEO] : HERRAMIENTAS_IA;
 
   yield { tipo: "estado", texto: `Pensando con ${o.proveedor.nombre}…` };
   for (let llamada = 0; llamada < MAX_LLAMADAS; llamada++) {
     let r;
     try {
-      r = await o.proveedor.conversar({ sistema, mensajes, herramientas: HERRAMIENTAS_IA, maxTokens: 16000, ...(o.senal ? { senal: o.senal } : {}) });
+      r = await o.proveedor.conversar({ sistema, mensajes, herramientas, maxTokens: 16000, ...(o.senal ? { senal: o.senal } : {}) });
     } catch (e) {
       yield { tipo: "error", mensaje: e instanceof ErrorProveedor ? e.message : `Fallo de la IA: ${e instanceof Error ? e.message : String(e)}` };
       return;
@@ -78,7 +91,8 @@ export async function* generar(o: { proveedor: ProveedorIA; app: AppCargada; esq
     const llamadas = r.bloques.filter((b): b is Extract<BloqueIA, { tipo: "herramienta" }> => b.tipo === "herramienta");
     if (!llamadas.length) {
       if (ultima) {
-        yield { tipo: "propuesta", propuesta: ultima, uso };
+        const nota = r.bloques.flatMap((b) => (b.tipo === "texto" ? [b.texto] : [])).join("\n").trim();
+        yield { tipo: "propuesta", propuesta: nota ? { ...ultima, notaIA: nota } : ultima, uso };
         return;
       }
       const t = r.bloques.flatMap((b) => (b.tipo === "texto" ? [b.texto] : [])).join("\n").trim();
@@ -89,7 +103,9 @@ export async function* generar(o: { proveedor: ProveedorIA; app: AppCargada; esq
     for (const h of llamadas) {
       if (h.nombre !== "proponer") {
         yield { tipo: "estado", texto: describirConsulta(h.nombre, h.entrada) };
-        resultados.push({ tipo: "resultado", id: h.id, contenido: ejecutarHerramientaConsulta(h.nombre, h.entrada, o.app, o.esquema) });
+        const contenido =
+          h.nombre === "buscar_doc_velneo" ? await buscarDocVelneo(String(h.entrada.texto ?? ""), o.fetchDoc) : h.nombre === "leer_doc_velneo" ? await leerDocVelneo(String(h.entrada.url ?? ""), o.fetchDoc) : ejecutarHerramientaConsulta(h.nombre, h.entrada, o.app, o.esquema);
+        resultados.push({ tipo: "resultado", id: h.id, contenido });
         continue;
       }
       yield { tipo: "estado", texto: "Comprobando la propuesta con el validador…" };
@@ -111,11 +127,23 @@ export async function* generar(o: { proveedor: ProveedorIA; app: AppCargada; esq
         tareasVelneo: c.tareasVelneo,
         declarado: { procesos: Array.isArray(e.procesosNecesarios) ? e.procesosNecesarios : [], cambios: Array.isArray(e.cambiosVelneo) ? e.cambiosVelneo : [] },
         esbozo,
+        impactos: c.ops.length ? impactoDeCambios(o.app, c.app, { creadas: c.creadas, tocadas: c.tocadas, declarado: { procesos: Array.isArray(e.procesosNecesarios) ? e.procesosNecesarios : [], cambios: Array.isArray(e.cambiosVelneo) ? e.cambiosVelneo : [] } }) : [],
       };
       if ((errores.length || !c.ops.length) && correcciones < MAX_CORRECCIONES) {
         correcciones++;
         yield { tipo: "estado", texto: `Corrigiendo ${errores.length || 1} problema${errores.length === 1 ? "" : "s"} (vuelta ${correcciones} de ${MAX_CORRECCIONES})…` };
         resultados.push({ tipo: "resultado", id: h.id, error: true, contenido: errores.length ? `El validador de VFRAME rechaza la propuesta. Corrige esto y vuelve a llamar a «proponer» con el esbozo COMPLETO:\n${listaProblemas(errores)}` : "La propuesta no cambia nada: entrega páginas o retoques, o preguntas si falta información." });
+        continue;
+      }
+      // Válida: antes de entregarla, una vuelta para que mire a qué más afecta (la app es un todo).
+      if (!errores.length && ultima.impactos.length && !impactoOfrecido) {
+        impactoOfrecido = true;
+        yield { tipo: "estado", texto: `Revisando a qué más afecta (${ultima.impactos.length})…` };
+        resultados.push({
+          tipo: "resultado",
+          id: h.id,
+          contenido: `La propuesta es válida. Pero afecta a otras partes de la app:\n${impactoComoTexto(ultima.impactos)}\nSi para que la app funcione como un todo hay que cambiar alguna, vuelve a llamar a «proponer» con el esbozo COMPLETO incluyendo esos retoques. Si alguna no hace falta, no la incluyas y explica brevemente por qué en tu respuesta (sin llamar a herramientas).`,
+        });
         continue;
       }
       // Válida (o sin más vueltas): se entrega. Lo que quede, el desarrollador lo ve.
