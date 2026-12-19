@@ -1173,7 +1173,34 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         debe("tipo", (t) => t === "texto", "un texto");
       } else if (i.cmd === "inventarioRfid") debe("variable", (t) => t === "lista", "una lista de EPC");
       else if (i.cmd === "interpretarGs1" || i.cmd === "decodificarEpc" || i.cmd === "hacerFoto" || i.cmd === "generarCodigo") debe("variable", (t) => t === "objeto", "un objeto");
-      else if (i.cmd === "elegirFicheros") debe("variable", (t) => (i.varios === true ? t === "lista" : t === "objeto"), i.varios === true ? "una lista de ficheros" : "un objeto (fichero)");
+      else if (i.cmd === "leerNfc") debe("variable", (t) => t === "objeto", "un objeto");
+      else if (i.cmd === "leerTexto") {
+        debe("variable", (t) => t === "texto", "un texto");
+        debe("textoCompleto", (t) => t === "texto", "un texto");
+        if (typeof i.patron === "string" && i.patron) {
+          try {
+            new RegExp(i.patron, "iu");
+          } catch {
+            err(`${d} › patron`, `«${i.patron}» no es una expresión regular válida`);
+          }
+        }
+      } else if (i.cmd === "imprimirInforme") {
+        debe("variable", (t) => t === "objeto", "un objeto (fichero)");
+        if (i.accion === "variable" && !i.variable) err(`${d} › variable`, "Con «Solo guardar en una variable», indica la variable");
+        if (typeof i.variablePdf === "string" && i.variablePdf && typeof i.proceso === "string" && esquema) {
+          const pr = esquema.procesos.find((x) => x.id === i.proceso);
+          if (pr && !pr.variables.some((v) => v.id === i.variablePdf)) err(`${d} › variablePdf`, `El proceso ${i.proceso} no tiene la variable ${i.variablePdf} (local y no privada)`);
+        }
+      } else if (i.cmd === "localizar") {
+        debe("variable", (t) => t === "objeto" || t === "registro", "un registro");
+        const tabla = typeof i.tabla === "string" ? i.tabla : "";
+        if (tabla) usos.tablas.add(tabla);
+        if (i.origen === "busqueda" && typeof i.busqueda === "string" && i.busqueda) {
+          usos.busquedas.add(i.busqueda);
+          const b = esquema?.busquedas.find((x) => x.id === i.busqueda);
+          if (b && typeof i.variableTexto === "string" && i.variableTexto && !b.variables.some((v) => v.id === i.variableTexto)) err(`${d} › variableTexto`, `La búsqueda ${i.busqueda} no tiene la variable ${i.variableTexto}`);
+        }
+      } else if (i.cmd === "elegirFicheros") debe("variable", (t) => (i.varios === true ? t === "lista" : t === "objeto"), i.varios === true ? "una lista de ficheros" : "un objeto (fichero)");
       else if (i.cmd === "guardarFichero") {
         const tabla = typeof i.tabla === "string" ? i.tabla : "";
         const campo = typeof i.campo === "string" ? i.campo : "";

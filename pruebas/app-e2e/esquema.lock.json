@@ -849,6 +849,23 @@
           "tipo": "string"
         }
       ]
+    },
+    {
+      "id": "FWK_INFORME",
+      "variables": [
+        {
+          "id": "TITULO",
+          "tipo": "string"
+        },
+        {
+          "id": "SIN_PDF",
+          "tipo": "boolean"
+        },
+        {
+          "id": "PDF",
+          "tipo": "string"
+        }
+      ]
     }
   ],
   "busquedas": [
@@ -925,7 +942,8 @@
         ]
       },
       "procesos": [
-        "FWK_PRUEBA"
+        "FWK_PRUEBA",
+        "FWK_INFORME"
       ],
       "busquedas": [
         "EXS_ALT",
@@ -957,7 +975,8 @@
         ]
       },
       "procesos": [
-        "FWK_PRUEBA"
+        "FWK_PRUEBA",
+        "FWK_INFORME"
       ],
       "busquedas": [
         "EXS_ALT",

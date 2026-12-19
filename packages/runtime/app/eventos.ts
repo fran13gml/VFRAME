@@ -8,7 +8,7 @@
  */
 import { codigoError, mensajeError } from "@/lib/errores";
 import { VelneoError } from "@velneo-builder/conector";
-import { autorizarComando, COMANDOS_DATOS, esComandoDatos, objetoDe, peticionDatos, peticionFilas, VARIABLE_USUARIO, type PeticionComando, type RespuestaDatos, type ValoresDatos } from "@velneo-builder/modelo";
+import { autorizarComando, campoClaveDurable, COMANDOS_DATOS, LIMITE_LOCALIZADOR, esComandoDatos, objetoDe, peticionDatos, peticionFilas, VARIABLE_USUARIO, type PeticionComando, type RespuestaDatos, type ValoresDatos } from "@velneo-builder/modelo";
 import { destinoAuditoria } from "@/lib/auditoria";
 import { limites, textoEspera } from "@/lib/limites";
 import { ejecutarDatos, ejecutarFilas } from "@/lib/comandos-datos";
@@ -19,7 +19,7 @@ import { clienteVelneo, reglasDe } from "@/lib/velneo";
 
 type Primitivo = string | number | boolean | null;
 export type RespuestaComando =
-  | { ok: true; valor: unknown; variables: Record<string, unknown>; registros?: unknown[]; total?: number; datos?: RespuestaDatos }
+  | { ok: true; valor: unknown; variables: Record<string, unknown>; registros?: unknown[]; total?: number; datos?: RespuestaDatos; pdf?: { nombre: string; base64: string } }
   | { ok: false; mensaje: string; codigo: string | number };
 
 const esPrimitivo = (v: unknown): v is Primitivo => v === null || ["string", "number", "boolean"].includes(typeof v);
@@ -51,7 +51,7 @@ export async function comandoServidor(
     cadena: Array.isArray(entrada.cadena) ? entrada.cadena.map(String) : [],
     ruta: Array.isArray(entrada.ruta) ? entrada.ruta.map((x) => (typeof x === "number" ? x : String(x))) : [],
   };
-  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto", "registrarAuditoria", "modificarFilasRejilla", "eliminarFilasRejilla", ...COMANDOS_DATOS]);
+  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto", "registrarAuditoria", "modificarFilasRejilla", "eliminarFilasRejilla", "imprimirInforme", "localizar", ...COMANDOS_DATOS]);
   if (!a.ok) return no(a.motivo);
   const i = a.instruccion;
 
@@ -64,6 +64,28 @@ export async function comandoServidor(
       return { ok: true, valor: null, variables: {}, datos };
     } catch (e) {
       return { ok: false, mensaje: mensajeError(e, "No se pudo hablar con Velneo"), codigo: codigoError(e) ?? "error" };
+    }
+  }
+
+  if (i.cmd === "localizar") {
+    // Como un «Cargar lista» con la estructura de la definición; del navegador, solo lo escrito.
+    const tabla = String(i.tabla ?? "");
+    const t = app.esquema?.tablas.find((x) => x.id === tabla);
+    const clave = campoClaveDurable(t);
+    const columnas = Array.isArray(i.columnas) && i.columnas.length ? (i.columnas as string[]) : [String(i.campoBusqueda ?? "")].filter(Boolean);
+    const escrito = String((entrada.datos as { texto?: unknown } | undefined)?.texto ?? "").slice(0, 200);
+    const desdeBusqueda = i.origen === "busqueda";
+    const variable = String(i.variableTexto ?? "");
+    const pseudo = desdeBusqueda
+      ? { cmd: "cargarLista", origen: "busqueda", busqueda: i.busqueda, tablaBusqueda: tabla, variables: { [variable]: "texto" }, variable: "L", limite: LIMITE_LOCALIZADOR }
+      : { cmd: "cargarLista", tabla, filtros: [{ campo: i.campoBusqueda, op: "contains", valor: "texto" }], orden: i.orden ?? [], campos: [...new Set([...columnas, ...(clave ? [clave] : [])])], variable: "L", limite: LIMITE_LOCALIZADOR };
+    const pd = peticionDatos(pseudo, desdeBusqueda ? { variables: { [variable]: escrito } } : { filtros: [escrito] });
+    if (!pd.ok) return no(pd.motivo, "valor");
+    try {
+      const datos = await ejecutarDatos(clienteVelneo(app, rol, ctxReglas), reglasDe(app, rol, ctxReglas), app.esquema?.tablas ?? [], pd.peticion);
+      return { ok: true, valor: null, variables: {}, datos };
+    } catch (e) {
+      return { ok: false, mensaje: mensajeError(e, "No se pudo buscar en Velneo"), codigo: codigoError(e) ?? "error" };
     }
   }
 
@@ -137,6 +159,7 @@ export async function comandoServidor(
   if (sesion.conLogin && conUsuario) args[VARIABLE_USUARIO] = sesion.usuario.id;
   try {
     const r = await clienteVelneo(app, rol, ctxReglas).procesos.ejecutar(proceso, args);
+    if (i.cmd === "imprimirInforme") return pdfDeInforme(r.variables ?? {}, String(i.variablePdf || "PDF"), proceso);
     return { ok: true, valor: r.valorRetorno ?? null, variables: r.variables ?? {} };
   } catch (e) {
     if (e instanceof VelneoError) {
@@ -145,4 +168,13 @@ export async function comandoServidor(
     }
     return { ok: false, mensaje: e instanceof Error ? e.message : "No se pudo ejecutar el proceso", codigo: "error" };
   }
+}
+
+/** El PDF del informe: base64 (con o sin «data:») que empieza por %PDF; solo vuelve el PDF, no las demás variables. */
+function pdfDeInforme(variables: Record<string, unknown>, variable: string, proceso: string): RespuestaComando {
+  const v = variables[variable];
+  if (typeof v !== "string" || !v) return { ok: false, mensaje: `El proceso ${proceso} no ha dejado el PDF en la variable ${variable}`, codigo: "informe" };
+  const base64 = v.replace(/^data:[^,]*;base64,/, "").replace(/\s+/g, "");
+  if (!base64.startsWith("JVBER")) return { ok: false, mensaje: `La variable ${variable} no tiene un PDF en base64`, codigo: "informe" };
+  return { ok: true, valor: null, variables: {}, pdf: { nombre: `${proceso.toLowerCase()}.pdf`, base64 } };
 }

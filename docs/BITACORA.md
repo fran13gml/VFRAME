@@ -5,6 +5,36 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-19 — Imprimir informe, localizador, NFC, RFID por serie y OCR
+
+Detalle en `claude/LECTORES.md` §8-§13.
+
+**Comandos nuevos**
+- **Imprimir informe:** un proceso de Velneo deja el PDF en base64 en una variable (por defecto `PDF`).
+  - El servidor ejecuta el proceso de la definición, comprueba que es un PDF (`%PDF`) y devuelve solo el PDF.
+  - Después: vista previa (con Imprimir y Descargar), imprimir directamente, descargar o guardar en una variable fichero.
+- **Localizador:** buscador que filtra al escribir (250 ms) sobre un campo de la tabla o con una búsqueda de Velneo (índices). Se elige con flechas, Intro o doble clic.
+  - El servidor monta la petición con la estructura de la definición, añadiendo la clave ID; del navegador solo llega lo escrito. 50 filas cada vez.
+- **Leer y Escribir etiqueta NFC** (Web NFC, Chrome en Android). Sin NFC, va a «Si falla» con el código `nfc`.
+- **Inventario RFID por USB o serie** (Web Serial): busca los EPC en cada línea (`EPC:…,RSSI:…`) y recuerda el lector autorizado.
+- **Leer texto (OCR):** Tesseract 7 en WebAssembly (español o inglés), servido por la app (`/api/ocr`). La imagen no sale del equipo y el usuario corrige el texto antes de aceptar. Con un patrón, guarda el lote, la caducidad, etc.
+
+**Diseñado, pendiente del agente:**
+- lectores fijos y arcos (LLRP o REST/MQTT → agente → proceso `FWK_LECTURA_RFID` → señal «Al leer el arco»);
+- escritura UHF al imprimir con una impresora RFID (ZPL `^RFW`).
+
+**Seguridad**
+- CSP: `frame-src 'self' blob:` (vista previa) y `worker-src 'self' blob:` (OCR).
+- Dependencias nuevas: `tesseract.js` 7, con los datos de idioma `@tesseract.js-data/spa` y `eng`. Se cargan solo al leer texto.
+
+**Simulador:** proceso `FWK_INFORME`, que genera un PDF real.
+
+**Pruebas:**
+- unitarias: modelo 302;
+- punta a punta: `informes.spec.ts`, con vista previa, descarga de un PDF real, informe sin PDF, localizador por campo y por búsqueda, RFID por un puerto serie simulado, NFC sin soporte y OCR real de una imagen con extracción del lote; 79 en total, todas pasan.
+
+---
+
 ## 2026-12-16 — Lectores: cámara, pistola, RFID, GS1, EPC, generar códigos y ficheros
 
 Decisiones preguntadas a Frankie; detalle en `claude/LECTORES.md`.

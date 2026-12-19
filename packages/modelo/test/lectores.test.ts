@@ -1,3 +1,4 @@
+import { extraerPatron } from "../src/index.js";
 import { describe, expect, it } from "vitest";
 import {
   codificarSgtin96,
@@ -186,5 +187,61 @@ describe("comandos de lectores en el intérprete", () => {
     );
     expect(enviados).toEqual([{ clave: 7, fichero: f }]);
     expect(r.log).toEqual(["mensaje: guardado", expect.stringMatching(/no es un fichero/)]);
+  });
+});
+
+
+describe("cuarta parte: informe, localizador, NFC y OCR en el intérprete", () => {
+  it("extraerPatron: primer grupo, todo lo que encaja, sin patrón o patrón roto", () => {
+    expect(extraerPatron("LOTE L4821 CAD 12/2027", "L([0-9]{4})")).toBe("4821");
+    expect(extraerPatron("lote l4821", "L[0-9]{4}")).toBe("l4821");
+    expect(extraerPatron("abc", "")).toBe("abc");
+    expect(extraerPatron("abc", "(")).toBeNull();
+    expect(extraerPatron("abc", "\\d+")).toBeNull();
+  });
+  it("Imprimir informe: argumentos calculados, nombre, acción; error a «Si falla»", async () => {
+    const h = anfitrion();
+    const vistos: string[] = [];
+    const pdf = { nombre: "x.pdf", tipo: "application/pdf", tamano: 4, datos: "data:application/pdf;base64,JVBERi0=" };
+    let n = 0;
+    h.a.informe = async (_p, args) => {
+      if (n++) throw new Error("sin PDF");
+      vistos.push(JSON.stringify(args));
+      return pdf;
+    };
+    h.a.verPdf = async (f) => void vistos.push(`ver ${f.nombre}`);
+    const r = await correr(
+      [
+        { cmd: "imprimirInforme", proceso: "P", argumentos: { NUM: "3 + 4" }, nombre: "'Pedido 7/2026'", variable: "F", siOk: [{ cmd: "mensaje", texto: "jsonGet(F, 'nombre')" }] },
+        { cmd: "imprimirInforme", proceso: "P", siError: [{ cmd: "mensaje", texto: "error.mensaje" }] },
+      ],
+      { F: { tipo: "objeto" } },
+      h,
+    );
+    expect(vistos).toEqual(['{"NUM":7}', "ver Pedido 7-2026.pdf"]);
+    expect(r.log).toEqual(["mensaje: Pedido 7-2026.pdf", "mensaje: sin PDF"]);
+  });
+  it("Localizador, NFC (sin Web NFC: «Si falla») y Leer texto con patrón", async () => {
+    const h = anfitrion();
+    h.a.localizar = async (_p, spec) => (spec.inicial === "po" ? { ID: 3, NAME: "Pollo" } : null);
+    h.a.leerTexto = async () => "LOTE L4821";
+    const r = await correr(
+      [
+        { cmd: "localizar", tabla: "ART_M", campoBusqueda: "NAME", inicial: "'po'", variable: "R", siOk: [{ cmd: "mensaje", texto: "jsonGet(R, 'NAME')" }] },
+        { cmd: "leerNfc", variable: "N", siError: [{ cmd: "mensaje", texto: "error.codigo" }] },
+      ],
+      { R: { tipo: "objeto" }, N: { tipo: "objeto" } },
+      h,
+    );
+    expect(r.log).toEqual(["mensaje: Pollo", "mensaje: nfc"]);
+    const r2 = await correr(
+      [
+        { cmd: "leerTexto", patron: "L([0-9]{4})", variable: "T", siOk: [{ cmd: "mensaje", texto: "T" }] },
+        { cmd: "leerTexto", patron: "CAD", variable: "T", textoCompleto: "C", siNo: [{ cmd: "mensaje", texto: "'no: ' + C" }] },
+      ],
+      { T: { tipo: "texto" }, C: { tipo: "texto" } },
+      h,
+    );
+    expect(r2.log.slice(2)).toEqual(["mensaje: 4821", "mensaje: no: LOTE L4821"]);
   });
 });

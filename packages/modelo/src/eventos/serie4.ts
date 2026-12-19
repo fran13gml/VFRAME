@@ -63,8 +63,15 @@ definirComando({
   velneo: null,
   carpeta: LECTORES,
   descripcion:
-    "Recoge las etiquetas RFID UHF que lee una PDA en modo teclado (Zebra DataWedge, Chainway, Honeywell…; cada EPC + Intro) mientras se aprieta el gatillo, durante unos segundos o hasta «Terminar». Sin repetidos y con contador. Deja la lista de EPC; «Decodificar EPC» saca GTIN y serie de cada uno.",
+    "Recoge las etiquetas RFID UHF que lee una PDA en modo teclado (Zebra DataWedge, Chainway, Honeywell…; cada EPC + Intro) o un lector de sobremesa por USB o serie que manda texto (Web Serial: busca los EPC en cada línea), mientras se aprieta el gatillo, durante unos segundos o hasta «Terminar». Sin repetidos y con contador. Deja la lista de EPC; «Decodificar EPC» saca GTIN y serie de cada uno.",
   parametros: z.object({
+    con: prop.opciones({
+      etiqueta: "Lector",
+      opciones: ["teclado", "serie"],
+      etiquetas: { teclado: "PDA o lector en modo teclado", serie: "Lector USB o serie (Chrome o Edge de escritorio)" },
+      defecto: "teclado",
+    }),
+    baudios: prop.numero({ etiqueta: "Velocidad (baudios)", min: 1200, max: 921600, entero: true, defecto: 115200, soloSi: { prop: "con", en: ["serie"] } }),
     segundos: prop.numero({ etiqueta: "Segundos", min: 0, max: 600, entero: true, defecto: 0, ayuda: "0 = hasta pulsar «Terminar»." }),
     patron: prop.opciones({
       etiqueta: "Qué se acepta",

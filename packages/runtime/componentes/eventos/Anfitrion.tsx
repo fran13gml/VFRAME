@@ -33,6 +33,7 @@ import { useNotificar, type TipoAviso } from "./Notificaciones";
 import * as t2 from "./tanda2";
 import { rejillaEnPantalla } from "../FocoRejilla";
 import * as lec from "./lectores";
+import * as lec2 from "./lectores2";
 
 export interface Senal {
   control: string;
@@ -92,19 +93,27 @@ export function AnfitrionEventos(p: Props) {
   // Lectores y ficheros: un diálogo cada vez (cámara, pistola, RFID, ficheros, foto).
   const [lector, setLector] = useState<
     | { tipo: "escaner"; spec: EspecEscaner; fin: (r: lec.Leido[] | null) => void }
-    | { tipo: "rfid"; spec: { segundos: number; patron: string; titulo?: string }; fin: (r: string[] | null) => void }
+    | { tipo: "rfid"; spec: { con: "teclado" | "serie"; baudios: number; segundos: number; patron: string; titulo?: string }; fin: (r: string[] | null) => void }
+    | { tipo: "pdf"; spec: Fichero; fin: (r: null) => void }
+    | { tipo: "localizar"; spec: { titulo?: string; inicial: string; columnas: string[] }; buscar: (t: string) => Promise<Record<string, unknown>[]>; fin: (r: Record<string, unknown> | null) => void }
+    | { tipo: "nfc"; spec: { modo: "leer" | "escribir"; titulo?: string; contenido?: string; tipo?: string }; fin: (r: unknown) => void; fallar: (e: Error) => void }
+    | { tipo: "ocr"; spec: { titulo?: string; idioma: string }; fin: (r: string | null) => void }
     | { tipo: "ficheros"; spec: { tipos: string; varios: boolean; maxMb: number; reducir: number; titulo?: string }; fin: (r: Fichero[] | null) => void }
     | { tipo: "foto"; spec: { maxLado: number; calidad: number; titulo?: string }; fin: (r: Fichero | null) => void }
     | null
   >(null);
   const abrirLector = useCallback(
-    <T,>(d: { tipo: string; spec: unknown }) =>
-      new Promise<T | null>((resolver) =>
+    <T,>(d: { tipo: string; spec: unknown; [k: string]: unknown }) =>
+      new Promise<T | null>((resolver, rechazar) =>
         setLector({
           ...d,
           fin: (r: unknown) => {
             setLector(null);
             resolver(r as T | null);
+          },
+          fallar: (e: Error) => {
+            setLector(null);
+            rechazar(new ErrorManejador(e.message, "dispositivo"));
           },
         } as never),
       ),
@@ -255,6 +264,25 @@ export function AnfitrionEventos(p: Props) {
             throw new ErrorManejador(j.mensaje ?? "No se pudo guardar el fichero", j.codigo);
           }
         },
+        // Informes, localizador, NFC y OCR (LECTORES.md §8-§11).
+        informe: async (q, argumentos) => {
+          const r = await servidor(q.cadena, q.ruta, { argumentos });
+          if (!r.pdf) throw new ErrorManejador("El proceso no ha devuelto el PDF", "informe");
+          return { nombre: r.pdf.nombre, tipo: "application/pdf", tamano: Math.floor((r.pdf.base64.length * 3) / 4), datos: `data:application/pdf;base64,${r.pdf.base64}` };
+        },
+        verPdf: async (f) => {
+          await abrirLector<null>({ tipo: "pdf", spec: f });
+        },
+        imprimirPdf: lec2.imprimirPdf,
+        localizar: (q, spec) =>
+          abrirLector<Record<string, unknown>>({ tipo: "localizar", spec, buscar: async (texto: string) => ((await servidor(q.cadena, q.ruta, { datos: { texto } as never })).datos?.registros ?? []) as Record<string, unknown>[] }),
+        ...(lec2.hayNfc()
+          ? {
+              leerNfc: (spec: { titulo?: string }) => abrirLector<Record<string, unknown>>({ tipo: "nfc", spec: { ...spec, modo: "leer" } }),
+              escribirNfc: async (spec: { titulo?: string; contenido: string; tipo: string }) => (await abrirLector<boolean>({ tipo: "nfc", spec: { ...spec, modo: "escribir" } })) === true,
+            }
+          : {}),
+        leerTexto: (spec) => abrirLector<string>({ tipo: "ocr", spec }),
         // Tanda 2 (CATALOGO-COMANDOS.md §6).
         datos: async (q, valores) => (await servidor(q.cadena, q.ruta, { datos: valores })).datos ?? {},
         auditar: async (q, texto) => {
@@ -427,6 +455,10 @@ export function AnfitrionEventos(p: Props) {
           {lector.tipo === "rfid" && <lec.DialogoRfid spec={lector.spec} terminar={lector.fin} />}
           {lector.tipo === "ficheros" && <lec.DialogoFicheros spec={lector.spec} terminar={lector.fin} />}
           {lector.tipo === "foto" && <lec.DialogoFoto spec={lector.spec} terminar={lector.fin} />}
+          {lector.tipo === "pdf" && <lec2.DialogoPdf fichero={lector.spec} cerrar={() => lector.fin(null)} />}
+          {lector.tipo === "localizar" && <lec2.DialogoLocalizador spec={lector.spec} buscar={lector.buscar} terminar={lector.fin} />}
+          {lector.tipo === "nfc" && <lec2.DialogoNfc {...lector.spec} terminar={lector.fin} fallar={lector.fallar} />}
+          {lector.tipo === "ocr" && <lec2.DialogoOcr spec={lector.spec} terminar={lector.fin} />}
         </div>
       )}
       {!dialogo && dialogosDatos[0] && (

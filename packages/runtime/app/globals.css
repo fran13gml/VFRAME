@@ -156,6 +156,21 @@ textarea.dlg-entrada { resize: vertical; }
 .ficheros-zona.encima { border-color: var(--principal); background: color-mix(in srgb, var(--principal) 6%, #fff); }
 .ficheros-zona p { margin: 0; }
 
+.dialogo-pdf { width: min(96vw, 60rem); height: min(92vh, 56rem); display: flex; flex-direction: column; padding: 0.75rem; }
+.pdf-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+.pdf-cabecera .dialogo-botones { margin: 0; }
+.pdf-marco { flex: 1; width: 100%; border: 1px solid var(--borde); border-radius: 6px; background: #f3f4f6; }
+.dialogo-localizador { width: min(96vw, 44rem); }
+.localizador-lista { margin: 0.75rem 0; max-height: 50vh; overflow: auto; border: 1px solid var(--borde); border-radius: 8px; }
+.localizador-lista table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.localizador-lista th, .localizador-lista td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--borde); }
+.localizador-lista th { position: sticky; top: 0; background: #f9fafb; }
+.localizador-lista tr.fila-foco td { background: color-mix(in srgb, var(--principal) 12%, #fff); }
+.localizador-lista tbody tr { cursor: pointer; }
+.localizador-vacio { padding: 1rem; color: #667085; margin: 0; }
+.dialogo-nfc { width: min(92vw, 24rem); text-align: center; }
+.nfc-icono { font-size: 2.5rem; letter-spacing: -0.3rem; color: var(--principal); transform: rotate(90deg); margin: 0.5rem auto 1rem; width: 3rem; }
+
 /* «Imprimir la página»: solo el contenido. */
 @media print {
   .cabecera, .dialogo-fondo, .cargando-fondo, .vf-barra, .vf-notificaciones { display: none !important; }

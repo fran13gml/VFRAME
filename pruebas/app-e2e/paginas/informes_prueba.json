@@ -1,0 +1,90 @@
+{
+  "id": "informes_prueba",
+  "ruta": "/informes-prueba",
+  "titulo": "Informes, localizador, NFC, OCR y RFID serie",
+  "fuentes": {},
+  "variables": {},
+  "manejadores": {
+    "VISTA": {
+      "lenguaje": "velneo", "variables": {},
+      "instrucciones": [
+        { "cmd": "imprimirInforme", "proceso": "FWK_INFORME", "argumentos": { "TITULO": "'Pedido 7'" }, "accion": "vista", "nombre": "'pedido-7'",
+          "siOk": [{ "cmd": "notificar", "texto": "'vista cerrada'" }], "siError": [{ "cmd": "mensaje", "texto": "'falló: ' + error.mensaje" }] }
+      ]
+    },
+    "DESCARGAR": {
+      "lenguaje": "velneo", "variables": { "F": { "tipo": "objeto" } },
+      "instrucciones": [
+        { "cmd": "imprimirInforme", "proceso": "FWK_INFORME", "argumentos": { "TITULO": "'Albarán'" }, "accion": "descargar", "nombre": "'albaran'", "variable": "F",
+          "siOk": [{ "cmd": "notificar", "texto": "'descargado ' + jsonGet(F, 'nombre')" }] }
+      ]
+    },
+    "SINPDF": {
+      "lenguaje": "velneo", "variables": {},
+      "instrucciones": [
+        { "cmd": "imprimirInforme", "proceso": "FWK_INFORME", "argumentos": { "SIN_PDF": "true" }, "accion": "vista",
+          "siError": [{ "cmd": "mensaje", "texto": "'falló: ' + error.mensaje" }] }
+      ]
+    },
+    "LOCALIZAR": {
+      "lenguaje": "velneo", "variables": { "R": { "tipo": "registro", "tabla": "ART_M" } },
+      "instrucciones": [
+        { "cmd": "localizar", "tabla": "ART_M", "campoBusqueda": "NAME", "columnas": ["ID", "NAME"], "titulo": "'Buscar artículo'", "variable": "R",
+          "siOk": [{ "cmd": "mensaje", "texto": "'elegido ' + jsonGet(R, 'NAME') + ' id ' + jsonGet(R, 'ID')" }],
+          "siCancela": [{ "cmd": "notificar", "texto": "'sin elegir'" }] }
+      ]
+    },
+    "LOCALIZAR_BUS": {
+      "lenguaje": "velneo", "variables": { "R": { "tipo": "registro", "tabla": "ART_M" } },
+      "instrucciones": [
+        { "cmd": "localizar", "tabla": "ART_M", "origen": "busqueda", "busqueda": "EXS_ALT", "variableTexto": "ART", "columnas": ["ID", "NAME"], "variable": "R",
+          "siOk": [{ "cmd": "mensaje", "texto": "'búsqueda ' + jsonGet(R, 'ID')" }] }
+      ]
+    },
+    "OCR": {
+      "lenguaje": "velneo", "variables": { "T": { "tipo": "texto" }, "TODO": { "tipo": "texto" } },
+      "instrucciones": [
+        { "cmd": "leerTexto", "idioma": "spa", "patron": "L([0-9]{4})", "variable": "T", "textoCompleto": "TODO",
+          "siOk": [{ "cmd": "mensaje", "texto": "'lote ' + T" }],
+          "siNo": [{ "cmd": "mensaje", "texto": "'sin lote: ' + TODO" }],
+          "siError": [{ "cmd": "mensaje", "texto": "'falló: ' + error.mensaje" }] }
+      ]
+    },
+    "NFC": {
+      "lenguaje": "velneo", "variables": { "N": { "tipo": "objeto" } },
+      "instrucciones": [
+        { "cmd": "leerNfc", "variable": "N", "siOk": [{ "cmd": "mensaje", "texto": "jsonGet(N, 'serie')" }], "siError": [{ "cmd": "mensaje", "texto": "'falló: ' + error.mensaje" }] }
+      ]
+    },
+    "RFIDSERIE": {
+      "lenguaje": "velneo", "variables": { "L": { "tipo": "lista" }, "T": { "tipo": "texto" } },
+      "instrucciones": [
+        { "cmd": "inventarioRfid", "con": "serie", "baudios": 9600, "variable": "L",
+          "siOk": [{ "cmd": "listaATexto", "lista": "L", "separador": ",", "variable": "T" }, { "cmd": "mensaje", "texto": "'serie ' + T" }] }
+      ]
+    }
+  },
+  "conexiones": [
+    { "control": "bVista", "senal": "alPulsar", "manejador": "VISTA" },
+    { "control": "bDescargar", "senal": "alPulsar", "manejador": "DESCARGAR" },
+    { "control": "bSinPdf", "senal": "alPulsar", "manejador": "SINPDF" },
+    { "control": "bLocalizar", "senal": "alPulsar", "manejador": "LOCALIZAR" },
+    { "control": "bLocalizarBus", "senal": "alPulsar", "manejador": "LOCALIZAR_BUS" },
+    { "control": "bOcr", "senal": "alPulsar", "manejador": "OCR" },
+    { "control": "bNfc", "senal": "alPulsar", "manejador": "NFC" },
+    { "control": "bRfid", "senal": "alPulsar", "manejador": "RFIDSERIE" }
+  ],
+  "raiz": {
+    "id": "principal", "tipo": "seccion", "props": { "titulo": "Informes y más lectores" },
+    "hijos": [
+      { "id": "bVista", "tipo": "boton", "props": { "texto": "Vista previa" } },
+      { "id": "bDescargar", "tipo": "boton", "props": { "texto": "Descargar informe" } },
+      { "id": "bSinPdf", "tipo": "boton", "props": { "texto": "Informe sin PDF" } },
+      { "id": "bLocalizar", "tipo": "boton", "props": { "texto": "Localizar" } },
+      { "id": "bLocalizarBus", "tipo": "boton", "props": { "texto": "Localizar por búsqueda" } },
+      { "id": "bOcr", "tipo": "boton", "props": { "texto": "Leer texto" } },
+      { "id": "bNfc", "tipo": "boton", "props": { "texto": "Leer NFC" } },
+      { "id": "bRfid", "tipo": "boton", "props": { "texto": "RFID serie" } }
+    ]
+  }
+}

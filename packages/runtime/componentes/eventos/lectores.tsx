@@ -347,43 +347,99 @@ export function DialogoEscaner({ spec, terminar }: { spec: EspecEscaner; termina
 
 // ---------------------------------------------------------------- inventario RFID (modo teclado)
 
-const PATRONES: Record<string, RegExp> = { epc96: /^[0-9A-F]{24}$/, epc: /^(?:[0-9A-F]{4}){2,16}$/, cualquiera: /^.+$/ };
+/** EPC dentro de una línea (un lector serie manda p. ej. «EPC:3000…,RSSI:-52»; una PDA, solo el EPC). */
+const BUSCAR_EPC: Record<string, RegExp> = { epc96: /(?<![0-9A-F])[0-9A-F]{24}(?![0-9A-F])/gi, epc: /(?<![0-9A-F])(?:[0-9A-F]{4}){2,16}(?![0-9A-F])/gi };
 
-export function DialogoRfid({ spec, terminar }: { spec: { segundos: number; patron: string; titulo?: string }; terminar: (r: string[] | null) => void }) {
+type PuertoSerie = { open(o: { baudRate: number }): Promise<void>; close(): Promise<void>; readable: ReadableStream<Uint8Array> | null };
+type ApiSerie = { requestPort(): Promise<PuertoSerie>; getPorts(): Promise<PuertoSerie[]> };
+const serie = () => (navigator as Navigator & { serial?: ApiSerie }).serial;
+
+export function DialogoRfid({ spec, terminar }: { spec: { con?: "teclado" | "serie"; baudios?: number; segundos: number; patron: string; titulo?: string }; terminar: (r: string[] | null) => void }) {
   useLectorAbierto();
+  const conSerie = spec.con === "serie";
   const [epcs, setEpcs] = useState<string[]>([]);
   const [descartadas, setDescartadas] = useState(0);
   const [quedan, setQuedan] = useState(spec.segundos);
+  const [puerto, setPuerto] = useState<"sin" | "conectando" | "conectado" | "error">("sin");
+  const [errorPuerto, setErrorPuerto] = useState<string | null>(null);
   const conjunto = useRef(new Set<string>());
   const acabado = useRef(false);
+  const abierto = useRef<{ p: PuertoSerie; lector: ReadableStreamDefaultReader<string> | null } | null>(null);
+  const cerrarPuerto = useCallback(async () => {
+    const a = abierto.current;
+    abierto.current = null;
+    if (!a) return;
+    await a.lector?.cancel().catch(() => {});
+    await a.p.close().catch(() => {});
+  }, []);
   const fin = useCallback(
     (r: string[] | null) => {
       if (acabado.current) return;
       acabado.current = true;
+      void cerrarPuerto();
       terminar(r);
     },
-    [terminar],
+    [terminar, cerrarPuerto],
   );
-  useEffect(
-    () =>
-      escucharTeclado(
-        (t) => {
-          // Algunas PDA mandan varias etiquetas en una línea (separadas por espacios o comas).
-          for (const trozo of t.split(/[\s,;]+/).filter(Boolean)) {
-            const epc = spec.patron === "cualquiera" ? trozo : trozo.toUpperCase();
-            if (!(PATRONES[spec.patron] ?? PATRONES.epc96!).test(epc)) {
-              setDescartadas((n) => n + 1);
-              continue;
-            }
-            if (conjunto.current.has(epc)) continue;
-            conjunto.current.add(epc);
-            setEpcs([...conjunto.current]);
-          }
-        },
-        { minimo: 4, intervaloMs: 80 },
-      ),
+  /** Una lectura (línea del teclado o del puerto): saca los EPC y los añade sin repetir. */
+  const procesar = useCallback(
+    (linea: string) => {
+      const encontrados = spec.patron === "cualquiera" ? [linea.trim()].filter(Boolean) : [...linea.matchAll(BUSCAR_EPC[spec.patron] ?? BUSCAR_EPC.epc96!)].map((m) => m[0].toUpperCase());
+      if (!encontrados.length) {
+        if (linea.trim()) setDescartadas((n) => n + 1);
+        return;
+      }
+      let nuevo = false;
+      for (const epc of encontrados) {
+        if (conjunto.current.has(epc)) continue;
+        conjunto.current.add(epc);
+        nuevo = true;
+      }
+      if (nuevo) setEpcs([...conjunto.current]);
+    },
     [spec.patron],
   );
+  useEffect(() => (conSerie ? undefined : escucharTeclado(procesar, { minimo: 4, intervaloMs: 80 })), [conSerie, procesar]);
+
+  /** Lector por USB o serie (Web Serial): se lee por líneas hasta terminar. */
+  const conectar = useCallback(
+    async (elegir: boolean) => {
+      const api = serie();
+      if (!api) {
+        setPuerto("error");
+        setErrorPuerto("Este navegador no tiene puerto serie: usa Chrome o Edge de escritorio");
+        return;
+      }
+      try {
+        // Un lector ya autorizado se abre solo; si no, lo elige el usuario (hace falta su clic).
+        const p = elegir ? await api.requestPort() : (await api.getPorts())[0];
+        if (!p) return;
+        setPuerto("conectando");
+        await p.open({ baudRate: spec.baudios ?? 115200 });
+        const lector = p.readable!.pipeThrough(new TextDecoderStream() as unknown as ReadableWritablePair<string, Uint8Array>).getReader();
+        abierto.current = { p, lector };
+        setPuerto("conectado");
+        let resto = "";
+        for (;;) {
+          const { value, done } = await lector.read();
+          if (done) break;
+          resto += value;
+          const lineas = resto.split(/\r\n|\n|\r/);
+          resto = lineas.pop() ?? "";
+          for (const l of lineas) procesar(l);
+        }
+      } catch (e) {
+        if (acabado.current) return;
+        setPuerto("error");
+        setErrorPuerto((e as Error).name === "NotFoundError" ? "No se ha elegido ningún lector" : `No se pudo abrir el lector: ${(e as Error).message}`);
+      }
+    },
+    [spec.baudios, procesar],
+  );
+  useEffect(() => {
+    if (conSerie) void conectar(false);
+    return () => void cerrarPuerto();
+  }, [conSerie, conectar, cerrarPuerto]);
   useEffect(() => {
     if (!spec.segundos) return;
     const t = setInterval(() => {
@@ -404,7 +460,14 @@ export function DialogoRfid({ spec, terminar }: { spec: { segundos: number; patr
   return (
     <div className="dialogo dialogo-rfid" role="dialog" aria-modal="true" aria-label="Inventario RFID">
       <h3>{spec.titulo || "Inventario RFID"}</h3>
-      <p>Aprieta el gatillo de la PDA y pásala por las etiquetas.</p>
+      {conSerie ? (
+        <p>
+          {puerto === "conectado" ? "Lector conectado: pasa las etiquetas." : puerto === "conectando" ? "Conectando el lector…" : "Conecta el lector RFID (USB o serie)."}
+          {errorPuerto && <span className="campo-mensaje"> {errorPuerto}</span>}
+        </p>
+      ) : (
+        <p>Aprieta el gatillo de la PDA y pásala por las etiquetas.</p>
+      )}
       <div className="rfid-contador" aria-live="polite">
         <strong>{epcs.length}</strong> {epcs.length === 1 ? "etiqueta" : "etiquetas"}
         {spec.segundos > 0 && <span> · quedan {quedan} s</span>}
@@ -422,6 +485,11 @@ export function DialogoRfid({ spec, terminar }: { spec: { segundos: number; patr
         <button type="button" className="boton boton-secundario" onClick={() => fin(null)}>
           Cancelar
         </button>
+        {conSerie && puerto !== "conectado" && (
+          <button type="button" className="boton boton-secundario" onClick={() => void conectar(true)}>
+            Conectar lector
+          </button>
+        )}
         <button
           type="button"
           className="boton boton-secundario"

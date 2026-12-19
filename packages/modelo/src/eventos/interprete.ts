@@ -19,6 +19,7 @@ import { objetoDe, type TipoObjeto } from "./objetos.js";
 import { esComandoDatos, filtrosDe, origenDe, type ValoresDatos } from "./datos.js";
 import { GS, interpretarGs1 } from "../codigos/gs1.js";
 import { decodificarEpc } from "../codigos/epc.js";
+import { extraerPatron } from "./serie5.js";
 
 export type TipoAviso = "info" | "exito" | "aviso" | "error";
 type Primitivo = string | number | boolean | null;
@@ -85,7 +86,7 @@ export interface Anfitrion {
   filasRejilla?(p: PeticionServidor, valores: { fuente: string; claves: unknown[]; valores?: Record<string, unknown> }): Promise<{ hechas: number }>;
   /** Lectores (LECTORES.md): escáner de cámara o pistola, inventario RFID en modo teclado. null = cancelado. */
   escanear?(spec: EspecEscaner): Promise<{ texto: string; formato: string }[] | null>;
-  inventarioRfid?(spec: { segundos: number; patron: string; titulo?: string }): Promise<string[] | null>;
+  inventarioRfid?(spec: { con: "teclado" | "serie"; baudios: number; segundos: number; patron: string; titulo?: string }): Promise<string[] | null>;
   generarCodigo?(texto: string, o: { formato: string; salida: "png" | "svg"; escala: number; textoLegible: boolean }): Promise<Fichero>;
   /** Ficheros: diálogos para elegir o fotografiar (necesitan un clic del usuario). null = cancelado. */
   elegirFicheros?(spec: { tipos: string; varios: boolean; maxMb: number; reducir: number; titulo?: string }): Promise<Fichero[] | null>;
@@ -93,6 +94,18 @@ export interface Anfitrion {
   /** Guarda en un campo objeto: el servidor comprueba instrucción, campo, tamaño, perfil y reglas. */
   guardarFichero?(p: PeticionServidor, valores: { clave: unknown; fichero: Fichero }): Promise<void>;
   descargarDatos?(nombre: string, datos: string): void;
+  /** Imprimir informe: el servidor ejecuta el proceso de la definición y devuelve el PDF (base64) como fichero. */
+  informe?(p: PeticionServidor, argumentos: Record<string, Primitivo>): Promise<Fichero>;
+  /** Vista previa de un PDF (espera a que se cierre) e imprimir un PDF directamente. */
+  verPdf?(f: Fichero): Promise<void>;
+  imprimirPdf?(f: Fichero): Promise<void>;
+  /** Localizador: diálogo que pide filas al servidor según lo escrito. null = cancelado. */
+  localizar?(p: PeticionServidor, spec: { titulo?: string; inicial: string; columnas: string[] }): Promise<Record<string, unknown> | null>;
+  /** NFC (Web NFC). */
+  leerNfc?(spec: { titulo?: string }): Promise<Record<string, unknown> | null>;
+  escribirNfc?(spec: { titulo?: string; contenido: string; tipo: string }): Promise<boolean>;
+  /** OCR: el usuario ve y corrige el texto; null = cancelado. */
+  leerTexto?(spec: { titulo?: string; idioma: string }): Promise<string | null>;
   /** Si esta página está abierta como objeto: devolver a quien la abrió. */
   ventana?: { aceptar(salidas: Record<string, unknown>): void; cancelar(): void; emitir(salidas: Record<string, unknown>): void } | null;
 }
@@ -799,6 +812,8 @@ async function uno(
     case "inventarioRfid": {
       if (!a.inventarioRfid) throw new ErrorManejador("Aquí no se puede leer RFID");
       const r = await a.inventarioRfid({
+        con: s("con") === "serie" ? "serie" : "teclado",
+        baudios: Math.max(1200, Math.min(921600, Math.trunc(Number(i.baudios ?? 115200)) || 115200)),
         segundos: Math.max(0, Math.min(600, Math.trunc(Number(i.segundos ?? 0)) || 0)),
         patron: s("patron") || "epc96",
         ...(i.titulo ? { titulo: texto(i.titulo, m, e) } : {}),
@@ -903,6 +918,98 @@ async function uno(
       if (!f) throw new ErrorManejador("Eso no es un fichero", "valor");
       if (!a.descargarDatos) throw new ErrorManejador("Aquí no se pueden descargar ficheros");
       a.descargarDatos((i.nombre ? texto(i.nombre, m, e) : "") || f.nombre || "fichero", f.datos);
+      return;
+    }
+    // ---------------------------------------------------------------- informe, localizador, NFC y OCR (cuarta parte)
+    case "imprimirInforme": {
+      if (!a.informe) throw new ErrorManejador("Aquí no se pueden imprimir informes");
+      const args = Object.fromEntries(Object.entries((i.argumentos as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))]));
+      const accion = s("accion") || "vista";
+      try {
+        const f = await a.informe({ cadena: m.cadena, ruta }, args);
+        const nombre = (i.nombre ? texto(i.nombre, m, e) : "") || f.nombre.replace(/\.pdf$/i, "");
+        const fichero = { ...f, nombre: `${nombre.replace(/[\\/:*?"<>|]+/g, "-")}.pdf` };
+        if (s("variable")) asignar(s("variable"), fichero, m, e);
+        if (accion === "vista") {
+          if (!a.verPdf) throw new ErrorManejador("Aquí no hay vista previa");
+          await a.verPdf(fichero);
+        } else if (accion === "imprimir") {
+          if (!a.imprimirPdf) throw new ErrorManejador("Aquí no se puede imprimir");
+          await a.imprimirPdf(fichero);
+        } else if (accion === "descargar") {
+          if (!a.descargarDatos) throw new ErrorManejador("Aquí no se pueden descargar ficheros");
+          a.descargarDatos(fichero.nombre, fichero.datos);
+        }
+      } catch (x) {
+        return conSiError(x, i, m, e, sub);
+      }
+      await sub("siOk");
+      return;
+    }
+    case "localizar": {
+      if (!a.localizar) throw new ErrorManejador("Aquí no hay localizador");
+      const columnas = Array.isArray(i.columnas) && i.columnas.length ? (i.columnas as string[]) : [s("campoBusqueda")].filter(Boolean);
+      const r = await a.localizar(
+        { cadena: m.cadena, ruta },
+        { ...(i.titulo ? { titulo: texto(i.titulo, m, e) } : {}), inicial: i.inicial ? texto(i.inicial, m, e) : "", columnas },
+      );
+      if (!r) {
+        await sub("siCancela");
+        return;
+      }
+      asignar(s("variable"), r, m, e);
+      await sub("siOk");
+      return;
+    }
+    case "leerNfc": {
+      if (!a.leerNfc) return conSiError(new ErrorManejador("Este navegador no lee NFC (hace falta Chrome en Android)", "nfc"), i, m, e, sub);
+      let r: Record<string, unknown> | null;
+      try {
+        r = await a.leerNfc(i.titulo ? { titulo: texto(i.titulo, m, e) } : {});
+      } catch (x) {
+        return conSiError(x, i, m, e, sub);
+      }
+      if (!r) {
+        await sub("siCancela");
+        return;
+      }
+      asignar(s("variable"), r, m, e);
+      await sub("siOk");
+      return;
+    }
+    case "escribirNfc": {
+      if (!a.escribirNfc) return conSiError(new ErrorManejador("Este navegador no escribe NFC (hace falta Chrome en Android)", "nfc"), i, m, e, sub);
+      const v = valor(i.contenido, m, e);
+      const contenido = typeof v === "string" ? v : JSON.stringify(v);
+      let ok: boolean;
+      try {
+        ok = await a.escribirNfc({ ...(i.titulo ? { titulo: texto(i.titulo, m, e) } : {}), contenido, tipo: s("tipo") || "texto" });
+      } catch (x) {
+        return conSiError(x, i, m, e, sub);
+      }
+      await sub(ok ? "siOk" : "siCancela");
+      return;
+    }
+    case "leerTexto": {
+      if (!a.leerTexto) throw new ErrorManejador("Aquí no se puede leer texto");
+      let t: string | null;
+      try {
+        t = await a.leerTexto({ ...(i.titulo ? { titulo: texto(i.titulo, m, e) } : {}), idioma: (["spa", "eng", "spa+eng"].includes(s("idioma")) ? s("idioma") : "spa") });
+      } catch (x) {
+        return conSiError(x, i, m, e, sub);
+      }
+      if (t === null) {
+        await sub("siCancela");
+        return;
+      }
+      const parte = extraerPatron(t, s("patron"));
+      if (s("textoCompleto")) asignar(s("textoCompleto"), t, m, e);
+      if (parte === null) {
+        await sub("siNo");
+        return;
+      }
+      asignar(s("variable"), parte, m, e);
+      await sub("siOk");
       return;
     }
     // ---------------------------------------------------------------- tanda 2 (CATALOGO-COMANDOS.md §6)

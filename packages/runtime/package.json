@@ -12,6 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/spa": "^1.0.0",
     "@velneo-builder/conector": "*",
     "@velneo-builder/modelo": "*",
     "echarts": "^6.1.0",
@@ -20,6 +22,7 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "server-only": "^0.0.1",
+    "tesseract.js": "^7.0.0",
     "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {

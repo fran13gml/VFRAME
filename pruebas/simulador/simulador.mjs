@@ -30,7 +30,20 @@ const SILENCIO = process.env.VELNEO_SIM_SILENCIO === "1";
 
 const INICIAL = JSON.parse(readFileSync(FIXTURES + "lista-art-m.json", "utf8")).records;
 const SCHEMA = readFileSync(FIXTURES + "schema-art-m.json");
-const OPENAPI = readFileSync(FIXTURES + "openapi-recortado.json");
+/** El OpenAPI recortado del conector y el proceso de informes de prueba (FWK_INFORME: TITULO, SIN_PDF → PDF). */
+const OPENAPI = (() => {
+  const d = JSON.parse(readFileSync(FIXTURES + "openapi-recortado.json", "utf8"));
+  const base = JSON.stringify(d.paths["/data/processes/FWK_PRUEBA"]);
+  const vars = [
+    { in: "query", name: "TITULO", required: false, schema: { type: "string" }, description: "Variable del proceso." },
+    { in: "query", name: "SIN_PDF", required: false, schema: { type: "boolean" }, description: "Variable del proceso." },
+    { in: "query", name: "PDF", required: false, schema: { type: "string" }, description: "Variable del proceso." },
+  ];
+  const informe = JSON.parse(base.replaceAll("FWK_PRUEBA", "FWK_INFORME"));
+  for (const op of Object.values(informe)) if (Array.isArray(op.parameters)) op.parameters = [...vars, ...op.parameters.filter((x) => !["NUM", "TXT"].includes(x.name))];
+  d.paths["/data/processes/FWK_INFORME"] = informe;
+  return Buffer.from(JSON.stringify(d));
+})();
 const IMAGEN = readFileSync(aqui("./imagen.jpg"));
 const VARIABLES_BUSQUEDA = new Set(["ALM", "ART", "EMP", "LOT", "PRE"]);
 
@@ -203,6 +216,22 @@ async function atender(req, res) {
     return responder(res, 200, { count: pag.length, hasMore: off + lim < rs.length, limit: lim, offset: off, records: pag.map((r) => proyectar(r, q.fields)), totalRecords: rs.length });
   }
 
+  if (p === "data/processes/FWK_INFORME" && req.method === "POST") {
+    // Informe de prueba: un PDF mínimo (base64) en la variable PDF, como lo dejaría «Exportar informe a fichero».
+    const a = (await cuerpoJson(req)).arguments ?? {};
+    const texto = `Informe ${a.TITULO ?? ""}`.replace(/[()\\]/g, "");
+    const cont = `BT /F1 24 Tf 72 720 Td (${texto}) Tj ET`;
+    const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>", `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+    let pdf = "%PDF-1.4\n";
+    const offs = objs.map((o, k) => {
+      const at = pdf.length;
+      pdf += `${k + 1} 0 obj\n${o}\nendobj\n`;
+      return at;
+    });
+    const xref = pdf.length;
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    return responder(res, 200, { processId: "FWK_INFORME", processName: "Informe", resolvedScope: "data", returnValue: null, status: "success", variables: { TITULO: a.TITULO ?? "", PDF: a.SIN_PDF ? "" : Buffer.from(pdf).toString("base64") } });
+  }
   if (p === "data/processes/FWK_PRUEBA" && req.method === "POST") {
     const a = (await cuerpoJson(req)).arguments ?? {};
     if (a.TXT === "ERROR") return problema(res, 400, "Error provocado en el proceso");

@@ -37,7 +37,10 @@ export function proxy(request: NextRequest) {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
-    "frame-src 'self'",
+    // blob:: la vista previa de los informes PDF (se generan en el navegador desde el base64 del proceso).
+    "frame-src 'self' blob:",
+    // Los motores de OCR corren en un worker servido por la app.
+    "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
