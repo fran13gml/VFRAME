@@ -60,7 +60,7 @@ export default defineConfig({
       command: `npx next dev -H 127.0.0.1 -p ${PUERTO_EDITOR}`,
       cwd: "packages/editor",
       url: URL_EDITOR,
-      env: { VFRAME_APPS: CARPETA_APPS, VFRAME_RUNTIME_URL: URL_RUNTIME, VFRAME_DIST_DIR: ".next-e2e" },
+      env: { VFRAME_APPS: CARPETA_APPS, VFRAME_RUNTIME_URL: URL_RUNTIME, VFRAME_DIST_DIR: ".next-e2e", VFRAME_IA: "simulado" },
       reuseExistingServer: reutilizar,
       timeout: 180_000,
       stdout: "ignore",

@@ -1029,3 +1029,40 @@ select.entrada { padding-right: 26px; }
 .dp-nota { margin-top: 8px; }
 .enlace-mini { background: none; border: 0; padding: 0; color: var(--acento, #2f6fed); cursor: pointer; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
 .enlace-mini:disabled { color: var(--texto-2); cursor: default; text-decoration: none; }
+
+/* ---------- generador por intención (IA) ---------- */
+.boton-ia { background: linear-gradient(135deg, #6d4aff, #2f6bff); border-color: transparent; color: #fff; }
+.boton-ia:hover { filter: brightness(1.08); }
+.ia-cuerpo { display: grid; grid-template-columns: minmax(380px, 440px) 1fr; min-height: 0; height: min(72vh, 760px); }
+.ia-chat { display: grid; grid-template-rows: 1fr auto; min-height: 0; border-right: 1px solid var(--borde); }
+.ia-mensajes { overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.ia-msg { border-radius: 10px; padding: 9px 12px; font-size: 13.5px; line-height: 1.45; max-width: 100%; }
+.ia-msg p { margin: 0 0 6px; }
+.ia-usuario { align-self: flex-end; background: var(--acento-suave); max-width: 88%; white-space: pre-wrap; }
+.ia-asistente { background: var(--panel-2); border: 1px solid var(--borde); }
+.ia-error { background: #fdecec; color: #9b1c1c; display: flex; gap: 6px; align-items: flex-start; }
+.ia-estado { display: flex; gap: 6px; align-items: center; color: var(--texto-2); font-size: 12.5px; }
+.ia-entrada { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--borde); align-items: end; }
+.ia-entrada textarea { resize: vertical; min-height: 60px; font: inherit; }
+.ia-vacio { color: var(--texto-2); font-size: 13px; display: grid; gap: 10px; justify-items: start; }
+.ia-ejemplos { display: flex; flex-wrap: wrap; gap: 6px; }
+.ia-ejemplos .chip { height: auto; padding: 5px 10px; text-align: left; }
+.ia-aviso { display: flex; gap: 6px; align-items: center; background: var(--aviso-suave); color: #7a4b00; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+.ia-resumen { font-weight: 550; }
+.ia-cambios { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.chip-nueva { background: #e6f6ec; color: #17663a; }
+.ia-problemas, .ia-avisos { font-size: 12.5px; }
+.ia-problemas { color: #9b1c1c; }
+.ia-problemas ul, .ia-avisos ul { margin: 4px 0 6px; padding-left: 18px; }
+.ia-procesos { border: 1px dashed var(--borde-fuerte); border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 12.5px; }
+.ia-procesos-titulo { display: flex; gap: 6px; align-items: center; font-weight: 600; margin-bottom: 4px; }
+.ia-procesos pre { white-space: pre-wrap; font-family: var(--mono); font-size: 11.5px; background: var(--panel); padding: 6px 8px; border-radius: 6px; }
+.ia-botones { display: flex; gap: 8px; margin-top: 6px; }
+.ia-hecho { color: var(--texto-2); font-size: 12px; margin-top: 4px; }
+.ia-propuesta.estado-descartada { opacity: 0.6; }
+.ia-preguntas { margin: 4px 0 0; padding-left: 18px; }
+.ia-vista { display: grid; grid-template-rows: auto 1fr; min-height: 0; background: #f4f5f7; }
+.ia-vista-paginas { display: flex; gap: 6px; padding: 8px 10px; flex-wrap: wrap; }
+.ia-vista-scroll { overflow: auto; min-height: 0; }
+.ia-marco { display: block; width: 100%; border: 0; background: #fff; }
+.ia-vista-vacia { display: grid; place-items: center; color: var(--texto-2); font-size: 13px; height: 100%; }

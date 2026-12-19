@@ -1,0 +1,374 @@
+/**
+ * El esbozo que escribe la IA (GENERADOR-IA.md §3) y su compilación a OPERACIONES normales. El esbozo es compacto
+ * (ids opcionales, eventos en línea, navegación en una línea); el compilador lo convierte en definición corriente
+ * y el validador juzga el resultado. Nada de lo que la IA escriba se aplica sin pasar por aquí.
+ */
+import type { EsquemaLock } from "@velneo-builder/conector";
+import { z } from "zod";
+import { Manejador, type Conexion } from "../eventos/tipos.js";
+import { Nodo, Pagina } from "../esquemas.js";
+import { navegacionPropuesta, ponerEnMenu } from "../navegacion.js";
+import { aplicarOperaciones, idLibre, type Operacion } from "../operaciones.js";
+import { validarApp, type AppCargada, type Problema } from "../validar.js";
+
+// ---------------------------------------------------------------- formato
+
+const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, "id: empieza por minúscula; letras, cifras y _");
+const idMay = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "en MAYÚSCULAS (letras, cifras y _)");
+
+export const EventoEsbozo = z.union([
+  idMay,
+  z.object({
+    manejador: idMay.optional(),
+    nombre: z.string().optional(),
+    variables: z.record(z.string(), z.unknown()).optional(),
+    instrucciones: z.array(z.record(z.string(), z.unknown())),
+  }),
+]);
+export type EventoEsbozo = z.infer<typeof EventoEsbozo>;
+
+export interface NodoEsbozo {
+  id?: string;
+  tipo: string;
+  props?: Record<string, unknown>;
+  hijos?: NodoEsbozo[];
+  eventos?: Record<string, EventoEsbozo>;
+  [comun: string]: unknown;
+}
+export const NodoEsbozo: z.ZodType<NodoEsbozo> = z.lazy(() =>
+  z
+    .object({
+      id: idNodo.optional(),
+      tipo: z.string().min(1),
+      props: z.record(z.string(), z.unknown()).optional(),
+      hijos: z.array(NodoEsbozo).optional(),
+      eventos: z.record(z.string(), EventoEsbozo).optional(),
+    })
+    .catchall(z.unknown()),
+) as z.ZodType<NodoEsbozo>;
+
+const NavegacionEsbozo = z.object({
+  menu: z.union([z.boolean(), z.object({ texto: z.string().optional(), grupo: z.string().optional(), icono: z.string().optional() })]).optional(),
+  accionNuevo: z.union([z.boolean(), z.string()]).optional(),
+  buscador: z.object({ tabla: z.string(), campo: z.string(), columnas: z.array(z.string()).min(1), parametro: z.string() }).optional(),
+});
+
+export const PaginaEsbozo = z.object({
+  id: idNodo,
+  ruta: z.string(),
+  titulo: z.string().optional(),
+  carpeta: z.string().optional(),
+  roles: z.array(z.string()).optional(),
+  fuentes: z.record(z.string(), z.unknown()).optional(),
+  variables: z.record(z.string(), z.unknown()).optional(),
+  manejadores: z.record(z.string(), z.unknown()).optional(),
+  eventos: z.record(z.string(), EventoEsbozo).optional(),
+  contenido: z.array(NodoEsbozo).optional(),
+  raiz: NodoEsbozo.optional(),
+  navegacion: NavegacionEsbozo.optional(),
+});
+export type PaginaEsbozo = z.infer<typeof PaginaEsbozo>;
+
+export const RetoqueEsbozo = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("insertar"), pagina: z.string(), dentroDe: z.string(), posicion: z.number().int().min(0).optional(), nodo: NodoEsbozo }),
+  z.object({ tipo: z.literal("cambiar"), pagina: z.string(), nodo: z.string(), props: z.record(z.string(), z.unknown()).optional(), comunes: z.record(z.string(), z.unknown()).optional() }),
+  z.object({ tipo: z.literal("borrar"), pagina: z.string(), nodo: z.string() }),
+  z.object({ tipo: z.literal("mover"), pagina: z.string(), nodo: z.string(), dentroDe: z.string(), posicion: z.number().int().min(0).optional() }),
+  z.object({ tipo: z.literal("evento"), pagina: z.string(), nodo: z.string(), senal: z.string(), evento: EventoEsbozo.nullable() }),
+  z.object({ tipo: z.literal("fuente"), pagina: z.string(), id: z.string(), fuente: z.unknown() }),
+  z.object({ tipo: z.literal("variable"), pagina: z.string(), id: z.string(), variable: z.unknown() }),
+  z.object({ tipo: z.literal("pagina"), pagina: z.string(), titulo: z.string().optional(), ruta: z.string().optional(), roles: z.array(z.string()).nullable().optional(), carpeta: z.string().nullable().optional() }),
+  z.object({ tipo: z.literal("navegacion"), pagina: z.string(), navegacion: NavegacionEsbozo }),
+]);
+export type RetoqueEsbozo = z.infer<typeof RetoqueEsbozo>;
+
+export const ProcesoNecesario = z.object({
+  id: idMay,
+  objetivo: z.string(),
+  tabla: z.string().optional(),
+  entradas: z.array(z.object({ nombre: z.string(), tipo: z.string(), descripcion: z.string().optional() })).default([]),
+  salidas: z.array(z.object({ nombre: z.string(), tipo: z.string(), descripcion: z.string().optional() })).default([]),
+  pasos: z.array(z.string()).default([]),
+});
+export type ProcesoNecesario = z.infer<typeof ProcesoNecesario>;
+
+export const Esbozo = z.object({
+  resumen: z.string(),
+  paginas: z.array(PaginaEsbozo).default([]),
+  retoques: z.array(RetoqueEsbozo).default([]),
+  procesosNecesarios: z.array(ProcesoNecesario).default([]),
+  preguntas: z.array(z.string()).default([]),
+});
+export type Esbozo = z.infer<typeof Esbozo>;
+
+// ---------------------------------------------------------------- compilación
+
+export interface ResultadoCompilar {
+  ops: Operacion[];
+  /** La app con las operaciones aplicadas (para la vista previa y el validador). */
+  app: AppCargada;
+  /** Problemas NUEVOS (los que la app ya tenía no cuentan). */
+  problemas: Problema[];
+  /** Páginas creadas y tocadas (para el resumen y la vista previa). */
+  creadas: string[];
+  tocadas: string[];
+  /** Problemas que solo son «falta este proceso en Velneo» de un proceso de `procesosNecesarios`: no bloquean. */
+  pendientesVelneo: Problema[];
+}
+
+class ErrorEsbozo extends Error {
+  constructor(
+    public donde: string,
+    mensaje: string,
+  ) {
+    super(mensaje);
+  }
+}
+
+const zodAProblemas = (donde: string, e: z.ZodError): Problema[] => e.issues.map((i) => ({ nivel: "error" as const, donde: [donde, ...i.path.map(String)].join(" › "), mensaje: i.message }));
+
+const mayus = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/[^a-zA-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toUpperCase()
+    .replace(/^[^A-Z]+/, "") || "EVENTO";
+
+function nombreLibre(base: string, usados: Set<string>): string {
+  const b = mayus(base).slice(0, 40);
+  if (!usados.has(b)) return b;
+  for (let i = 2; ; i++) if (!usados.has(`${b}_${i}`)) return `${b}_${i}`;
+}
+
+const idsDe = (n: { id: string; hijos?: { id: string; hijos?: unknown[] }[] }, out = new Set<string>()): Set<string> => {
+  out.add(n.id);
+  for (const h of n.hijos ?? []) idsDe(h as never, out);
+  return out;
+};
+
+const COMUNES = new Set(["roles", "rolesEdicion", "visibleSi", "activoSi", "soloLecturaSi", "obligatorioSi", "estiloSi", "tamano", "posicion"]);
+
+/** Lo que sale de compilar un trozo con eventos: el nodo y sus manejadores y conexiones. */
+interface Trozo {
+  nodo: Nodo;
+  manejadores: Record<string, Manejador>;
+  conexiones: Conexion[];
+}
+
+function manejadorDe(ev: EventoEsbozo, base: string, usados: Set<string>, existentes: Record<string, unknown>, donde: string): { nombre: string; manejador?: Manejador } {
+  if (typeof ev === "string") {
+    if (!existentes[ev]) throw new ErrorEsbozo(donde, `El manejador ${ev} no existe en la página`);
+    return { nombre: ev };
+  }
+  const nombre = ev.manejador && !usados.has(ev.manejador) && !existentes[ev.manejador] ? ev.manejador : nombreLibre(base, usados);
+  usados.add(nombre);
+  const r = Manejador.safeParse({ ...(ev.nombre ? { nombre: ev.nombre } : {}), lenguaje: "velneo", variables: ev.variables ?? {}, instrucciones: ev.instrucciones });
+  if (!r.success) throw new ErrorEsbozo(donde, r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+  return { nombre, manejador: r.data };
+}
+
+function compilarNodo(e: NodoEsbozo, ids: Set<string>, nombres: Set<string>, existentes: Record<string, unknown>, donde: string, t: Trozo = { nodo: null as never, manejadores: {}, conexiones: [] }): Trozo {
+  const id = e.id && !ids.has(e.id) ? e.id : idLibre(e.id ?? e.tipo, ids);
+  ids.add(id);
+  const nodo: Nodo = { id, tipo: e.tipo, ...(e.props ? { props: e.props } : {}) };
+  for (const [k, v] of Object.entries(e)) if (COMUNES.has(k)) (nodo as unknown as Record<string, unknown>)[k] = v;
+  if (e.hijos?.length) nodo.hijos = e.hijos.map((h, i) => compilarNodo(h, ids, nombres, existentes, `${donde} › ${id} › hijos[${i}]`, t).nodo);
+  for (const [senal, ev] of Object.entries(e.eventos ?? {})) {
+    const m = manejadorDe(ev, `${id}_${senal}`, nombres, { ...existentes, ...t.manejadores }, `${donde} › ${id} › eventos › ${senal}`);
+    if (m.manejador) t.manejadores[m.nombre] = m.manejador;
+    t.conexiones.push({ control: id, senal, manejador: m.nombre });
+  }
+  return { ...t, nodo };
+}
+
+/** Lo que propone la navegación de una página (menú, «Nuevo …», buscador). */
+function opsNavegacion(app: AppCargada, p: Pagina, n: z.infer<typeof NavegacionEsbozo>): Operacion[] {
+  const ops: Operacion[] = [];
+  let actual = app;
+  const poner = (o: Operacion[]) => {
+    ops.push(...o);
+    actual = aplicarOperaciones(actual, o).app;
+  };
+  if (n.menu) {
+    const m = n.menu === true ? {} : n.menu;
+    poner([ponerEnMenu(actual.app, { texto: m.texto ?? p.titulo ?? p.id, pagina: p.id, ...(m.grupo ? { grupo: m.grupo } : p.carpeta ? { grupo: p.carpeta } : {}), ...(m.icono ? { icono: m.icono } : {}) })]);
+  }
+  if (n.accionNuevo) poner(navegacionPropuesta(actual.app, { pagina: p, alta: {}, ...(typeof n.accionNuevo === "string" ? { singular: n.accionNuevo.replace(/^nuevo\s+/i, "") } : {}) }));
+  if (n.buscador) poner(navegacionPropuesta(actual.app, { pagina: p, tabla: n.buscador.tabla, buscador: n.buscador }));
+  return ops;
+}
+
+/**
+ * Compila un esbozo sobre la app: operaciones + app resultante + problemas NUEVOS. Cada operación se aplica en
+ * cuanto se genera, para que lo siguiente (otro retoque, la navegación) vea lo anterior.
+ */
+export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, crudo: unknown): ResultadoCompilar {
+  const parse = Esbozo.safeParse(crudo);
+  const vacio = { ops: [], app, creadas: [], tocadas: [], pendientesVelneo: [] };
+  if (!parse.success) return { ...vacio, problemas: zodAProblemas("esbozo", parse.error) };
+  const esbozo = parse.data;
+  const ops: Operacion[] = [];
+  let actual = app;
+  const problemas: Problema[] = [];
+  const creadas: string[] = [];
+  const tocadas = new Set<string>();
+  const aplicar = (o: Operacion[], donde: string) => {
+    try {
+      actual = aplicarOperaciones(actual, o).app;
+      ops.push(...o);
+    } catch (e) {
+      problemas.push({ nivel: "error", donde, mensaje: e instanceof Error ? e.message : String(e) });
+    }
+  };
+
+  // Páginas nuevas.
+  esbozo.paginas.forEach((pe, i) => {
+    const donde = `esbozo › paginas[${i}] (${pe.id})`;
+    try {
+      if (actual.paginas.some((p) => p.id === pe.id)) throw new ErrorEsbozo(donde, `Ya hay una página ${pe.id}: usa otro id o retoques`);
+      if (actual.paginas.some((p) => p.ruta === pe.ruta)) throw new ErrorEsbozo(donde, `La ruta ${pe.ruta} ya la usa otra página`);
+      const ids = new Set<string>();
+      const nombres = new Set<string>(Object.keys(pe.manejadores ?? {}));
+      const t: Trozo = { nodo: null as never, manejadores: {}, conexiones: [] };
+      const raizEsbozo: NodoEsbozo = pe.raiz ?? { id: "principal", tipo: "seccion", props: { titulo: pe.titulo ?? pe.id }, hijos: pe.contenido ?? [] };
+      const raiz = compilarNodo(raizEsbozo, ids, nombres, pe.manejadores ?? {}, donde, t).nodo;
+      for (const [senal, ev] of Object.entries(pe.eventos ?? {})) {
+        const m = manejadorDe(ev, `PAGINA_${senal}`, nombres, { ...(pe.manejadores ?? {}), ...t.manejadores }, `${donde} › eventos › ${senal}`);
+        if (m.manejador) t.manejadores[m.nombre] = m.manejador;
+        t.conexiones.push({ control: "", senal, manejador: m.nombre });
+      }
+      const r = Pagina.safeParse({
+        id: pe.id,
+        ruta: pe.ruta,
+        ...(pe.titulo ? { titulo: pe.titulo } : {}),
+        ...(pe.carpeta ? { carpeta: pe.carpeta } : {}),
+        ...(pe.roles ? { roles: pe.roles } : {}),
+        fuentes: pe.fuentes ?? {},
+        variables: pe.variables ?? {},
+        manejadores: { ...(pe.manejadores ?? {}), ...t.manejadores },
+        conexiones: t.conexiones,
+        raiz,
+      });
+      if (!r.success) {
+        problemas.push(...zodAProblemas(donde, r.error));
+        return;
+      }
+      aplicar([{ op: "crearPagina", pagina: r.data }], donde);
+      creadas.push(pe.id);
+      if (pe.navegacion) aplicar(opsNavegacion(actual, r.data, pe.navegacion), `${donde} › navegacion`);
+    } catch (e) {
+      if (e instanceof ErrorEsbozo) problemas.push({ nivel: "error", donde: e.donde, mensaje: e.message });
+      else throw e;
+    }
+  });
+
+  // Retoques sobre páginas existentes (o recién creadas).
+  esbozo.retoques.forEach((r, i) => {
+    const donde = `esbozo › retoques[${i}] (${r.tipo} en ${r.pagina})`;
+    try {
+      const p = actual.paginas.find((x) => x.id === r.pagina);
+      if (!p) throw new ErrorEsbozo(donde, `La página ${r.pagina} no existe`);
+      tocadas.add(p.id);
+      const ids = idsDe(p.raiz);
+      const nombres = new Set(Object.keys(p.manejadores));
+      switch (r.tipo) {
+        case "insertar": {
+          if (!ids.has(r.dentroDe)) throw new ErrorEsbozo(donde, `No hay ningún control ${r.dentroDe} en ${p.id}`);
+          const t = compilarNodo(r.nodo, ids, nombres, p.manejadores, donde);
+          const r2 = Nodo.safeParse(t.nodo);
+          if (!r2.success) throw new ErrorEsbozo(donde, r2.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; "));
+          const padre = buscarNodo(p.raiz, r.dentroDe)!;
+          const posicion = Math.min(r.posicion ?? padre.hijos?.length ?? 0, padre.hijos?.length ?? 0);
+          const o: Operacion[] = [{ op: "insertarNodo", pagina: p.id, padre: r.dentroDe, posicion, nodo: r2.data }];
+          for (const [k, m] of Object.entries(t.manejadores)) o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["manejadores", k], valor: m });
+          if (t.conexiones.length) o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["conexiones"], valor: [...p.conexiones, ...t.conexiones] });
+          aplicar(o, donde);
+          break;
+        }
+        case "cambiar": {
+          if (!ids.has(r.nodo)) throw new ErrorEsbozo(donde, `No hay ningún control ${r.nodo} en ${p.id}`);
+          const o: Operacion[] = [];
+          for (const [k, v] of Object.entries(r.props ?? {})) o.push({ op: "cambiarNodo", pagina: p.id, nodo: r.nodo, ruta: ["props", k], valor: v === null ? undefined : v });
+          for (const [k, v] of Object.entries(r.comunes ?? {})) {
+            if (!COMUNES.has(k)) throw new ErrorEsbozo(donde, `${k} no es una propiedad común (${[...COMUNES].join(", ")})`);
+            o.push({ op: "cambiarNodo", pagina: p.id, nodo: r.nodo, ruta: [k], valor: v === null ? undefined : v });
+          }
+          aplicar(o, donde);
+          break;
+        }
+        case "borrar":
+          if (!ids.has(r.nodo) || r.nodo === p.raiz.id) throw new ErrorEsbozo(donde, `No se puede borrar ${r.nodo}`);
+          aplicar([{ op: "borrarNodo", pagina: p.id, nodo: r.nodo }, { op: "cambiarPagina", pagina: p.id, ruta: ["conexiones"], valor: p.conexiones.filter((c) => c.control !== r.nodo) }], donde);
+          break;
+        case "mover": {
+          if (!ids.has(r.nodo) || !ids.has(r.dentroDe)) throw new ErrorEsbozo(donde, `Control desconocido (${r.nodo} o ${r.dentroDe})`);
+          const destino = buscarNodo(p.raiz, r.dentroDe)!;
+          aplicar([{ op: "moverNodo", pagina: p.id, nodo: r.nodo, padre: r.dentroDe, posicion: Math.min(r.posicion ?? destino.hijos?.length ?? 0, destino.hijos?.length ?? 0) }], donde);
+          break;
+        }
+        case "evento": {
+          if (r.nodo !== "" && !ids.has(r.nodo)) throw new ErrorEsbozo(donde, `No hay ningún control ${r.nodo} en ${p.id}`);
+          const resto = p.conexiones.filter((c) => !(c.control === r.nodo && c.senal === r.senal));
+          if (r.evento === null) {
+            aplicar([{ op: "cambiarPagina", pagina: p.id, ruta: ["conexiones"], valor: resto }], donde);
+            break;
+          }
+          const m = manejadorDe(r.evento, `${r.nodo || "PAGINA"}_${r.senal}`, nombres, p.manejadores, donde);
+          const o: Operacion[] = [];
+          if (m.manejador) o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["manejadores", m.nombre], valor: m.manejador });
+          o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["conexiones"], valor: [...resto, { control: r.nodo, senal: r.senal, manejador: m.nombre }] });
+          aplicar(o, donde);
+          break;
+        }
+        case "fuente":
+          aplicar([{ op: "cambiarPagina", pagina: p.id, ruta: ["fuentes", r.id], valor: r.fuente ?? undefined }], donde);
+          break;
+        case "variable":
+          aplicar([{ op: "cambiarPagina", pagina: p.id, ruta: ["variables", r.id], valor: r.variable ?? undefined }], donde);
+          break;
+        case "pagina": {
+          const o: Operacion[] = [];
+          if (r.titulo !== undefined) o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["titulo"], valor: r.titulo });
+          if (r.ruta !== undefined) o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["ruta"], valor: r.ruta });
+          if (r.roles !== undefined) o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["roles"], valor: r.roles ?? undefined });
+          if (r.carpeta !== undefined) o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["carpeta"], valor: r.carpeta ?? undefined });
+          aplicar(o, donde);
+          break;
+        }
+        case "navegacion":
+          aplicar(opsNavegacion(actual, p, r.navegacion), donde);
+          break;
+      }
+    } catch (e) {
+      if (e instanceof ErrorEsbozo) problemas.push({ nivel: "error", donde: e.donde, mensaje: e.message });
+      else throw e;
+    }
+  });
+
+  // Solo cuentan los problemas nuevos; «falta el proceso X» de un proceso que la IA declara necesario, aparte.
+  const clave = (x: Problema) => `${x.nivel}|${x.donde}|${x.mensaje}`;
+  const antes = new Set(validarApp(app, esquema).map(clave));
+  const nuevos = ops.length ? validarApp(actual, esquema).filter((x) => !antes.has(clave(x))) : [];
+  const necesarios = esbozo.procesosNecesarios.map((p) => p.id);
+  const esPendiente = (x: Problema) => necesarios.some((id) => x.mensaje.includes(id)) && /proceso/i.test(x.mensaje);
+  return {
+    ops,
+    app: actual,
+    problemas: [...problemas, ...nuevos.filter((x) => !esPendiente(x))],
+    pendientesVelneo: nuevos.filter(esPendiente),
+    creadas,
+    tocadas: [...tocadas].filter((t) => !creadas.includes(t)),
+  };
+}
+
+function buscarNodo(n: Nodo, id: string): Nodo | undefined {
+  if (n.id === id) return n;
+  for (const h of n.hijos ?? []) {
+    const r = buscarNodo(h, id);
+    if (r) return r;
+  }
+  return undefined;
+}

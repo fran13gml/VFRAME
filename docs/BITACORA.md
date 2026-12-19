@@ -5,6 +5,23 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-19 — Generador por intención (IA): «quiero una pantalla que…» → propuesta validada con vista previa
+
+Diseño, decisiones e implementación: `claude/GENERADOR-IA.md`. Lenguaje natural del buscador decidido (B + C, `ENTRADA-Y-NAVEGACION.md` §6.1).
+
+**Hecho**
+- `modelo/src/ia`: catálogo para la IA sacado de las declaraciones (componentes, comandos, señales, fuentes), resumen de la app y del esquema (solo estructura), herramientas `ver_tablas`, `ver_procesos`, `ver_pagina`, instrucciones y el **esbozo** con su compilador a operaciones (páginas nuevas, retoques, eventos en línea, navegación, procesos que faltan en Velneo). Solo cuentan los problemas nuevos.
+- `editor/lib/ia`: proveedor Claude por `fetch` (caché del prompt, reintento, errores claros) y simulado; bucle consultar → proponer → validar → corregir (3 vueltas); ruta `/api/ia` con progreso (NDJSON), mismo origen y límite por minuto.
+- Editor: botón **IA**, chat, propuesta con resumen, problemas, avisos y «Hay que crear en Velneo» copiable, vista previa en el runtime y **Aceptar** en un paso de deshacer.
+- Pruebas: 318 modelo, 65 editor; e2e del chat con la IA simulada (propuesta, vista previa, aceptar y deshacer, corrección, procesos, preguntas).
+
+**Pendiente**
+- Probar con `ANTHROPIC_API_KEY` real y afinar instrucciones con peticiones reales.
+- Marca de origen y «Reconfigurar»; conceptos que la IA pueda elegir; coste visible.
+- e2e del login con empresas y [VALIDAR] con Velneo: cuando haya acceso total.
+
+---
+
 ## 2026-12-19 — Entrada con empresa, marco nuevo, buscador universal (Ctrl+K) y navegación generable
 
 Diseño y decisiones: `claude/ENTRADA-Y-NAVEGACION.md` (§8, implementado).

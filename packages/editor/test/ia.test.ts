@@ -1,0 +1,94 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { validarEstructura, type AppCargada } from "@velneo-builder/modelo";
+
+vi.mock("server-only", () => ({}));
+const { generar } = await import("../lib/ia/bucle");
+const { ProveedorSimulado } = await import("../lib/ia/simulado");
+const { ProveedorAnthropic } = await import("../lib/ia/anthropic");
+const { esquema } = await import("../../modelo/test/apoyo");
+
+const EJEMPLO = new URL("../../../ejemplos/articulos/", import.meta.url);
+const leer = (f: string) => JSON.parse(readFileSync(new URL(f, EJEMPLO), "utf8"));
+function app(): AppCargada {
+  const r = validarEstructura(leer("app.json"), ["articulos.json", "ficha_articulo.json"].map((f) => ({ fichero: `paginas/${f}`, datos: leer(`paginas/${f}`) })));
+  return r.cargada!;
+}
+
+async function todo(peticion: string, paginaAbierta?: string) {
+  const eventos = [];
+  for await (const e of generar({ proveedor: new ProveedorSimulado(), app: app(), esquema: esquema(), historial: [], peticion, ...(paginaAbierta ? { paginaAbierta } : {}) })) eventos.push(e);
+  return eventos;
+}
+
+describe("bucle del generador", () => {
+  it("consulta la tabla, propone y entrega una propuesta válida con su menú", async () => {
+    const ev = await todo("quiero una pantalla con los artículos y su precio");
+    expect(ev.filter((e) => e.tipo === "estado").map((e) => (e as { texto: string }).texto)).toEqual(expect.arrayContaining(["Mirando las tablas ART_M", "Comprobando la propuesta con el validador…"]));
+    const f = ev.at(-1)!;
+    expect(f.tipo).toBe("propuesta");
+    if (f.tipo !== "propuesta") return;
+    expect(f.propuesta.creadas).toEqual(["ia_articulos"]);
+    expect(f.propuesta.problemas.filter((p) => p.nivel === "error")).toEqual([]);
+    expect(f.propuesta.ops.map((o) => o.op)).toEqual(["crearPagina", "cambiarApp"]);
+  });
+
+  it("si el validador rechaza, la IA recibe los problemas y corrige", async () => {
+    const ev = await todo("una pantalla mal hecha");
+    expect(ev.some((e) => e.tipo === "estado" && e.texto.startsWith("Corrigiendo 1 problema"))).toBe(true);
+    const f = ev.at(-1)!;
+    expect(f.tipo === "propuesta" && f.propuesta.resumen).toMatch(/Corregido/);
+  });
+
+  it("preguntas cuando falta información; retoque de la página abierta; procesos que faltan en Velneo", async () => {
+    expect((await todo("hazme una pregunta")).at(-1)).toMatchObject({ tipo: "preguntas", preguntas: ["¿De qué tabla salen los datos?", "¿Quién la usa?"] });
+    const r = (await todo("añade un botón", "articulos")).at(-1)!;
+    expect(r).toMatchObject({ tipo: "propuesta", propuesta: { tocadas: ["articulos"], creadas: [] } });
+    const p = (await todo("con un proceso de recálculo")).at(-1)!;
+    expect(p.tipo === "propuesta" && p.propuesta.procesosNecesarios[0]!.id).toBe("ART_RECALCULAR_IA");
+    expect(p.tipo === "propuesta" && p.propuesta.pendientesVelneo.length).toBeGreaterThan(0);
+  });
+});
+
+describe("proveedor Claude (API de mensajes)", () => {
+  it("manda sistema cacheado, herramientas y mensajes; traduce la respuesta; un reintento si está saturado", async () => {
+    const llamadas: { url: string; cuerpo: any; cabeceras: Record<string, string> }[] = [];
+    let n = 0;
+    const f = (async (url: string, init: RequestInit) => {
+      llamadas.push({ url, cuerpo: JSON.parse(String(init.body)), cabeceras: init.headers as Record<string, string> });
+      if (n++ === 0) return new Response(JSON.stringify({ error: { message: "overloaded" } }), { status: 529, headers: { "retry-after": "0.01" } });
+      return Response.json({ content: [{ type: "text", text: "Miro" }, { type: "tool_use", id: "tu1", name: "ver_tablas", input: { tablas: ["ART_M"] } }], stop_reason: "tool_use", usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 900 } });
+    }) as unknown as typeof fetch;
+    const p = new ProveedorAnthropic({ clave: "k", modelo: "claude-sonnet-5-5", url: "https://api.anthropic.com/", fetch: f });
+    const r = await p.conversar({
+      sistema: [{ texto: "catálogo", cachear: true }, { texto: "app" }],
+      mensajes: [{ rol: "usuario", bloques: [{ tipo: "texto", texto: "hola" }] }, { rol: "asistente", bloques: [{ tipo: "herramienta", id: "a", nombre: "ver_pagina", entrada: { id: "x" } }] }, { rol: "usuario", bloques: [{ tipo: "resultado", id: "a", contenido: "no", error: true }] }],
+      herramientas: [{ nombre: "ver_tablas", descripcion: "d", entrada: { type: "object" } }],
+      maxTokens: 100,
+    });
+    expect(llamadas).toHaveLength(2);
+    const c = llamadas[1]!;
+    expect(c.url).toBe("https://api.anthropic.com/v1/messages");
+    expect(c.cabeceras["x-api-key"]).toBe("k");
+    expect(c.cuerpo.system[0]).toEqual({ type: "text", text: "catálogo", cache_control: { type: "ephemeral" } });
+    expect(c.cuerpo.system[1]).toEqual({ type: "text", text: "app" });
+    expect(c.cuerpo.tools[0]).toEqual({ name: "ver_tablas", description: "d", input_schema: { type: "object" } });
+    expect(c.cuerpo.messages[2].content[0]).toEqual({ type: "tool_result", tool_use_id: "a", content: "no", is_error: true });
+    expect(r).toEqual({
+      bloques: [{ tipo: "texto", texto: "Miro" }, { tipo: "herramienta", id: "tu1", nombre: "ver_tablas", entrada: { tablas: ["ART_M"] } }],
+      parada: "herramienta",
+      uso: { entrada: 10, salida: 5, cache: 900 },
+    });
+  });
+
+  it("clave mala: mensaje claro, sin reintentar", async () => {
+    let n = 0;
+    const f = (async () => {
+      n++;
+      return new Response(JSON.stringify({ error: { message: "invalid x-api-key" } }), { status: 401 });
+    }) as unknown as typeof fetch;
+    const p = new ProveedorAnthropic({ clave: "k", modelo: "m", url: "https://x", fetch: f });
+    await expect(p.conversar({ sistema: [], mensajes: [], herramientas: [], maxTokens: 1 })).rejects.toThrow("ANTHROPIC_API_KEY");
+    expect(n).toBe(1);
+  });
+});
