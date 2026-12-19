@@ -1066,3 +1066,11 @@ select.entrada { padding-right: 26px; }
 .ia-vista-scroll { overflow: auto; min-height: 0; }
 .ia-marco { display: block; width: 100%; border: 0; background: #fff; }
 .ia-vista-vacia { display: grid; place-items: center; color: var(--texto-2); font-size: 13px; height: 100%; }
+.ia-tareas { margin: 4px 0; padding-left: 20px; display: grid; gap: 4px; }
+.ia-tareas summary { cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.ia-tareas ul { margin: 4px 0 4px; padding-left: 16px; }
+.ia-tareas .paso-codigo { font-family: var(--mono); font-size: 11.5px; list-style: none; white-space: pre-wrap; }
+.ia-tareas-botones { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+.tarea-hecha { color: #17803d; }
+.tarea-pendiente { color: #b45309; }
+.tarea-amano { color: var(--texto-2); }

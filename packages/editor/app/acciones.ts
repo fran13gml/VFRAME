@@ -5,7 +5,7 @@
  */
 import { ficheroDe, validarEstructura } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
-import { diagnosticarApp, type DiagnosticoApp } from "@/lib/conexion";
+import { actualizarEsquema, diagnosticarApp, type DiagnosticoApp } from "@/lib/conexion";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
 
 export type ResultadoGuardar = { ok: true; momento: string } | { ok: false; mensaje: string };
@@ -64,4 +64,10 @@ export async function enviarBorrador(appId: string, token: string | null, app: R
   } catch {
     return { ok: false, mensaje: `No se puede hablar con el runtime en ${base}: ¿está arrancado?` };
   }
+}
+
+/** Vuelve a leer el esquema de Velneo (tras crear procesos, campos o dar permisos) y dice qué ha cambiado. */
+export async function accionActualizarEsquema(id: string): Promise<{ ok: true; cambios: string[] } | { ok: false; mensaje: string }> {
+  const r = await actualizarEsquema(id);
+  return r.ok ? { ok: true, cambios: r.cambios } : r;
 }

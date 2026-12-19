@@ -5,6 +5,18 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-19 — IA: «Qué hacer en Velneo para que funcione» y «Actualizar esquema»
+
+Diseño: `claude/GENERADOR-IA.md` §8.
+
+**Hecho**
+- `modelo/src/ia/tareas-velneo.ts`: tareas ordenadas para Velneo a partir de lo que declara la IA (procesos y `cambiosVelneo`: campos, índices, búsquedas, tablas) y de los permisos que el validador ve que faltan por rol (pasos de vAdmin). Un objeto inexistente sin declarar sigue siendo error de la IA. `estadoTareas` marca hecha, pendiente o a mano.
+- Editor: en cada propuesta, lista numerada con pasos, «Copiar las instrucciones» y «Ya está en Velneo: actualizar esquema».
+- `actualizarEsquema`: vuelve a leer Velneo con las claves del `.env` (cada rol con la suya), guarda el lock de forma atómica y dice qué ha cambiado. También en «Probar conexión».
+- Pruebas: 320 modelo, 68 editor; e2e de las tareas.
+
+---
+
 ## 2026-12-19 — Generador por intención (IA): «quiero una pantalla que…» → propuesta validada con vista previa
 
 Diseño, decisiones e implementación: `claude/GENERADOR-IA.md`. Lenguaje natural del buscador decidido (B + C, `ENTRADA-Y-NAVEGACION.md` §6.1).

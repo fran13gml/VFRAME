@@ -4,10 +4,11 @@
  * se ve en la vista previa (un borrador aparte en el runtime) y «Aceptar» lo aplica en un solo paso de deshacer.
  * Nada se aplica sin que el desarrollador lo acepte.
  */
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, Database, Loader2, Send, Sparkles, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { aplicarOperaciones, type Operacion, type Problema, type ProcesoNecesario } from "@velneo-builder/modelo";
-import { enviarBorrador } from "@/app/acciones";
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Hand, Loader2, RefreshCw, Send, Sparkles, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { aplicarOperaciones, estadoTareas, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
+import { accionActualizarEsquema, enviarBorrador } from "@/app/acciones";
 import { useEditor } from "./estado";
 import { Ventana } from "./ventana";
 
@@ -17,8 +18,8 @@ interface Propuesta {
   creadas: string[];
   tocadas: string[];
   problemas: Problema[];
-  pendientesVelneo: Problema[];
-  procesosNecesarios: ProcesoNecesario[];
+  tareasVelneo: TareaVelneo[];
+  declarado: DeclaradoVelneo;
   esbozo: unknown;
 }
 
@@ -289,7 +290,7 @@ function MensajeChat({ e, alAceptar, alDescartar, alResponder }: { e: Entrada; a
           ))}
         </Plegable>
       )}
-      {p.procesosNecesarios.length > 0 && <ProcesosNecesarios procesos={p.procesosNecesarios} />}
+      {p.tareasVelneo.length > 0 && <TareasVelneo propuesta={p} aceptada={e.estado === "aceptada"} />}
       {e.estado === "pendiente" ? (
         <div className="ia-botones">
           <button type="button" className="boton" onClick={() => alAceptar(p)} disabled={!p.ops.length}>
@@ -318,26 +319,83 @@ function Plegable({ titulo, clase, abierto, children }: { titulo: string; clase:
   );
 }
 
-/** Procesos que la página necesita y no existen en Velneo: la especificación para crearlos en vDevelop. */
-function ProcesosNecesarios({ procesos }: { procesos: ProcesoNecesario[] }) {
-  const comoTexto = (p: ProcesoNecesario) =>
-    [`Proceso ${p.id}${p.tabla ? ` (tabla ${p.tabla})` : ""}: ${p.objetivo}`, `Entradas: ${p.entradas.map((v) => `${v.nombre} (${v.tipo})`).join(", ") || "ninguna"}`, `Salidas: ${p.salidas.map((v) => `${v.nombre} (${v.tipo})`).join(", ") || "ninguna"}`, "Pasos:", ...p.pasos.map((x) => `  ${x}`), "Acceso web: sí"].join("\n");
+const ICONO_ESTADO: Record<EstadoTarea, React.ReactNode> = {
+  hecha: <CheckCircle2 size={15} className="tarea-hecha" aria-label="Hecho" />,
+  pendiente: <Circle size={15} className="tarea-pendiente" aria-label="Pendiente" />,
+  aMano: <Hand size={15} className="tarea-amano" aria-label="Compruébalo tú" />,
+};
+
+/**
+ * «Qué hacer en Velneo para que funcione»: lo que la IA ha dicho que hay que crear (con su especificación) y los
+ * permisos que les faltan a los roles. Tras hacerlo, «Actualizar esquema» vuelve a leer Velneo y marca lo hecho.
+ */
+function TareasVelneo({ propuesta, aceptada }: { propuesta: Propuesta; aceptada: boolean }) {
+  const ed = useEditor();
+  const router = useRouter();
+  const [actualizando, iniciar] = useTransition();
+  const [resultado, setResultado] = useState<{ ok: boolean; texto: string[] } | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  // El estado se calcula contra la app con la propuesta (aceptada: la del editor; si no, la del editor + la propuesta).
+  const estados = useMemo(() => {
+    if (!resultado?.ok) return null;
+    try {
+      const app = aceptada ? ed.app : aplicarOperaciones(ed.app, propuesta.ops).app;
+      return estadoTareas(propuesta.tareasVelneo, app.app, ed.esquema, validarApp(app, ed.esquema), propuesta.declarado);
+    } catch {
+      return null;
+    }
+  }, [resultado, aceptada, ed.app, ed.esquema, propuesta]);
+  const pendientes = estados ? [...estados.values()].filter((v) => v === "pendiente").length : null;
+  const actualizar = () =>
+    iniciar(async () => {
+      const r = await accionActualizarEsquema(ed.appId);
+      setResultado(r.ok ? { ok: true, texto: r.cambios } : { ok: false, texto: [r.mensaje] });
+      // El editor vuelve a leer la app y el esquema del servidor sin perder lo que no está guardado.
+      if (r.ok) router.refresh();
+    });
+  const copiar = () => {
+    void navigator.clipboard?.writeText(`Para que funcione «${propuesta.resumen}»:\n\n${tareasComoTexto(propuesta.tareasVelneo)}`);
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 1500);
+  };
   return (
-    <div className="ia-procesos">
+    <div className="ia-procesos" data-tareas-velneo>
       <div className="ia-procesos-titulo">
-        <Database size={14} /> Hay que crear en Velneo
+        <Database size={14} /> Qué hacer en Velneo para que funcione
+        {pendientes !== null && <span className={`chip-mini ${pendientes ? "chip-aviso" : "chip-nueva"}`}>{pendientes ? `faltan ${pendientes}` : "todo hecho"}</span>}
       </div>
-      {procesos.map((p) => (
-        <details key={p.id}>
-          <summary>
-            <code>{p.id}</code> — {p.objetivo}
-          </summary>
-          <pre>{comoTexto(p)}</pre>
-          <button type="button" className="enlace" onClick={() => void navigator.clipboard?.writeText(comoTexto(p))}>
-            <Copy size={12} /> Copiar
-          </button>
-        </details>
-      ))}
+      <ol className="ia-tareas">
+        {propuesta.tareasVelneo.map((t) => (
+          <li key={t.clave}>
+            <details>
+              <summary>
+                {estados?.get(t.clave) && ICONO_ESTADO[estados.get(t.clave)!]} {t.titulo}
+              </summary>
+              <ul>
+                {t.pasos.map((x, i) => (
+                  <li key={i} className={x.startsWith("  ") ? "paso-codigo" : ""}>
+                    {x.startsWith("  ") ? x.slice(2) : x}
+                  </li>
+                ))}
+              </ul>
+              {t.porque && <div className="prop-ayuda">Porque: {t.porque}</div>}
+            </details>
+          </li>
+        ))}
+      </ol>
+      <div className="ia-tareas-botones">
+        <button type="button" className="enlace" onClick={copiar}>
+          <Copy size={12} /> {copiado ? "Copiado" : "Copiar las instrucciones"}
+        </button>
+        <button type="button" className="boton boton-secundario" onClick={actualizar} disabled={actualizando} title="Cuando lo hayas hecho en Velneo: vuelve a leer tablas, procesos y permisos y comprueba qué falta">
+          {actualizando ? <Loader2 size={13} className="gira" /> : <RefreshCw size={13} />} Ya está en Velneo: actualizar esquema
+        </button>
+      </div>
+      {resultado && (
+        <div className={resultado.ok ? "prop-ayuda" : "ia-aviso"} role="status">
+          {resultado.ok ? `Esquema actualizado. ${resultado.texto.join(" · ")}` : resultado.texto[0]}
+        </div>
+      )}
     </div>
   );
 }

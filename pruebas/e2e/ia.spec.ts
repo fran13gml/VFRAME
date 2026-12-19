@@ -40,9 +40,15 @@ test.describe("generador por intención (IA)", () => {
     await entrada.fill("con un proceso que recalcule");
     await entrada.press("Control+Enter");
     const ultima = v.locator("[data-propuesta]").last();
-    await expect(ultima).toContainText("Hay que crear en Velneo");
-    await ultima.locator("summary", { hasText: "ART_RECALCULAR_IA" }).click();
-    await expect(ultima.locator("pre")).toContainText("Recalcular los precios de venta");
+    const tareas = ultima.locator("[data-tareas-velneo]");
+    await expect(tareas).toContainText("Qué hacer en Velneo para que funcione");
+    await expect(tareas.locator("summary")).toHaveText([/Crear el proceso ART_RECALCULAR_IA/, /Dar permisos al rol «Administración» en vAdmin/, /Actualizar el esquema en VFRAME/]);
+    await tareas.locator("summary", { hasText: "ART_RECALCULAR_IA" }).click();
+    await expect(tareas).toContainText("Para qué: Recalcular los precios de venta");
+    await expect(tareas).toContainText("Marca «Acceso web» en el proceso");
+    await tareas.locator("summary", { hasText: "vAdmin" }).click();
+    await expect(tareas).toContainText("Permitir ejecutar el proceso ART_RECALCULAR_IA");
+    await expect(tareas.getByRole("button", { name: /actualizar esquema/ })).toBeEnabled();
     // La anterior queda descartada al llegar una nueva.
     await expect(v.locator("[data-propuesta]").first()).toContainText("Descartada");
     await entrada.fill("hazme una pregunta");

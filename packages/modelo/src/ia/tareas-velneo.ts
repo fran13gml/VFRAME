@@ -1,0 +1,170 @@
+/**
+ * «Qué hay que hacer en Velneo para que funcione» (GENERADOR-IA.md §8). Junta dos fuentes:
+ *  - lo que la IA declara que hay que crear (procesos, campos, índices, búsquedas…), con su especificación;
+ *  - lo que el VALIDADOR detecta al comparar la definición con el esquema: permisos que le faltan a un rol en el
+ *    perfil de seguridad, y objetos que no existen.
+ * Un objeto que no existe solo es tarea de Velneo si la IA lo ha declarado; si no, es un error de la IA (se le
+ * devuelve para que use lo que hay). Los permisos que faltan siempre son tarea de Velneo: el objeto existe.
+ */
+import type { EsquemaLock } from "@velneo-builder/conector";
+import type { App } from "../esquemas.js";
+import type { Problema } from "../validar.js";
+
+export type TipoTarea = "proceso" | "campo" | "indice" | "busqueda" | "tabla" | "permiso" | "otro";
+
+export interface TareaVelneo {
+  /** Clave estable (para no repetir). */
+  clave: string;
+  tipo: TipoTarea;
+  /** Objeto de Velneo: «VTA_PED_SERVIR», «ART_M.PESO», «perfil de admin». */
+  objeto: string;
+  /** Una línea: «Crear el proceso VTA_PED_SERVIR». */
+  titulo: string;
+  /** Qué hacer, paso a paso (vDevelop / vAdmin). */
+  pasos: string[];
+  /** Por qué (el problema del validador o lo que dijo la IA). */
+  porque?: string;
+}
+
+/** Lo que la IA declara en el esbozo. */
+export interface DeclaradoVelneo {
+  procesos: { id: string; objetivo: string; tabla?: string | undefined; entradas: { nombre: string; tipo: string; descripcion?: string | undefined }[]; salidas: { nombre: string; tipo: string; descripcion?: string | undefined }[]; pasos: string[] }[];
+  cambios: { tipo: "campo" | "indice" | "busqueda" | "tabla" | "otro"; id: string; tabla?: string | undefined; descripcion: string; pasos?: string[] | undefined }[];
+}
+
+const vars = (l: { nombre: string; tipo: string; descripcion?: string | undefined }[]) => l.map((v) => `${v.nombre} (${v.tipo}${v.descripcion ? `: ${v.descripcion}` : ""})`).join(", ") || "ninguna";
+
+/** Nombre del objeto que menciona un problema del validador (si lo hay). */
+const RE_FALTA = [
+  { re: /El proceso (\S+) no existe/, tipo: "proceso" as const },
+  { re: /La búsqueda (\S+) no existe/, tipo: "busqueda" as const },
+  { re: /La tabla (\S+) no existe/, tipo: "tabla" as const },
+  { re: /^(\S+) no tiene el campo (\S+)/, tipo: "campo" as const },
+  { re: /^(\S+)\.(\S+) no existe/, tipo: "campo" as const },
+  { re: /El proceso (\S+) no está en el esquema/, tipo: "proceso" as const },
+];
+
+const RE_PERMISO: { re: RegExp; que: (m: RegExpExecArray) => { objeto: string; accion: string } }[] = [
+  { re: /No puede leer la tabla (\S+)/, que: (m) => ({ objeto: m[1]!, accion: `leer la tabla ${m[1]} (GET)` }) },
+  { re: /No puede ejecutar el proceso (\S+)/, que: (m) => ({ objeto: m[1]!, accion: `ejecutar el proceso ${m[1]}` }) },
+  { re: /No puede ejecutar la búsqueda (\S+)/, que: (m) => ({ objeto: m[1]!, accion: `ejecutar la búsqueda ${m[1]}` }) },
+  { re: /No puede ((?:dar altas|modificar|eliminar)(?:, (?:dar altas|modificar|eliminar))*) en (\S+)/, que: (m) => ({ objeto: m[2]!, accion: `${m[1]} en la tabla ${m[2]} (${m[1]!.replace("dar altas", "POST").replace("modificar", "PATCH").replace("eliminar", "DELETE")})` }) },
+];
+
+/**
+ * Reparte los problemas: los que son trabajo en Velneo (tareas) y los que no (restantes). Añade las tareas que la
+ * IA declaró aunque el validador no las mencione (p. ej. un índice para que una búsqueda vaya rápida).
+ */
+export function tareasVelneo(app: App, problemas: readonly Problema[], declarado: DeclaradoVelneo = { procesos: [], cambios: [] }): { tareas: TareaVelneo[]; restantes: Problema[] } {
+  const tareas = new Map<string, TareaVelneo>();
+  const restantes: Problema[] = [];
+  const poner = (t: TareaVelneo) => {
+    if (!tareas.has(t.clave)) tareas.set(t.clave, t);
+  };
+  const procesoDeclarado = new Map(declarado.procesos.map((p) => [p.id, p]));
+  const cambioDeclarado = (tipo: string, id: string) => declarado.cambios.find((c) => c.tipo === tipo && (c.id === id || `${c.tabla}.${c.id}` === id));
+
+  // Lo declarado por la IA, en su orden (primero lo que hay que crear).
+  for (const p of declarado.procesos)
+    poner({
+      clave: `proceso:${p.id}`,
+      tipo: "proceso",
+      objeto: p.id,
+      titulo: `Crear el proceso ${p.id}`,
+      pasos: [
+        `En vDevelop, proyecto de datos${p.tabla ? ` (tabla ${p.tabla})` : ""}: nuevo proceso ${p.id}. Para qué: ${p.objetivo}`,
+        `Variables locales de entrada: ${vars(p.entradas)}. De salida: ${vars(p.salidas)} (las internas, privadas)`,
+        ...p.pasos.map((x) => `  ${x}`),
+        "Marca «Acceso web» en el proceso",
+      ],
+    });
+  for (const c of declarado.cambios) {
+    const objeto = c.tabla && c.tipo !== "tabla" ? `${c.tabla}.${c.id}` : c.id;
+    const titulo = { campo: `Crear el campo ${objeto}`, indice: `Crear el índice ${objeto}`, busqueda: `Crear la búsqueda ${c.id}`, tabla: `Crear la tabla ${c.id}`, otro: c.id }[c.tipo];
+    poner({ clave: `${c.tipo}:${objeto}`, tipo: c.tipo, objeto, titulo, pasos: [c.descripcion, ...(c.pasos ?? []), ...(c.tipo === "busqueda" || c.tipo === "tabla" ? ["Marca «Acceso web»"] : [])] });
+  }
+
+  // Objetos que no existen y nadie ha declarado: es un error de la IA; pedir permisos para ellos sobra.
+  const inexistentes = new Set<string>();
+  for (const p of problemas)
+    for (const x of RE_FALTA) {
+      const m = x.re.exec(p.mensaje);
+      if (m && x.tipo !== "campo" && !(x.tipo === "proceso" ? procesoDeclarado.has(m[1]!) : cambioDeclarado(x.tipo, m[1]!))) inexistentes.add(m[1]!);
+    }
+
+  for (const p of problemas) {
+    const perm = RE_PERMISO.map((x) => ({ x, m: x.re.exec(p.mensaje) })).find((y) => y.m);
+    const rol = /roles › (\S+)/.exec(p.donde)?.[1];
+    if (perm && rol && inexistentes.has(perm.x.que(perm.m!).objeto)) continue;
+    if (perm && rol) {
+      const r = app.roles.find((x) => x.id === rol);
+      const q = perm.x.que(perm.m!);
+      const clave = `permiso:${rol}`;
+      const previa = tareas.get(clave);
+      const paso = `Permitir ${q.accion}`;
+      if (previa) {
+        if (!previa.pasos.includes(paso)) previa.pasos.splice(previa.pasos.length - 1, 0, paso);
+      } else
+        poner({
+          clave,
+          tipo: "permiso",
+          objeto: `perfil de ${r?.nombre ?? rol}`,
+          titulo: `Dar permisos al rol «${r?.nombre ?? rol}» en vAdmin`,
+          pasos: [`vAdmin → ruta de la API REST → perfil de seguridad de la clave ${r?.apiKeyEnv ?? "del rol"}`, paso, "Si no quieres darle ese permiso, limita la página o el control con «roles» en VFRAME"],
+          porque: p.mensaje,
+        });
+      continue;
+    }
+    const falta = RE_FALTA.map((x) => ({ x, m: x.re.exec(p.mensaje) })).find((y) => y.m);
+    if (falta) {
+      const id = falta.x.tipo === "campo" ? `${falta.m![1]}.${falta.m![2]}` : falta.m![1]!;
+      const declaradaYa = falta.x.tipo === "proceso" ? procesoDeclarado.has(id) : !!cambioDeclarado(falta.x.tipo, id);
+      if (declaradaYa) continue; // ya está en la lista, con su especificación
+    }
+    restantes.push(p);
+  }
+
+  const lista = [...tareas.values()];
+  // Después de crear o cambiar objetos en Velneo, VFRAME tiene que volver a leer el esquema.
+  if (lista.length)
+    lista.push({ clave: "esquema", tipo: "otro", objeto: "esquema", titulo: "Actualizar el esquema en VFRAME", pasos: ["Cuando esté hecho en Velneo: botón «Actualizar esquema» (en la IA o en Conexión). VFRAME vuelve a leer tablas, procesos y permisos y comprueba que ya está todo"] });
+  return { tareas: lista, restantes };
+}
+
+/** Todas las tareas en texto, para copiar y tenerlo delante en vDevelop y vAdmin. */
+export function tareasComoTexto(tareas: readonly TareaVelneo[]): string {
+  return tareas.map((t, i) => [`${i + 1}. ${t.titulo}`, ...t.pasos.map((p) => `   - ${p}`), ...(t.porque ? [`   (${t.porque})`] : [])].join("\n")).join("\n\n");
+}
+
+export type EstadoTarea = "hecha" | "pendiente" | "aMano";
+
+/**
+ * Cómo van las tareas con el esquema actual (tras «Actualizar esquema»): lo creado se busca en el esquema; los
+ * permisos, volviendo a pasar el validador; «otro» no se puede comprobar solo.
+ */
+export function estadoTareas(tareas: readonly TareaVelneo[], app: App, esquema: EsquemaLock | null, problemasActuales: readonly Problema[], declarado: DeclaradoVelneo): Map<string, EstadoTarea> {
+  const ahora = new Set(tareasVelneo(app, problemasActuales, declarado).tareas.map((t) => t.clave));
+  const out = new Map<string, EstadoTarea>();
+  const tabla = (id: string) => esquema?.tablas.find((t) => t.id === id);
+  for (const t of tareas) {
+    if (t.clave === "esquema") continue;
+    const [tb, c] = t.objeto.split(".");
+    const hecha =
+      t.tipo === "proceso"
+        ? !!esquema?.procesos.some((p) => p.id === t.objeto)
+        : t.tipo === "busqueda"
+          ? !!esquema?.busquedas.some((p) => p.id === t.objeto)
+          : t.tipo === "tabla"
+            ? !!tabla(t.objeto)
+            : t.tipo === "campo"
+              ? !!tabla(tb!)?.campos.some((x) => x.id === c)
+              : t.tipo === "indice"
+                ? !!tabla(tb!)?.indices.some((x) => x.id === c)
+                : t.tipo === "permiso"
+                  ? !ahora.has(t.clave)
+                  : null;
+    out.set(t.clave, hecha === null ? "aMano" : hecha ? "hecha" : "pendiente");
+  }
+  if (tareas.some((t) => t.clave === "esquema")) out.set("esquema", [...out.values()].every((v) => v !== "pendiente") ? "hecha" : "pendiente");
+  return out;
+}

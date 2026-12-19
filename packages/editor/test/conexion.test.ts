@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { diagnosticarApp, leerEnv, permisosPerdidos } = await import("../lib/conexion");
+const { actualizarEsquema, diagnosticarApp, diferenciasEsquema, leerEnv, permisosPerdidos } = await import("../lib/conexion");
 
 const FIX = new URL("../../conector/test/fixtures/", import.meta.url);
 const fixture = (f: string) => readFileSync(new URL(f, FIX), "utf8");
@@ -88,5 +88,44 @@ describe("probar conexión de una app", () => {
     crear("VELNEO_KEY=completa\n", { roles: [{ id: "admin", nombre: "A", apiKeyEnv: "VELNEO_KEY" }] });
     const r = await diagnosticarApp("prueba", velneo());
     expect(r).toMatchObject({ ok: false, sinEmpezar: "Falta VELNEO_URL en el .env de la app" });
+  });
+});
+
+describe("actualizar esquema", () => {
+  it("lee Velneo con las claves del .env, guarda esquema.lock.json y dice qué ha cambiado", async () => {
+    const app = { roles: [{ id: "admin", nombre: "Administración", apiKeyEnv: "VELNEO_KEY" }] };
+    const viejo = { formato: "1.0", generado: "2026-01-01T00:00:00Z", huella: "x", origen: { url: "https://vserver/fwk_api/", titulo: null, version: null }, tablas: [], tablasEstaticas: [], procesos: [], busquedas: [], roles: { admin: { etag: null, tablas: {}, procesos: [], busquedas: [], tablasEstaticas: [] } }, avisos: [] };
+    crear("VELNEO_URL=https://vserver/fwk_api\nVELNEO_KEY=completa\n", app);
+    writeFileSync(join(carpeta, "prueba", "esquema.lock.json"), JSON.stringify(viejo));
+    // Velneo de los fixtures, con el schema de las tablas y las estáticas que pide el importador.
+    const base = velneo();
+    const completo = (async (entrada: string | URL | Request, init?: RequestInit) => {
+      const ruta = new URL(String(entrada)).pathname.replace("/fwk_api/", "");
+      const json = (c: string) => new Response(c, { status: 200, headers: { "content-type": "application/json" } });
+      if (ruta.endsWith("/schema")) return json(fixture("schema-art-m.json"));
+      if (ruta === "data/static-tables") return json(fixture("estaticas.json"));
+      if (ruta.startsWith("data/static-tables/")) return json(fixture("estatica-items.json"));
+      return base(entrada, init);
+    }) as typeof fetch;
+    const r = await actualizarEsquema("prueba", completo);
+    if (!r.ok) throw new Error(r.mensaje);
+    expect(r.cambios.join("\n")).toMatch(/Tablas nuevas: .*ART_M/);
+    const guardado = JSON.parse(readFileSync(join(carpeta, "prueba", "esquema.lock.json"), "utf8"));
+    expect(guardado.tablas.length).toBeGreaterThan(0);
+    expect(guardado.roles.admin).toBeTruthy();
+    expect(JSON.stringify(r)).not.toContain("completa");
+  });
+
+  it("sin .env o sin clave: mensaje claro, no toca nada", async () => {
+    expect(await actualizarEsquema("nada", velneo())).toMatchObject({ ok: false });
+    crear("VELNEO_URL=https://vserver/fwk_api\n", { roles: [{ id: "admin", nombre: "A", apiKeyEnv: "VELNEO_KEY" }] });
+    expect(await actualizarEsquema("prueba", velneo())).toEqual({ ok: false, mensaje: expect.stringContaining("VELNEO_KEY") });
+  });
+
+  it("diferencias en palabras", () => {
+    const base = { tablas: [{ id: "A", campos: [{ id: "X" }], indices: [] }], procesos: [{ id: "P" }], busquedas: [], roles: { admin: { tablas: { A: ["GET"] }, procesos: [], busquedas: [] } } } as never;
+    const nuevo = { tablas: [{ id: "A", campos: [{ id: "X" }, { id: "PESO" }], indices: [] }], procesos: [{ id: "P" }, { id: "Q" }], busquedas: [], roles: { admin: { tablas: { A: ["GET", "POST"] }, procesos: ["Q"], busquedas: [] } } } as never;
+    expect(diferenciasEsquema(base, nuevo)).toEqual(["Procesos nuevos: Q", "Campos de A nuevos: PESO", "admin ahora puede ejecutar: Q", "admin ahora puede POST en A"]);
+    expect(diferenciasEsquema(base, base)).toEqual(["Nada ha cambiado en Velneo"]);
   });
 });

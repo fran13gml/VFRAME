@@ -5,7 +5,7 @@
  */
 import "server-only";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { compilarEsbozo, ejecutarHerramientaConsulta, HERRAMIENTAS_IA, sistemaIA, type AppCargada, type Operacion, type Problema, type ProcesoNecesario } from "@velneo-builder/modelo";
+import { compilarEsbozo, ejecutarHerramientaConsulta, HERRAMIENTAS_IA, sistemaIA, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo } from "@velneo-builder/modelo";
 import { ErrorProveedor, type BloqueIA, type MensajeIA, type ProveedorIA, type UsoIA } from "./proveedor";
 
 /** Un turno anterior del chat (solo texto; las propuestas viajan como su esbozo). */
@@ -21,8 +21,10 @@ export interface PropuestaIA {
   tocadas: string[];
   /** Problemas que quedan tras las correcciones (se enseñan; la propuesta se puede aceptar igual como borrador). */
   problemas: Problema[];
-  pendientesVelneo: Problema[];
-  procesosNecesarios: ProcesoNecesario[];
+  /** Qué hay que hacer en Velneo para que funcione, en orden (crear, permisos, actualizar esquema). */
+  tareasVelneo: TareaVelneo[];
+  /** Lo que la IA declaró (para volver a comprobar las tareas cuando se actualice el esquema). */
+  declarado: DeclaradoVelneo;
   /** El esbozo, para la conversación (siguientes retoques) y para depurar. */
   esbozo: unknown;
 }
@@ -93,7 +95,7 @@ export async function* generar(o: { proveedor: ProveedorIA; app: AppCargada; esq
       yield { tipo: "estado", texto: "Comprobando la propuesta con el validador…" };
       const esbozo = h.entrada.esbozo;
       const c = compilarEsbozo(o.app, o.esquema, esbozo);
-      const e = (esbozo ?? {}) as { resumen?: string; preguntas?: string[]; procesosNecesarios?: ProcesoNecesario[] };
+      const e = (esbozo ?? {}) as { resumen?: string; preguntas?: string[]; procesosNecesarios?: ProcesoNecesario[]; cambiosVelneo?: CambioVelneo[] };
       const sinCambios = !c.ops.length && !c.problemas.length;
       if (sinCambios && e.preguntas?.length) {
         yield { tipo: "preguntas", resumen: String(e.resumen ?? ""), preguntas: e.preguntas.slice(0, 5).map(String), uso };
@@ -106,8 +108,8 @@ export async function* generar(o: { proveedor: ProveedorIA; app: AppCargada; esq
         creadas: c.creadas,
         tocadas: c.tocadas,
         problemas: c.problemas,
-        pendientesVelneo: c.pendientesVelneo,
-        procesosNecesarios: Array.isArray(e.procesosNecesarios) ? e.procesosNecesarios : [],
+        tareasVelneo: c.tareasVelneo,
+        declarado: { procesos: Array.isArray(e.procesosNecesarios) ? e.procesosNecesarios : [], cambios: Array.isArray(e.cambiosVelneo) ? e.cambiosVelneo : [] },
         esbozo,
       };
       if ((errores.length || !c.ops.length) && correcciones < MAX_CORRECCIONES) {

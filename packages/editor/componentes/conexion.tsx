@@ -4,9 +4,10 @@
  * después, cada rol (su clave y los permisos que ha perdido) y el login. Las claves no llegan al navegador.
  */
 import type { PasoDiagnostico } from "@velneo-builder/conector";
-import { AlertTriangle, CheckCircle2, CircleDashed, Loader2, PlugZap, RotateCw, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, Database, Loader2, PlugZap, RotateCw, XCircle } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
-import { accionDiagnosticarApp } from "@/app/acciones";
+import { accionActualizarEsquema, accionDiagnosticarApp } from "@/app/acciones";
+import { useRouter } from "next/navigation";
 import type { DiagnosticoApp } from "@/lib/conexion";
 import { Ventana } from "./ventana";
 
@@ -60,6 +61,18 @@ export function BotonProbarConexion({ appId }: { appId: string }) {
 function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => void }) {
   const [r, setR] = useState<DiagnosticoApp | null>(null);
   const [probando, iniciar] = useTransition();
+  const [actualizando, iniciarEsquema] = useTransition();
+  const [cambios, setCambios] = useState<{ ok: boolean; texto: string } | null>(null);
+  const router = useRouter();
+  const actualizar = () =>
+    iniciarEsquema(async () => {
+      const x = await accionActualizarEsquema(appId);
+      setCambios(x.ok ? { ok: true, texto: `Esquema actualizado: ${x.cambios.join(" · ")}` } : { ok: false, texto: x.mensaje });
+      if (x.ok) {
+        router.refresh();
+        setR(await accionDiagnosticarApp(appId));
+      }
+    });
   const probar = () =>
     iniciar(async () => {
       setR(null);
@@ -70,6 +83,9 @@ function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => vo
   const pie = (
     <>
       {r && !probando && <span className={`prop-ayuda diag-resumen ${r.ok ? "diag-i-ok" : "diag-i-error"}`}>{r.ok ? "Todo correcto" : "Hay algo que revisar"}</span>}
+      <button type="button" className="boton-secundario" disabled={actualizando || probando} onClick={actualizar} title="Vuelve a leer de Velneo tablas, procesos, búsquedas y permisos de cada rol (tras cambiar algo en vDevelop o vAdmin)">
+        {actualizando ? <Loader2 size={14} className="gira" /> : <Database size={14} />} Actualizar esquema
+      </button>
       <button type="button" className="boton-secundario" disabled={probando} onClick={probar}>
         <RotateCw size={14} /> Probar otra vez
       </button>
@@ -80,6 +96,11 @@ function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => vo
   );
   return (
     <Ventana titulo="Probar conexión" sub="Conexión de desarrollo de esta app (su .env)" alCerrar={alCerrar} pie={pie} ancho={620}>
+      {cambios && (
+        <div className={`diag-nota ${cambios.ok ? "" : "diag-i-error"}`} role="status">
+          {cambios.texto}
+        </div>
+      )}
       {probando && (
         <div className="diag-probando">
           <Loader2 size={16} className="gira" /> Probando… (leer los permisos de una instancia grande puede tardar unos segundos)

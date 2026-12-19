@@ -9,6 +9,9 @@ import {
   ejecutarHerramientaConsulta,
   HERRAMIENTAS_IA,
   sistemaIA,
+  estadoTareas,
+  tareasComoTexto,
+  validarApp,
   validarEstructura,
   type AppCargada,
 } from "../src/index.js";
@@ -113,8 +116,27 @@ describe("compilar el esbozo de la IA", () => {
       paginas: [p],
       procesosNecesarios: [{ id: "ART_RECALCULAR", objetivo: "Recalcular precios", entradas: [{ nombre: "TXT", tipo: "texto" }], pasos: ["Cargar lista ( ART_M )"] }],
     });
-    expect(r.pendientesVelneo.length).toBeGreaterThan(0);
     expect(errores(r).filter((e) => e.includes("ART_RECALCULAR"))).toEqual([]);
+    expect(r.tareasVelneo.map((t) => t.titulo)).toEqual(["Crear el proceso ART_RECALCULAR", "Dar permisos al rol «Administración» en vAdmin", "Actualizar el esquema en VFRAME"]);
+    expect(r.tareasVelneo[0]!.pasos.join("\n")).toMatch(/Para qué: Recalcular precios[\s\S]*de entrada: TXT \(texto\)[\s\S]*Cargar lista \( ART_M \)[\s\S]*Acceso web/);
+    expect(r.tareasVelneo[1]!.pasos).toContain("Permitir ejecutar el proceso ART_RECALCULAR");
+    expect(tareasComoTexto(r.tareasVelneo)).toMatch(/^1\. Crear el proceso ART_RECALCULAR\n {3}- En vDevelop/);
+  });
+
+  it("permisos que le faltan a un rol: tarea en vAdmin (no error de la IA); campo declarado: tarea; sin declarar: error", () => {
+    const e = esquema();
+    e.procesos.push({ id: "ART_PESAR", variables: [] }); // existe, pero el perfil del rol no lo permite
+    const p = structuredClone(paginaNueva) as Record<string, any>;
+    p.contenido[0].props.columnas = ["NAME", "PESO"];
+    p.contenido[1].eventos.alPulsar.instrucciones[0] = { cmd: "ejecutarProceso", proceso: "ART_PESAR" };
+    const r = compilarEsbozo(app(), e, { resumen: "x", paginas: [p], cambiosVelneo: [{ tipo: "campo", tabla: "ART_M", id: "PESO", descripcion: "Peso en kg, numérico con 3 decimales" }] });
+    expect(errores(r)).toEqual([]);
+    expect(r.tareasVelneo.map((t) => t.tipo)).toEqual(["campo", "permiso", "otro"]);
+    expect(r.tareasVelneo[0]!.titulo).toBe("Crear el campo ART_M.PESO");
+    expect(r.tareasVelneo[1]!.pasos).toContain("Permitir ejecutar el proceso ART_PESAR");
+    const sin = compilarEsbozo(app(), esquema(), { resumen: "x", paginas: [p] });
+    expect(errores(sin).join()).toMatch(/PESO/);
+    expect(sin.tareasVelneo).toEqual([]);
   });
 });
 
@@ -136,5 +158,23 @@ describe("lo que se le enseña a la IA (solo estructura)", () => {
     expect(HERRAMIENTAS_IA.map((h) => h.nombre)).toEqual(["ver_tablas", "ver_procesos", "ver_pagina", "proponer"]);
     expect(ejecutarHerramientaConsulta("ver_tablas", { tablas: ["ART_M", "NOPE"] }, a, esquema())).toMatch(/ART_M «[^»]+»[\s\S]*campos: .*NAME:texto[\s\S]*NOPE: no existe/);
     expect(ejecutarHerramientaConsulta("ver_procesos", { ids: ["FWK_PRUEBA"] }, a, esquema())).toMatch(/FWK_PRUEBA \(proceso\): variables .*TXT/);
+  });
+});
+
+describe("estado de las tareas en Velneo", () => {
+  it("tras actualizar el esquema: lo creado y los permisos dados salen hechos", () => {
+    const p = structuredClone(paginaNueva) as Record<string, any>;
+    p.contenido[1].eventos.alPulsar.instrucciones[0].proceso = "ART_RECALCULAR";
+    const declarado = { procesos: [{ id: "ART_RECALCULAR", objetivo: "x", entradas: [], salidas: [], pasos: [] }], cambios: [{ tipo: "campo" as const, tabla: "ART_M", id: "PESO", descripcion: "peso" }, { tipo: "otro" as const, id: "Revisar trigger", descripcion: "x" }] };
+    const r = compilarEsbozo(app(), esquema(), { resumen: "x", paginas: [p], procesosNecesarios: declarado.procesos, cambiosVelneo: declarado.cambios });
+    const antes = estadoTareas(r.tareasVelneo, r.app.app, esquema(), validarApp(r.app, esquema()), declarado);
+    expect(Object.fromEntries(antes)).toEqual({ "proceso:ART_RECALCULAR": "pendiente", "campo:ART_M.PESO": "pendiente", "otro:Revisar trigger": "aMano", "permiso:admin": "pendiente", esquema: "pendiente" });
+    // Ya creado en Velneo y permitido al rol.
+    const e = esquema();
+    e.procesos.push({ id: "ART_RECALCULAR", variables: [] });
+    e.roles.admin!.procesos.push("ART_RECALCULAR");
+    e.tablas[0]!.campos.push({ ...e.tablas[0]!.campos[0]!, id: "PESO", nombre: "Peso" });
+    const despues = estadoTareas(r.tareasVelneo, r.app.app, e, validarApp(r.app, e), declarado);
+    expect(Object.fromEntries(despues)).toEqual({ "proceso:ART_RECALCULAR": "hecha", "campo:ART_M.PESO": "hecha", "otro:Revisar trigger": "aMano", "permiso:admin": "hecha", esquema: "hecha" });
   });
 });

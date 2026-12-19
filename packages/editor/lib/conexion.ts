@@ -7,9 +7,9 @@
  * Las claves se leen del .env de la app, en el servidor del editor, y no salen de aquí.
  */
 import "server-only";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { crearCliente, cuenta, diagnosticarConexion, leerOpenApi, VelneoError, type EsquemaLock, type PermisosRol, type ResultadoDiagnostico } from "@velneo-builder/conector";
+import { crearCliente, cuenta, diagnosticarConexion, importarEsquema, leerOpenApi, VelneoError, type EsquemaLock, type PermisosRol, type ResultadoDiagnostico } from "@velneo-builder/conector";
 import { carpetaDe } from "./apps";
 
 export interface ComprobacionRol {
@@ -147,4 +147,74 @@ export async function diagnosticarApp(id: string, f?: typeof fetch): Promise<Dia
   }
   res.ok = conexion.ok && res.roles.every((r) => r.estado !== "error") && res.login?.estado !== "error";
   return res;
+}
+
+export type ResultadoActualizarEsquema = { ok: true; esquema: EsquemaLock; cambios: string[] } | { ok: false; mensaje: string };
+
+/**
+ * «Actualizar esquema» (GENERADOR-IA.md §8): vuelve a leer de Velneo tablas, procesos, búsquedas y los permisos de
+ * cada rol, con las claves del .env de la app, y guarda esquema.lock.json. Diseño: VELNEO_KEY_DISENO si existe; si
+ * no, la clave del primer rol. Devuelve en palabras lo que ha cambiado.
+ */
+export async function actualizarEsquema(id: string, f?: typeof fetch): Promise<ResultadoActualizarEsquema> {
+  const dir = carpetaDe(id);
+  if (!existsSync(join(dir, ".env"))) return { ok: false, mensaje: "Esta app no tiene .env (la conexión de desarrollo)" };
+  const env = leerEnv(readFileSync(join(dir, ".env"), "utf8"));
+  const app = JSON.parse(readFileSync(join(dir, "app.json"), "utf8")) as AppMinima;
+  const url = env.VELNEO_URL;
+  if (!url) return { ok: false, mensaje: "Falta VELNEO_URL en el .env de la app" };
+  const principal = app.roles[0];
+  const claveDiseno = env.VELNEO_KEY_DISENO || (principal ? env[principal.apiKeyEnv] : "");
+  if (!claveDiseno) return { ok: false, mensaje: `Falta la clave de diseño (VELNEO_KEY_DISENO o ${principal?.apiKeyEnv ?? "la del primer rol"}) en el .env` };
+  if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+  const nuevo = (clave: string) => crearCliente({ url, credencial: clave, timeoutMs: 60_000, reintentos: 0, ...(f ? { fetch: f } : {}) });
+  const ruta = join(dir, "esquema.lock.json");
+  const anterior = existsSync(ruta) ? (JSON.parse(readFileSync(ruta, "utf8")) as EsquemaLock) : undefined;
+  const roles: Record<string, ReturnType<typeof nuevo>> = {};
+  for (const r of app.roles) if (env[r.apiKeyEnv]) roles[r.id] = nuevo(env[r.apiKeyEnv]!);
+  let esquema: EsquemaLock;
+  try {
+    esquema = await importarEsquema({ diseno: nuevo(claveDiseno), roles, anterior });
+  } catch (e) {
+    return { ok: false, mensaje: textoFallo(e) };
+  }
+  // Escritura atómica: un esquema a medias rompería la validación de todo.
+  writeFileSync(`${ruta}.tmp`, `${JSON.stringify(esquema, null, 2)}\n`, "utf8");
+  renameSync(`${ruta}.tmp`, ruta);
+  return { ok: true, esquema, cambios: diferenciasEsquema(anterior, esquema) };
+}
+
+/** Lo que ha cambiado entre dos esquemas, en frases cortas. */
+export function diferenciasEsquema(a: EsquemaLock | undefined, b: EsquemaLock): string[] {
+  if (!a) return [`${cuenta(b.tablas.length, "tabla", "tablas")}, ${cuenta(b.procesos.length, "proceso", "procesos")} y ${cuenta(b.busquedas.length, "búsqueda", "búsquedas")}`];
+  const out: string[] = [];
+  const dif = (que: string, x: string[], y: string[], femenino = false) => {
+    const nuevos = [...new Set(y.filter((i) => !x.includes(i)))];
+    const idos = [...new Set(x.filter((i) => !y.includes(i)))];
+    if (nuevos.length) out.push(`${que} ${femenino ? "nuevas" : "nuevos"}: ${nuevos.join(", ")}`);
+    if (idos.length) out.push(`${que} que ya no están: ${idos.join(", ")}`);
+  };
+  dif("Tablas", a.tablas.map((t) => t.id), b.tablas.map((t) => t.id), true);
+  dif("Procesos", a.procesos.map((p) => p.id), b.procesos.map((p) => p.id));
+  dif("Búsquedas", a.busquedas.map((p) => p.id), b.busquedas.map((p) => p.id), true);
+  for (const t of b.tablas) {
+    const v = a.tablas.find((x) => x.id === t.id);
+    if (!v) continue;
+    dif(`Campos de ${t.id}`, v.campos.map((c) => c.id), t.campos.map((c) => c.id));
+    dif(`Índices de ${t.id}`, v.indices.map((c) => c.id), t.indices.map((c) => c.id));
+  }
+  for (const [rol, p] of Object.entries(b.roles)) {
+    const q = a.roles[rol];
+    if (!q) continue;
+    const ya = (x: string[], y: string[]) => [...new Set(y.filter((i) => !x.includes(i)))];
+    const ejec = [...ya(q.procesos, p.procesos), ...ya(q.busquedas, p.busquedas)];
+    const quitados = [...ya(p.procesos, q.procesos), ...ya(p.busquedas, q.busquedas)];
+    if (ejec.length) out.push(`${rol} ahora puede ejecutar: ${ejec.join(", ")}`);
+    if (quitados.length) out.push(`${rol} ya no puede ejecutar: ${quitados.join(", ")}`);
+    for (const [t, v] of Object.entries(p.tablas)) {
+      const nuevos = v.filter((x) => !(q.tablas[t] ?? []).includes(x));
+      if (nuevos.length) out.push(`${rol} ahora puede ${nuevos.join("/")} en ${t}`);
+    }
+  }
+  return out.length ? out : ["Nada ha cambiado en Velneo"];
 }

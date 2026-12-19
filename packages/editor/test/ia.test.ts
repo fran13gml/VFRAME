@@ -45,8 +45,8 @@ describe("bucle del generador", () => {
     const r = (await todo("añade un botón", "articulos")).at(-1)!;
     expect(r).toMatchObject({ tipo: "propuesta", propuesta: { tocadas: ["articulos"], creadas: [] } });
     const p = (await todo("con un proceso de recálculo")).at(-1)!;
-    expect(p.tipo === "propuesta" && p.propuesta.procesosNecesarios[0]!.id).toBe("ART_RECALCULAR_IA");
-    expect(p.tipo === "propuesta" && p.propuesta.pendientesVelneo.length).toBeGreaterThan(0);
+    expect(p.tipo === "propuesta" && p.propuesta.tareasVelneo.map((t) => t.titulo)).toEqual(["Crear el proceso ART_RECALCULAR_IA", "Dar permisos al rol «Administración» en vAdmin", "Actualizar el esquema en VFRAME"]);
+    expect(p.tipo === "propuesta" && p.propuesta.declarado.procesos[0]!.id).toBe("ART_RECALCULAR_IA");
   });
 });
 

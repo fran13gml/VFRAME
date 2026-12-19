@@ -10,6 +10,7 @@ import { Nodo, Pagina } from "../esquemas.js";
 import { navegacionPropuesta, ponerEnMenu } from "../navegacion.js";
 import { aplicarOperaciones, idLibre, type Operacion } from "../operaciones.js";
 import { validarApp, type AppCargada, type Problema } from "../validar.js";
+import { tareasVelneo, type TareaVelneo } from "./tareas-velneo.js";
 
 // ---------------------------------------------------------------- formato
 
@@ -92,11 +93,21 @@ export const ProcesoNecesario = z.object({
 });
 export type ProcesoNecesario = z.infer<typeof ProcesoNecesario>;
 
+export const CambioVelneo = z.object({
+  tipo: z.enum(["campo", "indice", "busqueda", "tabla", "otro"]),
+  id: z.string().min(1),
+  tabla: z.string().optional(),
+  descripcion: z.string(),
+  pasos: z.array(z.string()).optional(),
+});
+export type CambioVelneo = z.infer<typeof CambioVelneo>;
+
 export const Esbozo = z.object({
   resumen: z.string(),
   paginas: z.array(PaginaEsbozo).default([]),
   retoques: z.array(RetoqueEsbozo).default([]),
   procesosNecesarios: z.array(ProcesoNecesario).default([]),
+  cambiosVelneo: z.array(CambioVelneo).default([]),
   preguntas: z.array(z.string()).default([]),
 });
 export type Esbozo = z.infer<typeof Esbozo>;
@@ -112,8 +123,8 @@ export interface ResultadoCompilar {
   /** Páginas creadas y tocadas (para el resumen y la vista previa). */
   creadas: string[];
   tocadas: string[];
-  /** Problemas que solo son «falta este proceso en Velneo» de un proceso de `procesosNecesarios`: no bloquean. */
-  pendientesVelneo: Problema[];
+  /** Lo que hay que hacer en Velneo para que funcione (lo declarado por la IA + permisos que faltan). No bloquea. */
+  tareasVelneo: TareaVelneo[];
 }
 
 class ErrorEsbozo extends Error {
@@ -207,7 +218,7 @@ function opsNavegacion(app: AppCargada, p: Pagina, n: z.infer<typeof NavegacionE
  */
 export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, crudo: unknown): ResultadoCompilar {
   const parse = Esbozo.safeParse(crudo);
-  const vacio = { ops: [], app, creadas: [], tocadas: [], pendientesVelneo: [] };
+  const vacio = { ops: [], app, creadas: [], tocadas: [], tareasVelneo: [] };
   if (!parse.success) return { ...vacio, problemas: zodAProblemas("esbozo", parse.error) };
   const esbozo = parse.data;
   const ops: Operacion[] = [];
@@ -352,13 +363,12 @@ export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, cru
   const clave = (x: Problema) => `${x.nivel}|${x.donde}|${x.mensaje}`;
   const antes = new Set(validarApp(app, esquema).map(clave));
   const nuevos = ops.length ? validarApp(actual, esquema).filter((x) => !antes.has(clave(x))) : [];
-  const necesarios = esbozo.procesosNecesarios.map((p) => p.id);
-  const esPendiente = (x: Problema) => necesarios.some((id) => x.mensaje.includes(id)) && /proceso/i.test(x.mensaje);
+  const t = tareasVelneo(actual.app, nuevos, { procesos: esbozo.procesosNecesarios, cambios: esbozo.cambiosVelneo });
   return {
     ops,
     app: actual,
-    problemas: [...problemas, ...nuevos.filter((x) => !esPendiente(x))],
-    pendientesVelneo: nuevos.filter(esPendiente),
+    problemas: [...problemas, ...t.restantes],
+    tareasVelneo: t.tareas,
     creadas,
     tocadas: [...tocadas].filter((t) => !creadas.includes(t)),
   };
