@@ -5,6 +5,21 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-20 (3) — Plan de la versión interna e inspector de esquema
+
+**Decidido** (`claude/PLAN-VERSION-INTERNA.md`)
+- Versión interna 0.5 para Frankie y su socio en 1–2 semanas: se congelan las funciones; quedan dentro el inspector, el trabajo a dos, las versiones con número y un piloto real.
+- El inspector (maestros, plurales, relaciones) pasa a ser prioritario, por decisión de Frankie.
+- Leer CSV y Excel será lo primero al volver a las funciones.
+
+**Hecho**
+- `velneo/FWK_INSPECTOR.js`: proceso del inspector (ES5, con trozos, avisos de fallos parciales y huella), probado contra un Velneo simulado.
+- `velneo/velneo-v38-sondeo8-inspector.ps1`: lo llama y junta los trozos.
+
+**Queda**
+- Que Frankie lo instale y lance el sondeo 8.
+- Conector, fórmulas `#PUNTERO.CAMPO`, buscador de maestro, líneas desde plurales y comandos de maestros.
+
 ## 2026-12-20 (2) — Comandos: tanda 2, Velneo de uso diario
 
 **Hecho** (`claude/AUDITORIA-COMANDOS.md` §4)
