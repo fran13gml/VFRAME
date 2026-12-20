@@ -102,4 +102,20 @@ test.describe("formulario por pasos", () => {
     await expect(page.locator(".vf-paso-panel:not([hidden]) .vf-paso-titulo")).toHaveText("Datos");
     expect(consulta(page)).toContain("ps.t=pDatos");
   });
+
+  test("alta: la ficha sin clave graba con POST, pasa a /articulo/<ID nuevo> y lo siguiente es una modificación", async ({ page }) => {
+    await page.goto(`${RUNTIME}/articulo`);
+    const nombre = page.locator("[data-nodo='c_name'] input");
+    await nombre.fill("Nuevo desde la web");
+    await page.click("button[type=submit]");
+    await expect(page).toHaveURL(/\/articulo\/\d+$/);
+    const id = page.url().split("/").pop();
+    await nombre.fill("Nuevo desde la web (2)");
+    await page.click("button[type=submit]");
+    await expect.poll(async () => (await escrituras()).map((e) => [e.metodo, e.cuerpo.fields])).toEqual([
+      ["POST", { NAME: "Nuevo desde la web" }],
+      ["PATCH", { NAME: "Nuevo desde la web (2)" }],
+    ]);
+    expect((await escrituras())[1]!.ruta).toContain(`records/${id}`);
+  });
 });
