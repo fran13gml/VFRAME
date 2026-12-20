@@ -13,6 +13,15 @@ const aDiseno = async (p: Page) => {
 };
 
 test.describe("editor", () => {
+  test("el lienzo funciona igual abriendo el editor como localhost que como 127.0.0.1", async ({ page }) => {
+    await page.goto(`${EDITOR.replace("127.0.0.1", "localhost")}/app/art`);
+    await page.click(".paginas-carpetas .arbol-principal[title^='/articulos']");
+    await aDiseno(page);
+    // Las medidas llegan por postMessage: sin ellas no hay cuadrícula ni selección.
+    await expect(page.locator(".lz-cargando")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator(".lz-cuadricula").first()).toBeVisible();
+  });
+
   test("vista previa y lienzo: un aviso cerrado en la vista previa sigue en el lienzo", async ({ page }) => {
     await abrirEditor(page);
     await page.click(".paginas-carpetas .arbol-principal[title^='/articulos']");

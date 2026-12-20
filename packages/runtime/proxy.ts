@@ -10,33 +10,13 @@
  *     El agente puede servirse por http en la red del cliente y eso no debe romperse.
  * El resto de cabeceras (nosniff, Referrer-Policy, Permissions-Policy) van en next.config para todas las rutas.
  */
+import { origenesEditor } from "./lib/origen-editor";
 import { NextResponse, type NextRequest } from "next/server";
-
-/** Solo un origen http(s) válido entra en la cabecera (un valor mal escrito no puede abrir ni romper la CSP). */
-function origen(v: string | undefined): string | null {
-  if (!v) return null;
-  try {
-    const u = new URL(v);
-    return u.protocol === "http:" || u.protocol === "https:" ? u.origin : null;
-  } catch {
-    return null;
-  }
-}
-
-/** El editor en el propio equipo se abre igual con 127.0.0.1 que con localhost: se admiten los dos. */
-function origenesEditor(editor: string | null): string[] {
-  if (!editor) return [];
-  const u = new URL(editor);
-  if (u.hostname !== "127.0.0.1" && u.hostname !== "localhost") return [editor];
-  const otro = new URL(editor);
-  otro.hostname = u.hostname === "localhost" ? "127.0.0.1" : "localhost";
-  return [editor, otro.origin];
-}
 
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV === "development";
-  const editor = origen(process.env.VFRAME_EDITOR_ORIGIN);
+  const editores = origenesEditor(process.env.VFRAME_EDITOR_ORIGIN);
   // ¿Llega por https? (directo o detrás del proxy del cliente). Por http en la red local no se fuerza https.
   const https = request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
   const csp = [
@@ -54,7 +34,7 @@ export function proxy(request: NextRequest) {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    ["frame-ancestors 'self'", ...origenesEditor(editor)].join(" "),
+    ["frame-ancestors 'self'", ...editores].join(" "),
     ...(https && !dev ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 

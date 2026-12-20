@@ -2,6 +2,7 @@
  * Lienzo del editor (modo diseño, lib/diseno.ts): la página del BORRADOR pintada con el renderizador de la app.
  * Sin eventos ni login: es para diseñar. El puente cuenta al editor dónde queda cada componente.
  */
+import { origenesEditor } from "@/lib/origen-editor";
 import { notFound } from "next/navigation";
 import { CSS_MAQUETACION, cumpleCondicion, fuentesDiferidas, pestanasActivas, parametrosRuta, RAIZ, type ContextoValores } from "@velneo-builder/modelo";
 import { Marco } from "@/componentes/Marco";
@@ -80,7 +81,7 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
           <Renderizar nodo={pagina.raiz} ctx={{ app, pagina, datos, query, valores, pestanas, panel, padre: { ...RAIZ, roles: pagina.roles }, camino: `/vf-diseno/${token}/${id}`, preferencias: {}, compartidas: {}, diseno: { ocultos: query.ocultos === "1" } }} />
         </div>
       </Marco>
-      <PuenteDiseno origen={process.env.VFRAME_EDITOR_ORIGIN ?? null} />
+      <PuenteDiseno origenes={origenesEditor(process.env.VFRAME_EDITOR_ORIGIN)} />
     </>
   );
 }
@@ -91,7 +92,7 @@ function Aviso({ texto }: { texto: string }) {
       <div className="aviso aviso-error" style={{ margin: 24 }}>
         {texto}
       </div>
-      <PuenteDiseno origen={process.env.VFRAME_EDITOR_ORIGIN ?? null} />
+      <PuenteDiseno origenes={origenesEditor(process.env.VFRAME_EDITOR_ORIGIN)} />
     </>
   );
 }

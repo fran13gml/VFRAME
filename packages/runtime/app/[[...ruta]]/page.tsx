@@ -1,4 +1,5 @@
 /** Página única del runtime: resuelve la ruta contra las páginas de la app y la pinta. */
+import { origenesEditor } from "@/lib/origen-editor";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { construirRuta, CSS_MAQUETACION, inicioDe, cumpleCondicion, esFormulario, evaluarValor, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores, type Pagina } from "@velneo-builder/modelo";
@@ -195,7 +196,7 @@ async function Contenido(p: {
       variables={pagina.variables}
       rutas={rutas}
       valores={valores}
-      origenEditor={process.env.NODE_ENV !== "production" ? (process.env.VFRAME_EDITOR_ORIGIN ?? null) : null}
+      origenesEditor={process.env.NODE_ENV !== "production" ? origenesEditor(process.env.VFRAME_EDITOR_ORIGIN) : []}
       ventana={p.ventana}
       entradas={p.entradas}
     >

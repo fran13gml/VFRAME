@@ -4,6 +4,7 @@
  * (intérprete de @velneo-builder/modelo) y les da lo que piden: diálogos, indicador de carga, controles
  * (mostrar, ocultar, habilitar…), navegación y los comandos de servidor (lista blanca en app/eventos.ts).
  */
+import { avisarEditor } from "@/lib/origen-editor";
 import { useRouter } from "next/navigation";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -75,7 +76,7 @@ interface Props {
   rutas: Record<string, string>;
   valores: ContextoValores;
   /** Origen del editor (vista previa): ahí se envía la traza para su consola. */
-  origenEditor: string | null;
+  origenesEditor: string[];
   /** Abierta como objeto: id de su ventana y token de sus entradas (OBJETOS-Y-VENTANAS.md). */
   ventana?: { id: string; token: string } | null;
   /** Entradas que le dio quien la abrió (ya convertidas en el servidor): mandan sobre el valor inicial. */
@@ -137,14 +138,9 @@ export function AnfitrionEventos(p: Props) {
 
   const traza = useCallback(
     (t: Traza) => {
-      if (!p.origenEditor || window.parent === window) return;
-      try {
-        window.parent.postMessage({ vframe: "traza", pagina: p.pagina, ...t, t: Date.now() }, p.origenEditor);
-      } catch {
-        /* sin editor */
-      }
+      if (p.origenesEditor.length) avisarEditor(p.origenesEditor, { vframe: "traza", pagina: p.pagina, ...t, t: Date.now() });
     },
-    [p.origenEditor, p.pagina],
+    [p.origenesEditor, p.pagina],
   );
 
   const preguntar = useCallback(

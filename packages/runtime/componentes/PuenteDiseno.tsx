@@ -14,8 +14,9 @@ const caja = (el: Element): Caja => {
   return [Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)];
 };
 
-/** `origen`: el del editor (VFRAME_EDITOR_ORIGIN). Las medidas solo se mandan a él; sin configurar, a quien contenga el lienzo. */
-export function PuenteDiseno({ origen }: { origen: string | null }) {
+/** `origenes`: los del editor (VFRAME_EDITOR_ORIGIN, con 127.0.0.1 y localhost). Las medidas solo se mandan a ellos; sin configurar, a quien contenga el lienzo. */
+export function PuenteDiseno({ origenes }: { origenes: string[] }) {
+  const enviar = (m: unknown) => (origenes.length ? origenes : ["*"]).forEach((o) => parent.postMessage(m, o));
   const router = useRouter();
   useEffect(() => {
     document.documentElement.classList.add("vf-modo-diseno");
@@ -45,7 +46,7 @@ export function PuenteDiseno({ origen }: { origen: string | null }) {
       const pestanas: Record<string, Caja> = {};
       for (const el of document.querySelectorAll<HTMLElement>("[data-pestana]")) pestanas[el.dataset.pestana!] ??= caja(el);
       const alto = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-      parent.postMessage({ vf: "medidas", version, nodos, celdas, columnas, estilos, ocultos, pestanas, alto, ancho: innerWidth }, origen ?? "*");
+      enviar({ vf: "medidas", version, nodos, celdas, columnas, estilos, ocultos, pestanas, alto, ancho: innerWidth });
     };
     const pedir = () => {
       if (!pendiente) pendiente = requestAnimationFrame(medir);
@@ -61,7 +62,7 @@ export function PuenteDiseno({ origen }: { origen: string | null }) {
     void document.fonts?.ready.then(pedir);
     const alMensaje = (e: MessageEvent) => {
       // Solo el editor que contiene este lienzo (la ventana padre).
-      if (e.source !== parent || (origen && e.origin !== origen) || !e.data || typeof e.data !== "object") return;
+      if (e.source !== parent || (origenes.length > 0 && !origenes.includes(e.origin)) || !e.data || typeof e.data !== "object") return;
       if (e.data.vf === "refrescar") {
         version = Number(e.data.version) || version + 1;
         router.refresh();
@@ -82,7 +83,7 @@ export function PuenteDiseno({ origen }: { origen: string | null }) {
       e.stopPropagation();
     };
     for (const t of ["click", "submit", "keydown", "dblclick", "auxclick"]) addEventListener(t, parar, true);
-    parent.postMessage({ vf: "listo" }, origen ?? "*");
+    enviar({ vf: "listo" });
     pedir();
     return () => {
       ro.disconnect();
@@ -90,6 +91,6 @@ export function PuenteDiseno({ origen }: { origen: string | null }) {
       removeEventListener("message", alMensaje);
       for (const t of ["click", "submit", "keydown", "dblclick", "auxclick"]) removeEventListener(t, parar, true);
     };
-  }, [router, origen]);
+  }, [router, origenes.join(" ")]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
