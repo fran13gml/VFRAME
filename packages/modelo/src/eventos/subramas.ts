@@ -1,0 +1,73 @@
+/**
+ * Qué es cada subrama de un comando (editor de eventos): su TIPO, que da el color (lo mismo en todos los comandos,
+ * para ver de un vistazo cuál es el camino bueno y cuál el del error), y una AYUDA corta que se lee al lado del rótulo.
+ *
+ *   repite  · se ejecuta una vez por vuelta (bucles, Procesar rejilla)
+ *   bien    · el camino de «va bien» o «sí»
+ *   mal     · el de «falla», «cancela» o «no hay»
+ *   otro    · cualquier otro camino (Si no, Al recibir, bloques)
+ */
+import { buscarComando } from "./catalogo.js";
+
+export type TipoSubrama = "repite" | "bien" | "mal" | "otro";
+
+export const ETIQUETAS_TIPO_SUBRAMA: Record<TipoSubrama, string> = { repite: "se repite", bien: "va bien / sí", mal: "falla / cancela", otro: "otro camino" };
+
+/** Ayudas propias de un comando: «cmd.clave» → texto. Las que no están, salen del tipo. */
+const AYUDAS: Record<string, string> = {
+  "procesarRejilla.cuerpo": "se repite por cada ficha; #CAMPO = esa ficha",
+  "procesarRejilla.siOk": "una vez al acabar, después de grabar",
+  "para.cuerpo": "se repite con la variable de desde a hasta",
+  "paraCada.cuerpo": "se repite con cada elemento de la lista",
+  "mientras.cuerpo": "se repite mientras se cumpla la condición",
+  "repetirSiFalla.cuerpo": "se repite si falla, hasta los intentos",
+  "si.cuerpo": "si se cumple la condición",
+  "sinoSi.cuerpo": "si no se cumplió lo de arriba y sí esto",
+  "sino.cuerpo": "si no se cumplió nada de lo de arriba",
+  "caso.cuerpo": "si el valor es igual a este",
+  "otroCaso.cuerpo": "si ningún caso coincide",
+  "intentar.cuerpo": "lo que puede fallar",
+  "siFalla.cuerpo": "si lo de «Intentar» falla; error.mensaje dice qué pasó",
+  "alFinal.cuerpo": "siempre, haya fallado o no",
+  "cargando.cuerpo": "mientras se ve el indicador de carga",
+  "enParalelo.cuerpo": "cada línea a la vez; sigue cuando acaban todas",
+  "conTiempoLimite.cuerpo": "se corta si tarda más del límite",
+  "medirTiempo.cuerpo": "lo que se mide",
+  "pregunta.si": "si responde «Sí»",
+  "pregunta.no": "si responde «No»",
+  "cargarLista.siOk": "con la lista ya cargada",
+  "leerRegistro.siOk": "con el registro en la variable",
+  "leerRegistro.siNo": "no está (o no es de tu ámbito de datos)",
+  "leerFilaRejilla.siOk": "con la fila en la variable",
+  "leerFilaRejilla.siNo": "no hay ninguna fila en curso",
+  "abrirObjeto.siAcepta": "al aceptar la página, o si el proceso va bien",
+  "abrirObjeto.siCancela": "al cancelar la página, o si el proceso falla",
+  "abrirObjeto.alRecibir": "cada vez que la página abierta emite",
+  "inventarioRfid.siOk": "con las etiquetas leídas",
+  "interpretarGs1.siNo": "el texto no es un código GS1",
+  "decodificarEpc.siNo": "la etiqueta no es un EPC conocido",
+  "leerTexto.siNo": "lo leído no encaja con el patrón",
+};
+
+/** Tipo de una subrama: el que declare el comando o el que sale de su clave. */
+export function tipoSubrama(cmd: string, clave: string): TipoSubrama {
+  const d = buscarComando(cmd);
+  const declarado = d?.subramas?.find((s) => s.clave === clave)?.tipo;
+  if (declarado) return declarado;
+  if ((d?.bucle && clave === "cuerpo") || cmd === "repetirSiFalla") return "repite";
+  if (cmd === "siFalla" || clave === "siError" || clave === "siCancela" || clave === "siNo") return "mal";
+  if (["siOk", "siAcepta", "si"].includes(clave) || (clave === "cuerpo" && ["si", "sinoSi", "caso"].includes(cmd))) return "bien";
+  return "otro";
+}
+
+/** Ayuda corta de una subrama (para leer al lado del rótulo). */
+export function ayudaSubrama(cmd: string, clave: string): string {
+  const d = buscarComando(cmd);
+  const propia = d?.subramas?.find((s) => s.clave === clave)?.ayuda ?? AYUDAS[`${cmd}.${clave}`];
+  if (propia) return propia;
+  if (clave === "siError") return "si algo falla; error.mensaje dice qué pasó";
+  if (clave === "siCancela") return "si el usuario cancela";
+  if (clave === "siOk" || clave === "siAcepta") return "si todo va bien";
+  if (clave === "siNo") return "si no hay resultado";
+  return "";
+}

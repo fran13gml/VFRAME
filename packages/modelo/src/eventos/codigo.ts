@@ -6,6 +6,7 @@
  *     en Velneo (p. ej. `+` concatena si el primero es texto; `=` compara número con número y texto con texto).
  * Lo que se ejecuta es la definición; esto es para leer, copiar y aprender.
  */
+import { ayudaSubrama, tipoSubrama, type TipoSubrama } from "./subramas.js";
 import { compilarFormula, type NodoFormula } from "../formulas/index.js";
 import { esComandoDatos } from "./datos.js";
 import { buscarComando, subramasDe, type EntornoTs } from "./catalogo.js";
@@ -21,6 +22,12 @@ export interface LineaTexto {
   ruta: (number | string)[];
   cabecera?: boolean;
   desactivada?: boolean;
+  /** Cabecera: qué camino es y su ayuda corta; si la subrama está vacía. */
+  tipo?: TipoSubrama;
+  ayuda?: string;
+  vacia?: boolean;
+  /** Subramas que contienen la línea, de fuera adentro: su nivel (para dibujar la guía) y su tipo. */
+  guias?: { nivel: number; tipo: TipoSubrama }[];
 }
 
 const formulaComoTexto = (v: unknown): string => (v === undefined || v === null ? "" : typeof v === "string" ? v : String(v));
@@ -29,20 +36,28 @@ const formulaComoTexto = (v: unknown): string => (v === undefined || v === null 
 export function lineasVelneo(instrucciones: readonly Instruccion[]): LineaTexto[] {
   const out: LineaTexto[] = [];
   let n = 0;
-  const recorrer = (lista: readonly Instruccion[], nivel: number, base: (number | string)[], desactivadaArriba: boolean) => {
+  type Guia = { nivel: number; tipo: TipoSubrama };
+  const recorrer = (lista: readonly Instruccion[], nivel: number, base: (number | string)[], desactivadaArriba: boolean, guias: Guia[]) => {
     lista.forEach((i, k) => {
       const ruta = [...base, k];
       const d = buscarComando(i.cmd);
       const desactivada = desactivadaArriba || i.desactivada === true;
       n++;
-      out.push({ numero: n, nivel, texto: d ? d.texto(i, { f: formulaComoTexto }) : `¿${i.cmd}?`, ruta, ...(desactivada ? { desactivada } : {}) });
+      out.push({ numero: n, nivel, texto: d ? d.texto(i, { f: formulaComoTexto }) : `¿${i.cmd}?`, ruta, ...(desactivada ? { desactivada } : {}), ...(guias.length ? { guias } : {}) });
       for (const s of subramasDe(i)) {
-        if (s.etiqueta) out.push({ numero: null, nivel: nivel + 1, texto: `${s.etiqueta}:`, ruta: [...ruta, s.clave], cabecera: true, ...(desactivada ? { desactivada } : {}) });
-        recorrer(s.lista, nivel + (s.etiqueta ? 2 : 1), [...ruta, s.clave], desactivada);
+        const tipo = tipoSubrama(i.cmd, s.clave);
+        // La guía de la subrama va a la altura de su rótulo (o de los hijos, si no lleva rótulo).
+        const dentro = [...guias, { nivel: nivel + 1, tipo }];
+        if (s.etiqueta) {
+          const ayuda = ayudaSubrama(i.cmd, s.clave);
+          const vacia = !s.lista.some((x) => !x.desactivada);
+          out.push({ numero: null, nivel: nivel + 1, texto: `${s.etiqueta}:`, ruta: [...ruta, s.clave], cabecera: true, tipo, ...(ayuda ? { ayuda } : {}), ...(vacia ? { vacia } : {}), ...(desactivada ? { desactivada } : {}), ...(guias.length ? { guias } : {}) });
+        }
+        recorrer(s.lista, nivel + (s.etiqueta ? 2 : 1), [...ruta, s.clave], desactivada, dentro);
       }
     });
   };
-  recorrer(instrucciones, 0, [], false);
+  recorrer(instrucciones, 0, [], false, []);
   return out;
 }
 

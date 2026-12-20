@@ -44,6 +44,9 @@ import {
   propAplica,
   propVisible,
   operacionesRenombrarVariable,
+  type TipoSubrama,
+  tipoSubrama,
+  ayudaSubrama,
 } from "@velneo-builder/modelo";
 import {
   AlertCircle,
@@ -51,6 +54,9 @@ import {
   ArrowDown,
   ArrowUp,
   Ban,
+  Check,
+  CornerDownRight,
+  Repeat,
   Code2,
   Copy,
   Eraser,
@@ -608,7 +614,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                     key={(l.cabecera ? "c:" : "l:") + k}
                     role="option"
                     aria-selected={activa}
-                    className={`ev-linea ${activa ? "activa" : ""} ${l.cabecera ? "ev-cabecera" : ""} ${l.desactivada ? "desactivada" : ""} ${ejecutadas.has(k) ? "ejecutada" : ""}`}
+                    className={`ev-linea ${activa ? "activa" : ""} ${l.cabecera ? "ev-cabecera" : ""} ${l.vacia ? "vacia" : ""} ${l.desactivada ? "desactivada" : ""} ${ejecutadas.has(k) ? "ejecutada" : ""}`}
                     onMouseDown={() => elegirFila(l)}
                     onDoubleClick={() =>
                       l.cabecera
@@ -633,8 +639,26 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                       className="ev-texto"
                       style={{ paddingLeft: `${l.nivel * 18}px` }}
                     >
+                      {[
+                        ...(l.guias ?? []),
+                        ...(l.cabecera && l.tipo
+                          ? [{ nivel: l.nivel, tipo: l.tipo }]
+                          : []),
+                      ].map((g, n) => (
+                        <i
+                          key={n}
+                          aria-hidden
+                          className={`ev-guia t-${g.tipo}`}
+                          style={{ left: `${g.nivel * 18 - 10}px` }}
+                        />
+                      ))}
                       {l.cabecera ? (
-                        l.texto
+                        <CabeceraSubrama
+                          texto={l.texto}
+                          tipo={l.tipo ?? "otro"}
+                          ayuda={l.ayuda}
+                          vacia={!!l.vacia}
+                        />
                       ) : (
                         <TextoLinea
                           texto={l.texto}
@@ -674,6 +698,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
             tabla={tablaLinea}
             extra={extra}
             procesar={controlProcesar}
+            instrucciones={m.instrucciones}
           />
         )}
       </div>
@@ -733,6 +758,45 @@ function instruccionEn(
       l = (i[ruta[++k] as string] as Instruccion[] | undefined) ?? [];
   }
   return i;
+}
+
+const EXPLICACION_SUBRAMA: Record<TipoSubrama, string> = {
+  repite:
+    "Se ejecuta una vez por vuelta; dentro valen «Salir del bucle» y «Siguiente vuelta».",
+  bien: "Es el camino de «va bien» o «sí».",
+  mal: "Es el camino de «falla», «cancela» o «no hay»; si es un error, error.mensaje dice qué pasó.",
+  otro: "Es otro camino posible.",
+};
+
+const ICONO_SUBRAMA = {
+  repite: Repeat,
+  bien: Check,
+  mal: AlertTriangle,
+  otro: CornerDownRight,
+} as const;
+
+/** Rótulo de una subrama: chip del color de su camino y ayuda corta. Vacía: plegada en «+ Si falla». */
+function CabeceraSubrama(p: {
+  texto: string;
+  tipo: TipoSubrama;
+  ayuda?: string | undefined;
+  vacia: boolean;
+}) {
+  const Icono = p.vacia ? Plus : ICONO_SUBRAMA[p.tipo];
+  const rotulo = p.texto.replace(/:$/, "");
+  return (
+    <>
+      <span className={`ev-sub t-${p.tipo}`}>
+        <Icono size={11} aria-hidden />
+        {rotulo}
+      </span>
+      {p.ayuda && (
+        <span className="ev-sub-ayuda">
+          {p.vacia ? `vacía · ${p.ayuda}` : p.ayuda}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** Texto de una línea con el nombre del comando resaltado, como en vDevelop. */
@@ -851,17 +915,35 @@ function Parametros(p: {
   extra: { texto: string; detalle: string }[];
   /** Rejilla del «Procesar rejilla» que contiene la línea (para «Modificar campo»). */
   procesar: string | null;
+  instrucciones: readonly Instruccion[];
 }) {
   const { hacer } = useEditor();
   const i = p.instruccion;
-  if (p.sel?.tipo === "cabecera")
+  if (p.sel?.tipo === "cabecera") {
+    const { dentro, clave } = p.sel;
+    const padre = instruccionEn(p.instrucciones, dentro);
+    const dp = padre ? buscarComando(padre.cmd) : undefined;
+    const sub = dp?.subramas?.find((x) => x.clave === clave);
+    const tipo = padre ? tipoSubrama(padre.cmd, clave) : "otro";
+    const ayuda = padre ? ayudaSubrama(padre.cmd, clave) : "";
     return (
-      <aside className="ev-params">
-        <div className="prop-ayuda">
-          Subrama: pulsa Insert para añadir un comando dentro.
-        </div>
+      <aside className="ev-params ev-panel-sub">
+        <CabeceraSubrama
+          texto={sub?.etiqueta ?? clave}
+          tipo={tipo}
+          vacia={false}
+        />
+        <p className="prop-ayuda">
+          Subrama de <strong>{dp?.nombre ?? padre?.cmd ?? "…"}</strong>
+          {ayuda ? `: ${ayuda}.` : "."} {EXPLICACION_SUBRAMA[tipo]}
+        </p>
+        <p className="prop-ayuda">
+          Pulsa Insert (o doble clic) para añadir un comando dentro. Vacía,
+          no hace nada: se ve plegada en una línea.
+        </p>
       </aside>
     );
+  }
   if (!i || p.sel?.tipo !== "linea")
     return (
       <aside className="ev-params">

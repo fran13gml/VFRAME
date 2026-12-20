@@ -182,3 +182,21 @@ describe("validador de Procesar y Modificar campo", () => {
     expect(errores([{ cmd: "procesarRejilla", control: "rj", fichas: "todas", cuerpo: [], siOk: [{ cmd: "salirBucle" }] }]).join()).toMatch(/solo tiene sentido dentro de un bucle/);
   });
 });
+
+describe("subramas en el editor: tipo (color), ayuda, vacías y guías", () => {
+  it("cada camino con su tipo, en todos los comandos; las líneas saben en qué subramas están", async () => {
+    const { lineasVelneo, tipoSubrama } = await import("../src/index.js");
+    expect([tipoSubrama("procesarRejilla", "cuerpo"), tipoSubrama("procesarRejilla", "siOk"), tipoSubrama("procesarRejilla", "siError")]).toEqual(["repite", "bien", "mal"]);
+    expect([tipoSubrama("leerRegistro", "siNo"), tipoSubrama("pregunta", "no"), tipoSubrama("sino", "cuerpo"), tipoSubrama("abrirObjeto", "alRecibir")]).toEqual(["mal", "otro", "otro", "otro"]);
+    const l = lineasVelneo([{ cmd: "procesarRejilla", control: "rj", cuerpo: [{ cmd: "si", condicion: "1", cuerpo: [{ cmd: "rem", texto: "x" }] }], siOk: [] }]);
+    const cab = l.filter((x) => x.cabecera);
+    expect(cab.map((x) => [x.texto, x.tipo, !!x.vacia])).toEqual([
+      ["Por cada ficha:", "repite", false],
+      ["Al terminar:", "bien", true],
+      ["Si falla:", "mal", true],
+    ]);
+    expect(cab[0]!.ayuda).toMatch(/#CAMPO = esa ficha/);
+    const rem = l.find((x) => x.texto.startsWith("Rem") || x.texto.startsWith("//"))!;
+    expect(rem.guias).toEqual([{ nivel: 1, tipo: "repite" }, { nivel: 3, tipo: "bien" }]);
+  });
+});

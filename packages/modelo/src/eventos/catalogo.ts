@@ -17,6 +17,10 @@ export interface Subrama {
   clave: string;
   /** Rótulo de la subrama en el editor ("Si va bien"); sin rótulo, los hijos cuelgan directamente de la línea. */
   etiqueta?: string;
+  /** Qué camino es (color en el editor). Sin él, sale de la clave (subramas.ts). */
+  tipo?: "repite" | "bien" | "mal" | "otro";
+  /** Ayuda corta al lado del rótulo. Sin ella, la de subramas.ts. */
+  ayuda?: string;
 }
 
 /** Lo que el validador y el generador de código necesitan saber de la instrucción en su sitio. */

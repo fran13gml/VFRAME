@@ -18,6 +18,11 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
   - el servidor saca rejilla, tabla y campos de la definición;
   - lo que ve el usuario se calcula en `lib/vista-rejilla.ts`, compartido con exportar.
 
+- **Editor de eventos:** subramas de todos los comandos más visibles (`claude/PROCESAR-REJILLA.md` §9):
+  - color por camino (repite / va bien / falla / otro), con rótulo de color, icono y ayuda corta;
+  - guía vertical de cada bloque; las vacías se pliegan en «+ …»;
+  - panel con la explicación.
+
 **Pendiente**
 - Login con empresas: crear `FWK_SESION_EMPRESAS` en Velneo y probar la entrada completa.
 - Siguientes comandos al estilo Velneo: los de `PROCESAR-REJILLA.md` §7.

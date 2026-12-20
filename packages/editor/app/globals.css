@@ -16,6 +16,19 @@
   --aviso-suave: #fff6e5;
   --error: #d93a3a;
   --error-suave: #fdecec;
+  /* Subramas del editor de eventos (EVENTOS-Y-CODIGO): color por camino. */
+  --sub-repite: #534ab7;
+  --sub-repite-suave: #eeedfe;
+  --sub-repite-texto: #3c3489;
+  --sub-bien: #3b6d11;
+  --sub-bien-suave: #eaf3de;
+  --sub-bien-texto: #27500a;
+  --sub-mal: #a32d2d;
+  --sub-mal-suave: #fcebeb;
+  --sub-mal-texto: #791f1f;
+  --sub-otro: #878787;
+  --sub-otro-suave: #efefef;
+  --sub-otro-texto: #444444;
   --sombra: 0 1px 2px rgb(16 24 40 / 6%), 0 4px 12px rgb(16 24 40 / 6%);
   --sombra-alta: 0 12px 32px rgb(16 24 40 / 14%), 0 2px 6px rgb(16 24 40 / 8%);
   --radio: 8px;
@@ -537,7 +550,25 @@ select.entrada { padding-right: 26px; }
 .ev-linea.ejecutada .ev-num { color: var(--exito); font-weight: 700; }
 .ev-linea.ejecutada .ev-num::before { content: "▸"; margin-right: 2px; }
 .ev-linea-vacia { color: var(--texto-3); font-family: inherit; cursor: pointer; }
-.ev-cabecera .ev-texto { color: var(--texto-3); font-style: italic; font-size: 11.5px; }
+.ev-linea .ev-texto { position: relative; align-self: stretch; display: flex; align-items: center; }
+/* Guía vertical de cada subrama que contiene la línea: se ve de arriba abajo dónde empieza y acaba el bloque. */
+.ev-guia { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--sub-otro); opacity: 0.55; pointer-events: none; }
+.ev-guia.t-repite { background: var(--sub-repite); }
+.ev-guia.t-bien { background: var(--sub-bien); }
+.ev-guia.t-mal { background: var(--sub-mal); }
+.ev-cabecera .ev-texto { font-family: system-ui, sans-serif; gap: 8px; }
+.ev-sub { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--sub-otro-suave); color: var(--sub-otro-texto); }
+.ev-sub.t-repite { background: var(--sub-repite-suave); color: var(--sub-repite-texto); }
+.ev-sub.t-bien { background: var(--sub-bien-suave); color: var(--sub-bien-texto); }
+.ev-sub.t-mal { background: var(--sub-mal-suave); color: var(--sub-mal-texto); }
+.ev-sub-ayuda { font-size: 11px; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* Subrama vacía: plegada en una línea discreta; al elegirla (o Insert) se escribe dentro. */
+.ev-cabecera.vacia .ev-sub { background: none; color: var(--texto-3); font-weight: 500; padding-left: 0; }
+.ev-cabecera.vacia .ev-sub-ayuda { display: none; }
+.ev-cabecera.vacia:hover .ev-sub-ayuda, .ev-cabecera.vacia.activa .ev-sub-ayuda { display: inline; color: var(--texto-3); }
+.ev-cabecera.vacia .ev-guia { opacity: 0.25; }
+.ev-panel-sub { display: grid; gap: 8px; align-content: start; }
+.ev-panel-sub .ev-sub { justify-self: start; align-self: start; font-size: 12.5px; }
 .ev-num { color: var(--texto-3); text-align: right; padding-right: 8px; font-size: 11px; }
 .ev-marca { display: inline-flex; }
 .ev-marca svg { color: var(--error); }

@@ -20,3 +20,4 @@ export * from "./autorizar.js";
 export * from "./edicion.js";
 export * from "./variables.js";
 export * from "./inferir.js";
+export * from "./subramas.js";
