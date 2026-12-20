@@ -12,6 +12,7 @@
 //       PROYECTOS          Alfanumérica   entrada: alias separados por comas; vacía = todos
 //       INCLUIR_HEREDADAS  Booleana       entrada: incluir tablas de proyectos heredados (vERP…)
 //       PARTE              Numérica       entrada: trozo pedido, 1..PARTES (0 o vacía = 1)
+//       TAM_PARTE          Numérica       entrada (opcional): caracteres por trozo; 0 = 2.000.000
 //       RESULTADO          Alfanumérica   salida: JSON (o el trozo PARTE del JSON)
 //       PARTES             Numérica       salida: número total de trozos
 //       ERROR              Alfanumérica   salida: texto si falla del todo; vacía si va bien
@@ -25,7 +26,9 @@
 // [VALIDAR] marca lo no documentado por Velneo; el resultado lleva datos crudos para comprobarlo.
 
 var CONTRATO = "1.0";
-var TAM_PARTE = 30000; // [VALIDAR] tamaño máximo de una variable de salida; si cabe más, subirlo
+// Tamaño de cada trozo de RESULTADO. Se puede pedir con la variable de entrada TAM_PARTE (numérica);
+// 0 = este valor. Cada trozo recorre la solución entera (≈20 s con vERP), así que conviene pocos trozos.
+var TAM_PARTE_DEFECTO = 2000000; // [VALIDAR] tamaño máximo de una variable de salida
 
 var avisos = [];
 function aviso(codigo, objeto, mensaje) {
@@ -431,6 +434,8 @@ function principal() {
   for (var i = 0; i < trozos.length; i++) if (trozos[i].replace(/\s/g, "")) filtro.push(trozos[i].replace(/\s/g, ""));
   var conHeredadas = !!theRoot.varToBool("INCLUIR_HEREDADAS");
   var parte = theRoot.varToInt("PARTE") || 1;
+  var TAM_PARTE = TAM_PARTE_DEFECTO;
+  try { TAM_PARTE = theRoot.varToInt("TAM_PARTE") || TAM_PARTE_DEFECTO; } catch (e) { /* variable no creada: valor por defecto */ }
 
   if (operacion !== "huella" && operacion !== "esquema") throw new Error("OPERACION debe ser 'huella' o 'esquema'");
 

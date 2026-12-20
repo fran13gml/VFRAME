@@ -19,6 +19,7 @@ param(
   [string]$Proceso = "FWK_INSPECTOR",
   [string]$Proyectos = "",
   [switch]$SinHeredadas,
+  [int]$TamParte = 0,
   [switch]$SkipCertificateCheck,
   [string]$OutDir = (Join-Path (Get-Location) ("sondeo8-inspector-" + (Get-Date -Format "yyyyMMdd-HHmmss")))
 )
@@ -41,7 +42,9 @@ $log = New-Object System.Collections.Generic.List[string]
 function Save-Text([string]$file, [string]$text) { [System.IO.File]::WriteAllText((Join-Path $OutDir $file), $text, $utf8) }
 
 function Llamar([string]$operacion, [int]$parte) {
-  $cuerpo = @{ arguments = @{ OPERACION = $operacion; PROYECTOS = $Proyectos; INCLUIR_HEREDADAS = (-not $SinHeredadas); PARTE = $parte } } | ConvertTo-Json -Depth 4
+  $argumentos = @{ OPERACION = $operacion; PROYECTOS = $Proyectos; INCLUIR_HEREDADAS = (-not $SinHeredadas); PARTE = $parte }
+  if ($TamParte -gt 0) { $argumentos.TAM_PARTE = $TamParte }
+  $cuerpo = @{ arguments = $argumentos } | ConvertTo-Json -Depth 4
   $url = $Base + "data/processes/" + $Proceso
   # Script en ASCII: PowerShell 5.1 lee los .ps1 sin BOM como ANSI.
   # -ArgumentList con array: en PowerShell 5.1 la forma New-Object X(a, b + c) parte los argumentos mal.
