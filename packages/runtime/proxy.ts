@@ -23,6 +23,16 @@ function origen(v: string | undefined): string | null {
   }
 }
 
+/** El editor en el propio equipo se abre igual con 127.0.0.1 que con localhost: se admiten los dos. */
+function origenesEditor(editor: string | null): string[] {
+  if (!editor) return [];
+  const u = new URL(editor);
+  if (u.hostname !== "127.0.0.1" && u.hostname !== "localhost") return [editor];
+  const otro = new URL(editor);
+  otro.hostname = u.hostname === "localhost" ? "127.0.0.1" : "localhost";
+  return [editor, otro.origin];
+}
+
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV === "development";
@@ -44,7 +54,7 @@ export function proxy(request: NextRequest) {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    `frame-ancestors 'self'${editor ? ` ${editor}` : ""}`,
+    ["frame-ancestors 'self'", ...origenesEditor(editor)].join(" "),
     ...(https && !dev ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 
