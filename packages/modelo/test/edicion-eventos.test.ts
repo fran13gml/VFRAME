@@ -67,7 +67,7 @@ describe("conexiones en el editor", () => {
   it("señales de cada control y nombres legibles", () => {
     expect(senalesDe(pagina, "nuevo").map((s) => s.senal.id)).toEqual(["alPulsar"]);
     expect(senalesDe(pagina, "r").map((s) => s.subcontrol ?? s.senal.id)).toEqual(["editar", "alCambiarSeleccion", "alCambiarFila", "alDobleClic"]);
-    expect(senalesDe(pagina, "").map((s) => s.senal.id)).toEqual(["alCargar", "antesDeCerrar", "alEscanear"]);
+    expect(senalesDe(pagina, "").map((s) => s.senal.id)).toEqual(["alCargar", "alCambiarConexion", "antesDeCerrar", "alEscanear"]);
     expect(nombreConexion(pagina, { control: "r", subcontrol: "editar", senal: "alPulsar" })).toBe("r › Editar › Al pulsar la acción de fila");
     expect(nombreConexion(pagina, { control: "", senal: "alCargar" })).toBe("Página › Al cargar");
   });

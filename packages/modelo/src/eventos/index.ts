@@ -7,6 +7,8 @@ import "./serie2.js";
 import "./serie3.js";
 import "./serie4.js";
 import "./serie5.js";
+import "./serie6.js";
+export { ESTILOS_DESTACAR, OPERACIONES_FICHA_REJILLA } from "./serie6.js";
 export { ACCIONES_INFORME, extraerPatron, IDIOMAS_OCR, LIMITE_LOCALIZADOR, TIPOS_NFC } from "./serie5.js";
 export { MODOS_ESCANER, ORIGENES_ESCANER, PATRONES_RFID, SALIDAS_CODIGO } from "./serie4.js";
 export { FILAS_REJILLA, OPERACIONES_SELECCION } from "./serie3.js";

@@ -12,6 +12,9 @@ import { useFicha } from "./eventos/Ficha";
 
 export function BotonPagina(p: { nodo: string; texto: string; variante: string; confirmar?: string; activo: boolean; clases: string; icono?: ReactNode; soloIcono?: boolean; seleccion?: "no" | "una" | "alMenosUna"; atajo?: string }) {
   const ev = useEventos();
+  // «Cambiar texto» de un manejador (AUDITORIA-COMANDOS.md §4): manda sobre el de la definición.
+  const cambiado = ev?.controles.textos.get(p.nodo);
+  if (cambiado !== undefined) p = { ...p, texto: cambiado };
   const ficha = useFicha();
   const barra = useBarra();
   const boton = useRef<HTMLButtonElement>(null);
@@ -65,7 +68,7 @@ export function BotonPagina(p: { nodo: string; texto: string; variante: string; 
         onClick={pulsar}
       >
         {p.icono}
-        {!p.soloIcono && <span>{ocupado ? "…" : p.texto}</span>}
+        {!p.soloIcono && <span data-vf-texto="react">{ocupado ? "…" : p.texto}</span>}
       </button>
     </div>
   );

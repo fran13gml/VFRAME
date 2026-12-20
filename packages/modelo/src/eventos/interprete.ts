@@ -94,8 +94,23 @@ export interface Anfitrion {
     peticion:
       | { fase: "leer"; fuente: string; claves: unknown[] }
       | { fase: "leer"; fuente: string; offset: number }
-      | { fase: "grabar"; fuente: string; cambios: { clave: unknown; valores: Record<string, Primitivo> }[] },
+      | { fase: "grabar"; fuente: string; cambios: { clave: unknown; valores: Record<string, Primitivo> }[]; eliminar?: unknown[] },
   ): Promise<{ fichas?: { clave: string | number; registro: Record<string, unknown> }[]; hayMas?: boolean; total?: number | null; hechas?: number }>;
+  /** «Modificar campo» fuera de un Procesar: pone los valores en la ficha (formulario) abierta del evento. */
+  ponerEnFicha?(valores: Record<string, Primitivo>): Promise<void> | void;
+  /** «Disparar señal de un control»: ejecuta su manejador como si el usuario la lanzara. */
+  dispararSenal?(control: string, senal: string): Promise<{ error: { mensaje: string; codigo?: string | number } | null; cancelado?: boolean } | null>;
+  /** «Cambiar texto» / «Destacar»: null vuelve a lo de la definición. */
+  aspectoControl?(id: string, cambio: { texto?: string | null; estilo?: string | null }): void;
+  /** «Estado del control». */
+  estadoControl?(id: string): Record<string, unknown>;
+  /** Portapapeles: leer texto (permiso negado → ErrorManejador «cancelado»). */
+  pegar?(): Promise<string>;
+  /** ¿Hay conexión? */
+  conectado?(): boolean;
+  /** Cambiar de empresa o de rol (el servidor comprueba que es suyo y lleva a la página de inicio). */
+  cambiarEmpresa?(empresa: string): Promise<void>;
+  cambiarRol?(rol: string): Promise<void>;
   /** Lectores (LECTORES.md): escáner de cámara o pistola, inventario RFID en modo teclado. null = cancelado. */
   escanear?(spec: EspecEscaner): Promise<{ texto: string; formato: string }[] | null>;
   inventarioRfid?(spec: { con: "teclado" | "serie"; baudios: number; segundos: number; patron: string; titulo?: string }): Promise<string[] | null>;
@@ -259,7 +274,14 @@ interface Marco {
   /** Manejadores de objeto creados en este manejador (como en Velneo, viven lo que el manejador). */
   objetos: Map<string, ObjetoVivo>;
   /** Dentro de «Procesar rejilla»: la ficha que se recorre y los cambios pendientes de grabar. */
-  procesar?: { actual: { clave: string | number; registro: Record<string, unknown> } | null; cambios: Map<string, { clave: string | number; valores: Record<string, Primitivo> }> } | undefined;
+  procesar?:
+    | {
+        actual: { clave: string | number; registro: Record<string, unknown> } | null;
+        cambios: Map<string, { clave: string | number; valores: Record<string, Primitivo> }>;
+        /** Claves marcadas con «Eliminar ficha». */
+        eliminar: Map<string, string | number>;
+      }
+    | undefined;
 }
 
 export async function ejecutarManejador(id: string, registro: Record<string, unknown> | null, e: EntornoEjecucion): Promise<ResultadoManejador> {
@@ -829,7 +851,7 @@ async function uno(
       }
       // 2. Recorrerlas: #CAMPO = cada ficha. Cancelar o un error aquí: no se graba nada.
       const anterior = { registro: m.registro, procesar: m.procesar };
-      const ctx: NonNullable<Marco["procesar"]> = { actual: null, cambios: new Map() };
+      const ctx: NonNullable<Marco["procesar"]> = { actual: null, cambios: new Map(), eliminar: new Map() };
       m.procesar = ctx;
       try {
         for (const f of fichas) {
@@ -841,12 +863,16 @@ async function uno(
         m.registro = anterior.registro;
         m.procesar = anterior.procesar;
       }
-      // 3. Grabar todo al terminar, de 500 en 500.
-      if (ctx.cambios.size) {
+      // 3. Grabar todo al terminar, de 500 en 500 (lo que se borra no se modifica).
+      for (const k of ctx.eliminar.keys()) ctx.cambios.delete(k);
+      if (ctx.cambios.size || ctx.eliminar.size) {
         const cambios = [...ctx.cambios.values()];
+        const borrar = [...ctx.eliminar.values()];
         try {
-          await a.cargando(cambios.length === 1 ? "Grabando…" : `Grabando ${cambios.length} fichas…`, async () => {
+          const total = cambios.length + borrar.length;
+          await a.cargando(total === 1 ? "Grabando…" : `Grabando ${total} fichas…`, async () => {
             for (let k = 0; k < cambios.length; k += LOTE_PROCESAR) await procesar(q, { fase: "grabar", fuente: r.fuente, cambios: cambios.slice(k, k + LOTE_PROCESAR) });
+            for (let k = 0; k < borrar.length; k += LOTE_PROCESAR) await procesar(q, { fase: "grabar", fuente: r.fuente, cambios: [], eliminar: borrar.slice(k, k + LOTE_PROCESAR) });
           });
         } catch (x) {
           // Lo que se llegó a grabar se ve: se refresca también si falla.
@@ -858,11 +884,81 @@ async function uno(
       await sub("siOk");
       return;
     }
+    case "eliminarFicha": {
+      const p = m.procesar;
+      if (!p?.actual) throw new ErrorManejador("«Eliminar ficha» solo vale dentro de «Procesar rejilla»");
+      p.eliminar.set(String(p.actual.clave), p.actual.clave);
+      return;
+    }
+    case "abrirFichaRejilla": {
+      const rj = rejillaDe(a, s("control"));
+      const alta = s("operacion") === "alta";
+      const f = alta ? null : rj.fila();
+      if (!alta && (!f || f.clave === null)) throw new ErrorManejador("No hay fila en curso que modificar", "sinFilas");
+      const entradas: Record<string, unknown> = alta ? {} : { [s("parametro") || "clave"]: f!.clave };
+      const obj: ObjetoVivo = { tipo: "pagina", id: s("pagina"), modo: s("modo") === "panel" ? "panel" : "ventana", titulo: undefined, tamano: "grande", entradas, salidas: {}, peticion: { cadena: m.cadena, ruta }, control: null };
+      const r = await dispararVivo(obj, m, e, async () => {});
+      if (r === "vista") return;
+      if (!r.ok) {
+        if (r.error) throw r.error;
+        await sub("siCancela");
+        return;
+      }
+      await a.refrescar([rj.fuente]);
+      // En «Si guarda», #CAMPO es el registro guardado (lo que devuelve la ficha al aceptarse).
+      const anterior = m.registro;
+      m.registro = { ...(m.registro ?? {}), ...r.salidas };
+      try {
+        await sub("siAcepta");
+      } finally {
+        m.registro = anterior;
+      }
+      return;
+    }
+    case "dispararSenal": {
+      if (!a.dispararSenal) throw new ErrorManejador("Aquí no se pueden disparar señales");
+      const r = await a.dispararSenal(s("control"), s("senal") || "alPulsar");
+      if (r?.error) throw new ErrorManejador(r.error.mensaje, r.error.codigo);
+      if (r?.cancelado) throw new Cancelar();
+      return;
+    }
+    case "cambiarTexto":
+      a.aspectoControl?.(s("control"), { texto: i.texto === undefined || i.texto === "" ? null : texto(i.texto, m, e) || null });
+      return;
+    case "destacarControl":
+      a.aspectoControl?.(s("control"), { estilo: !s("estilo") || s("estilo") === "normal" ? null : s("estilo") });
+      return;
+    case "estadoControl":
+      asignar(s("variable"), a.estadoControl?.(s("control")) ?? {}, m, e);
+      return;
+    case "pegar":
+      if (!a.pegar) throw new ErrorManejador("Este navegador no deja leer el portapapeles");
+      asignar(s("variable"), await a.pegar(), m, e);
+      await sub("siOk");
+      return;
+    case "estadoConexion":
+      asignar(s("variable"), a.conectado ? (a.conectado() ? 1 : 0) : 1, m, e);
+      return;
+    case "cambiarEmpresa":
+    case "cambiarRol": {
+      const f = i.cmd === "cambiarEmpresa" ? a.cambiarEmpresa : a.cambiarRol;
+      if (!f) throw new ErrorManejador("Aquí no hay sesión que cambiar");
+      const v = texto(i.cmd === "cambiarEmpresa" ? i.empresa : i.rol, m, e);
+      if (!v) throw new ErrorManejador(i.cmd === "cambiarEmpresa" ? "Falta la empresa" : "Falta el rol", "valor");
+      await f(v);
+      throw new Fin(); // la página cambia: el manejador termina
+    }
     case "modificarCampo": {
       const p = m.procesar;
-      if (!p?.actual) throw new ErrorManejador("«Modificar campo» solo vale dentro de «Procesar rejilla»");
       // Se calculan todos con la ficha de antes y luego se ponen (como una asignación múltiple).
       const nuevos = Object.entries((i.valores as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))] as const);
+      if (!p?.actual) {
+        // Fuera de un Procesar: en la ficha abierta (se ve al momento; se graba con Guardar).
+        if (!a.ponerEnFicha) throw new ErrorManejador("«Modificar campo» va dentro de «Procesar rejilla» o en un evento de una ficha");
+        await a.ponerEnFicha(Object.fromEntries(nuevos));
+        if (m.registro) for (const [k, v] of nuevos) m.registro[k] = v;
+        return;
+      }
       const c = p.cambios.get(String(p.actual.clave)) ?? { clave: p.actual.clave, valores: {} };
       for (const [k, v] of nuevos) {
         p.actual.registro[k] = v;

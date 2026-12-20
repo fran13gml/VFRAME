@@ -169,3 +169,31 @@ export async function leerFichas(c: ClienteVelneo, tablas: readonly TablaEsquema
   await Promise.all(Array.from({ length: Math.min(4, claves.length) }, trabajador));
   return [...out.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]);
 }
+
+/** «Procesar rejilla» con «Eliminar ficha»: borra por clave, de 4 en 4; las que fallan no paran a las demás. */
+export async function eliminarClaves(c: ClienteVelneo, tablas: readonly TablaEsquema[], tabla: string, claves: (string | number)[]): Promise<{ hechas: number }> {
+  const t = tablas.find((x) => x.id === tabla);
+  const fallos: string[] = [];
+  let hechas = 0;
+  const cola = [...claves];
+  const trabajador = async () => {
+    for (let k = cola.shift(); k !== undefined; k = cola.shift()) {
+      try {
+        await c.tablas.eliminar(tabla, claveDe(t, k));
+        hechas++;
+      } catch (e) {
+        if (e instanceof VelneoError && e.status === 404) {
+          hechas++; // ya no estaba: lo que se quería
+          continue;
+        }
+        fallos.push(`${String(k)}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, claves.length) }, trabajador));
+  if (fallos.length) {
+    const mensaje = claves.length === 1 ? `No se pudo eliminar: ${fallos[0]!.replace(/^[^:]*: /, "")}` : `No se pudieron eliminar ${fallos.length} de ${claves.length} (${fallos[0]})`;
+    throw new VelneoError({ status: 400, tipo: "filas", mensaje, metodo: "DELETE", ruta: `data/tables/${tabla}`, codigo: undefined, campos: undefined, requestId: undefined, problema: undefined });
+  }
+  return { hechas };
+}

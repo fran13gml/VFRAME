@@ -5,6 +5,19 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-20 (2) — Comandos: tanda 2, Velneo de uso diario
+
+**Hecho** (`claude/AUDITORIA-COMANDOS.md` §4)
+- Comandos nuevos: Eliminar ficha (en Procesar), Formulario de la rejilla (alta o modificar, en ventana o panel, se acepta solo al guardar), Disparar señal, Cambiar texto, Destacar control, Estado del control, Pegar, Estado de la conexión, Cambiar empresa y Cambiar rol.
+- Modificar campo funciona también en la ficha abierta.
+- Rejilla: Modificar campo en bloque por rol, Quitar de la lista y Ver solo las seleccionadas.
+- Señal `alCambiarConexion`.
+- Pruebas: 348 de modelo, 70 de runtime, 79 de editor y 99 e2e.
+
+**Queda**
+- «Igual a los seleccionados de la columna» (falta un filtro «en la lista» en la API) y la función `tieneRol`.
+- Tanda 3: T3 sin dependencias.
+
 ## 2026-12-20 — Velneo real (sondeo de control), arreglos del editor y «Procesar rejilla»
 
 **Hecho**

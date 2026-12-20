@@ -17,7 +17,7 @@ import type { Instruccion } from "./eventos/tipos.js";
 import { compatibles, inferirTipo } from "./eventos/inferir.js";
 import { describirTipo, ETIQUETAS_TIPO, type DeclaracionVariable } from "./eventos/variables.js";
 import { propiedadesDe, propVisible } from "./props.js";
-import { camposGrabaProcesar, esComandoDatos, ETIQUETAS_OPERADOR, filtrosDe, OPERADORES_DATOS, ordenDe, origenDe, sinValor } from "./eventos/datos.js";
+import { camposGrabaProcesar, eliminaProcesar, esComandoDatos, ETIQUETAS_OPERADOR, filtrosDe, OPERADORES_DATOS, ordenDe, origenDe, sinValor } from "./eventos/datos.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
 import { parametrosRuta, segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
@@ -1123,15 +1123,41 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       return tabla ? { tabla, t: esquema?.tablas.find((x) => x.id === tabla) ?? null } : null;
     }
 
+    /** Abrir ficha de la rejilla, Disparar señal y Cambiar de empresa (AUDITORIA-COMANDOS.md §2.1). */
+    function comprobarTanda2(i: Instruccion, d: string, _e: Estado) {
+      if (i.cmd === "abrirFichaRejilla") {
+        const n = typeof i.control === "string" && i.control ? buscarNodo(expandida.pagina.raiz, i.control)?.nodo : undefined;
+        if (n && n.tipo !== "rejilla") err(`${d} › control`, `${i.control} no es una rejilla`);
+        const destino = c.paginas.find((x) => x.id === i.pagina);
+        if (typeof i.pagina === "string" && i.pagina && !destino) err(`${d} › pagina`, `La página ${i.pagina} no existe`);
+        if (destino) {
+          const param = typeof i.parametro === "string" && i.parametro ? i.parametro : "clave";
+          const seg = segmentosRuta(destino.ruta).find((x) => x.parametro === param);
+          if (!seg) err(`${d} › parametro`, `La ruta de ${destino.id} (${destino.ruta}) no tiene el parámetro «${param}»`);
+          else if (i.operacion === "alta" && !seg.opcional) err(`${d} › operacion`, `Para dar de alta, el parámetro de ${destino.ruta} tiene que ser opcional (:${param}?)`);
+        }
+      }
+      if (i.cmd === "dispararSenal" && typeof i.control === "string" && i.control) {
+        const info = infoNodo.get(i.control);
+        const senal = typeof i.senal === "string" && i.senal ? i.senal : "alPulsar";
+        if (info && !info.senales.some((x) => x.id === senal)) err(`${d} › senal`, `${i.control} no tiene la señal «${senal}» (tiene: ${info.senales.map((x) => x.id).join(", ") || "ninguna"})`);
+        else if (info && !(p.conexiones ?? []).some((x) => x.control === i.control && x.senal === senal)) aviso(d, `«${senal}» de ${i.control} no tiene ningún manejador conectado: no hará nada`);
+      }
+      if (i.cmd === "cambiarEmpresa" && !c.app.sesion?.empresas) aviso(d, "La app no tiene el paso de empresa (sesion.empresas): «Cambiar de empresa» no hará nada");
+    }
+
     /** «Modificar campo»: dentro de un «Procesar rejilla», con campos de su tabla. */
     function comprobarModificarCampo(i: Instruccion, d: string, e: Estado) {
+      if (i.cmd === "eliminarFicha" && !e.procesar) return err(d, "«Eliminar ficha» solo vale dentro de la subrama «Por cada ficha» de un «Procesar rejilla»");
       if (i.cmd !== "modificarCampo") return;
-      if (!e.procesar) return err(d, "«Modificar campo» solo vale dentro de la subrama «Por cada ficha» de un «Procesar rejilla»");
+      // Fuera de un Procesar: la ficha (formulario) del evento.
+      const destino = e.procesar ?? (e.tabla ? { tabla: e.tabla.id, t: e.tabla } : null);
+      if (!destino) return err(d, "«Modificar campo» va dentro de «Por cada ficha» de un «Procesar rejilla» o en un evento de una ficha (formulario)");
       const valores = (i.valores as Record<string, unknown> | undefined) ?? {};
       if (!Object.keys(valores).length) err(`${d} › valores`, "Indica al menos un campo");
       for (const [c, x] of Object.entries(valores)) {
-        const def = e.procesar.t?.campos.find((y) => y.id === c);
-        if (e.procesar.t && !def) err(`${d} › valores › ${c}`, `${e.procesar.tabla} no tiene el campo ${c}`);
+        const def = destino.t?.campos.find((y) => y.id === c);
+        if (destino.t && !def) err(`${d} › valores › ${c}`, `${destino.tabla} no tiene el campo ${c}`);
         else if (def?.calculado) err(`${d} › valores › ${c}`, `${c} es un campo calculado: Velneo no deja grabarlo`);
         validarValor(x, `${d} › valores › ${c}`, e.tabla, e.resultados, e.locales);
       }
@@ -1241,6 +1267,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       // Procesar lee las fichas por su clave (o la página de lo que ve el usuario) y graba por clave: hace falta ID.
       const procesa = i.cmd === "procesarRejilla";
       const grabaProcesar = procesa && camposGrabaProcesar(i).size > 0;
+      const borraProcesar = procesa && eliminaProcesar(i);
       if (usaSeleccion && (pr.seleccion ?? "ninguna") === "ninguna") err(`${d} › control`, `La rejilla ${id} no tiene selección de filas: ponla en «una» o «varias»`);
       const escribe = i.cmd === "modificarFilasRejilla" || i.cmd === "eliminarFilasRejilla" || grabaProcesar;
       if (!escribe && !usaSeleccion && !procesa) return;
@@ -1250,6 +1277,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         if (i.cmd === "modificarFilasRejilla") for (const c of Object.keys((i.valores as object) ?? {})) if (t && !t.campos.some((x) => x.id === c)) err(`${d} › valores › ${c}`, `${tabla} no tiene el campo ${c}`);
         if (procesa && !escribe && esquema && t && !campoClaveDurable(t)) err(`${d} › control`, `${tabla} no tiene clave durable (ID): sus fichas no se pueden procesar`);
         if (escribe) escrituras.push({ tabla, eliminar: i.cmd === "eliminarFilasRejilla", roles: p.roles, donde: `manejador ${e.id}`, verbos: [i.cmd === "eliminarFilasRejilla" ? "DELETE" : "PATCH"] });
+        if (borraProcesar) escrituras.push({ tabla, eliminar: true, roles: p.roles, donde: `manejador ${e.id}`, verbos: ["DELETE"] });
       }
       if (i.cmd === "modificarFilasRejilla" && !Object.keys((i.valores as object) ?? {}).length) err(`${d} › valores`, "Indica al menos un campo");
     }
@@ -1474,6 +1502,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         comprobarDatos(i, d, e);
         comprobarRejilla(i, d, e);
         comprobarModificarCampo(i, d, e);
+        comprobarTanda2(i, d, e);
         comprobarLectores(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);
@@ -1486,9 +1515,12 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
           // «Por cada ficha» de un Procesar: #CAMPO es la ficha de la rejilla y vale «Modificar campo».
           const porCada = i.cmd === "procesarRejilla" && sr.clave === "cuerpo";
           const tp = porCada ? tablaProcesar(i) : null;
+          // «Si guarda» de «Abrir ficha de la rejilla»: #CAMPO es el registro guardado (de la tabla de la rejilla).
+          const guardada = i.cmd === "abrirFichaRejilla" && sr.clave === "siAcepta" ? tablaProcesar(i) : null;
           validarLista(sr.lista, `${d} › ${sr.clave}`, {
             ...e,
             ...(porCada ? { tabla: tp?.t ?? null, procesar: tp ?? { tabla: "", t: null } } : {}),
+            ...(guardada ? { tabla: guardada.t } : {}),
             // Solo la subrama del bucle es bucle («Al terminar» y «Si falla» de un Procesar, no).
             enBucle: e.enBucle || (decl.bucle === true && sr.clave === "cuerpo"),
             resultados: sr.clave === "siError" ? new Set(e.resultados) : new Set(despues),

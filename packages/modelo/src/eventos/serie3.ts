@@ -187,7 +187,7 @@ definirComando({
   velneo: "Modificar campo",
   carpeta: REJILLAS,
   descripcion:
-    "Dentro de «Procesar rejilla»: cambia campos de la ficha que se está recorriendo (fórmulas con #CAMPO de esa ficha). Desde aquí #CAMPO ya da el valor nuevo. Se graba al terminar el «Procesar».",
+    "Cambia campos de la ficha en curso (Modificar campo de Velneo). Dentro de «Procesar rejilla», de la ficha que se recorre: se graba al terminar el «Procesar». En un evento de una ficha (formulario) abierta, pone los valores en pantalla («al elegir la familia, poner el descuento»): se graban al pulsar Guardar. Desde aquí #CAMPO ya da el valor nuevo.",
   parametros: z.object({ valores: prop.valoresProcesar({ etiqueta: "Campos" }) }),
   corre: "navegador",
   implementacion: "ficha.modificar",

@@ -62,6 +62,11 @@ const AYUDAS: Record<string, string> = {
   "abrirEnPestana.siError": "p. ej. el navegador bloquea la ventana emergente",
   "copiar.siError": "el navegador no deja usar el portapapeles",
   "pantallaEncendida.siError": "este navegador no lo permite",
+  "abrirFichaRejilla.siAcepta": "se guardó; #CAMPO = el registro guardado (la rejilla ya está refrescada)",
+  "abrirFichaRejilla.siCancela": "se cerró sin guardar",
+  "pegar.siOk": "con el texto en la variable",
+  "pegar.siCancela": "el usuario no deja leer el portapapeles",
+  "dispararSenal.siError": "si el manejador de esa señal falla",
 };
 
 /** Tipos propios (cuando «no hay» no es un fallo: a menudo es justo lo que se busca). */
@@ -69,6 +74,7 @@ const TIPOS: Record<string, TipoSubrama> = {
   "existeRegistro.siNo": "otro",
   "leerPreferencia.siNo": "otro",
   "pregunta.no": "otro",
+  "abrirFichaRejilla.siCancela": "otro",
 };
 
 /** Tipo de una subrama: el que declare el comando o el que sale de su clave. */

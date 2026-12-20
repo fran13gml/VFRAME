@@ -127,7 +127,31 @@ describe("Procesar rejilla en el intérprete", () => {
     expect(x.lecturas).toEqual([[2]]);
     expect(x.log).toEqual(["refrescar arts", "mensaje: No se pudieron modificar 1 de 2 (2: bloqueado)"]);
     const r = await x.correr([{ cmd: "modificarCampo", valores: { PVP: "1" } }]);
-    expect(r.error?.mensaje).toMatch(/solo vale dentro de «Procesar rejilla»/);
+    expect(r.error?.mensaje).toMatch(/va dentro de «Procesar rejilla» o en un evento de una ficha/);
+  });
+});
+
+describe("Eliminar ficha dentro de Procesar", () => {
+  it("borra al terminar; una ficha borrada no se modifica; el servidor solo lo acepta si la subrama lo tiene", async () => {
+    const x = entorno({ fichas: arts(3), seleccion: [1, 2, 3] });
+    const grabaciones: unknown[] = [];
+    await x.correr([
+      {
+        cmd: "procesarRejilla",
+        control: "rj",
+        cuerpo: [{ cmd: "modificarCampo", valores: { PVP: "0" } }, { cmd: "si", condicion: "#ID = 2", cuerpo: [{ cmd: "eliminarFicha" }] }],
+      },
+    ]);
+    void grabaciones;
+    expect(x.grabados).toEqual([
+      { clave: 1, valores: { PVP: 0 } },
+      { clave: 3, valores: { PVP: 0 } },
+    ]);
+    const pagina = { raiz: { id: "r", tipo: "seccion", hijos: [{ id: "rj", tipo: "rejilla", props: { fuente: "arts" } }] }, fuentes: { arts: { tabla: "ART_M" } } } as never;
+    const sin: Instruccion = { cmd: "procesarRejilla", control: "rj", cuerpo: [{ cmd: "modificarCampo", valores: { PVP: "0" } }] };
+    const con: Instruccion = { cmd: "procesarRejilla", control: "rj", cuerpo: [{ cmd: "eliminarFicha" }] };
+    expect(peticionProcesar(pagina, sin, { fase: "grabar", fuente: "arts", cambios: [], eliminar: [2] })).toMatchObject({ ok: false });
+    expect(peticionProcesar(pagina, con, { fase: "grabar", fuente: "arts", cambios: [], eliminar: [2, "2", { x: 1 }] })).toEqual({ ok: true, peticion: { fase: "grabar", tabla: "ART_M", fuente: "arts", cambios: [], eliminar: [2] } });
   });
 });
 
@@ -146,7 +170,7 @@ describe("peticionProcesar: rejilla, tabla y campos de la definición", () => {
     expect(peticionProcesar(pagina, sel, { fase: "leer", fuente: "ajena", claves: [1] })).toMatchObject({ ok: false });
     expect(peticionProcesar(pagina, sel, { fase: "grabar", fuente: "arts", cambios: [{ clave: 1, valores: { PVP: 3 } }, { clave: 1, valores: { PVP: 4 } }] })).toEqual({
       ok: true,
-      peticion: { fase: "grabar", tabla: "ART_M", fuente: "arts", cambios: [{ clave: 1, valores: { PVP: 3 } }] },
+      peticion: { fase: "grabar", tabla: "ART_M", fuente: "arts", cambios: [{ clave: 1, valores: { PVP: 3 } }], eliminar: [] },
     });
     expect(peticionProcesar(pagina, sel, { fase: "grabar", fuente: "arts", cambios: [{ clave: 1, valores: { COSTE: 0 } }] })).toMatchObject({ ok: false, motivo: expect.stringMatching(/COSTE no se modifica/) });
     expect(peticionProcesar(pagina, sel, { fase: "grabar", fuente: "arts", cambios: Array.from({ length: 501 }, (_, k) => ({ clave: k + 1, valores: { PVP: 1 } })) })).toMatchObject({ ok: false });
@@ -177,7 +201,8 @@ describe("validador de Procesar y Modificar campo", () => {
   it("dentro del Procesar: #CAMPO de la tabla de la rejilla y campos que existen; fuera, error", () => {
     expect(errores([{ cmd: "procesarRejilla", control: "rj", fichas: "todas", cuerpo: [{ cmd: "si", condicion: "#PVP > 0", cuerpo: [{ cmd: "modificarCampo", valores: { PVP: "#PVP * 2" } }] }, { cmd: "salirBucle" }] }])).toEqual([]);
     expect(errores([{ cmd: "procesarRejilla", control: "rj", fichas: "todas", cuerpo: [{ cmd: "modificarCampo", valores: { NO_EXISTE: "1" } }] }]).join()).toMatch(/ART_M no tiene el campo NO_EXISTE/);
-    expect(errores([{ cmd: "modificarCampo", valores: { PVP: "1" } }]).join()).toMatch(/solo vale dentro/);
+    expect(errores([{ cmd: "modificarCampo", valores: { PVP: "1" } }]).join()).toMatch(/va dentro de «Por cada ficha»/);
+    expect(errores([{ cmd: "eliminarFicha" }]).join()).toMatch(/solo vale dentro/);
     expect(errores([{ cmd: "procesarRejilla", control: "rj", fichas: "seleccionadas", cuerpo: [] }], "ninguna").join()).toMatch(/no tiene selección/);
     expect(errores([{ cmd: "procesarRejilla", control: "rj", fichas: "todas", cuerpo: [], siOk: [{ cmd: "salirBucle" }] }]).join()).toMatch(/solo tiene sentido dentro de un bucle/);
   });

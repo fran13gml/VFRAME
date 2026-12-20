@@ -8,7 +8,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cargarApp, type AppEnEjecucion } from "@/lib/app";
 import { comprobarCredenciales, destinoSeguro, empresasDe, empresaValida, variablesSesion, type UsuarioSesionLogin } from "@/lib/login";
-import { almacen, cambiarEmpresaSesion, COOKIE_PENDIENTE, COOKIE_SESION, opcionesCookie, sesionActual } from "@/lib/sesion";
+import { almacen, cambiarEmpresaSesion,
+  cambiarRolSesion, COOKIE_PENDIENTE, COOKIE_SESION, opcionesCookie, sesionActual } from "@/lib/sesion";
 import { construirRuta, inicioDe, type Empresa } from "@velneo-builder/modelo";
 import { direccionDe, limites, textoEspera } from "@/lib/limites";
 import { llamarLogin } from "@/lib/velneo";
@@ -169,6 +170,25 @@ export async function cambiarEmpresa(datos: FormData): Promise<void> {
   if (ok) (await cookies()).set(cookieEmpresa(app), id, { ...opcionesCookie(app), maxAge: 365 * 24 * 3600 });
   // Al inicio: la página en la que estaba puede tener datos de la otra empresa.
   redirect(inicio(app, actual.usuario.rol));
+}
+
+/** «Cambiar de rol»: a otro de los roles del usuario (FWK_ROLES); se recalcula la sesión y se va a su inicio. */
+export async function cambiarRol(datos: FormData): Promise<void> {
+  const carga = cargarApp();
+  if (!carga.ok) redirect("/");
+  const app = carga.app;
+  const rol = String(datos.get("rol") ?? "").slice(0, 64);
+  const actual = await sesionActual(app);
+  if (!actual) redirect("/entrar");
+  let ok = false;
+  try {
+    ok = await cambiarRolSesion(app, rol, (s) => variablesSesion(app.app, s.usuario.id, s.usuario.rol, llamarLogin(app), s.empresa));
+  } catch (e) {
+    console.error(`[vframe] cambiar de rol: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (!ok) throw new Error("Ese rol no es tuyo o no se ha podido cambiar");
+  const nuevo = (await sesionActual(app))?.usuario.rol ?? actual.usuario.rol;
+  redirect(inicio(app, nuevo));
 }
 
 /** Cerrar la sesión en todos los dispositivos de este usuario (en esta app). */

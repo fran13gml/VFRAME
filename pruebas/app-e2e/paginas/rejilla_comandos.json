@@ -57,6 +57,31 @@
         }
       ]
     },
+    "ALTA": {
+      "lenguaje": "velneo",
+      "variables": {},
+      "instrucciones": [
+        {
+          "cmd": "abrirFichaRejilla",
+          "control": "rj",
+          "pagina": "ficha_rapida",
+          "operacion": "alta",
+          "siAcepta": [{ "cmd": "mensaje", "texto": "'guardado ' + #ID + ' ' + #NAME" }],
+          "siCancela": [{ "cmd": "mensaje", "texto": "'sin guardar'" }]
+        }
+      ]
+    },
+    "DESTACAR": {
+      "lenguaje": "velneo",
+      "variables": { "E": { "tipo": "objeto" } },
+      "instrucciones": [
+        { "cmd": "cambiarTexto", "control": "bDestacar", "texto": "'Destacado'" },
+        { "cmd": "destacarControl", "control": "bDestacar", "estilo": "peligro" },
+        { "cmd": "estadoControl", "control": "bDestacar", "variable": "E" },
+        { "cmd": "dispararSenal", "control": "bLeer" },
+        { "cmd": "notificar", "texto": "'estado ' + jsonGet(E, 'estilo') + ' ' + jsonGet(E, 'texto')" }
+      ]
+    },
     "PROCESAR_TODAS": {
       "lenguaje": "velneo",
       "variables": { "N": { "tipo": "numero" } },
@@ -83,6 +108,8 @@
     { "control": "bBorrar", "senal": "alPulsar", "manejador": "BORRAR" },
     { "control": "bTodas", "senal": "alPulsar", "manejador": "TODAS" },
     { "control": "bProcesar", "senal": "alPulsar", "manejador": "PROCESAR" },
+    { "control": "bAlta", "senal": "alPulsar", "manejador": "ALTA" },
+    { "control": "bDestacar", "senal": "alPulsar", "manejador": "DESTACAR" },
     { "control": "bProcesarTodas", "senal": "alPulsar", "manejador": "PROCESAR_TODAS" }
   ],
   "raiz": {
@@ -93,8 +120,10 @@
       { "id": "bBorrar", "tipo": "boton", "props": { "texto": "Borrar fila" } },
       { "id": "bTodas", "tipo": "boton", "props": { "texto": "Seleccionar página" } },
       { "id": "bProcesar", "tipo": "boton", "props": { "texto": "Procesar seleccionadas" } },
+      { "id": "bAlta", "tipo": "boton", "props": { "texto": "Alta en ventana" } },
+      { "id": "bDestacar", "tipo": "boton", "props": { "texto": "Destacar" } },
       { "id": "bProcesarTodas", "tipo": "boton", "props": { "texto": "Procesar todas" } },
-      { "id": "rj", "tipo": "rejilla", "props": { "fuente": "arts", "columnas": ["ID", "NAME", "PVP"], "seleccion": "varias", "variableSeleccion": "SEL" } }
+      { "id": "rj", "tipo": "rejilla", "props": { "fuente": "arts", "columnas": ["ID", "NAME", "PVP"], "seleccion": "varias", "variableSeleccion": "SEL", "quitarSeleccionadas": true, "soloSeleccionadas": true, "modificarEnBloque": ["PVP"] } }
     ]
   }
 }

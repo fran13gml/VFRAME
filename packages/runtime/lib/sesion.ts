@@ -102,6 +102,20 @@ export async function cambiarEmpresaSesion(app: AppEnEjecucion, empresa: string,
   return true;
 }
 
+/** «Cambiar de rol»: solo a uno de los roles del usuario; las variables de sesión se recalculan con él. */
+export async function cambiarRolSesion(app: AppEnEjecucion, rol: string, recalcular: (s: Sesion) => Promise<Record<string, unknown>>): Promise<boolean> {
+  if (!app.app.login) return false;
+  const s = almacen.obtener((await cookies()).get(COOKIE_SESION)?.value, app.app.login.caducidadHoras);
+  if (!s || (s.app && s.app !== app.dir)) return false;
+  const propio = s.usuario.roles.find((r) => r.toLowerCase() === rol.toLowerCase());
+  if (!propio || !app.app.roles.some((r) => r.id === propio)) return false;
+  const nueva = { ...s, usuario: { ...s.usuario, rol: propio } };
+  s.variables = await recalcular(nueva);
+  s.usuario = nueva.usuario;
+  almacen.actualizada();
+  return true;
+}
+
 /** «Modificar variable de sesión»: cambia una variable declarada para el resto de la sesión. */
 export async function cambiarVariableSesion(app: AppEnEjecucion, nombre: string, valor: unknown): Promise<boolean> {
   if (!app.app.sesion?.variables[nombre]) return false;

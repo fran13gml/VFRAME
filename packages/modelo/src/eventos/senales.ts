@@ -27,6 +27,12 @@ export const SENALES_PAGINA: readonly DeclaracionSenal[] = [
     registro: "ninguno",
   },
   {
+    id: "alCambiarConexion",
+    nombre: "Al cambiar la conexión",
+    descripcion: "Cuando el navegador pierde o recupera internet. Dentro, «Estado de la conexión» dice cómo está (p. ej. para avisar antes de grabar).",
+    registro: "ninguno",
+  },
+  {
     id: "antesDeCerrar",
     nombre: "Antes de cerrar la ventana",
     velneo: "On close (cancelable)",

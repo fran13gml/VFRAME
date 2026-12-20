@@ -206,6 +206,10 @@ function Texto({ nodo, estado }: { nodo: Nodo; estado: EstadoNodo }) {
 
 interface PropsRejilla {
   fuente: string;
+  quitarSeleccionadas?: boolean;
+  soloSeleccionadas?: boolean;
+  modificarEnBloque?: string[];
+  rolesModificanEnBloque?: string[];
   columnas: (string | { campo: string; titulo?: string; ancho?: number })[];
   accionesFila?: AccionFila[];
   miniaturas?: boolean;
@@ -394,6 +398,22 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
         variable={p0.variableSeleccion ?? null}
         sinAviso={barraDeRejilla(ctx.pagina.raiz, nodo.id)}
         claves={datos.campoClave ? pagina.registros.map((r) => r[datos.campoClave!] as string | number) : []}
+        acciones={{
+          quitar: p0.quitarSeleccionadas === true,
+          solo: p0.soloSeleccionadas === true,
+          // «Modificar campo…»: solo los campos que existen y no son calculados, y solo para los roles marcados.
+          modificar:
+            p0.modificarEnBloque?.length && !estado.soloLectura && (!p0.rolesModificanEnBloque?.length || p0.rolesModificanEnBloque.includes(ctx.valores.usuario?.rol ?? ""))
+              ? {
+                  pagina: ctx.pagina.id,
+                  camino: ctx.camino,
+                  campos: p0.modificarEnBloque
+                    .map((c) => tablaEsquema(ctx.app, datos.tabla ?? "")?.campos.find((x) => x.id === c))
+                    .filter((x): x is NonNullable<typeof x> => !!x && !x.calculado)
+                    .map((x) => ({ id: x.id, nombre: x.nombre || x.id, tipo: x.tipo })),
+                }
+              : null,
+        }}
       >
       <FocoRejilla control={nodo.id} fuente={p.fuente} filas={pagina.registros as Record<string, unknown>[]} campoClave={datos.campoClave ?? null}>
       <table>
@@ -438,7 +458,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
           {pagina.registros.map((fila, indiceFila) => {
             const clave = datos.campoClave ? String(fila[datos.campoClave]) : `dir:${fila._dir}`;
             return (
-              <tr key={fila._dir} className={claseResaltado(fila)} data-i={indiceFila}>
+              <tr key={fila._dir} className={claseResaltado(fila)} data-i={indiceFila} data-clave={datos.campoClave ? String(fila[datos.campoClave]) : undefined}>
                 {conSeleccion && (
                   <td className="col-seleccion">
                     <CasillaFila clave={fila[datos.campoClave!] as string | number} indice={indiceFila} />

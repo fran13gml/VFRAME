@@ -29,7 +29,8 @@ import {
 import { comandoServidor } from "@/app/eventos";
 import { cambiarEntradaObjeto } from "@/app/objetos";
 import { abrirPaginaComoObjeto, avisarComoVentana, esMensajeDeSuperior, HostVentanas } from "./Ventanas";
-import { salir } from "@/app/entrar/acciones";
+import { cambiarEmpresa, cambiarRol, salir } from "@/app/entrar/acciones";
+import { ponerEnFicha } from "./Ficha";
 import { useNotificar, type TipoAviso } from "./Notificaciones";
 import * as t2 from "./tanda2";
 import { rejillaEnPantalla } from "../FocoRejilla";
@@ -47,6 +48,9 @@ interface EstadoControles {
   deshabilitados: Set<string>;
   soloLectura: Map<string, boolean>;
   foco: { id: string; n: number } | null;
+  /** «Cambiar texto» y «Destacar» (sin entrada: lo de la definición). */
+  textos: Map<string, string>;
+  estilos: Map<string, string>;
 }
 
 interface ApiEventos {
@@ -58,6 +62,8 @@ interface ApiEventos {
   /** Un componente (p. ej. la selección de una rejilla) da valor a una variable de la página: se convierte a su tipo. */
   ponerVariable(id: string, valor: unknown): void;
   controles: EstadoControles;
+  /** Abierta como ventana o panel: aceptarla devolviendo salidas (la ficha lo hace sola al guardar). */
+  ventana: { aceptar(salidas: Record<string, unknown>): void } | null;
 }
 
 const Ctx = createContext<ApiEventos | null>(null);
@@ -121,7 +127,9 @@ export function AnfitrionEventos(p: Props) {
     [],
   );
   const [cargando, setCargando] = useState<string[]>([]);
-  const [controles, setControles] = useState<EstadoControles>({ ocultos: new Set(), deshabilitados: new Set(), soloLectura: new Map(), foco: null });
+  const [controles, setControles] = useState<EstadoControles>({ ocultos: new Set(), deshabilitados: new Set(), soloLectura: new Map(), foco: null, textos: new Map(), estilos: new Map() });
+  const controlesRef = useRef(controles);
+  controlesRef.current = controles;
 
   // Variables de página: viven mientras la página esté abierta (no repintan: no hay controles ligados todavía).
   const variables = useRef<Record<string, unknown> | null>(null);
@@ -173,7 +181,8 @@ export function AnfitrionEventos(p: Props) {
         }
         return r;
       };
-      const ctl = (f: (c: EstadoControles) => EstadoControles) => setControles((c) => f({ ...c, ocultos: new Set(c.ocultos), deshabilitados: new Set(c.deshabilitados), soloLectura: new Map(c.soloLectura) }));
+      const ctl = (f: (c: EstadoControles) => EstadoControles) =>
+        setControles((c) => f({ ...c, ocultos: new Set(c.ocultos), deshabilitados: new Set(c.deshabilitados), soloLectura: new Map(c.soloLectura), textos: new Map(c.textos), estilos: new Map(c.estilos) }));
       const anfitrion: Anfitrion = {
         mensaje: (texto, aviso, titulo) => new Promise<void>((resolver) => setDialogos((d) => [...d, { tipo: "mensaje", texto, aviso, ...(titulo ? { titulo } : {}), resolver }])),
         notificar,
@@ -222,6 +231,52 @@ export function AnfitrionEventos(p: Props) {
         },
         copiar: async (texto) => {
           await navigator.clipboard.writeText(texto);
+        },
+        // Tanda 2 (AUDITORIA-COMANDOS.md §2.1)
+        ponerEnFicha: (valores) => ponerEnFicha(s.control, valores),
+        dispararSenal: async (control, senal) => {
+          const fn = dispararRef.current;
+          if (!fn) return null;
+          const r = await fn({ control, senal }, null);
+          return r ? { error: r.error, cancelado: r.cancelado } : null;
+        },
+        aspectoControl: (id, cambio) =>
+          ctl((c) => {
+            if ("texto" in cambio) (cambio.texto === null || cambio.texto === undefined ? c.textos.delete(id) : c.textos.set(id, cambio.texto));
+            if ("estilo" in cambio) (cambio.estilo === null || cambio.estilo === undefined ? c.estilos.delete(id) : c.estilos.set(id, cambio.estilo));
+            return c;
+          }),
+        estadoControl: (id) => {
+          const c = controlesRef.current;
+          const el = document.querySelector(`[data-control="${CSS.escape(id)}"]`);
+          return {
+            visible: !c.ocultos.has(id) && !!el,
+            habilitado: !c.deshabilitados.has(id),
+            soloLectura: c.soloLectura.get(id) === true,
+            foco: !!el && el.contains(document.activeElement),
+            texto: c.textos.get(id) ?? "",
+            estilo: c.estilos.get(id) ?? "normal",
+          };
+        },
+        pegar: async () => {
+          if (!navigator.clipboard?.readText) throw new ErrorManejador("Este navegador no deja leer el portapapeles");
+          try {
+            return await navigator.clipboard.readText();
+          } catch (e) {
+            if (e instanceof DOMException && e.name === "NotAllowedError") throw new ErrorManejador("No hay permiso para leer el portapapeles", "cancelado");
+            throw e;
+          }
+        },
+        conectado: () => navigator.onLine,
+        cambiarEmpresa: async (empresa) => {
+          const d = new FormData();
+          d.set("empresa", empresa);
+          await cambiarEmpresa(d);
+        },
+        cambiarRol: async (rol) => {
+          const d = new FormData();
+          d.set("rol", rol);
+          await cambiarRol(d);
         },
         esperar: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 600_000))),
         ejecutarProceso: async (q, argumentos) => {
@@ -390,6 +445,17 @@ export function AnfitrionEventos(p: Props) {
   }, [p.ventana, p.pagina, p.variables, disparar, router]);
 
   dispararRef.current = disparar;
+  // «Al cambiar la conexión» (señal de la página).
+  useEffect(() => {
+    if (!p.conexiones.some((c) => c.control === "" && c.senal === "alCambiarConexion")) return;
+    const f = () => void disparar({ control: "", senal: "alCambiarConexion" }, null);
+    window.addEventListener("online", f);
+    window.addEventListener("offline", f);
+    return () => {
+      window.removeEventListener("online", f);
+      window.removeEventListener("offline", f);
+    };
+  }, [p.conexiones, disparar]);
   const ponerVariable = useCallback(
     (id: string, valor: unknown) => {
       const decl = p.variables[id];
@@ -401,8 +467,15 @@ export function AnfitrionEventos(p: Props) {
   const ponerVariableRef = useRef(ponerVariable);
   ponerVariableRef.current = ponerVariable;
   const api = useMemo<ApiEventos>(
-    () => ({ tiene: (s) => p.conexiones.some((c) => mismaSenal(c, s)), disparar, preguntar, ponerVariable, controles }),
-    [p.conexiones, disparar, preguntar, ponerVariable, controles],
+    () => ({
+      tiene: (s) => p.conexiones.some((c) => mismaSenal(c, s)),
+      disparar,
+      preguntar,
+      ponerVariable,
+      controles,
+      ventana: p.ventana ? { aceptar: (salidas: Record<string, unknown>) => avisarComoVentana(p.ventana!.id, "aceptar", salidas) } : null,
+    }),
+    [p.conexiones, disparar, preguntar, ponerVariable, controles, p.ventana],
   );
   const dialogo = dialogos[0];
   const cerrar = () => setDialogos((d) => d.slice(1));

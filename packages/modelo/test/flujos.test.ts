@@ -56,3 +56,53 @@ describe("flujos uniformes", () => {
     expect(r.log).toEqual(["mensaje: no existe 0", "mensaje: sin permiso", "mensaje: no hay"]);
   });
 });
+
+describe("tanda 2: Velneo de uso diario", () => {
+  it("Modificar campo en la ficha abierta, texto y aspecto de controles, estado, pegar sin permiso", async () => {
+    const puestos: unknown[] = [];
+    const aspecto: unknown[] = [];
+    const r = await correr(
+      [
+        { cmd: "modificarCampo", valores: { DTO: "5", NAME: "'x'" } },
+        { cmd: "cambiarTexto", control: "b", texto: "'Guardar y salir'" },
+        { cmd: "destacarControl", control: "pvp", estilo: "peligro" },
+        { cmd: "destacarControl", control: "pvp", estilo: "normal" },
+        { cmd: "estadoControl", control: "b", variable: "P" },
+        { cmd: "mensaje", texto: "P.texto" },
+        { cmd: "pegar", variable: "V", siCancela: [{ cmd: "mensaje", texto: "'sin permiso'" }] },
+      ],
+      {
+        ponerEnFicha: (v: Record<string, unknown>) => void puestos.push(v),
+        aspectoControl: (id: string, c: unknown) => void aspecto.push([id, c]),
+        estadoControl: () => ({ visible: true, texto: "Guardar y salir" }),
+        pegar: async () => {
+          throw new ErrorManejador("No hay permiso para leer el portapapeles", "cancelado");
+        },
+      } as never,
+    );
+    expect(r.error).toBeNull();
+    expect(puestos).toEqual([{ DTO: 5, NAME: "x" }]);
+    expect(aspecto).toEqual([
+      ["b", { texto: "Guardar y salir" }],
+      ["pvp", { estilo: "peligro" }],
+      ["pvp", { estilo: null }],
+    ]);
+    expect(r.log).toEqual(["mensaje: Guardar y salir", "mensaje: sin permiso"]);
+  });
+  it("Disparar señal: su error va a «Si falla»; Cambiar de empresa termina el manejador", async () => {
+    const empresas: string[] = [];
+    const r = await correr(
+      [
+        { cmd: "dispararSenal", control: "b", siError: [{ cmd: "mensaje", texto: "'falló: ' + error.mensaje" }] },
+        { cmd: "cambiarEmpresa", empresa: "'02'" },
+        { cmd: "mensaje", texto: "'no llega'" },
+      ],
+      {
+        dispararSenal: async () => ({ error: { mensaje: "sin stock" } }),
+        cambiarEmpresa: async (e: string) => void empresas.push(e),
+      } as never,
+    );
+    expect(r.log).toEqual(["mensaje: falló: sin stock"]);
+    expect(empresas).toEqual(["02"]);
+  });
+});

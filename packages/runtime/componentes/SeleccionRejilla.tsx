@@ -8,6 +8,9 @@
  * - Si la rejilla declara una variable de selección (Lista de la página), recibe las claves; después se dispara la
  *   señal «Al cambiar la selección».
  */
+import { useRouter } from "next/navigation";
+import { modificarEnBloque } from "@/app/acciones";
+import { useNotificar } from "./eventos/Notificaciones";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEventos } from "./eventos/Anfitrion";
 import { busSeleccion } from "./busSeleccion";
@@ -23,9 +26,32 @@ interface Api {
 }
 const Ctx = createContext<Api | null>(null);
 
-export function SeleccionRejilla(p: { control: string; modo: "ninguna" | "una" | "varias"; variable: string | null; claves: Clave[]; children: ReactNode; /** Una barra de acciones enseña la cuenta. */ sinAviso?: boolean }) {
+/** Lo que el usuario puede hacer con las seleccionadas (como el menú de lista de vClient). */
+export interface AccionesSeleccion {
+  quitar: boolean;
+  solo: boolean;
+  modificar: { pagina: string; camino: string; campos: { id: string; nombre: string; tipo: string }[] } | null;
+}
+
+export function SeleccionRejilla(p: {
+  control: string;
+  modo: "ninguna" | "una" | "varias";
+  variable: string | null;
+  claves: Clave[];
+  children: ReactNode;
+  /** Una barra de acciones enseña la cuenta. */
+  sinAviso?: boolean;
+  acciones?: AccionesSeleccion;
+}) {
   const ev = useEventos();
+  const router = useRouter();
+  const notificar = useNotificar();
   const [sel, setSel] = useState<Map<string, Clave>>(new Map());
+  /** Apartadas con «Quitar de la lista» (hasta refrescar) y «Ver solo las seleccionadas». */
+  const [quitadas, setQuitadas] = useState<Set<string>>(new Set());
+  const [solo, setSolo] = useState(false);
+  const [editar, setEditar] = useState<{ campo: string; valor: string } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
   const ultimo = useRef<number | null>(null);
 
   const aplicar = useCallback(
@@ -56,6 +82,10 @@ export function SeleccionRejilla(p: { control: string; modo: "ninguna" | "una" |
       }),
     [p.control],
   );
+
+  // Las filas apartadas vuelven al cambiar de página de datos (otras claves).
+  const clavesTexto = p.claves.map(String).join("|");
+  useEffect(() => setQuitadas(new Set()), [clavesTexto]);
 
   if (p.modo === "ninguna") return <>{p.children}</>;
   const modo = p.modo;
@@ -88,18 +118,102 @@ export function SeleccionRejilla(p: { control: string; modo: "ninguna" | "una" |
       aplicar(nueva);
     },
   };
+  const ac = p.acciones;
+  const hayAcciones = !!ac && (ac.quitar || ac.solo || !!ac.modificar?.campos.length);
+  const campoEditar = ac?.modificar?.campos.find((c) => c.id === editar?.campo);
+  const aplicarEdicion = async () => {
+    if (!ac?.modificar || !editar) return;
+    setOcupado(true);
+    try {
+      const r = await modificarEnBloque({ pagina: ac.modificar.pagina, nodo: p.control, camino: ac.modificar.camino, campo: editar.campo, valor: editar.valor, claves: [...sel.values()] });
+      if (!r.ok) return notificar(r.mensaje, "error");
+      notificar(r.hechas === 1 ? "1 fila modificada" : `${r.hechas} filas modificadas`, "exito");
+      setEditar(null);
+      router.refresh();
+    } finally {
+      setOcupado(false);
+    }
+  };
+  // Filas apartadas u ocultas: por CSS sobre las filas de esta rejilla (data-clave), sin tocar el HTML del servidor.
+  const css = [
+    ...[...quitadas].map((k) => `[data-sel="${CSS.escape(p.control)}"] tr[data-clave="${CSS.escape(k)}"]{display:none}`),
+    solo && sel.size ? `[data-sel="${CSS.escape(p.control)}"] tbody tr[data-clave]${[...sel.keys()].map((k) => `:not([data-clave="${CSS.escape(k)}"])`).join("")}{display:none}` : "",
+  ].join("");
   return (
     <Ctx.Provider value={api}>
-      {sel.size > 0 && !p.sinAviso && (
+      {sel.size > 0 && (!p.sinAviso || hayAcciones) && (
         <div className="barra-seleccion" role="status">
-          <strong>{sel.size === 1 ? "1 seleccionada" : `${sel.size} seleccionadas`}</strong>
-          {sel.size > enPagina && <span> ({sel.size - enPagina} en otras páginas o vistas)</span>}
-          <button type="button" className="enlace" onClick={() => aplicar(new Map())}>
-            Quitar selección
-          </button>
+          {!p.sinAviso && (
+            <>
+              <strong>{sel.size === 1 ? "1 seleccionada" : `${sel.size} seleccionadas`}</strong>
+              {sel.size > enPagina && <span> ({sel.size - enPagina} en otras páginas o vistas)</span>}
+            </>
+          )}
+          {ac?.modificar && ac.modificar.campos.length > 0 && !editar && (
+            <button type="button" className="enlace" onClick={() => setEditar({ campo: ac.modificar!.campos[0]!.id, valor: "" })}>
+              Modificar campo…
+            </button>
+          )}
+          {ac?.quitar && (
+            <button
+              type="button"
+              className="enlace"
+              onClick={() => {
+                setQuitadas((q) => new Set([...q, ...[...sel.keys()]]));
+                aplicar(new Map());
+              }}
+            >
+              Quitar de la lista
+            </button>
+          )}
+          {ac?.solo && (
+            <button type="button" className="enlace" aria-pressed={solo} onClick={() => setSolo((x) => !x)}>
+              {solo ? "Ver todas" : "Ver solo las seleccionadas"}
+            </button>
+          )}
+          {!p.sinAviso && (
+            <button type="button" className="enlace" onClick={() => aplicar(new Map())}>
+              Quitar selección
+            </button>
+          )}
+          {editar && ac?.modificar && (
+            <span className="modificar-bloque">
+              <select aria-label="Campo" value={editar.campo} onChange={(e) => setEditar({ campo: e.target.value, valor: "" })}>
+                {ac.modificar.campos.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+              {campoEditar?.tipo === "booleano" ? (
+                <select aria-label="Valor nuevo" value={editar.valor} onChange={(e) => setEditar({ ...editar, valor: e.target.value })}>
+                  <option value="">No</option>
+                  <option value="1">Sí</option>
+                </select>
+              ) : (
+                <input
+                  aria-label="Valor nuevo"
+                  type={campoEditar?.tipo === "fecha" ? "date" : "text"}
+                  inputMode={campoEditar?.tipo === "numero" ? "decimal" : undefined}
+                  value={editar.valor}
+                  onChange={(e) => setEditar({ ...editar, valor: e.target.value })}
+                  onKeyDown={(e) => e.key === "Enter" && void aplicarEdicion()}
+                />
+              )}
+              <button type="button" className="boton" disabled={ocupado} onClick={() => void aplicarEdicion()}>
+                {ocupado ? "Modificando…" : `Poner en ${sel.size}`}
+              </button>
+              <button type="button" className="enlace" onClick={() => setEditar(null)}>
+                Cancelar
+              </button>
+            </span>
+          )}
         </div>
       )}
-      {p.children}
+      {css && <style>{css}</style>}
+      <div data-sel={p.control} style={{ display: "contents" }}>
+        {p.children}
+      </div>
     </Ctx.Provider>
   );
 }

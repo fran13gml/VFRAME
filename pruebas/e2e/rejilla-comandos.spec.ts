@@ -99,4 +99,59 @@ test.describe("comandos de rejilla", () => {
     expect(w2.map((x) => x.cuerpo.fields)).toHaveLength(2);
     expect(w2.every((x) => x.metodo === "PATCH" && "PVP" in (x.cuerpo.fields as object) && !("NAME" in (x.cuerpo.fields as object)))).toBe(true);
   });
+
+  test("tanda 2: modificar campo en bloque, quitar de la lista y ver solo las seleccionadas", async ({ page }) => {
+    await page.goto(`${RUNTIME}/rejilla-comandos`);
+    await page.waitForLoadState("networkidle");
+    const filas = page.locator(".rejilla-tabla tbody tr[data-i]");
+    await expect(filas).toHaveCount(3);
+    await page.locator(".casilla-fila").nth(0).check();
+    await page.locator(".casilla-fila").nth(2).check();
+    // «Ver solo las seleccionadas»
+    await page.getByRole("button", { name: "Ver solo las seleccionadas" }).click();
+    await expect(page.locator(".rejilla-tabla tbody tr[data-i]:visible")).toHaveCount(2);
+    await page.getByRole("button", { name: "Ver todas" }).click();
+    await expect(page.locator(".rejilla-tabla tbody tr[data-i]:visible")).toHaveCount(3);
+    // «Modificar campo…» en bloque: un valor para las dos, por clave.
+    await page.getByRole("button", { name: "Modificar campo…" }).click();
+    await page.getByLabel("Valor nuevo").fill("77,5");
+    await page.getByRole("button", { name: "Poner en 2" }).click();
+    await expect(page.locator(".notificacion", { hasText: "2 filas modificadas" })).toBeVisible();
+    const w = await escrituras();
+    expect(w.map((x) => [x.metodo, x.cuerpo.fields])).toEqual([
+      ["PATCH", { PVP: 77.5 }],
+      ["PATCH", { PVP: 77.5 }],
+    ]);
+    // «Quitar de la lista»: se apartan (no se borra nada). La selección sigue tras modificar: se quita antes.
+    await page.getByRole("button", { name: "Quitar selección" }).click();
+    await page.locator(".casilla-fila").nth(1).check();
+    await page.getByRole("button", { name: "Quitar de la lista" }).click();
+    await expect(page.locator(".rejilla-tabla tbody tr[data-i]:visible")).toHaveCount(2);
+    expect((await escrituras()).length).toBe(2);
+  });
+
+  test("tanda 2: alta en ventana (se acepta sola al guardar), Modificar campo en la ficha, texto y aspecto, disparar señal", async ({ page }) => {
+    await page.goto(`${RUNTIME}/rejilla-comandos`);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Alta en ventana" }).click();
+    const ventana = page.frameLocator("iframe.vf-ventana-marco").first();
+    await expect(ventana.locator("[data-nodo='fr_name'] input")).toBeVisible({ timeout: 20_000 });
+    await ventana.locator("[data-nodo='fr_name'] input").fill("Nuevo de ventana");
+    await ventana.getByRole("button", { name: "Precio 12,5" }).click();
+    await expect(ventana.locator("[data-nodo='fr_name'] input")).toHaveValue("Nuevo de ventana (rev)");
+    await expect(ventana.locator("[data-nodo='fr_pvp'] input")).toHaveValue(/12,5/);
+    await ventana.locator("button[type=submit]").click();
+    await expect(page.locator(".dialogo p")).toHaveText(/^guardado \d+ Nuevo de ventana \(rev\)$/, { timeout: 20_000 });
+    const alta = (await escrituras()).find((x) => x.metodo === "POST");
+    expect(alta?.cuerpo.fields).toMatchObject({ NAME: "Nuevo de ventana (rev)", PVP: 12.5 });
+    await page.locator(".dialogo").getByRole("button", { name: "Aceptar" }).click();
+
+    await page.getByRole("button", { name: "Destacar" }).click();
+    // Disparar señal: ejecuta el manejador del otro botón (que avisa de que no hay fila).
+    await expect(page.locator(".dialogo p")).toHaveText("sin fila");
+    await page.locator(".dialogo").getByRole("button", { name: "Aceptar" }).click();
+    await expect(page.locator(".notificacion", { hasText: "estado peligro Destacado" })).toBeVisible();
+    await expect(page.locator("[data-control='bDestacar']")).toHaveAttribute("data-vf-estilo", "peligro");
+    await expect(page.getByRole("button", { name: "Destacado" })).toBeVisible();
+  });
 });

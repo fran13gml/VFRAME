@@ -210,3 +210,13 @@ Cambio de comportamiento, con migración. Decisión de Frankie (`claude/AUDITORI
   - Los errores de sus otras ramas no van a ella.
 - **Validador:** avisa si «Si falla» no termina y lo de abajo usa lo que deja el comando.
 - **Migración 0.3 → 0.4 (`migracion-0.4.ts`):** a cada «Si falla» con contenido que no acabe ya en Finalizar, Cancelar, Lanzar error, Cerrar sesión o Recargar se le añade «Finalizar». Así todo hace lo mismo que antes.
+
+### 0.4 · añadido (2026-12-20) — Velneo de uso diario (tanda 2)
+
+Cambio menor (solo añade). Diseño: `claude/AUDITORIA-COMANDOS.md` §4.
+
+- **Añadido (comandos):** `eliminarFicha` (solo dentro de Procesar), `abrirFichaRejilla`, `dispararSenal`, `cambiarTexto`, `destacarControl`, `estadoControl`, `pegar`, `estadoConexion`, `cambiarEmpresa`, `cambiarRol`.
+- **Cambiado:** `modificarCampo` vale también en un manejador de formulario (ficha abierta), no solo dentro de Procesar.
+- **Añadido (rejilla):** `modificarEnBloque` (lista de campos), `rolesModificanEnBloque`, `quitarSeleccionadas`, `soloSeleccionadas`.
+- **Añadido (señal de página):** `alCambiarConexion`.
+- **Migración:** ninguna.

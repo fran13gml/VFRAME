@@ -556,6 +556,25 @@ export const Rejilla = definirComponente({
       defecto: "ninguna",
       grupo: "Selección",
     }),
+    quitarSeleccionadas: prop.booleano({
+      etiqueta: "«Quitar de la lista» las seleccionadas",
+      ayuda: "Como en Velneo: el usuario las aparta de la vista hasta refrescar (no se borra nada).",
+      defecto: false,
+      grupo: "Selección",
+    }),
+    soloSeleccionadas: prop.booleano({
+      etiqueta: "«Ver solo las seleccionadas»",
+      ayuda: "El usuario puede quedarse viendo solo las filas marcadas de la página (Generar vista con los seleccionados).",
+      defecto: false,
+      grupo: "Selección",
+    }),
+    modificarEnBloque: prop.campos({
+      etiqueta: "«Modificar campo…» en bloque",
+      ayuda: "Campos que el usuario puede cambiar a la vez en las seleccionadas (Modificar campo de vClient). Vacío = no se ofrece. El servidor comprueba campo, rol y permisos.",
+      propFuente: "fuente",
+      grupo: "Selección",
+    }),
+    rolesModificanEnBloque: prop.roles({ etiqueta: "Roles que modifican en bloque", ayuda: "Vacío = todos los que ven la rejilla.", grupo: "Selección" }),
     variableSeleccion: prop.variable({
       etiqueta: "Variable de la selección",
       ayuda: "Variable de la página (Lista) que recibe las claves de las filas elegidas. Úsala en los manejadores: «Ejecutar proceso» con jsonStringify(SELECCION)…",

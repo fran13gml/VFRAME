@@ -31,7 +31,7 @@ import {
 } from "@velneo-builder/modelo";
 import { destinoAuditoria } from "@/lib/auditoria";
 import { limites, textoEspera } from "@/lib/limites";
-import { ejecutarDatos, ejecutarFilas, grabarCambios, leerFichas } from "@/lib/comandos-datos";
+import { ejecutarDatos, ejecutarFilas, eliminarClaves, grabarCambios, leerFichas } from "@/lib/comandos-datos";
 import { buscarPagina, cargarApp } from "@/lib/app";
 import { almacenPreferencias } from "@/lib/preferencias";
 import { vistaRejilla } from "@/lib/vista-rejilla";
@@ -65,7 +65,7 @@ export async function comandoServidor(
     texto?: string;
     filas?: { fuente?: unknown; claves?: unknown; valores?: Record<string, unknown> };
     /** «Procesar rejilla»: fase, fuente, claves o desplazamiento, cambios; y con «todas», dónde está el usuario. */
-    procesar?: { fase?: unknown; fuente?: unknown; claves?: unknown; offset?: unknown; cambios?: unknown; camino?: unknown; query?: unknown };
+    procesar?: { fase?: unknown; fuente?: unknown; claves?: unknown; offset?: unknown; cambios?: unknown; eliminar?: unknown; camino?: unknown; query?: unknown };
   },
 ): Promise<RespuestaComando> {
   const no = (mensaje: string, codigo: string | number = "permiso"): RespuestaComando => ({ ok: false, mensaje, codigo });
@@ -151,8 +151,10 @@ export async function comandoServidor(
         // Un bloque de 500 cuenta como una escritura para el límite por usuario (como un alta masiva).
         const permiso = limites.escrituras.intentar(quien);
         if (!permiso.ok) return no(`Demasiadas escrituras seguidas. Espera ${textoEspera(permiso.esperaSegundos)}`, "limite");
-        const r = await grabarCambios(clienteVelneo(app, rol, ctxReglas, { enBloque: true }), tablas, q.tabla, q.cambios);
-        return { ok: true, valor: r.hechas, variables: {} };
+        const c = clienteVelneo(app, rol, ctxReglas, { enBloque: true });
+        const r = q.cambios.length ? await grabarCambios(c, tablas, q.tabla, q.cambios) : { hechas: 0 };
+        const b = q.eliminar.length ? await eliminarClaves(c, tablas, q.tabla, q.eliminar) : { hechas: 0 };
+        return { ok: true, valor: r.hechas + b.hechas, variables: {} };
       }
       // Campos que se leen: los #CAMPO que usa la subrama (sin navegar) y los que graba, más la clave.
       const campos = [...new Set([clave, ...camposLeeProcesar(i, (f) => { const c = compilarFormula(f); return c.ok ? c.dependencias.campos : []; })])].filter((c) => !t || t.campos.some((x) => x.id === c));

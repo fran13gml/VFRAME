@@ -67,6 +67,9 @@ export function FormularioCliente(p: Props) {
       if (r.sinCambios) return notificar("No hay cambios que guardar", "info");
       router.refresh();
       if (ev?.tiene(senal(despues!))) await ev.disparar(senal(despues!), r.registro);
+      // Abierta como ventana o panel («Abrir ficha de la rejilla», «Abrir objeto») y sin «después» propio:
+      // guardar (o eliminar) acepta la ventana con el registro, como el formulario de Velneo.
+      else if (ev?.ventana) ev.ventana.aceptar({ ...(r.registro ?? {}) });
       else notificar(defecto!, "exito");
     } catch (e) {
       setAvisos([{ tipo: "error", texto: e instanceof Error ? e.message : String(e) }]);

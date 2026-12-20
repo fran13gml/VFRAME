@@ -246,6 +246,11 @@ function todas(lista: unknown, out: Instruccion[] = []): Instruccion[] {
   return out;
 }
 
+/** ¿La subrama borra fichas («Eliminar ficha»)? */
+export function eliminaProcesar(i: Instruccion): boolean {
+  return todas(i.cuerpo).some((x) => x.cmd === "eliminarFicha");
+}
+
 /** Campos que se graban: los de los «Modificar campo» de la subrama (de la definición, nunca del navegador). */
 export function camposGrabaProcesar(i: Instruccion): Set<string> {
   const out = new Set<string>();
@@ -274,7 +279,7 @@ export function camposLeeProcesar(i: Instruccion, deFormula: (texto: string) => 
 export type PeticionProcesar =
   | { fase: "leer"; tabla: string; fuente: string; claves: (string | number)[] }
   | { fase: "leer"; tabla: string; fuente: string; claves: null; offset: number }
-  | { fase: "grabar"; tabla: string; fuente: string; cambios: { clave: string | number; valores: Record<string, Primitivo> }[] };
+  | { fase: "grabar"; tabla: string; fuente: string; cambios: { clave: string | number; valores: Record<string, Primitivo> }[]; eliminar: (string | number)[] };
 
 /**
  * Lo que el navegador pide en un «Procesar rejilla», comprobado contra la DEFINICIÓN: la rejilla y su fuente salen de
@@ -284,7 +289,7 @@ export type PeticionProcesar =
 export function peticionProcesar(
   pagina: { raiz: Nodo; fuentes: Record<string, { tabla?: string }> },
   i: Instruccion,
-  enviado: { fase?: unknown; fuente?: unknown; claves?: unknown; offset?: unknown; cambios?: unknown },
+  enviado: { fase?: unknown; fuente?: unknown; claves?: unknown; offset?: unknown; cambios?: unknown; eliminar?: unknown },
 ): { ok: true; peticion: PeticionProcesar } | { ok: false; motivo: string } {
   const no = (motivo: string) => ({ ok: false as const, motivo });
   if (i.cmd !== "procesarRejilla") return no("No es un «Procesar rejilla»");
@@ -321,7 +326,19 @@ export function peticionProcesar(
 
   if (enviado.fase === "grabar") {
     const permitidos = camposGrabaProcesar(i);
-    if (!permitidos.size) return no("La subrama no tiene ningún «Modificar campo»");
+    // «Eliminar ficha»: solo si la subrama lo tiene; claves de texto o número, sin repetir.
+    const eliminar: (string | number)[] = [];
+    if (Array.isArray(enviado.eliminar) && enviado.eliminar.length) {
+      if (!eliminaProcesar(i)) return no("La subrama no tiene ningún «Eliminar ficha»");
+      const vistas = new Set<string>();
+      for (const c of enviado.eliminar) {
+        if (typeof c !== "string" && typeof c !== "number") continue;
+        const k = claveDe(c);
+        if (k !== null && !vistas.has(String(k))) (vistas.add(String(k)), eliminar.push(k));
+      }
+      if (eliminar.length > LOTE_PROCESAR) return no(`Demasiadas fichas de una vez (máximo ${LOTE_PROCESAR})`);
+    }
+    if (!permitidos.size && !eliminar.length) return no("La subrama no tiene ningún «Modificar campo»");
     const cambios: { clave: string | number; valores: Record<string, Primitivo> }[] = [];
     const vistas = new Set<string>();
     for (const c of Array.isArray(enviado.cambios) ? enviado.cambios : []) {
@@ -341,9 +358,9 @@ export function peticionProcesar(
       vistas.add(String(k));
       cambios.push({ clave: k, valores });
     }
-    if (!cambios.length) return no("No hay cambios");
+    if (!cambios.length && !eliminar.length) return no("No hay cambios");
     if (cambios.length > LOTE_PROCESAR) return no(`Demasiadas fichas de una vez (máximo ${LOTE_PROCESAR})`);
-    return { ok: true, peticion: { fase: "grabar", tabla, fuente, cambios } };
+    return { ok: true, peticion: { fase: "grabar", tabla, fuente, cambios, eliminar } };
   }
   return no("Fase desconocida");
 }

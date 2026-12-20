@@ -403,10 +403,10 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
         <Fila {...comun} ancho>
           <EditorValoresCampos
             valor={(valor as Record<string, unknown> | undefined) ?? {}}
-            tabla={ed.de === "procesar" ? tablaDeValores("procesar", entorno, esquema) : entorno.tabla}
+            tabla={ed.de === "procesar" && entorno.procesar ? tablaDeValores("procesar", entorno, esquema) : entorno.tabla}
             pagina={entorno.pagina}
-            {...(ed.de !== "ficha" ? { tablaCampos: tablaDeValores(ed.de, entorno, esquema), nuevo: (campo: string) => (typeof ed.de === "object" && "propControl" in ed.de ? "''" : `#${campo}`) } : {})}
-            {...(ed.de === "procesar" && !entorno.procesar ? { aviso: "Pon esta línea dentro de «Por cada ficha» de un «Procesar rejilla»: de su rejilla salen los campos." } : {})}
+            {...(ed.de !== "ficha" ? { tablaCampos: ed.de === "procesar" && !entorno.procesar ? entorno.tabla : tablaDeValores(ed.de, entorno, esquema), nuevo: (campo: string) => (typeof ed.de === "object" && "propControl" in ed.de ? "''" : `#${campo}`) } : {})}
+            {...(ed.de === "procesar" && !entorno.procesar && !entorno.tabla ? { aviso: "Pon esta línea dentro de «Por cada ficha» de un «Procesar rejilla», o en un evento de una ficha: de ahí salen los campos." } : {})}
             alCambiar={(m) => alCambiar(Object.keys(m).length ? m : undefined)}
           />
         </Fila>

@@ -899,3 +899,16 @@ html.vf-modo-diseno .vf-espaciador { min-height: 12px; min-width: 12px; backgrou
 .vf-aspecto button { flex: 1; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); border-radius: var(--radio-p); padding: 4px 6px; font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; justify-content: center; }
 .vf-aspecto button[aria-pressed="true"] { background: var(--principal-suave); border-color: var(--principal); color: var(--principal); }
 .vf-logo { height: 28px; width: auto; display: block; }
+
+/* «Destacar control» (AUDITORIA-COMANDOS.md §2.1): aspecto puesto por un manejador, con los colores del tema. */
+.controlado[data-vf-estilo] > * { transition: color 0.15s, background-color 0.15s, box-shadow 0.15s; }
+.controlado[data-vf-estilo="principal"] > * { --vf-dest: var(--principal); }
+.controlado[data-vf-estilo="exito"] > * { --vf-dest: var(--exito); }
+.controlado[data-vf-estilo="aviso"] > * { --vf-dest: var(--aviso); }
+.controlado[data-vf-estilo="peligro"] > * { --vf-dest: var(--error); }
+.controlado[data-vf-estilo]:not([data-vf-estilo="apagado"]) > :is(h1, h2, h3, p, .vf-dato, .kpi, .campo) { color: var(--vf-dest); }
+.controlado[data-vf-estilo]:not([data-vf-estilo="apagado"]) :is(input, select, textarea) { border-color: var(--vf-dest); box-shadow: 0 0 0 2px color-mix(in srgb, var(--vf-dest) 25%, transparent); }
+.controlado[data-vf-estilo]:not([data-vf-estilo="apagado"]) button { background: var(--vf-dest); border-color: var(--vf-dest); color: #fff; }
+.controlado[data-vf-estilo="apagado"] > * { opacity: 0.5; filter: grayscale(1); }
+.barra-seleccion .modificar-bloque { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.barra-seleccion .modificar-bloque :is(select, input) { min-width: 120px; }

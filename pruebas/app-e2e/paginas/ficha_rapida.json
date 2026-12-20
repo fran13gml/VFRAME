@@ -1,0 +1,27 @@
+{
+  "id": "ficha_rapida",
+  "ruta": "/ficha-rapida/:clave?",
+  "titulo": "Ficha rápida",
+  "fuentes": { "articulo": { "tipo": "registro", "tabla": "ART_M", "clave": "param.clave", "campoClave": "ID" } },
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": { "titulo": "Ficha rápida" },
+    "hijos": [
+      {
+        "id": "fr_ficha",
+        "tipo": "formulario",
+        "props": { "fuente": "articulo" },
+        "hijos": [
+          { "id": "fr_name", "tipo": "campo", "props": { "campo": "NAME" } },
+          { "id": "fr_pvp", "tipo": "campo", "props": { "campo": "PVP" } },
+          { "id": "fr_poner", "tipo": "boton", "props": { "texto": "Precio 12,5", "variante": "secundario" } }
+        ]
+      }
+    ]
+  },
+  "manejadores": {
+    "PONER": { "lenguaje": "velneo", "variables": {}, "instrucciones": [{ "cmd": "modificarCampo", "valores": { "PVP": "12.5", "NAME": "#NAME + ' (rev)'" } }] }
+  },
+  "conexiones": [{ "control": "fr_poner", "senal": "alPulsar", "manejador": "PONER" }]
+}

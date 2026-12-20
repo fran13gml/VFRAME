@@ -16,6 +16,8 @@ import { camposUsados } from "@/lib/datos";
 import { convertir } from "@/lib/fichas";
 import { buscarOpciones, propsBuscador, propsDeNodo, valorPermitido, type Opcion } from "@/lib/opciones";
 import { columnasVista, propsLineas, valorEnlaceDe } from "@/lib/lineas";
+import { grabarCambios } from "@/lib/comandos-datos";
+import { limites, textoEspera } from "@/lib/limites";
 
 /** Al navegador solo vuelve lo que la página usa del registro (más su clave). */
 function recortar(c: Contexto, fuente: string, tabla: string, r: Registro | null): Registro | null {
@@ -386,5 +388,49 @@ export async function eliminarLinea(e: { pagina: string; nodo: string; camino: s
     return { ok: true };
   } catch (err) {
     return { ok: false, mensaje: mensajeVelneo(err, "No se pudo eliminar la línea") };
+  }
+}
+
+// ---------------------------------------------------------------- rejilla: «Modificar campo…» en bloque
+
+export type RespuestaEnBloque = { ok: true; hechas: number } | { ok: false; mensaje: string };
+
+/**
+ * «Modificar campo…» del usuario sobre las filas seleccionadas (AUDITORIA-COMANDOS.md §2.1, Modificar campo de vClient).
+ * Seguridad: la rejilla tiene que ofrecer ESE campo (modificarEnBloque) al rol (rolesModificanEnBloque) y el rol
+ * ver la rejilla; tabla y tipo del campo salen de la definición y del esquema; perfil de Velneo, reglas de datos y
+ * auditoría como cualquier escritura. Hasta 500 filas; el bloque cuenta como una escritura para el límite.
+ */
+export async function modificarEnBloque(e: { pagina: string; nodo: string; camino: string; campo: string; valor: string; claves: unknown[] }): Promise<RespuestaEnBloque> {
+  const d = new FormData();
+  d.set("pagina", String(e.pagina));
+  d.set("nodo", String(e.nodo));
+  d.set("camino", String(e.camino));
+  const c = await contexto(d, "rejilla");
+  if (typeof c === "string") return { ok: false, mensaje: c };
+  if (!estadoDelCamino(c)) return { ok: false, mensaje: "No tienes permiso para esa rejilla" };
+  const pr = (c.nodo.props ?? {}) as { fuente?: string; modificarEnBloque?: string[]; rolesModificanEnBloque?: string[] };
+  if (!pr.modificarEnBloque?.includes(e.campo)) return { ok: false, mensaje: "Ese campo no se puede modificar desde la rejilla" };
+  if (pr.rolesModificanEnBloque?.length && !pr.rolesModificanEnBloque.includes(c.rol)) return { ok: false, mensaje: "Tu rol no puede modificar en bloque" };
+  const fuente = c.pagina.fuentes[String(pr.fuente)];
+  if (!fuente || fuente.tipo !== "lista") return { ok: false, mensaje: "La rejilla no es de una tabla" };
+  const t = tablaEsquema(c.app, fuente.tabla);
+  const def = t?.campos.find((x) => x.id === e.campo);
+  if (!t || !def) return { ok: false, mensaje: `${fuente.tabla} no tiene el campo ${e.campo}` };
+  if (def.calculado) return { ok: false, mensaje: `${e.campo} es un campo calculado` };
+  const conv = convertir(def, typeof e.valor === "string" ? e.valor.slice(0, 2000) : "");
+  if (!conv.ok) return { ok: false, mensaje: `${def.nombre || e.campo}: ${conv.mensaje}` };
+  const vistas = new Map<string, string | number>();
+  for (const k of Array.isArray(e.claves) ? e.claves : []) if ((typeof k === "string" && k) || typeof k === "number") vistas.set(String(k), k);
+  const claves = [...vistas.values()];
+  if (!claves.length) return { ok: false, mensaje: "No hay filas seleccionadas" };
+  if (claves.length > 500) return { ok: false, mensaje: "Como mucho 500 filas de una vez" };
+  const permiso = limites.escrituras.intentar(`${c.app.app.id}|${c.sesion.usuario.id || `rol:${c.rol}`}`);
+  if (!permiso.ok) return { ok: false, mensaje: `Demasiadas escrituras seguidas. Espera ${textoEspera(permiso.esperaSegundos)}` };
+  try {
+    const r = await grabarCambios(clienteVelneo(c.app, c.rol, c.valores, { enBloque: true }), c.app.esquema?.tablas ?? [], fuente.tabla, claves.map((clave) => ({ clave, valores: { [e.campo]: conv.valor as string | number | boolean | null } })));
+    return { ok: true, hechas: r.hechas };
+  } catch (x) {
+    return { ok: false, mensaje: mensajeError(x, "No se pudo modificar") };
   }
 }
