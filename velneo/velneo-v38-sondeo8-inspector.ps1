@@ -3,11 +3,11 @@
   Sondeo 8 de VFRAME: llama al proceso FWK_INSPECTOR (inspector de esquema) y guarda su resultado.
 
 .DESCRIPTION
-  1. OPERACION=huella (rápido): comprueba que el proceso existe, tiene acceso web y responde.
+  1. OPERACION=huella (rapido): comprueba que el proceso existe, tiene acceso web y responde.
   2. OPERACION=esquema, PARTE 1..PARTES: junta los trozos y guarda esquema-inspector.json.
-  3. Mide los tiempos y el tamaño de cada trozo (para fijar TAM_PARTE).
+  3. Mide los tiempos y el tamano de cada trozo (para fijar TAM_PARTE).
   Guarda todo en una carpeta y un .zip para subirlo al chat. Solo estructura: no hay datos de negocio,
-  salvo los ítems de las tablas estáticas. No guarda la API key. PowerShell 5.1 y 7.
+  salvo los items de las tablas estaticas. No guarda la API key. PowerShell 5.1 y 7.
 
 .EXAMPLE
   .\velneo-v38-sondeo8-inspector.ps1 -BaseUrl "https://77.216.204.2/fwk_api" -ApiKey "TU_CLAVE" -SkipCertificateCheck -OutDir C:\sondeos\inspector
@@ -43,6 +43,7 @@ function Save-Text([string]$file, [string]$text) { [System.IO.File]::WriteAllTex
 function Llamar([string]$operacion, [int]$parte) {
   $cuerpo = @{ arguments = @{ OPERACION = $operacion; PROYECTOS = $Proyectos; INCLUIR_HEREDADAS = (-not $SinHeredadas); PARTE = $parte } } | ConvertTo-Json -Depth 4
   $url = $Base + "data/processes/" + $Proceso
+  # Script en ASCII: PowerShell 5.1 lee los .ps1 sin BOM como ANSI.
   # -ArgumentList con array: en PowerShell 5.1 la forma New-Object X(a, b + c) parte los argumentos mal.
   $req = New-Object System.Net.Http.HttpRequestMessage -ArgumentList @([System.Net.Http.HttpMethod]::Post, $url)
   [void]$req.Headers.TryAddWithoutValidation("Authorization", "Bearer $ApiKey")
@@ -56,7 +57,7 @@ function Llamar([string]$operacion, [int]$parte) {
   Save-Text ("{0}-{1:D3}.{2}.json" -f $operacion, $parte, [int]$resp.StatusCode) $texto
   if ([int]$resp.StatusCode -ne 200) { throw "HTTP $([int]$resp.StatusCode): $texto" }
   $j = $texto | ConvertFrom-Json
-  if ($j.variables.ERROR) { throw "El inspector devolvió ERROR: $($j.variables.ERROR)" }
+  if ($j.variables.ERROR) { throw "El inspector devolvio ERROR: $($j.variables.ERROR)" }
   return $j
 }
 
@@ -76,8 +77,8 @@ for ($p = 2; $p -le $partes; $p++) {
 Save-Text "esquema-inspector.json" $texto
 try {
   $e = $texto | ConvertFrom-Json
-  $log.Add("JSON válido: $(@($e.tablas).Count) tablas, $(@($e.procesos).Count) procesos, $(@($e.busquedas).Count) búsquedas, $(@($e.tablasEstaticas).Count) estáticas, $(@($e.avisos).Count) avisos")
-} catch { $log.Add("JSON NO válido al juntar los trozos: " + $_.Exception.Message) }
+  $log.Add("JSON valido: $(@($e.tablas).Count) tablas, $(@($e.procesos).Count) procesos, $(@($e.busquedas).Count) busquedas, $(@($e.tablasEstaticas).Count) estaticas, $(@($e.avisos).Count) avisos")
+} catch { $log.Add("JSON NO valido al juntar los trozos: " + $_.Exception.Message) }
 Save-Text "resumen.txt" ($log -join "`n")
 $zip = "$OutDir.zip"
 if (Test-Path $zip) { Remove-Item $zip }

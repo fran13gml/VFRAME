@@ -17,7 +17,10 @@
 //       ERROR              Alfanumérica   salida: texto si falla del todo; vacía si va bien
 //   - Permitido solo en el perfil de DISEÑO de la ruta (el del editor), nunca en los perfiles de los roles.
 //
-// Escrito en ES5 (el motor de scripts de Velneo no admite let/const, flechas ni plantillas).
+// Escrito en ES5 (vale para el motor antiguo y para el nuevo de Velneo 35+).
+// En los procesos lanzados por la API de instancia, el motor nuevo NO define `theApp` (hallazgo del
+// 2026-12-20): todo se alcanza desde `theRoot.objectInfo().projectInfo()`, la huella se calcula con un
+// SHA-256 propio y las tablas estáticas se dejan a la API (`data/static-tables`).
 // Todo lo que no se puede leer va a "avisos": un fallo parcial no tumba el resultado.
 // [VALIDAR] marca lo no documentado por Velneo; el resultado lleva datos crudos para comprobarlo.
 
@@ -35,6 +38,83 @@ function intenta(codigo, objeto, fn, porDefecto) {
     aviso(codigo, objeto, e);
     return porDefecto;
   }
+}
+
+// ---------- Entorno ----------
+var importadas = {};
+function importar(clase) {
+  try { importClass(clase); importadas[clase] = true; } catch (e) { importadas[clase] = String(e); }
+}
+importar("VObjectInfo");
+importar("VTableInfo");
+importar("VProjectInfo");
+var APP = typeof theApp !== "undefined" ? theApp : null;
+
+function proyectoPrincipal() {
+  if (APP) return APP.mainProjectInfo();
+  return theRoot.objectInfo().projectInfo();
+}
+
+// Todos los proyectos alcanzables (los de la solución y los heredados, recursivamente), por alias.
+var proyectosPorAlias = null;
+function buscarProyecto(alias) {
+  if (!proyectosPorAlias) {
+    proyectosPorAlias = {};
+    var pendientes = proyectosDeLaSolucion().slice(0);
+    while (pendientes.length) {
+      var p = pendientes.shift();
+      var a = String(p.alias());
+      if (proyectosPorAlias[a]) continue;
+      proyectosPorAlias[a] = p;
+      intenta("HERENCIA", a, function () {
+        for (var i = 0; i < p.legacyProjectCount(); i++) pendientes.push(p.legacyProjectInfo(i));
+      });
+    }
+  }
+  if (proyectosPorAlias[alias]) return proyectosPorAlias[alias];
+  if (APP) return APP.projectInfo(alias);
+  throw new Error("Proyecto no alcanzable: " + alias);
+}
+
+// SHA-256 en JavaScript (UTF-8, hexadecimal en minúsculas): mismo resultado que calculateHash("Sha2_256").
+function sha256(texto) {
+  if (APP) return String(APP.calculateHash("Sha2_256", texto));
+  var utf8 = unescape(encodeURIComponent(texto));
+  var K = [], H = [], primos = [], n = 2;
+  while (primos.length < 64) {
+    var esPrimo = true;
+    for (var d = 2; d * d <= n; d++) if (n % d === 0) { esPrimo = false; break; }
+    if (esPrimo) primos.push(n);
+    n++;
+  }
+  for (var i = 0; i < 64; i++) {
+    if (i < 8) H[i] = (Math.pow(primos[i], 1 / 2) * 4294967296) | 0;
+    K[i] = (Math.pow(primos[i], 1 / 3) * 4294967296) | 0;
+  }
+  var palabras = [], lon = utf8.length * 8;
+  for (var j = 0; j < utf8.length; j++) palabras[j >> 2] |= (utf8.charCodeAt(j) & 0xff) << ((3 - (j % 4)) * 8);
+  palabras[lon >> 5] |= 0x80 << (24 - (lon % 32));
+  palabras[(((lon + 64) >> 9) << 4) + 15] = lon;
+  function rot(x, r) { return (x >>> r) | (x << (32 - r)); }
+  for (var b = 0; b < palabras.length; b += 16) {
+    var w = [], a = H.slice(0);
+    for (var t = 0; t < 64; t++) {
+      if (t < 16) w[t] = palabras[b + t] | 0;
+      else {
+        var s0 = rot(w[t - 15], 7) ^ rot(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+        var s1 = rot(w[t - 2], 17) ^ rot(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+      }
+      var t1 = (a[7] + (rot(a[4], 6) ^ rot(a[4], 11) ^ rot(a[4], 25)) + ((a[4] & a[5]) ^ (~a[4] & a[6])) + K[t] + w[t]) | 0;
+      var t2 = ((rot(a[0], 2) ^ rot(a[0], 13) ^ rot(a[0], 22)) + ((a[0] & a[1]) ^ (a[0] & a[2]) ^ (a[1] & a[2]))) | 0;
+      a = [(t1 + t2) | 0].concat(a.slice(0, 7));
+      a[4] = (a[4] + t1) | 0;
+    }
+    for (var h = 0; h < 8; h++) H[h] = (H[h] + a[h]) | 0;
+  }
+  var hex = "";
+  for (var q = 0; q < 8; q++) hex += ("00000000" + (H[q] >>> 0).toString(16)).slice(-8);
+  return hex;
 }
 
 // ---------- Tipos ----------
@@ -64,7 +144,7 @@ function tipoSemantico(tipo, subtipo, decimales) {
 
 // ---------- Proyectos ----------
 function proyectosDeLaSolucion() {
-  var principal = theApp.mainProjectInfo();
+  var principal = proyectoPrincipal();
   var lista = intenta("SOLUCION", "", function () { return principal.solutionInfo().projectsInfos(); }, null);
   if (!lista || !lista.length) lista = [principal];
   return lista;
@@ -96,7 +176,7 @@ function aliasDe(idRef) {
 function objetoTabla(t) {
   // VObjectInfo de la tabla, para índices, partes y privacidad.
   return intenta("OBJETO_TABLA", t.idRef(), function () {
-    var p = theApp.projectInfo(aliasDe(t.idRef()));
+    var p = buscarProyecto(aliasDe(t.idRef()));
     var o = p.objectInfo(VObjectInfo.TypeTable, t.id());
     return o && !o.isNull() ? o : null;
   }, null);
@@ -274,7 +354,7 @@ function construir(filtro, conHeredadas) {
       var ref = String(t.idRef());
       if (tablas[ref]) continue;
       var heredada = !propios[aliasDe(ref)];
-      if (heredada) intenta("PROYECTO_HEREDADO", aliasDe(ref), function () { anotarProyecto(theApp.projectInfo(aliasDe(ref))); });
+      if (heredada) intenta("PROYECTO_HEREDADO", aliasDe(ref), function () { anotarProyecto(buscarProyecto(aliasDe(ref))); });
       tablas[ref] = intenta("TABLA", ref, function () { return describirTabla(t, heredada); }, null);
     }
   }
@@ -294,11 +374,11 @@ function construir(filtro, conHeredadas) {
         privado: !!o.isPrivate(), accesoWeb: !!o.isAccessibleFromWeb()
       });
     });
-    recorrerObjetos(pr, VObjectInfo.TypeStaticTable, function (o) {
+    if (APP) recorrerObjetos(pr, VObjectInfo.TypeStaticTable, function (o) {
       var ref = String(o.idRef());
       var items = [];
-      var n = theApp.staticTableItemCount(ref);
-      for (var s = 0; s < n; s++) items.push({ id: String(theApp.staticTableItemId(ref, s)), nombre: String(theApp.staticTableItemName(ref, s)) });
+      var n = APP.staticTableItemCount(ref);
+      for (var s = 0; s < n; s++) items.push({ id: String(APP.staticTableItemId(ref, s)), nombre: String(APP.staticTableItemName(ref, s)) });
       estaticas.push({ idRef: ref, nombre: String(o.name()), items: items });
     });
   }
@@ -313,7 +393,7 @@ function construir(filtro, conHeredadas) {
   listaProyectos.sort(function (a, b) { return a.alias < b.alias ? -1 : a.alias > b.alias ? 1 : 0; });
 
   var solucion = intenta("SOLUCION", "", function () {
-    var s = theApp.mainProjectInfo().solutionInfo();
+    var s = proyectoPrincipal().solutionInfo();
     return { nombre: String(s.name()), version: String(s.version()), build: Number(s.buildNumber()) };
   }, { nombre: "", version: "", build: 0 });
 
@@ -356,7 +436,7 @@ function principal() {
 
   // v0: la huella recalcula el esquema entero (deuda: cachear si tarda más de ~1 s).
   var esquema = construir(filtro, conHeredadas);
-  var huella = "sha256:" + theApp.calculateHash("Sha2_256", canonico(esquema));
+  var huella = "sha256:" + sha256(canonico(esquema));
 
   var salida;
   if (operacion === "huella") {
@@ -378,7 +458,9 @@ function principal() {
       tablasEstaticas: esquema.tablasEstaticas,
       busquedas: esquema.busquedas,
       procesos: esquema.procesos,
-      avisos: avisos
+      avisos: avisos,
+      // Diagnóstico del motor (no entra en la huella): qué hay disponible en esta ejecución.
+      entorno: { theApp: !!APP, importadas: importadas }
     };
   }
 
