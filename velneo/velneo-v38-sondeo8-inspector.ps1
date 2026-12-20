@@ -42,9 +42,11 @@ function Save-Text([string]$file, [string]$text) { [System.IO.File]::WriteAllTex
 
 function Llamar([string]$operacion, [int]$parte) {
   $cuerpo = @{ arguments = @{ OPERACION = $operacion; PROYECTOS = $Proyectos; INCLUIR_HEREDADAS = (-not $SinHeredadas); PARTE = $parte } } | ConvertTo-Json -Depth 4
-  $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, $Base + "data/processes/" + $Proceso)
+  $url = $Base + "data/processes/" + $Proceso
+  # -ArgumentList con array: en PowerShell 5.1 la forma New-Object X(a, b + c) parte los argumentos mal.
+  $req = New-Object System.Net.Http.HttpRequestMessage -ArgumentList @([System.Net.Http.HttpMethod]::Post, $url)
   [void]$req.Headers.TryAddWithoutValidation("Authorization", "Bearer $ApiKey")
-  $req.Content = New-Object System.Net.Http.StringContent($cuerpo, $utf8, "application/json")
+  $req.Content = New-Object System.Net.Http.StringContent -ArgumentList @($cuerpo, $utf8, "application/json")
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
   $resp = $client.SendAsync($req).GetAwaiter().GetResult()
   $texto = $utf8.GetString($resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult())
