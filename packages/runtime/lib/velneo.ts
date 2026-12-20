@@ -10,7 +10,10 @@ import type { AppEnEjecucion } from "./app";
 import type { LlamarProceso } from "./login";
 import { clienteMuestra } from "./muestra";
 import { conReglas, reglasActivas } from "./reglas";
-import { conAuditoria } from "./auditoria";
+import { conAuditoria, destinoAuditoria } from "./auditoria";
+import { limites, Ventana } from "./limites";
+
+const SIN_LIMITE = new Ventana(Number.POSITIVE_INFINITY, 60_000);
 import { conMemoria, type Memoria } from "./memoria";
 import { campoClaveDurable, type ContextoValores } from "@velneo-builder/modelo";
 
@@ -69,7 +72,11 @@ function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): Cl
  * Cliente con la clave del rol activo de la sesión, la auditoría de escrituras y las REGLAS DE DATOS de la app ya aplicadas (lib/reglas.ts):
  * `ctx` (usuario y sesión) da sus valores. No hay otra forma de llegar a Velneo con datos: nadie se las salta.
  */
-export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoValores): ClienteVelneo {
+/**
+ * `enBloque`: para escrituras masivas («Procesar rejilla»). Cada escritura se audita igual, pero el límite de
+ * escrituras por usuario lo cuenta quien llama, una vez por bloque de 500 (como un alta masiva), no una por ficha.
+ */
+export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoValores, o: { enBloque?: boolean } = {}): ClienteVelneo {
   // Lienzo de diseño: datos de muestra, sin llamar a Velneo (salvo que el diseñador pida los reales).
   if (app.diseno && app.diseno.datos !== "reales") return clienteMuestra(app, app.diseno.datos);
   const rol = app.app.roles.find((r) => r.id === rolId);
@@ -78,7 +85,8 @@ export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoV
   // De dentro afuera: memoria de la petición (lecturas iguales, una vez), reglas de datos, auditoría y límites.
   const conRegla = conReglas(conMemoria(base, memoriaDe(base)), reglasActivas(app.app, rolId, ctx));
   // Por fuera, el registro de quién cambia qué y el límite de escrituras por usuario (lib/auditoria.ts).
-  return conAuditoria(conRegla, { app: app.app.id, usuario: String(ctx.usuario?.id ?? ""), rol: rolId });
+  const quien = { app: app.app.id, usuario: String(ctx.usuario?.id ?? ""), rol: rolId };
+  return o.enBloque ? conAuditoria(conRegla, quien, destinoAuditoria(), { escrituras: SIN_LIMITE, procesos: limites.procesos }) : conAuditoria(conRegla, quien);
 }
 
 /** Reglas de datos activas para el rol (en el lienzo con datos de muestra, ninguna: no hay datos reales). */

@@ -4,28 +4,15 @@
  * permisos (todo recalculado aquí, como al pintar), hasta 10.000 filas, pidiendo a Velneo de 500 en 500.
  * Separador «;», coma decimal y BOM UTF-8 para que Excel lo abra bien con doble clic.
  */
-import { codigoError, mensajeError } from "@/lib/errores";
-import { VelneoError, type Filtro } from "@velneo-builder/conector";
-import {
-  caminoA,
-  clavePreferencias,
-  columnasEfectivas,
-  estadoBusqueda,
-  evaluarValor,
-  PreferenciasRejilla,
-  puedeExportar,
-  rolesDelCamino,
-  rolPermitido,
-  type ConfigPersonalizacion,
-} from "@velneo-builder/modelo";
+import { mensajeError } from "@/lib/errores";
+import { caminoA, clavePreferencias, columnasEfectivas, PreferenciasRejilla, puedeExportar, rolesDelCamino, rolPermitido, type ConfigPersonalizacion } from "@velneo-builder/modelo";
 import { valorCsv } from "@/componentes/formato";
 import { buscarPagina, cargarApp } from "@/lib/app";
-import { filtroDe, filtrosUsuarioDePagina, panelDePagina } from "@/lib/datos";
-import { contextoPersonalizacion } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
 import { limites, textoEspera } from "@/lib/limites";
 import { sesionActual } from "@/lib/sesion";
-import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
+import { campoClave } from "@/lib/velneo";
+import { vistaRejilla } from "@/lib/vista-rejilla";
 
 export const dynamic = "force-dynamic";
 const MAXIMO = 10_000;
@@ -58,47 +45,23 @@ export async function GET(req: Request) {
 
   const prefsTodas = almacenPreferencias().leerTodas(app.dir, sesion.usuario.id);
   const pr = PreferenciasRejilla.safeParse(prefsTodas[clavePreferencias(pagina.id, nodo.id)] ?? null);
-  const cx = contextoPersonalizacion(app, pagina, nodo, rol, query);
-  const f = pagina.fuentes[cx.fuente];
-  if (!f || f.tipo === "registro") return new Response("No encontrado", { status: 404 });
-  const tabla = cx.tabla ? tablaEsquema(app, cx.tabla) : undefined;
+  const vista = vistaRejilla(app, sesion, pagina, encontrada!.param, nodo, query, prefsTodas);
+  if (!vista) return new Response("No encontrado", { status: 404 });
+  const { cx, tabla } = vista;
   const cols = columnasEfectivas(cx.declaradas, pr.success ? pr.data : null, cx.anadibles, cx.nivel)
     .map((c) => ({ ...c, def: tabla?.campos.find((x) => x.id === c.campo) }))
     .filter((c) => !TIPOS_FUERA.has(c.def?.tipo ?? ""));
   if (!cols.length) return new Response("Nada que exportar", { status: 400 });
 
-  // Lo que se ve: también los filtros de los paneles de la página.
-  const panel = panelDePagina(app, pagina, query, rol);
-  const valores = { param: encontrada!.param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, filtros: panel.valores as Record<string, unknown> };
-  const velneo = clienteVelneo(app, rol, valores);
   const campos = [...new Set([...cols.map((c) => c.campo), ...(campoClave(tabla) ? [campoClave(tabla)!] : [])])];
   const filas: Record<string, unknown>[] = [];
   let cortado = false;
   try {
-    if (f.tipo === "lista") {
-      const u = filtrosUsuarioDePagina(app, pagina, query, rol, prefsTodas).get(cx.fuente);
-      const filtros = [...f.filtros.map((x) => filtroDe(x, valores)).filter((x): x is Filtro => x !== null), ...((u?.filtros ?? []) as Filtro[]), ...((panel.porFuente.get(cx.fuente)?.actual ?? []) as Filtro[])];
-      for (let offset = 0; offset < MAXIMO; offset += BLOQUE) {
-        const p = await velneo.tablas.listar(f.tabla, { campos, orden: u?.orden ?? f.orden, filtros, limite: BLOQUE, offset });
-        filas.push(...p.registros);
-        if (!p.hayMas) break;
-        if (offset + BLOQUE >= MAXIMO) cortado = true;
-      }
-    } else {
-      const est = estadoBusqueda(f, app.esquema?.busquedas.find((b) => b.id === f.busqueda), query, cx.fuente, (x) => evaluarValor(x, valores));
-      if (est.buscar) {
-        const fijas = Object.fromEntries(
-          Object.entries(f.variables)
-            .map(([k, v]) => [k, evaluarValor(v, valores)] as const)
-            .filter((e): e is readonly [string, string | number | boolean] => e[1] !== undefined && e[1] !== null),
-        );
-        for (let offset = 0; offset < MAXIMO; offset += BLOQUE) {
-          const p = await velneo.busquedas.ejecutar(f.busqueda, { ...est.enviar, ...fijas }, { limite: BLOQUE, offset });
-          filas.push(...p.registros);
-          if (!p.hayMas) break;
-          if (offset + BLOQUE >= MAXIMO) cortado = true;
-        }
-      }
+    for (let offset = 0; offset < MAXIMO; offset += BLOQUE) {
+      const p = await vista.leer(campos, offset, BLOQUE);
+      filas.push(...p.registros);
+      if (!p.hayMas) break;
+      if (offset + BLOQUE >= MAXIMO) cortado = true;
     }
   } catch (e) {
     return new Response(mensajeError(e, "No se ha podido exportar"), { status: 502 });

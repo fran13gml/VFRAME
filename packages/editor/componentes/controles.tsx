@@ -28,6 +28,8 @@ export interface EntornoProp {
   extra?: { texto: string; detalle: string }[];
   /** Manejador al que pertenece la instrucción (para sus variables locales). */
   manejador?: string;
+  /** Rejilla del «Procesar rejilla» que contiene la instrucción (para «Modificar campo»). */
+  procesar?: string | null;
 }
 
 // ---------------------------------------------------------------- envoltorio de una propiedad
@@ -401,9 +403,10 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
         <Fila {...comun} ancho>
           <EditorValoresCampos
             valor={(valor as Record<string, unknown> | undefined) ?? {}}
-            tabla={entorno.tabla}
+            tabla={ed.de === "procesar" ? tablaDeValores("procesar", entorno, esquema) : entorno.tabla}
             pagina={entorno.pagina}
             {...(ed.de !== "ficha" ? { tablaCampos: tablaDeValores(ed.de, entorno, esquema), nuevo: (campo: string) => (typeof ed.de === "object" && "propControl" in ed.de ? "''" : `#${campo}`) } : {})}
+            {...(ed.de === "procesar" && !entorno.procesar ? { aviso: "Pon esta línea dentro de «Por cada ficha» de un «Procesar rejilla»: de su rejilla salen los campos." } : {})}
             alCambiar={(m) => alCambiar(Object.keys(m).length ? m : undefined)}
           />
         </Fila>
@@ -715,11 +718,12 @@ function EditorCampos(p: { valor: string[]; tabla: TablaEsquema | null; solo: "t
   );
 }
 
-function EditorValoresCampos(p: { valor: Record<string, unknown>; tabla: TablaEsquema | null; tablaCampos?: TablaEsquema | null; nuevo?: (campo: string) => string; pagina: Pagina; alCambiar: (m: Record<string, unknown>) => void }) {
+function EditorValoresCampos(p: { valor: Record<string, unknown>; tabla: TablaEsquema | null; tablaCampos?: TablaEsquema | null; nuevo?: (campo: string) => string; pagina: Pagina; aviso?: string; alCambiar: (m: Record<string, unknown>) => void }) {
   const deCampos = p.tablaCampos === undefined ? p.tabla : p.tablaCampos;
   const entradas = Object.entries(p.valor);
   return (
     <div className="lista-editable">
+      {p.aviso && <div className="prop-problema prop-problema-aviso">{p.aviso}</div>}
       {entradas.map(([campo, v]) => (
         <div className="fila-valor" key={campo}>
           <code className="etiqueta-mono">{campo}</code>
@@ -915,11 +919,12 @@ function ElegirVariable(p: {
 }
 
 /** Tabla de unos «valores de campos»: la de una prop hermana o la de la fuente de una rejilla (comandos de rejilla). */
-function tablaDeValores(de: { propTabla: string } | { propControl: string }, entorno: { pagina: Pagina; hermanas: Record<string, unknown> }, esquema: EsquemaLock | null | undefined) {
+function tablaDeValores(de: "procesar" | { propTabla: string } | { propControl: string }, entorno: { pagina: Pagina; hermanas: Record<string, unknown>; procesar?: string | null }, esquema: EsquemaLock | null | undefined) {
   let id: unknown;
-  if ("propTabla" in de) id = entorno.hermanas[de.propTabla];
+  if (de !== "procesar" && "propTabla" in de) id = entorno.hermanas[de.propTabla];
   else {
-    const n = buscarNodo(entorno.pagina.raiz, String(entorno.hermanas[de.propControl] ?? ""))?.nodo;
+    const control = de === "procesar" ? (entorno.procesar ?? "") : String(entorno.hermanas[de.propControl] ?? "");
+    const n = buscarNodo(entorno.pagina.raiz, control)?.nodo;
     const fuente = (n?.props as { fuente?: string } | undefined)?.fuente;
     id = fuente ? entorno.pagina.fuentes?.[fuente]?.tabla : undefined;
   }

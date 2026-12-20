@@ -16,7 +16,7 @@ import { buscarComando, type RutaInstruccion } from "./catalogo.js";
 import { convertirA, valorPorDefecto, type DeclaracionVariable } from "./variables.js";
 import type { Instruccion, Manejador } from "./tipos.js";
 import { objetoDe, type TipoObjeto } from "./objetos.js";
-import { esComandoDatos, filtrosDe, origenDe, type ValoresDatos } from "./datos.js";
+import { esComandoDatos, filtrosDe, LIMITE_PROCESAR, LOTE_PROCESAR, origenDe, type ValoresDatos } from "./datos.js";
 import { GS, interpretarGs1 } from "../codigos/gs1.js";
 import { decodificarEpc } from "../codigos/epc.js";
 import { extraerPatron } from "./serie5.js";
@@ -84,6 +84,17 @@ export interface Anfitrion {
   rejilla?(control: string): ApiRejilla | null;
   /** Modificar o eliminar filas de una rejilla: el servidor saca la tabla de la rejilla de la definición. */
   filasRejilla?(p: PeticionServidor, valores: { fuente: string; claves: unknown[]; valores?: Record<string, unknown> }): Promise<{ hechas: number }>;
+  /**
+   * «Procesar rejilla»: leer fichas (por claves o, con «todas», un bloque de lo que ve el usuario a partir de
+   * `offset`) y grabar los cambios. El servidor saca rejilla, tabla y campos de la definición.
+   */
+  procesarRejilla?(
+    p: PeticionServidor,
+    peticion:
+      | { fase: "leer"; fuente: string; claves: unknown[] }
+      | { fase: "leer"; fuente: string; offset: number }
+      | { fase: "grabar"; fuente: string; cambios: { clave: unknown; valores: Record<string, Primitivo> }[] },
+  ): Promise<{ fichas?: { clave: string | number; registro: Record<string, unknown> }[]; hayMas?: boolean; total?: number | null; hechas?: number }>;
   /** Lectores (LECTORES.md): escáner de cámara o pistola, inventario RFID en modo teclado. null = cancelado. */
   escanear?(spec: EspecEscaner): Promise<{ texto: string; formato: string }[] | null>;
   inventarioRfid?(spec: { con: "teclado" | "serie"; baudios: number; segundos: number; patron: string; titulo?: string }): Promise<string[] | null>;
@@ -246,6 +257,8 @@ interface Marco {
   error: { mensaje: string; codigo: string | number } | undefined;
   /** Manejadores de objeto creados en este manejador (como en Velneo, viven lo que el manejador). */
   objetos: Map<string, ObjetoVivo>;
+  /** Dentro de «Procesar rejilla»: la ficha que se recorre y los cambios pendientes de grabar. */
+  procesar?: { actual: { clave: string | number; registro: Record<string, unknown> } | null; cambios: Map<string, { clave: string | number; valores: Record<string, Primitivo> }> } | undefined;
 }
 
 export async function ejecutarManejador(id: string, registro: Record<string, unknown> | null, e: EntornoEjecucion): Promise<ResultadoManejador> {
@@ -747,6 +760,89 @@ async function uno(
       }
       await a.refrescar([r.fuente]);
       await sub("siOk");
+      return;
+    }
+    case "procesarRejilla": {
+      const procesar = a.procesarRejilla;
+      if (!procesar) throw new ErrorManejador("Aquí no se puede hablar con Velneo");
+      const r = rejillaDe(a, s("control"));
+      const modo = s("fichas") || "seleccionadas";
+      const q = { cadena: m.cadena, ruta };
+      let claves: (string | number)[] | null = null;
+      if (modo === "seleccionadas") claves = r.seleccion();
+      else if (modo === "enCurso") {
+        const f = r.fila();
+        claves = f && f.clave !== null ? [f.clave] : [];
+      }
+      if (claves && !claves.length) return conSiError(new ErrorManejador(modo === "seleccionadas" ? "No hay filas seleccionadas" : "No hay fila en curso", "sinFilas"), i, m, e, sub);
+      if (claves && claves.length > LIMITE_PROCESAR) return conSiError(new ErrorManejador(`Hay ${claves.length} fichas seleccionadas; «Procesar» llega a ${LIMITE_PROCESAR}`, "demasiadas"), i, m, e, sub);
+      const lista = claves;
+      // 1. Leer las fichas (enteras: los campos que usa la subrama), de 500 en 500.
+      const fichas: { clave: string | number; registro: Record<string, unknown> }[] = [];
+      try {
+        await a.cargando("Leyendo las fichas…", async () => {
+          if (lista) {
+            for (let k = 0; k < lista.length; k += LOTE_PROCESAR) {
+              const res = await procesar(q, { fase: "leer", fuente: r.fuente, claves: lista.slice(k, k + LOTE_PROCESAR) });
+              fichas.push(...(res.fichas ?? []));
+            }
+            return;
+          }
+          for (let offset = 0; offset < LIMITE_PROCESAR; offset += LOTE_PROCESAR) {
+            const res = await procesar(q, { fase: "leer", fuente: r.fuente, offset });
+            if (offset === 0 && typeof res.total === "number" && res.total > LIMITE_PROCESAR)
+              throw new ErrorManejador(`La rejilla tiene ${res.total} fichas; «Procesar» llega a ${LIMITE_PROCESAR}. Filtra más o usa un proceso de Velneo`, "demasiadas");
+            fichas.push(...(res.fichas ?? []));
+            if (!res.hayMas) break;
+            if (offset + LOTE_PROCESAR >= LIMITE_PROCESAR) throw new ErrorManejador(`La rejilla tiene más de ${LIMITE_PROCESAR} fichas: filtra más o usa un proceso de Velneo`, "demasiadas");
+          }
+        });
+      } catch (x) {
+        if (x instanceof Cancelar || x instanceof Fin) throw x;
+        return conSiError(x, i, m, e, sub);
+      }
+      // 2. Recorrerlas: #CAMPO = cada ficha. Cancelar o un error aquí: no se graba nada.
+      const anterior = { registro: m.registro, procesar: m.procesar };
+      const ctx: NonNullable<Marco["procesar"]> = { actual: null, cambios: new Map() };
+      m.procesar = ctx;
+      try {
+        for (const f of fichas) {
+          m.registro = { ...f.registro };
+          ctx.actual = { clave: f.clave, registro: m.registro };
+          if (!(await bucle(() => sub("cuerpo", true)))) break;
+        }
+      } finally {
+        m.registro = anterior.registro;
+        m.procesar = anterior.procesar;
+      }
+      // 3. Grabar todo al terminar, de 500 en 500.
+      if (ctx.cambios.size) {
+        const cambios = [...ctx.cambios.values()];
+        try {
+          await a.cargando(cambios.length === 1 ? "Grabando…" : `Grabando ${cambios.length} fichas…`, async () => {
+            for (let k = 0; k < cambios.length; k += LOTE_PROCESAR) await procesar(q, { fase: "grabar", fuente: r.fuente, cambios: cambios.slice(k, k + LOTE_PROCESAR) });
+          });
+        } catch (x) {
+          // Lo que se llegó a grabar se ve: se refresca también si falla.
+          await a.refrescar([r.fuente]);
+          return conSiError(x, i, m, e, sub);
+        }
+        await a.refrescar([r.fuente]);
+      }
+      await sub("siOk");
+      return;
+    }
+    case "modificarCampo": {
+      const p = m.procesar;
+      if (!p?.actual) throw new ErrorManejador("«Modificar campo» solo vale dentro de «Procesar rejilla»");
+      // Se calculan todos con la ficha de antes y luego se ponen (como una asignación múltiple).
+      const nuevos = Object.entries((i.valores as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))] as const);
+      const c = p.cambios.get(String(p.actual.clave)) ?? { clave: p.actual.clave, valores: {} };
+      for (const [k, v] of nuevos) {
+        p.actual.registro[k] = v;
+        c.valores[k] = v;
+      }
+      p.cambios.set(String(p.actual.clave), c);
       return;
     }
     case "ponerEnLista": {

@@ -124,3 +124,48 @@ export async function ejecutarFilas(c: ClienteVelneo, tablas: readonly TablaEsqu
   }
   return { hechas };
 }
+
+/**
+ * «Procesar rejilla»: graba los cambios de cada ficha (cada una los suyos), por clave, de 4 en 4. Las que fallan no
+ * paran a las demás; al final se informa de cuántas y de la primera.
+ */
+export async function grabarCambios(c: ClienteVelneo, tablas: readonly TablaEsquema[], tabla: string, cambios: { clave: string | number; valores: Record<string, string | number | boolean | null> }[]): Promise<{ hechas: number }> {
+  const t = tablas.find((x) => x.id === tabla);
+  const fallos: string[] = [];
+  let hechas = 0;
+  const cola = [...cambios];
+  const trabajador = async () => {
+    for (let x = cola.shift(); x !== undefined; x = cola.shift()) {
+      try {
+        await c.tablas.modificar(tabla, claveDe(t, x.clave), x.valores);
+        hechas++;
+      } catch (e) {
+        fallos.push(`${String(x.clave)}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, cambios.length) }, trabajador));
+  if (fallos.length) {
+    const mensaje = cambios.length === 1 ? `No se pudo modificar: ${fallos[0]!.replace(/^[^:]*: /, "")}` : `No se pudieron modificar ${fallos.length} de ${cambios.length} (${fallos[0]})`;
+    throw new VelneoError({ status: 400, tipo: "filas", mensaje, metodo: "PATCH", ruta: `data/tables/${tabla}`, codigo: undefined, campos: undefined, requestId: undefined, problema: undefined });
+  }
+  return { hechas };
+}
+
+/** «Procesar rejilla» por claves: lee cada ficha (los campos que usa la subrama), de 4 en 4. Las que ya no están, fuera. */
+export async function leerFichas(c: ClienteVelneo, tablas: readonly TablaEsquema[], tabla: string, claves: (string | number)[], campos: string[]): Promise<{ clave: string | number; registro: Registro }[]> {
+  const t = tablas.find((x) => x.id === tabla);
+  const out = new Map<number, { clave: string | number; registro: Registro }>();
+  const cola = claves.map((clave, n) => ({ clave, n }));
+  const trabajador = async () => {
+    for (let x = cola.shift(); x !== undefined; x = cola.shift()) {
+      try {
+        out.set(x.n, { clave: x.clave, registro: await c.tablas.leer(tabla, claveDe(t, x.clave), { campos }) });
+      } catch (e) {
+        if (!(e instanceof VelneoError && e.status === 404)) throw e;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, claves.length) }, trabajador));
+  return [...out.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+}

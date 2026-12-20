@@ -2,7 +2,7 @@
   "id": "rejilla_comandos",
   "ruta": "/rejilla-comandos",
   "titulo": "Comandos de rejilla",
-  "fuentes": { "arts": { "tipo": "lista", "tabla": "ART_M", "orden": ["ID"], "pagina": 5 } },
+  "fuentes": { "arts": { "tipo": "lista", "tabla": "ART_M", "orden": ["ID"], "pagina": 3 } },
   "variables": { "SEL": { "tipo": "lista" } },
   "manejadores": {
     "CAMBIO": { "lenguaje": "velneo", "variables": {}, "instrucciones": [{ "cmd": "notificar", "texto": "'fila ' + #ID" }] },
@@ -42,6 +42,37 @@
         { "cmd": "listaATexto", "lista": "SEL", "separador": ",", "variable": "T" },
         { "cmd": "mensaje", "texto": "'sel ' + T" }
       ]
+    },
+    "PROCESAR": {
+      "lenguaje": "velneo",
+      "variables": {},
+      "instrucciones": [
+        {
+          "cmd": "procesarRejilla",
+          "control": "rj",
+          "fichas": "seleccionadas",
+          "cuerpo": [{ "cmd": "modificarCampo", "valores": { "PVP": "#PVP + 1", "NAME": "#NAME + ' (rev)'" } }],
+          "siOk": [{ "cmd": "notificar", "texto": "'procesadas'" }],
+          "siError": [{ "cmd": "mensaje", "texto": "'falló: ' + error.mensaje" }]
+        }
+      ]
+    },
+    "PROCESAR_TODAS": {
+      "lenguaje": "velneo",
+      "variables": { "N": { "tipo": "numero" } },
+      "instrucciones": [
+        { "cmd": "set", "variable": "N", "valor": "0" },
+        {
+          "cmd": "procesarRejilla",
+          "control": "rj",
+          "fichas": "todas",
+          "cuerpo": [
+            { "cmd": "set", "variable": "N", "valor": "N + 1" },
+            { "cmd": "si", "condicion": "#ID > 2", "cuerpo": [{ "cmd": "modificarCampo", "valores": { "PVP": "#PVP * 2" } }] }
+          ],
+          "siOk": [{ "cmd": "mensaje", "texto": "'recorridas ' + N" }]
+        }
+      ]
     }
   },
   "conexiones": [
@@ -50,7 +81,9 @@
     { "control": "bLeer", "senal": "alPulsar", "manejador": "LEER" },
     { "control": "bPrecio", "senal": "alPulsar", "manejador": "PRECIO" },
     { "control": "bBorrar", "senal": "alPulsar", "manejador": "BORRAR" },
-    { "control": "bTodas", "senal": "alPulsar", "manejador": "TODAS" }
+    { "control": "bTodas", "senal": "alPulsar", "manejador": "TODAS" },
+    { "control": "bProcesar", "senal": "alPulsar", "manejador": "PROCESAR" },
+    { "control": "bProcesarTodas", "senal": "alPulsar", "manejador": "PROCESAR_TODAS" }
   ],
   "raiz": {
     "id": "principal", "tipo": "seccion", "props": { "titulo": "Comandos de rejilla" },
@@ -59,6 +92,8 @@
       { "id": "bPrecio", "tipo": "boton", "props": { "texto": "Precio 99" } },
       { "id": "bBorrar", "tipo": "boton", "props": { "texto": "Borrar fila" } },
       { "id": "bTodas", "tipo": "boton", "props": { "texto": "Seleccionar página" } },
+      { "id": "bProcesar", "tipo": "boton", "props": { "texto": "Procesar seleccionadas" } },
+      { "id": "bProcesarTodas", "tipo": "boton", "props": { "texto": "Procesar todas" } },
       { "id": "rj", "tipo": "rejilla", "props": { "fuente": "arts", "columnas": ["ID", "NAME", "PVP"], "seleccion": "varias", "variableSeleccion": "SEL" } }
     ]
   }

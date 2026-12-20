@@ -189,3 +189,11 @@ Cambio menor (solo añade), dentro de 0.3. Diseño: `claude/ESTILOS.md`.
 - **Sigue valiendo:** el tema antiguo (`base`, `colorPrincipal`), que se lee como retoque del principal.
 - **Al publicar:** la versión lleva el tema resuelto, sin `sistema`.
 - **Migración:** ninguna.
+
+### 0.3 · añadido (2026-12-20) — Procesar rejilla y Modificar campo
+
+Cambio menor (solo añade), dentro de 0.3. Diseño: `claude/PROCESAR-REJILLA.md`.
+
+- **Añadido:** comando `procesarRejilla` (`control`, `fichas`: `enCurso` | `seleccionadas` | `todas`; subramas `cuerpo`, `siOk`, `siError`) y comando `modificarCampo` (`valores`: campo → fórmula; solo dentro del `cuerpo` de un `procesarRejilla`).
+- **Cambiado (validador):** en un comando con bucle, solo la subrama `cuerpo` cuenta como bucle (antes también sus otras subramas).
+- **Migración:** ninguna.

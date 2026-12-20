@@ -17,7 +17,7 @@ import type { Instruccion } from "./eventos/tipos.js";
 import { compatibles, inferirTipo } from "./eventos/inferir.js";
 import { describirTipo, ETIQUETAS_TIPO, type DeclaracionVariable } from "./eventos/variables.js";
 import { propiedadesDe, propVisible } from "./props.js";
-import { esComandoDatos, ETIQUETAS_OPERADOR, filtrosDe, OPERADORES_DATOS, ordenDe, origenDe, sinValor } from "./eventos/datos.js";
+import { camposGrabaProcesar, esComandoDatos, ETIQUETAS_OPERADOR, filtrosDe, OPERADORES_DATOS, ordenDe, origenDe, sinValor } from "./eventos/datos.js";
 import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones.js";
 import { parametrosRuta, segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
@@ -1098,11 +1098,44 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
           decls[v] = d;
         }
         const locales = new Set([...variablesPagina, ...Object.keys(m.variables ?? {})]);
-        validarLista(m.instrucciones, dm(id), { tabla: tabla ?? null, cancelable, enBucle: false, locales, decls, resultados: new Set(), errorDisponible: false, id: id });
+        validarLista(m.instrucciones, dm(id), { tabla: tabla ?? null, cancelable, enBucle: false, locales, decls, resultados: new Set(), errorDisponible: false, id: id, procesar: null });
       }
     }
 
-    interface Estado { tabla: TablaEsquema | null; cancelable: boolean; enBucle: boolean; locales: Set<string>; decls: Record<string, DeclaracionVariable>; resultados: Set<string>; errorDisponible: boolean; id: string }
+    interface Estado {
+      tabla: TablaEsquema | null;
+      cancelable: boolean;
+      enBucle: boolean;
+      locales: Set<string>;
+      decls: Record<string, DeclaracionVariable>;
+      resultados: Set<string>;
+      errorDisponible: boolean;
+      id: string;
+      /** Dentro de «Procesar rejilla»: la tabla de la rejilla que se recorre (para «Modificar campo»). */
+      procesar: { tabla: string; t: TablaEsquema | null } | null;
+    }
+
+    /** Tabla de la rejilla de un «Procesar rejilla» (la de su fuente principal). */
+    function tablaProcesar(i: Instruccion): { tabla: string; t: TablaEsquema | null } | null {
+      const n = typeof i.control === "string" && i.control ? buscarNodo(expandida.pagina.raiz, i.control)?.nodo : undefined;
+      if (!n || n.tipo !== "rejilla") return null;
+      const tabla = p.fuentes[String((n.props as { fuente?: string } | undefined)?.fuente ?? "")]?.tabla;
+      return tabla ? { tabla, t: esquema?.tablas.find((x) => x.id === tabla) ?? null } : null;
+    }
+
+    /** «Modificar campo»: dentro de un «Procesar rejilla», con campos de su tabla. */
+    function comprobarModificarCampo(i: Instruccion, d: string, e: Estado) {
+      if (i.cmd !== "modificarCampo") return;
+      if (!e.procesar) return err(d, "«Modificar campo» solo vale dentro de la subrama «Por cada ficha» de un «Procesar rejilla»");
+      const valores = (i.valores as Record<string, unknown> | undefined) ?? {};
+      if (!Object.keys(valores).length) err(`${d} › valores`, "Indica al menos un campo");
+      for (const [c, x] of Object.entries(valores)) {
+        const def = e.procesar.t?.campos.find((y) => y.id === c);
+        if (e.procesar.t && !def) err(`${d} › valores › ${c}`, `${e.procesar.tabla} no tiene el campo ${c}`);
+        else if (def?.calculado) err(`${d} › valores › ${c}`, `${c} es un campo calculado: Velneo no deja grabarlo`);
+        validarValor(x, `${d} › valores › ${c}`, e.tabla, e.resultados, e.locales);
+      }
+    }
 
     /** Asignaciones que no encajan: lista en una variable simple, número en una lista… */
     function comprobarTipos(i: Instruccion, d: string, e: Estado) {
@@ -1195,7 +1228,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
 
     /** Comandos de rejilla: que el control sea una rejilla con selección y clave, campos y permisos de escritura. */
     function comprobarRejilla(i: Instruccion, d: string, e: Estado) {
-      if (!["leerFilaRejilla", "seleccionarFila", "seleccionRejilla", "modificarFilasRejilla", "eliminarFilasRejilla"].includes(i.cmd)) return;
+      if (!["leerFilaRejilla", "seleccionarFila", "seleccionRejilla", "modificarFilasRejilla", "eliminarFilasRejilla", "procesarRejilla"].includes(i.cmd)) return;
       const id = typeof i.control === "string" ? i.control : "";
       const n = id ? buscarNodo(expandida.pagina.raiz, id)?.nodo : undefined;
       if (!n) return; // lo explica el control
@@ -1203,14 +1236,19 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       const pr = (n.props ?? {}) as { fuente?: string; seleccion?: string; vistas?: { fuente?: string }[] };
       const fuentes = [pr.fuente, ...(pr.vistas ?? []).map((v) => v.fuente)].filter((x): x is string => !!x);
       const tablas = [...new Set(fuentes.map((f) => p.fuentes[f]?.tabla).filter((x): x is string => !!x))];
-      const usaSeleccion = i.cmd === "seleccionRejilla" || (["modificarFilasRejilla", "eliminarFilasRejilla"].includes(i.cmd) && i.filas === "seleccionadas");
+      const usaSeleccion =
+        i.cmd === "seleccionRejilla" || (["modificarFilasRejilla", "eliminarFilasRejilla"].includes(i.cmd) && i.filas === "seleccionadas") || (i.cmd === "procesarRejilla" && (i.fichas ?? "seleccionadas") === "seleccionadas");
+      // Procesar lee las fichas por su clave (o la página de lo que ve el usuario) y graba por clave: hace falta ID.
+      const procesa = i.cmd === "procesarRejilla";
+      const grabaProcesar = procesa && camposGrabaProcesar(i).size > 0;
       if (usaSeleccion && (pr.seleccion ?? "ninguna") === "ninguna") err(`${d} › control`, `La rejilla ${id} no tiene selección de filas: ponla en «una» o «varias»`);
-      const escribe = i.cmd === "modificarFilasRejilla" || i.cmd === "eliminarFilasRejilla";
-      if (!escribe && !usaSeleccion) return;
+      const escribe = i.cmd === "modificarFilasRejilla" || i.cmd === "eliminarFilasRejilla" || grabaProcesar;
+      if (!escribe && !usaSeleccion && !procesa) return;
       for (const tabla of tablas) {
         const t = esquema?.tablas.find((x) => x.id === tabla);
         if (esquema && t && !campoClaveDurable(t)) err(`${d} › control`, `${tabla} no tiene clave durable (ID): sus filas no se pueden ${escribe ? "grabar" : "seleccionar"} por clave`);
         if (i.cmd === "modificarFilasRejilla") for (const c of Object.keys((i.valores as object) ?? {})) if (t && !t.campos.some((x) => x.id === c)) err(`${d} › valores › ${c}`, `${tabla} no tiene el campo ${c}`);
+        if (procesa && !escribe && esquema && t && !campoClaveDurable(t)) err(`${d} › control`, `${tabla} no tiene clave durable (ID): sus fichas no se pueden procesar`);
         if (escribe) escrituras.push({ tabla, eliminar: i.cmd === "eliminarFilasRejilla", roles: p.roles, donde: `manejador ${e.id}`, verbos: [i.cmd === "eliminarFilasRejilla" ? "DELETE" : "PATCH"] });
       }
       if (i.cmd === "modificarFilasRejilla" && !Object.keys((i.valores as object) ?? {}).length) err(`${d} › valores`, "Indica al menos un campo");
@@ -1435,6 +1473,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         comprobarObjeto(i, d, e);
         comprobarDatos(i, d, e);
         comprobarRejilla(i, d, e);
+        comprobarModificarCampo(i, d, e);
         comprobarLectores(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);
@@ -1444,9 +1483,14 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         }
         for (const sr of subramasDe(i)) {
           const enError = sr.clave === "siError" || i.cmd === "siFalla";
+          // «Por cada ficha» de un Procesar: #CAMPO es la ficha de la rejilla y vale «Modificar campo».
+          const porCada = i.cmd === "procesarRejilla" && sr.clave === "cuerpo";
+          const tp = porCada ? tablaProcesar(i) : null;
           validarLista(sr.lista, `${d} › ${sr.clave}`, {
             ...e,
-            enBucle: e.enBucle || decl.bucle === true,
+            ...(porCada ? { tabla: tp?.t ?? null, procesar: tp ?? { tabla: "", t: null } } : {}),
+            // Solo la subrama del bucle es bucle («Al terminar» y «Si falla» de un Procesar, no).
+            enBucle: e.enBucle || (decl.bucle === true && sr.clave === "cuerpo"),
             resultados: sr.clave === "siError" ? new Set(e.resultados) : new Set(despues),
             errorDisponible: e.errorDisponible || enError,
           });

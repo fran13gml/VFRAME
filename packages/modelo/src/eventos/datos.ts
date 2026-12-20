@@ -228,3 +228,122 @@ export function peticionFilas(
   if (!definidos.length) return no("No hay campos que modificar");
   return { ok: true, peticion: { tabla, claves, valores: Object.fromEntries(definidos.map((k) => [k, primitivo(enviado.valores?.[k])])) } };
 }
+
+// ---------------------------------------------------------------- Procesar rejilla
+
+/** Fichas que «Procesar rejilla» recorre como máximo, y de cuántas en cuántas se leen y se graban. */
+export const LIMITE_PROCESAR = 10_000;
+export const LOTE_PROCESAR = 500;
+
+/** Todas las instrucciones de una lista, también las de sus subramas. */
+function todas(lista: unknown, out: Instruccion[] = []): Instruccion[] {
+  if (!Array.isArray(lista)) return out;
+  for (const x of lista as Instruccion[]) {
+    if (!x || typeof x !== "object" || x.desactivada) continue;
+    out.push(x);
+    for (const v of Object.values(x)) if (Array.isArray(v) && v.some((y) => y && typeof y === "object" && "cmd" in y)) todas(v, out);
+  }
+  return out;
+}
+
+/** Campos que se graban: los de los «Modificar campo» de la subrama (de la definición, nunca del navegador). */
+export function camposGrabaProcesar(i: Instruccion): Set<string> {
+  const out = new Set<string>();
+  for (const x of todas(i.cuerpo)) if (x.cmd === "modificarCampo") for (const k of Object.keys((x.valores as object) ?? {})) out.add(k);
+  return out;
+}
+
+/**
+ * Campos que hay que leer de cada ficha: los #CAMPO de cualquier fórmula de la subrama (sin navegar: de #FAM.NAME,
+ * FAM) y los que se graban. Un «Procesar» dentro de otro usa los suyos: no se cuentan aquí.
+ */
+export function camposLeeProcesar(i: Instruccion, deFormula: (texto: string) => string[]): Set<string> {
+  const out = new Set(camposGrabaProcesar(i));
+  const visitar = (v: unknown): void => {
+    if (typeof v === "string") for (const c of deFormula(v)) out.add(c.split(".")[0]!);
+    else if (Array.isArray(v)) v.forEach(visitar);
+    else if (v && typeof v === "object") {
+      if ((v as Instruccion).cmd === "procesarRejilla") return;
+      Object.values(v).forEach(visitar);
+    }
+  };
+  visitar(i.cuerpo);
+  return out;
+}
+
+export type PeticionProcesar =
+  | { fase: "leer"; tabla: string; fuente: string; claves: (string | number)[] }
+  | { fase: "leer"; tabla: string; fuente: string; claves: null; offset: number }
+  | { fase: "grabar"; tabla: string; fuente: string; cambios: { clave: string | number; valores: Record<string, Primitivo> }[] };
+
+/**
+ * Lo que el navegador pide en un «Procesar rejilla», comprobado contra la DEFINICIÓN: la rejilla y su fuente salen de
+ * la instrucción; del navegador solo llegan claves, el desplazamiento y los valores de los campos que la subrama
+ * declara en sus «Modificar campo». Con «todas», la fuente la decide el servidor (la vista que ve el usuario).
+ */
+export function peticionProcesar(
+  pagina: { raiz: Nodo; fuentes: Record<string, { tabla?: string }> },
+  i: Instruccion,
+  enviado: { fase?: unknown; fuente?: unknown; claves?: unknown; offset?: unknown; cambios?: unknown },
+): { ok: true; peticion: PeticionProcesar } | { ok: false; motivo: string } {
+  const no = (motivo: string) => ({ ok: false as const, motivo });
+  if (i.cmd !== "procesarRejilla") return no("No es un «Procesar rejilla»");
+  const n = buscarNodo(pagina.raiz, s(i, "control"))?.nodo;
+  if (!n || n.tipo !== "rejilla") return no("La rejilla no existe en la página");
+  const pr = (n.props ?? {}) as { fuente?: string; vistas?: { fuente?: string }[] };
+  const permitidas = new Set([pr.fuente, ...(pr.vistas ?? []).map((v) => v.fuente)].filter(Boolean));
+  const fuente = typeof enviado.fuente === "string" ? enviado.fuente : "";
+  if (!permitidas.has(fuente)) return no("Esa fuente no es de la rejilla");
+  const tabla = pagina.fuentes[fuente]?.tabla;
+  if (!tabla) return no("La fuente de la rejilla no tiene tabla");
+
+  if (enviado.fase === "leer") {
+    if (enviado.claves === undefined || enviado.claves === null) {
+      if (i.fichas !== "todas") return no("Esta instrucción no recorre todas las fichas");
+      const offset = Number(enviado.offset ?? 0);
+      if (!Number.isInteger(offset) || offset < 0 || offset >= LIMITE_PROCESAR || offset % LOTE_PROCESAR) return no("Desplazamiento no válido");
+      return { ok: true, peticion: { fase: "leer", tabla, fuente, claves: null, offset } };
+    }
+    if (i.fichas === "todas") return no("Esta instrucción recorre todas las fichas, no unas claves");
+    const vistas = new Map<string, string | number>();
+    for (const c of Array.isArray(enviado.claves) ? enviado.claves : []) {
+      // Solo textos y números (una clave nunca es un objeto); repetidas, una vez.
+      if (typeof c !== "string" && typeof c !== "number") continue;
+      const k = claveDe(c);
+      if (k !== null && !vistas.has(String(k))) vistas.set(String(k), k);
+    }
+    const claves = [...vistas.values()];
+    if (!claves.length) return no("No hay fichas");
+    if (claves.length > LOTE_PROCESAR) return no(`Demasiadas claves de una vez (máximo ${LOTE_PROCESAR})`);
+    if (i.fichas === "enCurso" && claves.length > 1) return no("La fila en curso es una sola");
+    return { ok: true, peticion: { fase: "leer", tabla, fuente, claves } };
+  }
+
+  if (enviado.fase === "grabar") {
+    const permitidos = camposGrabaProcesar(i);
+    if (!permitidos.size) return no("La subrama no tiene ningún «Modificar campo»");
+    const cambios: { clave: string | number; valores: Record<string, Primitivo> }[] = [];
+    const vistas = new Set<string>();
+    for (const c of Array.isArray(enviado.cambios) ? enviado.cambios : []) {
+      if (!c || typeof c !== "object") continue;
+      const crudaClave = (c as { clave?: unknown }).clave;
+      if (typeof crudaClave !== "string" && typeof crudaClave !== "number") continue;
+      const k = claveDe(crudaClave);
+      if (k === null || vistas.has(String(k))) continue;
+      const crudo = (c as { valores?: unknown }).valores;
+      if (!crudo || typeof crudo !== "object" || Array.isArray(crudo)) return no("Valores no válidos");
+      const valores: Record<string, Primitivo> = {};
+      for (const [campo, v] of Object.entries(crudo as Record<string, unknown>)) {
+        if (!permitidos.has(campo)) return no(`El campo ${campo} no se modifica en este «Procesar»`);
+        valores[campo] = primitivo(v);
+      }
+      if (!Object.keys(valores).length) continue;
+      vistas.add(String(k));
+      cambios.push({ clave: k, valores });
+    }
+    if (!cambios.length) return no("No hay cambios");
+    if (cambios.length > LOTE_PROCESAR) return no(`Demasiadas fichas de una vez (máximo ${LOTE_PROCESAR})`);
+    return { ok: true, peticion: { fase: "grabar", tabla, fuente, cambios } };
+  }
+  return no("Fase desconocida");
+}

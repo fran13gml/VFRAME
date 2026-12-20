@@ -10,6 +10,7 @@
 import {
   alternarDesactivada,
   buscarComando,
+  buscarNodo,
   comandosRegistrados,
   conexionesDe,
   idManejadorLibre,
@@ -76,6 +77,7 @@ import {
   problemasPorLinea,
   tablaDeManejador,
 } from "@/lib/eventos";
+import { tablaDeFuente } from "@/lib/contexto";
 import { EditorPropiedad, EntradaFormula } from "./controles";
 import { useEditor, type LineaConsola } from "./estado";
 
@@ -225,6 +227,9 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
     () => tablaDeManejador(pagina, id, esquema),
     [pagina, id, esquema],
   );
+  // Dentro de «Por cada ficha» de un «Procesar rejilla», #CAMPO es la ficha de esa rejilla.
+  const controlProcesar = sel?.tipo === "linea" ? procesarQueContiene(m.instrucciones, sel.ruta) : null;
+  const tablaLinea = controlProcesar ? tablaDeFuente(pagina, buscarNodo(pagina.raiz, controlProcesar)?.nodo.props?.fuente, esquema) : tabla;
   const extra = useMemo(() => extraDeManejador(pagina, id), [pagina, id]);
   const conexiones = conexionesDe(pagina, id);
   const ejecutadas = useMemo(
@@ -666,8 +671,9 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                 ? (porLinea.get(claveRuta(sel.ruta)) ?? [])
                 : []
             }
-            tabla={tabla}
+            tabla={tablaLinea}
             extra={extra}
+            procesar={controlProcesar}
           />
         )}
       </div>
@@ -691,6 +697,27 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
       )}
     </div>
   );
+}
+
+/**
+ * El control (rejilla) del «Procesar rejilla» más cercano cuya subrama «Por cada ficha» contiene esa línea:
+ * de ahí sale la tabla de «Modificar campo».
+ */
+function procesarQueContiene(
+  lista: readonly Instruccion[],
+  ruta: RutaInstruccion,
+): string | null {
+  let l: readonly Instruccion[] = lista;
+  let encontrado: string | null = null;
+  for (let k = 0; k + 1 < ruta.length; k += 2) {
+    const i = l[ruta[k] as number];
+    if (!i) return encontrado;
+    const rama = ruta[k + 1] as string;
+    if (i.cmd === "procesarRejilla" && rama === "cuerpo")
+      encontrado = typeof i.control === "string" ? i.control : null;
+    l = (i[rama] as Instruccion[] | undefined) ?? [];
+  }
+  return encontrado;
 }
 
 function instruccionEn(
@@ -822,6 +849,8 @@ function Parametros(p: {
   problemas: { nivel: string; mensaje: string; param: string | null }[];
   tabla: ReturnType<typeof tablaDeManejador>;
   extra: { texto: string; detalle: string }[];
+  /** Rejilla del «Procesar rejilla» que contiene la línea (para «Modificar campo»). */
+  procesar: string | null;
 }) {
   const { hacer } = useEditor();
   const i = p.instruccion;
@@ -886,6 +915,7 @@ function Parametros(p: {
               problemas: p.problemas.filter((x) => x.param === k) as never,
               extra: p.extra,
               manejador: p.id,
+              procesar: p.procesar,
             }}
             alCambiar={(v) =>
               hacer(

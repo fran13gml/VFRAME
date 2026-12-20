@@ -8,18 +8,50 @@
  */
 import { codigoError, mensajeError } from "@/lib/errores";
 import { VelneoError } from "@velneo-builder/conector";
-import { autorizarComando, campoClaveDurable, COMANDOS_DATOS, LIMITE_LOCALIZADOR, esComandoDatos, objetoDe, peticionDatos, peticionFilas, VARIABLE_USUARIO, type PeticionComando, type RespuestaDatos, type ValoresDatos } from "@velneo-builder/modelo";
+import {
+  autorizarComando,
+  caminoA,
+  campoClaveDurable,
+  camposLeeProcesar,
+  COMANDOS_DATOS,
+  compilarFormula,
+  LIMITE_LOCALIZADOR,
+  LOTE_PROCESAR,
+  esComandoDatos,
+  objetoDe,
+  peticionDatos,
+  peticionFilas,
+  peticionProcesar,
+  rolesDelCamino,
+  rolPermitido,
+  VARIABLE_USUARIO,
+  type PeticionComando,
+  type RespuestaDatos,
+  type ValoresDatos,
+} from "@velneo-builder/modelo";
 import { destinoAuditoria } from "@/lib/auditoria";
 import { limites, textoEspera } from "@/lib/limites";
-import { ejecutarDatos, ejecutarFilas } from "@/lib/comandos-datos";
-import { cargarApp } from "@/lib/app";
+import { ejecutarDatos, ejecutarFilas, grabarCambios, leerFichas } from "@/lib/comandos-datos";
+import { buscarPagina, cargarApp } from "@/lib/app";
+import { almacenPreferencias } from "@/lib/preferencias";
+import { vistaRejilla } from "@/lib/vista-rejilla";
 import { cambiarVariableSesion, sesionActual } from "@/lib/sesion";
 import { ejecutarBusqueda } from "@/lib/reglas";
 import { clienteVelneo, reglasDe } from "@/lib/velneo";
 
 type Primitivo = string | number | boolean | null;
 export type RespuestaComando =
-  | { ok: true; valor: unknown; variables: Record<string, unknown>; registros?: unknown[]; total?: number; datos?: RespuestaDatos; pdf?: { nombre: string; base64: string } }
+  | {
+      ok: true;
+      valor: unknown;
+      variables: Record<string, unknown>;
+      registros?: unknown[];
+      total?: number;
+      datos?: RespuestaDatos;
+      pdf?: { nombre: string; base64: string };
+      /** «Procesar rejilla»: fichas leídas (con su clave), si hay más y el total. */
+      procesar?: { fichas: { clave: string | number; registro: Record<string, unknown> }[]; hayMas: boolean; total: number | null };
+    }
   | { ok: false; mensaje: string; codigo: string | number };
 
 const esPrimitivo = (v: unknown): v is Primitivo => v === null || ["string", "number", "boolean"].includes(typeof v);
@@ -32,6 +64,8 @@ export async function comandoServidor(
     datos?: ValoresDatos;
     texto?: string;
     filas?: { fuente?: unknown; claves?: unknown; valores?: Record<string, unknown> };
+    /** «Procesar rejilla»: fase, fuente, claves o desplazamiento, cambios; y con «todas», dónde está el usuario. */
+    procesar?: { fase?: unknown; fuente?: unknown; claves?: unknown; offset?: unknown; cambios?: unknown; camino?: unknown; query?: unknown };
   },
 ): Promise<RespuestaComando> {
   const no = (mensaje: string, codigo: string | number = "permiso"): RespuestaComando => ({ ok: false, mensaje, codigo });
@@ -51,7 +85,7 @@ export async function comandoServidor(
     cadena: Array.isArray(entrada.cadena) ? entrada.cadena.map(String) : [],
     ruta: Array.isArray(entrada.ruta) ? entrada.ruta.map((x) => (typeof x === "number" ? x : String(x))) : [],
   };
-  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto", "registrarAuditoria", "modificarFilasRejilla", "eliminarFilasRejilla", "imprimirInforme", "localizar", ...COMANDOS_DATOS]);
+  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto", "registrarAuditoria", "modificarFilasRejilla", "eliminarFilasRejilla", "procesarRejilla", "imprimirInforme", "localizar", ...COMANDOS_DATOS]);
   if (!a.ok) return no(a.motivo);
   const i = a.instruccion;
 
@@ -98,6 +132,58 @@ export async function comandoServidor(
       return { ok: true, valor: r.hechas, variables: {} };
     } catch (e) {
       return { ok: false, mensaje: mensajeError(e, "No se pudo grabar en Velneo"), codigo: codigoError(e) ?? "error" };
+    }
+  }
+
+  if (i.cmd === "procesarRejilla") {
+    // Rejilla, tabla y campos, de la definición; del navegador, claves, desplazamiento y valores de esos campos.
+    const enviado = entrada.procesar && typeof entrada.procesar === "object" ? entrada.procesar : {};
+    const pp = peticionProcesar(pagina, i, enviado);
+    if (!pp.ok) return no(pp.motivo, "valor");
+    const q = pp.peticion;
+    const tablas = app.esquema?.tablas ?? [];
+    const t = tablas.find((x) => x.id === q.tabla);
+    const clave = campoClaveDurable(t);
+    if (!clave) return no(`${q.tabla} no tiene clave durable (ID): sus fichas no se pueden procesar`, "valor");
+    const quien = `${app.app.id}|${sesion.usuario.id || `rol:${rol}`}`;
+    try {
+      if (q.fase === "grabar") {
+        // Un bloque de 500 cuenta como una escritura para el límite por usuario (como un alta masiva).
+        const permiso = limites.escrituras.intentar(quien);
+        if (!permiso.ok) return no(`Demasiadas escrituras seguidas. Espera ${textoEspera(permiso.esperaSegundos)}`, "limite");
+        const r = await grabarCambios(clienteVelneo(app, rol, ctxReglas, { enBloque: true }), tablas, q.tabla, q.cambios);
+        return { ok: true, valor: r.hechas, variables: {} };
+      }
+      // Campos que se leen: los #CAMPO que usa la subrama (sin navegar) y los que graba, más la clave.
+      const campos = [...new Set([clave, ...camposLeeProcesar(i, (f) => { const c = compilarFormula(f); return c.ok ? c.dependencias.campos : []; })])].filter((c) => !t || t.campos.some((x) => x.id === c));
+      if (q.claves) {
+        const fichas = await leerFichas(clienteVelneo(app, rol, ctxReglas), tablas, q.tabla, q.claves, campos);
+        return { ok: true, valor: null, variables: {}, procesar: { fichas, hayMas: false, total: fichas.length } };
+      }
+      // «Todas»: lo que ve el usuario en esa rejilla (vista, filtros, orden, panel), recalculado aquí.
+      const camino = typeof enviado.camino === "string" ? enviado.camino.slice(0, 500) : "";
+      const encontrada = buscarPagina(app, camino);
+      if (!encontrada || encontrada.pagina.id !== pagina.id) return no("La página no coincide");
+      const ruta = caminoA(pagina.raiz, String(i.control));
+      const nodo = ruta?.at(-1);
+      if (!ruta || !nodo || nodo.tipo !== "rejilla" || !rolPermitido(rolesDelCamino(pagina, ruta), rol)) return no("No tienes permiso para esa rejilla");
+      const query = Object.fromEntries(
+        Object.entries(enviado.query && typeof enviado.query === "object" ? (enviado.query as Record<string, unknown>) : {})
+          .filter((e): e is [string, string] => typeof e[1] === "string" && !e[0].startsWith("_"))
+          .slice(0, 200),
+      );
+      // Leer «todas» es como exportar: pocas veces por minuto (solo cuenta el primer bloque).
+      if (q.offset === 0) {
+        const permiso = limites.exportaciones.intentar(quien);
+        if (!permiso.ok) return no(`Demasiadas lecturas masivas seguidas. Espera ${textoEspera(permiso.esperaSegundos)}`, "limite");
+      }
+      const vista = vistaRejilla(app, sesion, pagina, encontrada.param, nodo, query, almacenPreferencias().leerTodas(app.dir, sesion.usuario.id));
+      if (!vista || vista.fuente !== q.fuente) return no("La rejilla ha cambiado de vista: vuelve a intentarlo", "valor");
+      const p = await vista.leer(campos, q.offset, LOTE_PROCESAR);
+      const fichas = p.registros.map((registro) => ({ clave: registro[clave] as string | number, registro })).filter((f) => typeof f.clave === "string" || typeof f.clave === "number");
+      return { ok: true, valor: null, variables: {}, procesar: { fichas, hayMas: p.hayMas, total: p.total } };
+    } catch (e) {
+      return { ok: false, mensaje: mensajeError(e, q.fase === "grabar" ? "No se pudo grabar en Velneo" : "No se pudieron leer las fichas"), codigo: codigoError(e) ?? "error" };
     }
   }
 

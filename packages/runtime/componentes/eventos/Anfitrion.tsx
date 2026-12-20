@@ -157,7 +157,14 @@ export function AnfitrionEventos(p: Props) {
       const servidor = async (
         cadena: string[],
         ruta: (number | string)[],
-        extra: { argumentos?: Record<string, unknown>; valor?: unknown; datos?: ValoresDatos; texto?: string; filas?: { fuente: string; claves: unknown[]; valores?: Record<string, unknown> } },
+        extra: {
+          argumentos?: Record<string, unknown>;
+          valor?: unknown;
+          datos?: ValoresDatos;
+          texto?: string;
+          filas?: { fuente: string; claves: unknown[]; valores?: Record<string, unknown> };
+          procesar?: Record<string, unknown>;
+        },
       ) => {
         const r = await comandoServidor({ pagina: p.pagina, conexion: s, cadena, ruta, ...extra });
         if (!r.ok) {
@@ -241,6 +248,12 @@ export function AnfitrionEventos(p: Props) {
         // Rejillas: fila en curso y selección (en el navegador); grabar filas, en el servidor.
         rejilla: rejillaEnPantalla,
         filasRejilla: async (q, filas) => ({ hechas: Number((await servidor(q.cadena, q.ruta, { filas })).valor) || 0 }),
+        // «Procesar rejilla»: con «todas», el servidor necesita saber qué ve el usuario (página y estado en la URL).
+        procesarRejilla: async (q, peticion) => {
+          const extra = peticion.fase === "leer" && "offset" in peticion ? { camino: window.location.pathname, query: Object.fromEntries(new URLSearchParams(window.location.search)) } : {};
+          const r = await servidor(q.cadena, q.ruta, { procesar: { ...peticion, ...extra } });
+          return r.procesar ? { fichas: r.procesar.fichas, hayMas: r.procesar.hayMas, total: r.procesar.total } : { hechas: Number(r.valor) || 0 };
+        },
         // Lectores y ficheros (LECTORES.md).
         escanear: (spec) => abrirLector<lec.Leido[]>({ tipo: "escaner", spec }),
         inventarioRfid: (spec) => abrirLector<string[]>({ tipo: "rfid", spec }),

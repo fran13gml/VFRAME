@@ -16,6 +16,8 @@ const cuerpo = [{ clave: "cuerpo" }] as const;
 
 /** Qué filas toca un comando de rejilla. */
 export const FILAS_REJILLA = ["enCurso", "seleccionadas"] as const;
+/** Qué fichas recorre «Procesar rejilla» (Interfaz: Procesar de Velneo, más «la fila en curso»). */
+export const FICHAS_PROCESAR = ["enCurso", "seleccionadas", "todas"] as const;
 export const OPERACIONES_SELECCION = ["leer", "poner", "anadir", "quitar", "limpiar", "pagina"] as const;
 
 const rejilla = prop.control({ etiqueta: "Rejilla", tipos: ["rejilla"], requerida: true });
@@ -144,6 +146,59 @@ definirComando({
   implementacion: "vf.ui.fila.eliminar",
   texto: (i) => `Eliminar fila de la rejilla ( ${s(i, "control") || "…"}, ${textoCuales(i)} )`,
   ts: (i, e) => `await vf.ui.fila(${e.cadena(s(i, "control"))}).eliminar(${JSON.stringify(i.filas ?? "enCurso")});`,
+});
+
+// ---------------------------------------------------------------- Procesar (Interfaz: Procesar de Velneo)
+
+definirComando({
+  id: "procesarRejilla",
+  nombre: "Procesar rejilla",
+  velneo: "Interfaz: Procesar",
+  carpeta: REJILLAS,
+  descripcion:
+    "Recorre las fichas de la rejilla (la fila en curso, las seleccionadas o todas las que ve el usuario, con sus filtros y su orden; hasta 10.000) y, por cada una, ejecuta su subrama con #CAMPO = esa ficha (el registro entero, no solo las columnas). Dentro, «Modificar campo» cambia campos de la ficha; al terminar el recorrido se graba todo de una vez (de 500 en 500) y se refresca la rejilla. «Cancelar» o un error dentro: no se graba nada. «Salir del bucle»: se graba lo hecho hasta ahí.",
+  parametros: z.object({
+    control: rejilla,
+    fichas: prop.opciones({
+      etiqueta: "Fichas a procesar",
+      opciones: FICHAS_PROCESAR,
+      etiquetas: { enCurso: "La fila en curso", seleccionadas: "Las seleccionadas", todas: "Todas (las que ve el usuario)" },
+      defecto: "seleccionadas",
+    }),
+  }),
+  subramas: [
+    { clave: "cuerpo", etiqueta: "Por cada ficha" },
+    { clave: "siOk", etiqueta: "Al terminar" },
+    { clave: "siError", etiqueta: "Si falla" },
+  ],
+  bucle: true,
+  corre: "velneo",
+  espera: true,
+  implementacion: "vf.ui.procesar",
+  texto: (i) => `Procesar rejilla ( ${s(i, "control") || "…"}, ${i.fichas === "todas" ? "todas" : i.fichas === "enCurso" ? "en curso" : "seleccionadas"} )`,
+  ts: (i, e) => `for (const ficha of await vf.ui.procesar(${e.cadena(s(i, "control"))}, ${JSON.stringify(i.fichas ?? "seleccionadas")})) {{cuerpo}}`,
+  ejemplo: "Procesar rejilla ( ARTICULOS, seleccionadas )",
+});
+
+definirComando({
+  id: "modificarCampo",
+  nombre: "Modificar campo",
+  velneo: "Modificar campo",
+  carpeta: REJILLAS,
+  descripcion:
+    "Dentro de «Procesar rejilla»: cambia campos de la ficha que se está recorriendo (fórmulas con #CAMPO de esa ficha). Desde aquí #CAMPO ya da el valor nuevo. Se graba al terminar el «Procesar».",
+  parametros: z.object({ valores: prop.valoresProcesar({ etiqueta: "Campos" }) }),
+  corre: "navegador",
+  implementacion: "ficha.modificar",
+  texto: (i, e) =>
+    `Modificar campo ( ${Object.entries((i.valores as Record<string, unknown>) ?? {})
+      .map(([k, v]) => `${k} = ${e.f(v)}`)
+      .join(", ") || "…"} )`,
+  ts: (i, e) =>
+    `ficha.modificar({ ${Object.entries((i.valores as Record<string, unknown>) ?? {})
+      .map(([k, v]) => `${k}: ${e.f(v)}`)
+      .join(", ")} });`,
+  ejemplo: "Modificar campo ( PVP = round(#PVP * 1.05, 2) )",
 });
 
 // ---------------------------------------------------------------- Según

@@ -5,6 +5,25 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-20 — Velneo real (sondeo de control), arreglos del editor y «Procesar rejilla»
+
+**Hecho**
+- **Velneo real:** el sondeo contra `https://77.216.204.2/fwk_api` da 87 llamadas sin ninguna sorpresa.
+  - Novedades: aviso de Velneo al recortar `limit` > 500; los procesos de login ya tienen acceso web; falta `FWK_SESION_EMPRESAS`.
+- **Editor:** con el editor abierto como `localhost` (en vez de `127.0.0.1`), la vista previa y el lienzo no funcionaban: el marco estaba bloqueado y los mensajes no llegaban. Ahora valen los dos orígenes del equipo (`lib/origen-editor.ts`).
+- **e2e del alta desde una ficha sin clave:** POST, cambio de URL al ID nuevo y modificación después.
+- **«Procesar rejilla» + «Modificar campo»** (Interfaz: Procesar de Velneo; `claude/PROCESAR-REJILLA.md`):
+  - recorre la fila en curso, las seleccionadas o todas las que ve el usuario (hasta 10.000, por lotes de 500), con `#CAMPO` de cada ficha;
+  - graba al terminar, cada ficha con sus valores;
+  - el servidor saca rejilla, tabla y campos de la definición;
+  - lo que ve el usuario se calcula en `lib/vista-rejilla.ts`, compartido con exportar.
+
+**Pendiente**
+- Login con empresas: crear `FWK_SESION_EMPRESAS` en Velneo y probar la entrada completa.
+- Siguientes comandos al estilo Velneo: los de `PROCESAR-REJILLA.md` §7.
+
+---
+
 ## 2026-12-19 — Estilos: temas, sistema de diseño, claro/oscuro, desde el logo y con IA
 
 Diseño y lo construido: `claude/ESTILOS.md` (§6). Formato: `docs/CAMBIOS-MODELO.md` (0.3 · tema).
