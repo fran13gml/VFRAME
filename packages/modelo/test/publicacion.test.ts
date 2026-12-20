@@ -9,7 +9,7 @@ const base = (): PaqueteSinFirmar => ({
   nota: "Columna de precio",
   publicada: "2026-12-19T20:00:00.000Z",
   por: "frankie",
-  modelo: "0.3",
+  modelo: "0.4",
   runtimeMinimo: "0.1.0",
   componentes: ["rejilla", "seccion"],
   esquemaHuella: "sha256:x",

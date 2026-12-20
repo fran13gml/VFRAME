@@ -120,9 +120,10 @@ describe("vistas del código", () => {
     expect(ts).toContain("let I: number = 0; // Número · vuelta");
     expect(ts).toContain("for (I = 1; I <= 3; I++) { // 3");
     expect(ts).toContain("} else { // 7");
-    expect(ts).toContain("try { // 9");
+    expect(ts).toContain("let fallo9 = false; // 9");
     expect(ts).toContain('resultado.prueba = await vf.velneo.ejecutarProceso("FWK_PRUEBA", { TXT: ficha.NAME });');
-    expect(ts).toMatch(/catch \(error\) \{ \/\/ si falla\n {4}await vf\.ui\.mensaje\(error\.mensaje, "error"\); \/\/ 11\n {4}return;/);
+    // «Si falla» y sigue (formato 0.4): lo de «Si va bien» solo si no falló.
+    expect(ts).toMatch(/catch \(error\) \{ \/\/ si falla\n {4}fallo9 = true;\n {4}await vf\.ui\.mensaje\(error\.mensaje, "error"\); \/\/ 11\n {2}\}\n {2}if \(!fallo9\) \{ \/\/ si va bien/);
     expect(ts).toContain('vf.ui.notificar(resultado.prueba.variables.TXT, "exito"); // 10');
     expect(ts).toContain("// return vf.cancelar(); // 14");
   });
@@ -149,7 +150,7 @@ describe("migración 0.2 → 0.3: acciones → manejadores y conexiones", () => 
     const r = migrarApp({
       app: leer(`${fx}app.json`) as Record<string, unknown>,
       paginas: ["articulos.json", "ficha_articulo.json"].map((f) => ({ fichero: `paginas/${f}`, datos: leer(`${fx}paginas/${f}`) })),
-    });
+    }, { actual: "0.3" });
     expect(r.error).toBeNull();
     expect(r.aplicadas).toEqual(["0.2 → 0.3"]);
     expect(r.app.paginas.map((p) => p.datos)).toEqual(["articulos.json", "ficha_articulo.json"].map((f) => leer(`./fixtures/articulos-0.3-esperado/${f}`)));

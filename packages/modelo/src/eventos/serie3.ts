@@ -61,6 +61,7 @@ definirComando({
   carpeta: REJILLAS,
   descripcion: "Pone la fila en curso en esa posición de la página de la rejilla (la primera es 0; -1 = la última) y lanza «Al cambiar de fila».",
   parametros: z.object({ control: rejilla, posicion: prop.formula({ etiqueta: "Posición", contexto: "evento", requerida: true }) }),
+  subramas: [{ clave: "siOk", etiqueta: "Si hay fila" }, { clave: "siNo", etiqueta: "Si no hay fila" }],
   corre: "navegador",
   implementacion: "vf.ui.fila.ir",
   texto: (i, e) => `Seleccionar fila por posición ( ${s(i, "control") || "…"}, ${e.f(i.posicion)} )`,

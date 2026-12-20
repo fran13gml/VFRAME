@@ -47,6 +47,28 @@ const AYUDAS: Record<string, string> = {
   "interpretarGs1.siNo": "el texto no es un código GS1",
   "decodificarEpc.siNo": "la etiqueta no es un EPC conocido",
   "leerTexto.siNo": "lo leído no encaja con el patrón",
+  "existeRegistro.siOk": "hay al menos un registro que cumple",
+  "existeRegistro.siNo": "no hay ninguno (p. ej. el código está libre)",
+  "posicion.siOk": "con la posición en la variable",
+  "posicion.siCancela": "el usuario no deja usar la ubicación",
+  "leerPreferencia.siOk": "el usuario la guardó alguna vez",
+  "leerPreferencia.siNo": "nunca se guardó: vale el valor por defecto",
+  "seleccionarFila.siOk": "la fila ya está seleccionada",
+  "seleccionarFila.siNo": "no hay fila en esa posición",
+  "dispararObjeto.siOk": "el objeto terminó bien",
+  "generarCodigo.siOk": "con la imagen del código en la variable",
+  "ejecutarManejador.siError": "si el otro manejador falla; error.mensaje dice qué pasó",
+  "abrirUrl.siError": "p. ej. el navegador bloquea la ventana emergente",
+  "abrirEnPestana.siError": "p. ej. el navegador bloquea la ventana emergente",
+  "copiar.siError": "el navegador no deja usar el portapapeles",
+  "pantallaEncendida.siError": "este navegador no lo permite",
+};
+
+/** Tipos propios (cuando «no hay» no es un fallo: a menudo es justo lo que se busca). */
+const TIPOS: Record<string, TipoSubrama> = {
+  "existeRegistro.siNo": "otro",
+  "leerPreferencia.siNo": "otro",
+  "pregunta.no": "otro",
 };
 
 /** Tipo de una subrama: el que declare el comando o el que sale de su clave. */
@@ -54,6 +76,7 @@ export function tipoSubrama(cmd: string, clave: string): TipoSubrama {
   const d = buscarComando(cmd);
   const declarado = d?.subramas?.find((s) => s.clave === clave)?.tipo;
   if (declarado) return declarado;
+  if (TIPOS[`${cmd}.${clave}`]) return TIPOS[`${cmd}.${clave}`]!;
   if ((d?.bucle && clave === "cuerpo") || cmd === "repetirSiFalla") return "repite";
   if (cmd === "siFalla" || clave === "siError" || clave === "siCancela" || clave === "siNo") return "mal";
   if (["siOk", "siAcepta", "si"].includes(clave) || (clave === "cuerpo" && ["si", "sinoSi", "caso"].includes(cmd))) return "bien";

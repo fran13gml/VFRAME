@@ -23,7 +23,16 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
   - guía vertical de cada bloque; las vacías se pliegan en «+ …»;
   - panel con la explicación.
 
+- **Auditoría de comandos** (`claude/AUDITORIA-COMANDOS.md`). **Tanda 1, flujos uniformes**, con formato 0.4 y migración:
+  - «Si falla» sigue con la línea siguiente, como en Velneo;
+  - 22 comandos con ramas nuevas;
+  - «Si falla» genérico para los fallos que el comando no trata;
+  - permiso negado → «Si cancela»;
+  - aviso del validador;
+  - vista TS al día.
+
 **Pendiente**
+- Tandas 2 (Velneo de uso diario) y 3 (T3 sin dependencias) de la auditoría.
 - Login con empresas: crear `FWK_SESION_EMPRESAS` en Velneo y probar la entrada completa.
 - Siguientes comandos al estilo Velneo: los de `PROCESAR-REJILLA.md` §7.
 

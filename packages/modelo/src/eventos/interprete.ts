@@ -6,8 +6,9 @@
  * Semántica (como Velneo, con lo que aporta la web):
  *   · Las líneas desactivadas no existen.
  *   · «Si / Si no si / Si no» e «Intentar / Si falla / Al final» son líneas hermanas: la primera manda.
- *   · Un proceso que falla ejecuta su «Si falla» y termina el manejador. Sin «Si falla», el error sube al
- *     «Intentar» más cercano o, si no hay, se muestra al usuario y el manejador termina.
+ *   · Un comando que falla ejecuta su «Si falla» y SIGUE con la línea siguiente, como en Velneo (para parar,
+ *     «Finalizar» dentro; formato 0.4). Sin «Si falla», el error sube al «Intentar» más cercano o, si no hay,
+ *     se muestra al usuario y el manejador termina.
  *   · Variables locales sin prefijo (MAYÚSCULAS); las declaradas en la página son de la página.
  */
 import { aTexto, buscarFuncion, type ValorFormula } from "../formulas/index.js";
@@ -389,8 +390,28 @@ async function lista(instrucciones: readonly Instruccion[], base: RutaInstruccio
     }
     if (["sinoSi", "sino", "siFalla", "alFinal"].includes(i.cmd)) continue; // huérfanas (el validador ya avisa)
 
-    if (!buscarComando(i.cmd)) throw new ErrorManejador(`Comando desconocido: ${i.cmd}`);
-    await uno(i, ruta, m, e, pasos, enBucle, sub);
+    const d = buscarComando(i.cmd);
+    if (!d) throw new ErrorManejador(`Comando desconocido: ${i.cmd}`);
+    // Los errores que salen de las ramas del comando («Si va bien»…) no son suyos: no van a su «Si falla».
+    const deRamas = new WeakSet<object>();
+    const subPropia = async (clave: string, b?: boolean) => {
+      try {
+        await sub(clave, b);
+      } catch (x) {
+        if (x !== null && typeof x === "object") deRamas.add(x);
+        throw x;
+      }
+    };
+    try {
+      await uno(i, ruta, m, e, pasos, enBucle, subPropia);
+    } catch (x) {
+      if (x instanceof Fin || x instanceof Cancelar || x instanceof Romper || x instanceof Continuar) throw x;
+      if (x !== null && typeof x === "object" && deRamas.has(x)) throw x;
+      // Todo comando que declara «Si falla» (o «Si cancela» para un permiso negado) lo usa, también para
+      // los fallos que no trata él mismo; sin esas ramas, el error sigue su camino (Intentar o fin del manejador).
+      if (!d.subramas?.some((x2) => x2.clave === "siError" || x2.clave === "siCancela")) throw x;
+      await conSiError(x, i, m, e, subPropia);
+    }
   }
 }
 
@@ -550,6 +571,7 @@ async function uno(
         ok = r.ok;
       }
       if (s("ok")) asignar(s("ok"), ok ? 1 : 0, m, e);
+      if (ok) await sub("siOk");
       return;
     }
     case "getVariableObjeto": {
@@ -632,7 +654,7 @@ async function uno(
         } finally {
           m.error = anterior;
         }
-        throw new Fin();
+        return; // como en Velneo: sigue con la línea siguiente
       }
       if (s("resultado")) m.resultado[s("resultado")] = r;
       await sub("siOk");
@@ -716,7 +738,11 @@ async function uno(
     }
     case "seleccionarFila": {
       const n = Math.trunc(Number(valor(i.posicion, m, e)));
-      if (!Number.isFinite(n) || !rejillaDe(a, s("control")).irA(n)) throw new ErrorManejador(`La rejilla ${s("control")} no tiene fila en la posición ${String(n)}`, "posicion");
+      const hay = Number.isFinite(n) && rejillaDe(a, s("control")).irA(n);
+      // Sin «Si no hay fila», no haberla es un error (como antes).
+      if (!hay && !(Array.isArray(i.siNo) && (i.siNo as Instruccion[]).some((y) => !y.desactivada)))
+        throw new ErrorManejador(`La rejilla ${s("control")} no tiene fila en la posición ${String(n)}`, "posicion");
+      await sub(hay ? "siOk" : "siNo");
       return;
     }
     case "seleccionRejilla": {
@@ -961,6 +987,7 @@ async function uno(
       } catch (x) {
         return conSiError(x, i, m, e, sub);
       }
+      await sub("siOk");
       return;
     }
     case "elegirFicheros": {
@@ -1269,11 +1296,8 @@ async function uno(
       return;
     case "posicion": {
       if (!a.posicion) throw new ErrorManejador("Este navegador no da la posición");
-      try {
-        asignar(s("variable"), await a.posicion(), m, e);
-      } catch (x) {
-        await conSiError(x, i, m, e, sub);
-      }
+      asignar(s("variable"), await a.posicion(), m, e);
+      await sub("siOk");
       return;
     }
     case "infoDispositivo":
@@ -1285,7 +1309,9 @@ async function uno(
       return;
     case "leerPreferencia": {
       const v = a.preferencias?.leer(s("clave"));
-      asignar(s("variable"), v === undefined || v === null ? (i.defecto ? valor(i.defecto, m, e) : null) : v, m, e);
+      const hay = v !== undefined && v !== null;
+      asignar(s("variable"), hay ? v : i.defecto ? valor(i.defecto, m, e) : null, m, e);
+      await sub(hay ? "siOk" : "siNo");
       return;
     }
     case "registrarAuditoria":
@@ -1381,11 +1407,21 @@ export function aCsv(l: readonly unknown[], columnas: readonly { campo?: string;
   return `\uFEFF${lineas.join("\r\n")}`;
 }
 
-/** Un fallo con «Si falla»: se ejecuta y termina el manejador (como «Ejecutar proceso»); sin él, sigue su camino. */
-async function conSiError(x: unknown, i: Instruccion, m: Marco, _e: EntornoEjecucion, sub: (clave: string, bucle?: boolean) => Promise<void>): Promise<never> {
+/**
+ * Un comando ha fallado: si tiene «Si falla» con algo dentro, se ejecuta (con error.mensaje y error.codigo) y
+ * el manejador SIGUE con la línea siguiente, como en Velneo (para parar, «Finalizar» dentro). Un permiso negado
+ * («cancelado») va a «Si cancela» si el comando la declara. Sin rama, el error sigue (Intentar o fin del manejador).
+ */
+async function conSiError(x: unknown, i: Instruccion, m: Marco, _e: EntornoEjecucion, sub: (clave: string, bucle?: boolean) => Promise<void>): Promise<void> {
+  if (x instanceof Fin || x instanceof Cancelar || x instanceof Romper || x instanceof Continuar) throw x;
   const err = x instanceof ErrorManejador ? x : new ErrorManejador(x instanceof Error ? x.message : String(x));
-  const siError = Array.isArray(i.siError) ? (i.siError as Instruccion[]) : [];
-  if (!siError.some((y) => !y.desactivada)) throw err;
+  const d = buscarComando(i.cmd);
+  const rama = (k: string) => (Array.isArray(i[k]) ? (i[k] as Instruccion[]) : []).some((y) => !y.desactivada);
+  if (err.codigo === "cancelado" && d?.subramas?.some((y) => y.clave === "siCancela")) {
+    await sub("siCancela");
+    return;
+  }
+  if (!rama("siError") || !d?.subramas?.some((y) => y.clave === "siError")) throw err;
   const anterior = m.error;
   m.error = { mensaje: err.message, codigo: err.codigo };
   try {
@@ -1393,7 +1429,6 @@ async function conSiError(x: unknown, i: Instruccion, m: Marco, _e: EntornoEjecu
   } finally {
     m.error = anterior;
   }
-  throw new Fin();
 }
 
 /** Cargar lista, Leer, Alta, Modificar, Eliminar y ¿Ya existe?: valores aquí, el resto lo pone el servidor. */
@@ -1436,7 +1471,8 @@ async function comandoDatos(i: Instruccion, ruta: RutaInstruccion, m: Marco, e: 
       if (s("variable")) asignar(s("variable"), r.registro ?? null, m, e);
       break;
     case "existeRegistro":
-      asignar(s("variable"), r.existe === true, m, e);
+      if (s("variable")) asignar(s("variable"), r.existe === true, m, e);
+      await sub(r.existe === true ? "siOk" : "siNo");
       return;
   }
   await sub("siOk");

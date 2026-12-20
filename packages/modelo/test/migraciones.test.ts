@@ -39,7 +39,7 @@ const deMentira: Migracion[] = [
 
 describe("versión del formato", () => {
   it("la versión actual es 0.x mientras no haya usuarios externos", () => {
-    expect(VERSION_MODELO).toBe("0.3");
+    expect(VERSION_MODELO).toBe("0.4");
   });
 
   it("el ejemplo ya está al día: no se migra nada", () => {
@@ -113,7 +113,7 @@ describe("migración 0.1 → 0.2: expresiones v0 → fórmulas", () => {
   it("el runtime puede cargar una app 0.1: se migra en memoria con aviso", () => {
     const r = prepararApp(ejemplo01());
     expect(r.cargada).not.toBeNull();
-    expect(r.problemas).toHaveLength(1);
+    expect(r.problemas.every((p) => p.nivel === "aviso")).toBe(true);
     expect(r.problemas[0]!.mensaje).toContain("Formato 0.1 migrado en memoria");
   });
 
@@ -129,5 +129,37 @@ describe("migración 0.1 → 0.2: expresiones v0 → fórmulas", () => {
     expect(p.fuentes.bus.variables).toEqual({ X: "param.q", N: 3 });
     expect(p.fuentes.articulos.filtros[0].valor).toEqual(["param.desde", 100]);
     expect(p.raiz.eventos.alCargar[0].parametros.id).toBe("#ID");
+  });
+});
+
+describe("migración 0.3 → 0.4: «Si falla» sigue con la línea siguiente", () => {
+  it("añade «Finalizar» a cada «Si falla» con contenido (a cualquier profundidad) para que todo haga lo mismo", () => {
+    const ins = (x: unknown) => ({ instrucciones: x });
+    const r = migrarApp({
+      app: { modelo: "0.3", id: "x" },
+      paginas: [
+        {
+          fichero: "paginas/p.json",
+          datos: {
+            manejadores: {
+              A: ins([
+                { cmd: "ejecutarProceso", proceso: "P", siError: [{ cmd: "mensaje", texto: "'x'" }], siOk: [{ cmd: "leerRegistro", siError: [{ cmd: "notificar" }] }] },
+                { cmd: "eliminarRegistro", siError: [{ cmd: "mensaje" }, { cmd: "finalizar" }] },
+                { cmd: "crearRegistro", siError: [] },
+                { cmd: "modificarRegistro", siError: [{ cmd: "lanzarError" }] },
+              ]),
+            },
+          },
+        },
+      ],
+    });
+    expect(r.error).toBeNull();
+    const l = (r.app.paginas[0]!.datos as { manejadores: { A: { instrucciones: { siError: { cmd: string }[]; siOk?: { siError: { cmd: string }[] }[] }[] } } }).manejadores.A.instrucciones;
+    expect(l[0]!.siError.map((x) => x.cmd)).toEqual(["mensaje", "finalizar"]);
+    expect(l[0]!.siOk![0]!.siError.map((x) => x.cmd)).toEqual(["notificar", "finalizar"]);
+    expect(l[1]!.siError.map((x) => x.cmd)).toEqual(["mensaje", "finalizar"]);
+    expect(l[2]!.siError).toEqual([]);
+    expect(l[3]!.siError.map((x) => x.cmd)).toEqual(["lanzarError"]);
+    expect(r.avisos.join()).toMatch(/en 2 sitios/);
   });
 });

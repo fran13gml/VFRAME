@@ -162,19 +162,23 @@ export function manejadorATs(id: string, m: Manejador, o: OpcionesTs = {}): stri
         const d = buscarComando(i.cmd);
         if (!d) return `${sangria}// ${nLinea}: comando desconocido «${i.cmd}»`;
         let codigo: string;
-        if (i.cmd === "ejecutarProceso" || esComandoDatos(i.cmd) || i.cmd === "posicion") {
-          // Lo que hace de verdad: si falla, «Si falla» y fin del manejador; si va bien, sigue por «Si va bien».
+        if (i.cmd === "ejecutarProceso" || esComandoDatos(i.cmd)) {
+          // Lo que hace de verdad: si falla, «Si falla» y SIGUE con la línea siguiente (como Velneo);
+          // si va bien, «Si va bien» (o «Si existe / Si no existe»).
           const [ok, error] = ["siOk", "siError"].map((c) => subramasDe(i).find((x) => x.clave === c)?.lista ?? []);
           const llamada = d.ts(i, e).replace(/\{\{\w+\}\}/g, "");
-          codigo = error!.length
-            ? `try {\n${sangria}  ${llamada}\n${sangria}} catch (error) { // si falla\n${bloque(error!, `${sangria}  `, [...ruta, "siError"])}\n${sangria}  return;\n${sangria}}`
-            : llamada;
           const no = subramasDe(i).find((x) => x.clave === "siNo")?.lista ?? [];
+          let despues = "";
           if (no.length) {
             // Leer registro: «Si no existe» cuando no se encuentra.
-            codigo += `\n${sangria}if (!${e.v(String(i.variable ?? "registro"))}) { // si no existe\n${bloque(no, `${sangria}  `, [...ruta, "siNo"])}\n${sangria}}`;
-            if (ok!.length) codigo += ` else { // si existe\n${bloque(ok!, `${sangria}  `, [...ruta, "siOk"])}\n${sangria}}`;
-          } else if (ok!.length) codigo += `\n${sangria}{ // ${i.cmd === "cargarLista" ? "con la lista" : "si va bien"}\n${bloque(ok!, `${sangria}  `, [...ruta, "siOk"])}\n${sangria}}`;
+            despues = `if (!${e.v(String(i.variable ?? "registro"))}) { // si no existe\n${bloque(no, `${sangria}  `, [...ruta, "siNo"])}\n${sangria}}`;
+            if (ok!.length) despues += ` else { // si existe\n${bloque(ok!, `${sangria}  `, [...ruta, "siOk"])}\n${sangria}}`;
+          } else if (ok!.length) despues = `{ // ${i.cmd === "cargarLista" ? "con la lista" : "si va bien"}\n${bloque(ok!, `${sangria}  `, [...ruta, "siOk"])}\n${sangria}}`;
+          if (error!.length) {
+            const f = `fallo${nLinea}`;
+            codigo = `let ${f} = false;\n${sangria}try {\n${sangria}  ${llamada}\n${sangria}} catch (error) { // si falla\n${sangria}  ${f} = true;\n${bloque(error!, `${sangria}  `, [...ruta, "siError"])}\n${sangria}}`;
+            if (despues) codigo += `\n${sangria}if (!${f}) ${despues}`;
+          } else codigo = despues ? `${llamada}\n${sangria}${despues}` : llamada;
         } else {
           codigo = d.ts(i, e);
           for (const s of subramasDe(i)) {
@@ -182,6 +186,9 @@ export function manejadorATs(id: string, m: Manejador, o: OpcionesTs = {}): stri
             codigo = codigo.replace(`{{${s.clave}}}`, `{\n${dentro}${dentro ? "\n" : ""}${sangria}}`);
           }
           codigo = codigo.replace(/\{\{\w+\}\}/g, "{}");
+          const error = (subramasDe(i).find((x) => x.clave === "siError")?.lista ?? []).filter((x) => !x.desactivada);
+          if (error.length && !codigo.includes("{{siError}}") && !d.ts(i, e).includes("{{siError}}"))
+            codigo = `try {\n${sangria}  ${codigo.replace(/\n/g, `\n  `)}\n${sangria}} catch (error) { // si falla (y sigue)\n${bloque(error, `${sangria}  `, [...ruta, "siError"])}\n${sangria}}`;
         }
         // El número de línea (el mismo que en la vista de líneas) va al final de la primera línea.
         const salto = codigo.indexOf("\n");

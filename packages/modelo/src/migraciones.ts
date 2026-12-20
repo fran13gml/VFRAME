@@ -8,9 +8,10 @@
  */
 import { MIGRACION_0_2 } from "./migracion-0.2.js";
 import { MIGRACION_0_3 } from "./migracion-0.3.js";
+import { MIGRACION_0_4 } from "./migracion-0.4.js";
 
 /** Versión actual del formato. En 0.x mientras no haya usuarios externos (VERSIONADO.md §9). */
-export const VERSION_MODELO = "0.3";
+export const VERSION_MODELO = "0.4";
 
 /** App sin validar, tal como llega de los ficheros o del almacén. */
 export interface AppCruda {
@@ -36,7 +37,7 @@ export interface ResultadoMigracion {
 }
 
 /** Migraciones registradas, en orden. */
-export const MIGRACIONES: readonly Migracion[] = [MIGRACION_0_2, MIGRACION_0_3];
+export const MIGRACIONES: readonly Migracion[] = [MIGRACION_0_2, MIGRACION_0_3, MIGRACION_0_4];
 
 /** Versiones que este paquete sabe leer: la actual y todas las que tienen migración hasta ella. */
 export function versionesConocidas(migraciones: readonly Migracion[] = MIGRACIONES): string[] {

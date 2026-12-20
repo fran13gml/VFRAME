@@ -160,6 +160,7 @@ definirComando({
     ok: prop.variable({ etiqueta: "Variable de OK", ayuda: "Opcional: 1 si se aceptó o fue bien, 0 si se canceló o falló.", ambito: "local" }),
   }),
   creaVariables: ["ok"],
+  subramas: [{ clave: "siOk", etiqueta: "Si va bien" }, { clave: "siError", etiqueta: "Si falla" }],
   corre: "navegador",
   espera: true,
   implementacion: "vf.objetos.disparar",

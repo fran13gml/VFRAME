@@ -261,7 +261,7 @@ describe("valores que pone el servidor (valoresAlta / valoresModificacion)", () 
       manejadores: { B_AL_PULSAR: { instrucciones: [{ cmd: "navegar", pagina: "" }, { cmd: "ejecutarProceso", proceso: "" }] } },
       conexiones: [{ control: "b", senal: "alPulsar", manejador: "B_AL_PULSAR" }],
     };
-    const r = validarEstructura({ modelo: "0.3", id: "x", nombre: "X", version: "0.1.0", inicio: "inicio", roles: [{ id: "admin", nombre: "A", apiKeyEnv: "K" }] }, [{ fichero: "paginas/inicio.json", datos: pag }]);
+    const r = validarEstructura({ modelo: "0.4", id: "x", nombre: "X", version: "0.1.0", inicio: "inicio", roles: [{ id: "admin", nombre: "A", apiKeyEnv: "K" }] }, [{ fichero: "paginas/inicio.json", datos: pag }]);
     expect(r.cargada).toBeTruthy();
     const errores = validarApp(r.cargada!, null).filter((p) => p.nivel === "error").map((p) => p.mensaje);
     expect(errores).toEqual(expect.arrayContaining(["Elige la página", "Elige el proceso"]));

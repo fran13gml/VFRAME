@@ -197,3 +197,16 @@ Cambio menor (solo añade), dentro de 0.3. Diseño: `claude/PROCESAR-REJILLA.md`
 - **Añadido:** comando `procesarRejilla` (`control`, `fichas`: `enCurso` | `seleccionadas` | `todas`; subramas `cuerpo`, `siOk`, `siError`) y comando `modificarCampo` (`valores`: campo → fórmula; solo dentro del `cuerpo` de un `procesarRejilla`).
 - **Cambiado (validador):** en un comando con bucle, solo la subrama `cuerpo` cuenta como bucle (antes también sus otras subramas).
 - **Migración:** ninguna.
+
+## 0.4 (2026-12-20) — «Si falla» sigue con la línea siguiente
+
+Cambio de comportamiento, con migración. Decisión de Frankie (`claude/AUDITORIA-COMANDOS.md` §1.3).
+
+- **Cambiado:**
+  - tras ejecutar «Si falla», el manejador **sigue con la línea siguiente**, como en Velneo; para parar, «Finalizar» dentro;
+  - un permiso negado (código `cancelado`) va a «Si cancela» si el comando la tiene.
+- **Añadido:** ramas en 22 comandos (§1.2 de la auditoría): «Si falla» donde puede fallar, «Si existe / Si no existe», «Si hay fila / Si no hay fila», «Si la hay / Si no la hay», «Si va bien», «Si no da permiso».
+  - Todo comando que declara «Si falla» la usa también para los fallos que no trata él mismo.
+  - Los errores de sus otras ramas no van a ella.
+- **Validador:** avisa si «Si falla» no termina y lo de abajo usa lo que deja el comando.
+- **Migración 0.3 → 0.4 (`migracion-0.4.ts`):** a cada «Si falla» con contenido que no acabe ya en Finalizar, Cancelar, Lanzar error, Cerrar sesión o Recargar se le añade «Finalizar». Así todo hace lo mismo que antes.

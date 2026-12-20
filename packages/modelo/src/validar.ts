@@ -1496,6 +1496,16 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
           });
         }
         if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) e.resultados.add(i.resultado);
+        // Tras «Si falla» el manejador sigue (como en Velneo): si lo de abajo usa lo que deja el comando, avisar.
+        const siError = Array.isArray(i.siError) ? (i.siError as Instruccion[]).filter((x) => !x.desactivada) : [];
+        const terminales = ["finalizar", "cancelar", "lanzarError", "cerrarSesion", "recargarPagina"];
+        const deja = [...(decl.creaVariables ?? []).map((k) => i[k]), i.cmd === "ejecutarProceso" ? i.resultado : undefined].filter((x): x is string => typeof x === "string" && !!x);
+        if (siError.length && deja.length && !terminales.includes(siError.at(-1)!.cmd)) {
+          const siguientes = JSON.stringify(lista.slice(n + 1).filter((x) => !x.desactivada));
+          const usadas = deja.filter((v) => new RegExp(`\\b${v}\\b`).test(siguientes));
+          if (usadas.length)
+            aviso(`${d} › siError`, `Tras «Si falla» el manejador sigue con la línea siguiente, que usa ${usadas.join(", ")}: si el comando falla, estará vacía. Pon «Finalizar» al final de «Si falla» si lo de abajo la necesita.`);
+        }
       });
     }
 

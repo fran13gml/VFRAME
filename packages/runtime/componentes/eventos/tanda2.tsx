@@ -4,6 +4,7 @@
  * «Confirmar escribiendo», sonidos, pantalla encendida, posición, información del dispositivo, preferencias,
  * descargas y parámetros de la dirección. Nada de esto habla con Velneo.
  */
+import { ErrorManejador } from "@velneo-builder/modelo";
 import { useState } from "react";
 import type { EspecPedirDatos } from "@velneo-builder/modelo";
 
@@ -207,7 +208,8 @@ export function posicion(): Promise<{ latitud: number; longitud: number; precisi
     if (!("geolocation" in navigator)) return rechazar(new Error("Este navegador no da la posición"));
     navigator.geolocation.getCurrentPosition(
       (p) => resolver({ latitud: p.coords.latitude, longitud: p.coords.longitude, precision: Math.round(p.coords.accuracy) }),
-      (e) => rechazar(new Error(e.code === e.PERMISSION_DENIED ? "No hay permiso para saber la posición" : "No se pudo saber la posición")),
+      // Permiso negado: «cancelado» → «Si no da permiso» del comando (no es un fallo).
+      (e) => rechazar(e.code === e.PERMISSION_DENIED ? new ErrorManejador("No hay permiso para saber la posición", "cancelado") : new Error("No se pudo saber la posición")),
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 },
     );
   });

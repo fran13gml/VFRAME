@@ -134,7 +134,7 @@ describe("comandos de datos en el intérprete", () => {
     expect(r.log).toContain('datos @1 {"filtros":["01",[1,2],null]}');
     expect(r.log).toContain("mensaje: n=40");
   });
-  it("Leer registro: «Si no existe»; un fallo con «Si falla» termina el manejador", async () => {
+  it("Leer registro: «Si no existe»; tras «Si falla» el manejador sigue (Finalizar para parar)", async () => {
     const h = anfitrion({ datos: () => ({ registro: null }) });
     const r = await correr([{ cmd: "leerRegistro", tabla: "ART_M", clave: "7", variable: "R", siNo: [{ cmd: "mensaje", texto: "'no está'" }] }], { R: { tipo: "registro", tabla: "ART_M" } }, h);
     expect(r.log).toContain("mensaje: no está");
@@ -142,13 +142,13 @@ describe("comandos de datos en el intérprete", () => {
     const r2 = await correr(
       [
         { cmd: "eliminarRegistro", tabla: "ART_M", clave: "7", siError: [{ cmd: "mensaje", texto: "'falló: ' + error.mensaje" }] },
-        { cmd: "mensaje", texto: "'no se llega'" },
+        { cmd: "mensaje", texto: "'sigue'" },
       ],
       {},
       h2,
     );
     expect(r2.log).toContain("mensaje: falló: sin datos");
-    expect(r2.log).not.toContain("mensaje: no se llega");
+    expect(r2.log).toContain("mensaje: sigue");
   });
   it("¿Ya existe? y Alta con registro creado", async () => {
     const h = anfitrion({ datos: (ruta) => (ruta === "0" ? { existe: true } : { registro: { ID: 9 } }) });

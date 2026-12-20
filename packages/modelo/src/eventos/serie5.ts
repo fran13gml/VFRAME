@@ -84,8 +84,7 @@ definirComando({
   }),
   subramas: [
     { clave: "siOk", etiqueta: "Si elige" },
-    { clave: "siCancela", etiqueta: "Si cancela" },
-  ],
+    { clave: "siCancela", etiqueta: "Si cancela" }, { clave: "siError", etiqueta: "Si falla" }],
   creaVariables: ["variable"],
   corre: "velneo",
   espera: true,

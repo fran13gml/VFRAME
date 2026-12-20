@@ -62,7 +62,7 @@ describe("conexiones en el editor", () => {
       ],
     },
   });
-  const app = (): AppCargada => validarEstructura({ modelo: "0.3", id: "x", nombre: "X", version: "1.0.0", inicio: "p", roles: [{ id: "a", nombre: "A", apiKeyEnv: "K" }] }, [{ fichero: "paginas/p.json", datos: pagina }]).cargada!;
+  const app = (): AppCargada => validarEstructura({ modelo: "0.4", id: "x", nombre: "X", version: "1.0.0", inicio: "p", roles: [{ id: "a", nombre: "A", apiKeyEnv: "K" }] }, [{ fichero: "paginas/p.json", datos: pagina }]).cargada!;
 
   it("señales de cada control y nombres legibles", () => {
     expect(senalesDe(pagina, "nuevo").map((s) => s.senal.id)).toEqual(["alPulsar"]);

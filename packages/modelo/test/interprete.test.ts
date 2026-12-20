@@ -107,13 +107,18 @@ describe("intérprete de manejadores", () => {
     expect(log).toEqual(['proceso M @0 {"TXT":"POLLO","NUM":20}', "notificar exito: RECIBIDOPOLLO", 'navegar ficha {"clave":"3"}']);
   });
 
-  it("proceso que falla: «Si falla» con error.mensaje y fin del manejador; sin «Si falla», se avisa y termina", async () => {
+  it("proceso que falla: «Si falla» con error.mensaje y SIGUE (como Velneo; Finalizar para parar); sin «Si falla», se avisa y termina", async () => {
     let r = await correr([
       { cmd: "ejecutarProceso", proceso: "P", siError: [{ cmd: "mensaje", texto: "'Ups: ' + error.mensaje + ' (' + error.codigo + ')'", tipo: "error" }] },
+      { cmd: "notificar", texto: "'sigue'" },
+    ]);
+    expect(r.log).toEqual(["proceso M @0 {}", "mensaje error: Ups: Velneo dice que no (400)", "notificar exito: sigue"]);
+    expect(r.error).toBeNull();
+    r = await correr([
+      { cmd: "ejecutarProceso", proceso: "P", siError: [{ cmd: "mensaje", texto: "'Ups'" }, { cmd: "finalizar" }] },
       { cmd: "notificar", texto: "'no llega'" },
     ]);
-    expect(r.log).toEqual(["proceso M @0 {}", "mensaje error: Ups: Velneo dice que no (400)"]);
-    expect(r.error).toBeNull();
+    expect(r.log).toEqual(["proceso M @0 {}", "mensaje info: Ups"]);
 
     r = await correr([{ cmd: "ejecutarProceso", proceso: "P" }, { cmd: "notificar", texto: "'no llega'" }]);
     expect(r.log).toEqual(["proceso M @0 {}", "notificar error: Velneo dice que no"]);
