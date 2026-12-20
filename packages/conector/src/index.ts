@@ -50,6 +50,8 @@ export type * from "./tipos.js";
 // Esquema
 export { importarEsquema, calcularHuella, ROL_DISENO } from "./esquema/importar.js";
 export type { OpcionesImportar } from "./esquema/importar.js";
+export { leerInspector, enriquecerConInspector, idDeRef, PROCESO_INSPECTOR } from "./esquema/inspector.js";
+export type { EsquemaInspector, TablaInspector, CampoInspector, OpcionesInspector } from "./esquema/inspector.js";
 export { compararEsquemas } from "./esquema/comparar.js";
 export type { CambioEsquema, GravedadCambio } from "./esquema/comparar.js";
 export { tipoSemantico, tipoIndice, leerOpenApi, traducirTabla } from "./esquema/traducir.js";

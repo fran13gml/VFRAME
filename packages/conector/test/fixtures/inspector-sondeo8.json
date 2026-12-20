@@ -1,0 +1,3581 @@
+{
+ "contrato": "1.0",
+ "generado": "Wed Nov 25 07:47:27 2026 GMT+0100",
+ "huella": "sha256:3160d76ac5a3350e719ec91090109129230c3a9d63e4809bcdce8151ca3c204e",
+ "solucion": {
+  "nombre": "vERP_2",
+  "version": "",
+  "build": 16
+ },
+ "proyectos": [
+  {
+   "alias": "velneo_verp_2_app",
+   "id": "4ekd5b99.vca",
+   "nombre": "vERP_2_app",
+   "tipo": "aplicacion",
+   "version": "38.0",
+   "guardado": "Wed Nov 25 07:47:27 2026 GMT+0100",
+   "historia": 23411,
+   "hereda": [
+    "4ek4uta3.vcd"
+   ]
+  },
+  {
+   "alias": "velneo_verp_2_dat",
+   "id": "4ek4uta3.vcd",
+   "nombre": "vERP_2_dat",
+   "tipo": "datos",
+   "version": "38.0",
+   "guardado": "Sun Dec 20 19:23:11 2026 GMT+0100",
+   "historia": 7757,
+   "hereda": []
+  }
+ ],
+ "tablas": [
+  {
+   "idRef": "velneo_verp_2_dat/ART_M",
+   "id": "ART_M",
+   "proyecto": "velneo_verp_2_dat",
+   "heredada": false,
+   "nombre": "Artículos",
+   "nombreSingular": "Artículo",
+   "tipo": "maestra",
+   "enMemoria": false,
+   "privada": false,
+   "comentarios": "",
+   "clave": [
+    "ID"
+   ],
+   "campos": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 16777215,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "EMP",
+     "nombre": "Empresa",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": 4,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/EMP_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "EMP_DIV",
+     "nombre": "División de la empresa",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": 4,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/EMP_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "NAME",
+     "nombre": "Nombre",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 160,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "NOM_TPV",
+     "nombre": "Nombre TPV",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 160,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "DSC",
+     "nombre": "Descripción",
+     "tipo": "textoLargo",
+     "velneo": {
+      "tipo": 11,
+      "subtipoObjeto": 1,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "IMG",
+     "nombre": "Imagen",
+     "tipo": "imagen",
+     "velneo": {
+      "tipo": 11,
+      "subtipoObjeto": 0,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "IMG_CHG_TIM",
+     "nombre": "Fecha/Hora cambio",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "FAM",
+     "nombre": "Familia",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": 8,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/FAM_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "PRV",
+     "nombre": "Proveedor",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 16777215,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/ENT_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "TIP_MAT",
+     "nombre": "Tipo de material",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": 4,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/TIP_MAT_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "REF",
+     "nombre": "N/Referencia",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 2,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 24,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "COD_BAR",
+     "nombre": "Código de Barras",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 20,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "UND",
+     "nombre": "Unidad",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 2,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "REG_IVA_COM",
+     "nombre": "IVA compras",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 2
+     },
+     "longitud": 1,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "estatica",
+      "tabla": null,
+      "velneo": 2
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "REG_IVA_VTA",
+     "nombre": "IVA ventas",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 2
+     },
+     "longitud": 1,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "estatica",
+      "tabla": null,
+      "velneo": 2
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "PDT_REC",
+     "nombre": "Pendiente de recibir",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 6,
+     "conSigno": true,
+     "min": -140737488.35532698,
+     "max": 140737488.35532698,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PDT_SRV",
+     "nombre": "Pendiente de enviar",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 6,
+     "conSigno": true,
+     "min": -140737488.35532698,
+     "max": 140737488.35532698,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PDT_PRP",
+     "nombre": "Pendiente de preparar",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 6,
+     "conSigno": true,
+     "min": -140737488.35532698,
+     "max": 140737488.35532698,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "EXS",
+     "nombre": "Existencias",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 6,
+     "conSigno": true,
+     "min": -140737488.35532698,
+     "max": 140737488.35532698,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "EXS_DIS",
+     "nombre": "Existencia disponible",
+     "tipo": "formula",
+     "velneo": {
+      "tipo": 12,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "EXS_TEO",
+     "nombre": "Existencia teórica",
+     "tipo": "formula",
+     "velneo": {
+      "tipo": 12,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "STK_MIN",
+     "nombre": "Stock mínimo",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 3,
+     "conSigno": false,
+     "min": 0,
+     "max": 1099511627.775,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "BAJ_MIN",
+     "nombre": "Bajo mínimos",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "TPV_VIS",
+     "nombre": "Visible TPV",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "ORD_TPV",
+     "nombre": "Orden TPV",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 255,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PVP",
+     "nombre": "Precio",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 6,
+     "conSigno": true,
+     "min": -140737488.35532698,
+     "max": 140737488.35532698,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PVP_TPV",
+     "nombre": "Precio TPV",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 6,
+     "conSigno": true,
+     "min": -140737488.35532698,
+     "max": 140737488.35532698,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PVP_IVA_INC",
+     "nombre": "Precio de venta con IVA incluido",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "NO_STK",
+     "nombre": "No gestionar stocks",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "GES_LOT",
+     "nombre": "Sizes and Colors",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "INV_VAL_EMP",
+     "nombre": "Inventario valorado. Empresa",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 4,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "INV_VAL_ALM",
+     "nombre": "Inventario valorado. Almacén",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 8,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "INV_VAL_FCH",
+     "nombre": "Inventario valorado. Fecha",
+     "tipo": "fecha",
+     "velneo": {
+      "tipo": 7,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "INV_VAL",
+     "nombre": "Inventario valorado",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 6
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "singular_plural_indice",
+      "tabla": "velneo_verp_2_dat/MOV_G",
+      "velneo": 6
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "NUM_SER",
+     "nombre": "Usa números de serie",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "WEB_VIS",
+     "nombre": "Visible web",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "COD_IMG_WP",
+     "nombre": "Código Imagen WordPress",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 1.2089258196146292e+24,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "ALT_USR",
+     "nombre": "Creado por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "MOD_USR",
+     "nombre": "Modificado Por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ALT_TIM",
+     "nombre": "Creado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "MOD_TIM",
+     "nombre": "Modificado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "OFF",
+     "nombre": "Desactivado",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "OFF_USR",
+     "nombre": "Desactivado por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "OFF_TIM",
+     "nombre": "Desactivado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "TYC",
+     "nombre": "Sizes and Colors",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "NUM_SER_COM",
+     "nombre": "Nº serie comprados",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": true,
+     "min": -8388607,
+     "max": 8388607,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "NUM_SER_VTA",
+     "nombre": "Nº serie vendidos",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": true,
+     "min": -8388607,
+     "max": 8388607,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "MOUNJABOY",
+     "nombre": "",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 40,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "EXTENSION_ART_M_EXT",
+     "nombre": "",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 8
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro_extension",
+      "tabla": "velneo_verp_2_dat/ART_M_EXT",
+      "velneo": 8
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "EXTENSION_EXT_ART_SER_M",
+     "nombre": "",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 8
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro_extension",
+      "tabla": "velneo_verp_2_dat/EXT_ART_SER_M",
+      "velneo": 8
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "EXTENSION_EXT_ART_TYC_M",
+     "nombre": "",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 8
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro_extension",
+      "tabla": "velneo_verp_2_dat/EXT_ART_TYC_M",
+      "velneo": 8
+     },
+     "campoPadre": null
+    }
+   ],
+   "indices": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ID_ON",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ID_TPV",
+     "nombre": "Artículo TPV",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "NAME",
+     "nombre": "Nombre",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "1",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "12",
+        "Conversión": "8",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "NOM_TOD",
+     "nombre": "Nombre (todos)",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "1",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "12",
+        "Conversión": "8",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "WORDS",
+     "nombre": "Palabras",
+     "tipo": "palabras",
+     "partes": [
+      {
+       "campo": "DSC",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "DSC",
+        "Fórmula": "",
+        "Longitud": "8",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "160",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "REF",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "REF",
+        "Fórmula": "",
+        "Longitud": "24",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "PARTS",
+     "nombre": "Trozos",
+     "tipo": "trozos_palabras",
+     "partes": [
+      {
+       "campo": "DSC",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "DSC",
+        "Fórmula": "",
+        "Longitud": "8",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "160",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "REF",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "REF",
+        "Fórmula": "",
+        "Longitud": "24",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "COD_BAR",
+     "nombre": "Código de Barras",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "COD_BAR",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "COD_BAR",
+        "Fórmula": "",
+        "Longitud": "20",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "EMP",
+     "nombre": "Empresa",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "EMP",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "EMP",
+        "Fórmula": "",
+        "Longitud": "4",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "FAM",
+     "nombre": "Familias",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "FAM",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "FAM",
+        "Fórmula": "",
+        "Longitud": "8",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "FAM_ID_TPV",
+     "nombre": "Familia y Artículo TPV",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "FAM",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "FAM",
+        "Fórmula": "",
+        "Longitud": "8",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "IMG_CHG_TIM",
+     "nombre": "Fecha/Hora cambio",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "IMG_CHG_TIM",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "IMG_CHG_TIM",
+        "Fórmula": "",
+        "Longitud": "4",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "PAR_ERP",
+     "nombre": "Parámetros maestros vERP",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "EMP",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "EMP",
+        "Fórmula": "",
+        "Longitud": "4",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "PRV",
+     "nombre": "Proveedor",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "PRV",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "PRV",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "REF",
+     "nombre": "Referencia",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "REF",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "REF",
+        "Fórmula": "",
+        "Longitud": "24",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "TIP_MAT",
+     "nombre": "Tipo de material",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "TIP_MAT",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "TIP_MAT",
+        "Fórmula": "",
+        "Longitud": "4",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "WEB",
+     "nombre": "Visible web",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "WEB_VIS",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "WEB_VIS",
+        "Fórmula": "",
+        "Longitud": "1",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    }
+   ],
+   "plurales": [
+    {
+     "id": "ART_PRV_G_ART_FCH",
+     "nombre": "Artículos proveedores",
+     "tabla": "velneo_verp_2_dat/ART_PRV_G",
+     "indice": "ART_FCH"
+    },
+    {
+     "id": "ART_PRV_G_ART_PRV",
+     "nombre": "Artículos proveedores: Artículos y proveedores",
+     "tabla": "velneo_verp_2_dat/ART_PRV_G",
+     "indice": "ART_PRV"
+    },
+    {
+     "id": "AJU_INV_LIN_G_ART",
+     "nombre": "",
+     "tabla": "velneo_verp_2_dat/AJU_INV_LIN_G",
+     "indice": "ART"
+    }
+   ]
+  },
+  {
+   "idRef": "velneo_verp_2_dat/ART_PRV_G",
+   "id": "ART_PRV_G",
+   "proyecto": "velneo_verp_2_dat",
+   "heredada": false,
+   "nombre": "Artículos proveedores",
+   "nombreSingular": "Artículo proveedor",
+   "tipo": "maestra",
+   "enMemoria": false,
+   "privada": false,
+   "comentarios": "",
+   "clave": [
+    "ID"
+   ],
+   "campos": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 16777215,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "ART",
+     "nombre": "Artículo",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 16777215,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/ART_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "PRV",
+     "nombre": "Proveedor",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 16777215,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/ENT_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "REF_PRV",
+     "nombre": "Referencia del proveedor",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 2,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 15,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "FCH",
+     "nombre": "Fecha",
+     "tipo": "fecha",
+     "velneo": {
+      "tipo": 7,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PRE",
+     "nombre": "Precio",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 6,
+     "conSigno": false,
+     "min": 0,
+     "max": 281474976.710655,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "POR_DTO",
+     "nombre": "% descuento",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 2,
+     "conSigno": false,
+     "min": 0,
+     "max": 655.35,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PRE_NET",
+     "nombre": "Precio neto",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 6,
+     "conSigno": false,
+     "min": 0,
+     "max": 281474976.710655,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PRE_COS",
+     "nombre": "Coste",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 6,
+     "conSigno": false,
+     "min": 0,
+     "max": 281474976.710655,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "OFF",
+     "nombre": "Desactivado",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    }
+   ],
+   "indices": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ID_OFF",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ART_PRV",
+     "nombre": "Artículos y proveedores",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ART",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ART",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "PRV",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "PRV",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "FCH",
+     "nombre": "Fecha",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "FCH",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "FCH",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "PRV",
+     "nombre": "Proveedor",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "PRV",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "PRV",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "ART",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ART",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ART_FCH",
+     "nombre": "Artículos y fecha",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "ART",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ART",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "FCH",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "FCH",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "REF_PRV",
+     "nombre": "Referencia del proveedor",
+     "tipo": "trozos_palabras",
+     "partes": [
+      {
+       "campo": "REF_PRV",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "REF_PRV",
+        "Fórmula": "",
+        "Longitud": "15",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    }
+   ],
+   "plurales": []
+  },
+  {
+   "idRef": "velneo_verp_2_dat/FAM_M",
+   "id": "FAM_M",
+   "proyecto": "velneo_verp_2_dat",
+   "heredada": false,
+   "nombre": "Familias",
+   "nombreSingular": "Familia",
+   "tipo": "arbolada",
+   "enMemoria": false,
+   "privada": false,
+   "comentarios": "",
+   "clave": [
+    "ID"
+   ],
+   "campos": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 8,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "NAME",
+     "nombre": "Nombre",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 1,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 35,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "IMG",
+     "nombre": "Imagen",
+     "tipo": "imagen",
+     "velneo": {
+      "tipo": 11,
+      "subtipoObjeto": 0,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "IMG_CHG_TIM",
+     "nombre": "Fecha/Hora cambio",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "TPV_VIS",
+     "nombre": "Visible TPV",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "ORD_TPV",
+     "nombre": "Orden TPV",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 255,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "ALT_USR",
+     "nombre": "Creado por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "MOD_USR",
+     "nombre": "Modificado Por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ALT_TIM",
+     "nombre": "Creado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "MOD_TIM",
+     "nombre": "Modificado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "OFF",
+     "nombre": "Desactivado",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "OFF_USR",
+     "nombre": "Desactivado por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "OFF_TIM",
+     "nombre": "Desactivado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    }
+   ],
+   "indices": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "8",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ID_ON",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "8",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "NAME",
+     "nombre": "Alfabético",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "1",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "12",
+        "Conversión": "8",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "NOM_TOD",
+     "nombre": "Alfabético (todas)",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "1",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "12",
+        "Conversión": "8",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "WORDS",
+     "nombre": "Palabras",
+     "tipo": "palabras",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "35",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "PARTS",
+     "nombre": "Trozos de palabras",
+     "tipo": "trozos_palabras",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "35",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ID_TPV",
+     "nombre": "Alfabético",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "8",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "IMG_CHG_TIM",
+     "nombre": "Fecha/Hora cambio",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "IMG_CHG_TIM",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "IMG_CHG_TIM",
+        "Fórmula": "",
+        "Longitud": "4",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "OFF",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "8",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    }
+   ],
+   "plurales": [
+    {
+     "id": "ART_M_FAM",
+     "nombre": "Artículos",
+     "tabla": "velneo_verp_2_dat/ART_M",
+     "indice": "FAM"
+    },
+    {
+     "id": "ART_M_FAM_ID_TPV",
+     "nombre": "Artículos: Familia y Artículo TPV",
+     "tabla": "velneo_verp_2_dat/ART_M",
+     "indice": "FAM_ID_TPV"
+    },
+    {
+     "id": "FAC_LIN_T_FAM",
+     "nombre": "Líneas de facturas simplificadas (Deprecated)",
+     "tabla": "velneo_verp_2_dat/FAC_LIN_T",
+     "indice": "FAM"
+    }
+   ]
+  },
+  {
+   "idRef": "velneo_verp_2_dat/FPG_M",
+   "id": "FPG_M",
+   "proyecto": "velneo_verp_2_dat",
+   "heredada": false,
+   "nombre": "Formas de pago",
+   "nombreSingular": "Forma de pago",
+   "tipo": "maestra",
+   "enMemoria": false,
+   "privada": false,
+   "comentarios": "",
+   "clave": [
+    "ID"
+   ],
+   "campos": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 255,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "NAME",
+     "nombre": "Nombre",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 40,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "DOC_TIP",
+     "nombre": "Tipo de documento",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": 4,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/DOC_TIP_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "NUM_VTO",
+     "nombre": "Nº de vencimientos",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 255,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "DIA_VTO_1",
+     "nombre": "Días primer vencimiento",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 255,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "DIA_ENT_VTO",
+     "nombre": "Días entre vencimientos",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 255,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "APL_CND_ESP",
+     "nombre": "Aplicar condiciones especiales",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "CND_ESP",
+     "nombre": "Condiciones especiales",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 170,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "TPV",
+     "nombre": "TPV",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "FPG_TPV_TIP",
+     "nombre": "Tipos de forma para TPV",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 2
+     },
+     "longitud": 1,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "estatica",
+      "tabla": null,
+      "velneo": 2
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "PRO_PRT_PRY",
+     "nombre": "Proceso emisión: Proyecto",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 50,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PRO_PRT_OBJ_ID",
+     "nombre": "Proceso emisión: Objeto",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 50,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "PRO_PRT_OBJ_ID_REF",
+     "nombre": "Proceso emisión: idRef del objeto",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": 100,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "INF_DEF_W",
+     "nombre": "Definición de informe",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 0,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": 40,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/INF_DEF_W",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ALT_USR",
+     "nombre": "Creado por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "MOD_USR",
+     "nombre": "Modificado Por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ALT_TIM",
+     "nombre": "Creado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "MOD_TIM",
+     "nombre": "Modificado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "OFF",
+     "nombre": "Desactivado",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "OFF_USR",
+     "nombre": "Desactivado por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "OFF_TIM",
+     "nombre": "Desactivado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    }
+   ],
+   "indices": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "1",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ID_TPV",
+     "nombre": "Código (TPV)",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "1",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ID_ON",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "1",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "NAME",
+     "nombre": "Alfabético",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "1",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "12",
+        "Conversión": "7",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "NAME_TPV",
+     "nombre": "Alfabético (TPV)",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "1",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "12",
+        "Conversión": "7",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "NOM_TOD",
+     "nombre": "Nombre (todos)",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "1",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "12",
+        "Conversión": "8",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "WORDS",
+     "nombre": "Palabras",
+     "tipo": "palabras",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "40",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "WORDS_TPV",
+     "nombre": "Palabras (TPV)",
+     "tipo": "palabras",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "40",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "PARTS",
+     "nombre": "Trozos de palabras",
+     "tipo": "trozos_palabras",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "40",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "PARTS_TPV",
+     "nombre": "Trozos de palabras (TPV)",
+     "tipo": "trozos_palabras",
+     "partes": [
+      {
+       "campo": "NAME",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "NAME",
+        "Fórmula": "",
+        "Longitud": "40",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "DOC_TIP",
+     "nombre": "Tipos de documentos",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "DOC_TIP",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "DOC_TIP",
+        "Fórmula": "",
+        "Longitud": "4",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "INF_DEF_W",
+     "nombre": "Definiciones de informes",
+     "tipo": "acepta_repetidas",
+     "partes": [
+      {
+       "campo": "INF_DEF_W",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "INF_DEF_W",
+        "Fórmula": "",
+        "Longitud": "40",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    }
+   ],
+   "plurales": [
+    {
+     "id": "APU_C_FPG",
+     "nombre": "Apuntes",
+     "tabla": "velneo_verp_2_dat/APU_C",
+     "indice": "FPG"
+    }
+   ]
+  },
+  {
+   "idRef": "velneo_verp_2_dat/SER_CNT_M",
+   "id": "SER_CNT_M",
+   "proyecto": "velneo_verp_2_dat",
+   "heredada": false,
+   "nombre": "Contadores de series de facturas",
+   "nombreSingular": "Contador de serie de factura",
+   "tipo": "maestra",
+   "enMemoria": false,
+   "privada": false,
+   "comentarios": "",
+   "clave": [
+    "ID"
+   ],
+   "campos": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 16777215,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "EMP",
+     "nombre": "Empresa",
+     "tipo": "texto",
+     "velneo": {
+      "tipo": 3,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": 4,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/EMP_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "SER",
+     "nombre": "Serie",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 255,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/SER_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "EJE",
+     "nombre": "Ejercicio",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": "EMP"
+    },
+    {
+     "id": "ULT_COM_PED",
+     "nombre": "Último pedido de compra",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 6
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "singular_plural_indice",
+      "tabla": "velneo_verp_2_dat/COM_PED_G",
+      "velneo": 6
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ULT_COM_ALB",
+     "nombre": "Último albarán de compra",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 6
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "singular_plural_indice",
+      "tabla": "velneo_verp_2_dat/COM_ALB_G",
+      "velneo": 6
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ULT_COM_FAC",
+     "nombre": "Última factura de compra",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 6
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "singular_plural_indice",
+      "tabla": "velneo_verp_2_dat/COM_FAC_G",
+      "velneo": 6
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ULT_VTA_PRE",
+     "nombre": "Último presupuesto de venta",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 6
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "singular_plural_indice",
+      "tabla": "velneo_verp_2_dat/VTA_PRE_G",
+      "velneo": 6
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ULT_VTA_PED",
+     "nombre": "Último pedido de venta",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 6
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "singular_plural_indice",
+      "tabla": "velneo_verp_2_dat/VTA_PED_G",
+      "velneo": 6
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ULT_VTA_ALB",
+     "nombre": "Último albarán de venta",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 6
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "singular_plural_indice",
+      "tabla": "velneo_verp_2_dat/VTA_ALB_G",
+      "velneo": 6
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ULT_VTA_FAC",
+     "nombre": "Última factura de venta",
+     "tipo": "punteroVirtual",
+     "velneo": {
+      "tipo": 18,
+      "subtipoObjeto": null,
+      "enlace": 6
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": true,
+     "privado": false,
+     "enlace": {
+      "tipo": "singular_plural_indice",
+      "tabla": "velneo_verp_2_dat/VTA_FAC_G",
+      "velneo": 6
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ALT_USR",
+     "nombre": "Creado por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "MOD_USR",
+     "nombre": "Modificado Por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "ALT_TIM",
+     "nombre": "Creado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "MOD_TIM",
+     "nombre": "Modificado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "OFF",
+     "nombre": "Desactivado",
+     "tipo": "booleano",
+     "velneo": {
+      "tipo": 10,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    },
+    {
+     "id": "OFF_USR",
+     "nombre": "Desactivado por",
+     "tipo": "numero",
+     "velneo": {
+      "tipo": 6,
+      "subtipoObjeto": null,
+      "enlace": 1
+     },
+     "longitud": null,
+     "decimales": 0,
+     "conSigno": false,
+     "min": 0,
+     "max": 65535,
+     "calculado": false,
+     "privado": false,
+     "enlace": {
+      "tipo": "maestro",
+      "tabla": "velneo_verp_2_dat/USR_M",
+      "velneo": 1
+     },
+     "campoPadre": null
+    },
+    {
+     "id": "OFF_TIM",
+     "nombre": "Desactivado el",
+     "tipo": "fechaHora",
+     "velneo": {
+      "tipo": 9,
+      "subtipoObjeto": null,
+      "enlace": 0
+     },
+     "longitud": null,
+     "decimales": null,
+     "conSigno": null,
+     "min": null,
+     "max": null,
+     "calculado": false,
+     "privado": false,
+     "enlace": null,
+     "campoPadre": null
+    }
+   ],
+   "indices": [
+    {
+     "id": "ID",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ID_ON",
+     "nombre": "Código",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "ID",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "ID",
+        "Fórmula": "",
+        "Longitud": "3",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "SER",
+     "nombre": "Serie, Empresa y Ejercicio",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "SER",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "SER",
+        "Fórmula": "",
+        "Longitud": "1",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "EMP",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "EMP",
+        "Fórmula": "",
+        "Longitud": "4",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "EJE",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "EJE",
+        "Fórmula": "",
+        "Longitud": "2",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    },
+    {
+     "id": "EMP_SER_EJE",
+     "nombre": "Empresa, serie y ejercicio",
+     "tipo": "clave_unica",
+     "partes": [
+      {
+       "campo": "EMP",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "EMP",
+        "Fórmula": "",
+        "Longitud": "4",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "SER",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "SER",
+        "Fórmula": "",
+        "Longitud": "1",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      },
+      {
+       "campo": "EJE",
+       "propiedades": {
+        "Modo": "0",
+        "Campo": "EJE",
+        "Fórmula": "",
+        "Longitud": "2",
+        "Conversión": "0",
+        "Decimales": "0",
+        "Signo": "false"
+       }
+      }
+     ]
+    }
+   ],
+   "plurales": [
+    {
+     "id": "COM_ALB_G_SER_CNT_NUM",
+     "nombre": "Albaranes de compra",
+     "tabla": "velneo_verp_2_dat/COM_ALB_G",
+     "indice": "SER_CNT_NUM"
+    }
+   ]
+  }
+ ],
+ "tablasEstaticas": [],
+ "busquedas": [],
+ "procesos": [],
+ "avisos": []
+}

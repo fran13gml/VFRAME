@@ -5,6 +5,27 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-20 (4) — Inspector de esquema con Velneo real (sondeo 8) y conector
+
+**Hecho** (`claude/HALLAZGOS-INSPECTOR-V38.md`)
+- Sondeo 8 sobre vERP: 283 tablas, 5.756 campos, 1.585 enlaces con su tabla destino (salvo los de tabla estática), 1.406 plurales y 2.417 índices con sus partes. Son 3,3 MB y tarda unos 20 s por llamada.
+- `FWK_INSPECTOR.js` corregido:
+  - ya no usa `theApp`, que el motor JS nuevo de Velneo 35+ no define;
+  - calcula el SHA-256 por su cuenta;
+  - normaliza las referencias `idProyecto/OBJETO` y pasa las fechas a ISO;
+  - guarda el tamaño en bytes en `velneo.buffer`;
+  - devuelve trozos de 2 MB.
+- Conector:
+  - `leerInspector` y `enriquecerConInspector`, integrados en `importarEsquema` (opcional, con avisos resumidos);
+  - tiempo máximo por petición (`timeoutMs`);
+  - rechaza un proceso antiguo que devuelva más de 20 trozos.
+- `esquema.lock.json`: tabla destino de los enlaces, subtipo de los campos objeto, partes de los índices, plurales, singular y tipo de tabla. Todo opcional.
+- Pruebas: conector 75 (fixture recortado del sondeo real), modelo 348, runtime 70, editor 79 y 99 e2e.
+
+**Queda**
+- Que Frankie instale la versión nueva del proceso y compruebe los trozos de 2 MB.
+- Usar las relaciones: fórmulas `#PUNTERO.CAMPO`, buscador de maestro automático, columnas del maestro, líneas desde plurales, comandos de maestros y asistente.
+
 ## 2026-12-20 (3) — Plan de la versión interna e inspector de esquema
 
 **Decidido** (`claude/PLAN-VERSION-INTERNA.md`)

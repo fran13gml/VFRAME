@@ -20,6 +20,8 @@ export interface OpcionesProceso {
    * Las acciones usan POST (por defecto).
    */
   soloLectura?: boolean;
+  /** Tiempo máximo de la llamada, para procesos largos conocidos (inspector de esquema). */
+  timeoutMs?: number;
 }
 
 interface RespuestaProceso {
@@ -45,10 +47,10 @@ export class Procesos {
     let r: RespuestaProceso;
     if (op.soloLectura) {
       for (const [k, v] of Object.entries(argumentos)) q.set(id(k, "Variable"), v === null ? "" : valorQuery(v));
-      r = await this.http.json<RespuestaProceso>("GET", ruta, { query: q });
+      r = await this.http.json<RespuestaProceso>("GET", ruta, { query: q, timeoutMs: op.timeoutMs });
     } else {
       for (const k of Object.keys(argumentos)) id(k, "Variable");
-      r = await this.http.json<RespuestaProceso>("POST", ruta, { query: q, cuerpo: { arguments: argumentos } });
+      r = await this.http.json<RespuestaProceso>("POST", ruta, { query: q, cuerpo: { arguments: argumentos }, timeoutMs: op.timeoutMs });
     }
     return {
       idProceso: r.processId,

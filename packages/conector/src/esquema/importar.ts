@@ -5,12 +5,14 @@
  * 2. data/tables/{T}/schema de todas, en paralelo (8 por defecto).
  * 3. data/static-tables + ítems.
  * 4. openapi.json de la credencial de diseño y de cada rol, con If-None-Match → permisos, procesos y búsquedas.
- * 5. Huella SHA-256 de la estructura.
+ * 5. Inspector de esquema (FWK_INSPECTOR), si está instalado: enlaces, plurales, subtipos, partes de índices.
+ * 6. Huella SHA-256 de la estructura.
  * Un fallo en una tabla no detiene la importación: queda en `avisos`.
  */
 import { createHash } from "node:crypto";
 import { VelneoError } from "../errores.js";
 import type { ClienteVelneo } from "../index.js";
+import { enriquecerConInspector, leerInspector } from "./inspector.js";
 import { leerOpenApi, traducirTabla, type OpenApiInstancia } from "./traducir.js";
 import { FORMATO_ESQUEMA, type AvisoEsquema, type EsquemaLock, type PermisosRol, type TablaEsquema, type TablaEstaticaEsquema } from "./tipos.js";
 
@@ -26,6 +28,8 @@ export interface OpcionesImportar {
   alProgreso?: (mensaje: string) => void;
   /** Reloj (tests). */
   ahora?: () => Date;
+  /** Usar el inspector de esquema si está instalado. Por defecto sí; false para importaciones rápidas. */
+  inspector?: boolean;
 }
 
 export const ROL_DISENO = "diseno";
@@ -148,6 +152,22 @@ export async function importarEsquema(op: OpcionesImportar): Promise<EsquemaLock
     }
   }
 
+  // 5. Inspector (opcional): un fallo no tumba la importación, queda en avisos.
+  let inspector: EsquemaLock["inspector"] = null;
+  if (op.inspector !== false) {
+    try {
+      const ins = await leerInspector(diseno, { alProgreso: progreso });
+      if (ins) {
+        enriquecerConInspector(tablas, ins, avisos);
+        inspector = { contrato: ins.contrato, huella: ins.huella, generado: ins.generado };
+      } else {
+        avisos.push({ codigo: "INSPECTOR_NO_INSTALADO", objeto: "FWK_INSPECTOR", mensaje: "Sin inspector: los punteros no saben su tabla maestra y no hay plurales (PLAN-VERSION-INTERNA.md §3)" });
+      }
+    } catch (e) {
+      avisos.push({ codigo: "INSPECTOR_FALLO", objeto: "FWK_INSPECTOR", mensaje: textoError(e) });
+    }
+  }
+
   // Coherencia: tablas que el OpenAPI de diseño ve pero schema no pudo leer
   for (const t of Object.keys(roles[ROL_DISENO]?.tablas ?? {})) {
     if (!tablas.some((x) => x.id === t) && !avisos.some((a) => a.objeto === t)) {
@@ -165,5 +185,5 @@ export async function importarEsquema(op: OpcionesImportar): Promise<EsquemaLock
     roles,
     avisos: avisos.sort((a, b) => a.objeto.localeCompare(b.objeto)),
   };
-  return { ...base, generado: (op.ahora?.() ?? new Date()).toISOString(), huella: calcularHuella(base) };
+  return { ...base, generado: (op.ahora?.() ?? new Date()).toISOString(), huella: calcularHuella(base), inspector };
 }

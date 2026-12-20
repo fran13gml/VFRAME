@@ -120,6 +120,26 @@ function sha256(texto) {
   return hex;
 }
 
+// ---------- Referencias ----------
+// Velneo a veces da «idProyecto/OBJETO» (p. ej. «4ek4uta3.vcd/ALM_M») en vez de «alias/OBJETO», y «/» si no hay.
+function aliasDeId(idProyecto) {
+  var ps = proyectosDeLaSolucion();
+  for (var i = 0; i < ps.length; i++) if (String(ps[i].id()) === idProyecto) return String(ps[i].alias());
+  if (proyectosPorAlias) for (var a in proyectosPorAlias) if (String(proyectosPorAlias[a].id()) === idProyecto) return a;
+  return idProyecto;
+}
+function normalizarRef(ref) {
+  var r = String(ref || "");
+  var i = r.indexOf("/");
+  if (i < 0) return r || null;
+  if (i === r.length - 1) return null;
+  return aliasDeId(r.substring(0, i)) + r.substring(i);
+}
+function fechaISO(v) {
+  if (v && typeof v.toISOString === "function") { try { return v.toISOString(); } catch (e) { /* fecha no válida */ } }
+  return String(v || "");
+}
+
 // ---------- Tipos ----------
 var TIPOS_TABLA = ["maestra", "historica", "submaestra", "arbolada", "extension"];
 var TIPOS_INDICE = ["clave_unica", "palabras", "multiples_claves", "acepta_repetidas", "trozos_palabras"];
@@ -156,7 +176,7 @@ function proyectosDeLaSolucion() {
 function datosProyecto(p) {
   var hereda = [];
   intenta("HERENCIA", p.alias(), function () {
-    for (var i = 0; i < p.legacyProjectCount(); i++) hereda.push(String(p.legacyProjectId(i)));
+    for (var i = 0; i < p.legacyProjectCount(); i++) hereda.push(aliasDeId(String(p.legacyProjectId(i))));
   });
   return {
     alias: String(p.alias()),
@@ -164,7 +184,7 @@ function datosProyecto(p) {
     nombre: String(p.name()),
     tipo: p.type() === 0 ? "datos" : "aplicacion",
     version: String(intenta("VERSION", p.alias(), function () { return p.version(); }, "")),
-    guardado: String(intenta("GUARDADO", p.alias(), function () { return p.saved(); }, "")),
+    guardado: fechaISO(intenta("GUARDADO", p.alias(), function () { return p.saved(); }, "")),
     historia: Number(intenta("HISTORIA", p.alias(), function () { return p.history(); }, 0)),
     hereda: hereda
   };
@@ -231,21 +251,36 @@ function describirTabla(t, heredada) {
           var info = intenta("ENLACE_DESTINO_INFO", idRef + "." + id, function () { return t.fieldBoundedTableInfo(n); }, null);
           destino = info ? String(info.idRef()) : aliasDe(idRef) + "/" + destino;
         }
-        enlace = { tipo: TIPOS_ENLACE[tipoEnlace] || "desconocido", tabla: destino || null, velneo: tipoEnlace };
+        enlace = { tipo: TIPOS_ENLACE[tipoEnlace] || "desconocido", tabla: normalizarRef(destino), velneo: tipoEnlace };
+        // Enlace a tabla estática: fieldBoundedTableId llega vacío (sondeo 8). Se busca en las propiedades del campo.
+        if (!enlace.tabla && oTabla) {
+          var props = intenta("ENLACE_ESTATICA", idRef + "." + id, function () {
+            var of = oTabla.subObjectInfo(VObjectInfo.TypeField, id);
+            var r = {};
+            if (of && !of.isNull()) for (var k = 0; k < of.propertyCount(); k++) r[String(of.propertyName(k))] = String(of.propertyData(k));
+            return r;
+          }, {});
+          for (var nombreProp in props) {
+            var v = props[nombreProp];
+            if (v && v.indexOf("/") > 0 && /est[aá]tica|static|enlace|tabla/i.test(nombreProp)) { enlace.tabla = normalizarRef(v); break; }
+          }
+          if (!enlace.tabla) enlace.propiedades = props; // [VALIDAR] para ver dónde guarda Velneo la tabla estática
+        }
       }
       var privado = false;
       if (oTabla) privado = !!intenta("PRIVADO_CAMPO", idRef + "." + id, function () {
         var of = oTabla.subObjectInfo(VObjectInfo.TypeField, id);
         return of && !of.isNull() && of.isPrivate();
       }, false);
-      var longitud = tipo >= 0 && tipo <= 5 ? intenta("LONGITUD", idRef + "." + id, function () { return t.fieldBufferLen(n); }, null) : null;
+      // fieldBufferLen da BYTES (sondeo 8: NAME de Alfa256 = 160); la longitud en caracteres sale del schema de la API.
+      var buffer = tipo >= 0 && tipo <= 5 ? intenta("LONGITUD", idRef + "." + id, function () { return t.fieldBufferLen(n); }, null) : null;
       campos.push({
         id: id,
         nombre: String(t.fieldName(n)),
         comentarios: String(intenta("COMENTARIOS", idRef + "." + id, function () { return t.fieldComments(n); }, "")),
         tipo: tipoSemantico(tipo, subtipo, decimales),
-        velneo: { tipo: tipo, subtipoObjeto: subtipo, enlace: tipoEnlace },
-        longitud: longitud, // [VALIDAR] bytes del buffer frente a caracteres
+        velneo: { tipo: tipo, subtipoObjeto: subtipo, enlace: tipoEnlace, buffer: buffer },
+        longitud: null,
         decimales: decimales,
         conSigno: tipo === 6 ? !!intenta("SIGNO", idRef + "." + id, function () { return t.fieldIsSigned(n); }, false) : null,
         min: tipo === 6 ? intenta("MIN", idRef + "." + id, function () { return t.fieldMinimumValue(n); }, null) : null,
@@ -366,13 +401,13 @@ function construir(filtro, conHeredadas) {
   for (var q = 0; q < elegidos.length; q++) {
     var pr = elegidos[q];
     recorrerObjetos(pr, VObjectInfo.TypeQuery, function (o) {
-      busquedas.push({ idRef: String(o.idRef()), id: String(o.id()), nombre: String(o.name()), tablaSalida: String(o.outputTableIdRef()) || null, privada: !!o.isPrivate(), accesoWeb: !!o.isAccessibleFromWeb(), variables: variablesDe(o, "VARIABLES_BUSQUEDA") });
+      busquedas.push({ idRef: String(o.idRef()), id: String(o.id()), nombre: String(o.name()), tablaSalida: normalizarRef(o.outputTableIdRef()), privada: !!o.isPrivate(), accesoWeb: !!o.isAccessibleFromWeb(), variables: variablesDe(o, "VARIABLES_BUSQUEDA") });
     });
     recorrerObjetos(pr, VObjectInfo.TypeProcess, function (o) {
       procesos.push({
         idRef: String(o.idRef()), id: String(o.id()), nombre: String(o.name()),
-        entrada: { tipo: IO[o.inputType()] || "ninguna", tabla: String(o.inputTableIdRef()) || null },
-        salida: { tipo: IO[o.outputType()] || "ninguna", tabla: String(o.outputTableIdRef()) || null },
+        entrada: { tipo: IO[o.inputType()] || "ninguna", tabla: normalizarRef(o.inputTableIdRef()) },
+        salida: { tipo: IO[o.outputType()] || "ninguna", tabla: normalizarRef(o.outputTableIdRef()) },
         variables: variablesDe(o, "VARIABLES_PROCESO"),
         privado: !!o.isPrivate(), accesoWeb: !!o.isAccessibleFromWeb()
       });

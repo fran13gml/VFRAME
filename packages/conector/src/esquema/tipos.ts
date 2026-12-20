@@ -1,7 +1,9 @@
 /**
  * Formato de esquema.lock.json (versión 1.0).
- * Lo genera el importador a partir de la API de instancia; el inspector de esquema lo enriquecerá
- * (relaciones, plurales, subtipo de objetos, partes de índices) cuando exista.
+ * Lo genera el importador a partir de la API de instancia y, si está instalado el proceso FWK_INSPECTOR,
+ * lo enriquece con lo que la API no da: tabla destino de los enlaces, plurales, subtipo de los campos
+ * objeto, partes de los índices y tipo de tabla (INSPECTOR-ESQUEMA-CONTRATO.md). Los campos que aporta el
+ * inspector son opcionales: sin él, el lock es igual que antes.
  */
 
 export const FORMATO_ESQUEMA = "1.0";
@@ -32,12 +34,15 @@ export interface CampoEsquema {
   nombre: string;
   tipo: TipoSemantico;
   /** Valores crudos de Velneo, para depurar y para el inspector. */
-  velneo: { tipo: number; longitud: number; decimales: number };
+  velneo: { tipo: number; longitud: number; decimales: number; subtipoObjeto?: number | null };
   /** Solo lectura por naturaleza (fórmulas, punteros virtuales). */
   calculado: boolean;
   /** Puntero a clave compuesta: partes de la clave destino (sin la tabla destino: la da el inspector). */
   punteroCompuesto: { id: string; tipo: TipoSemantico }[] | null;
-  /** Tabla destino del enlace. null hasta que el inspector la aporte. */
+  /**
+   * Enlace del campo (inspector). `tabla` es el id de la tabla destino tal como lo usa la API (sin alias);
+   * para `estatica`, el id de la tabla estática. null sin inspector o si el campo no enlaza.
+   */
   enlace: { tipo: string; tabla: string } | null;
 }
 
@@ -46,7 +51,21 @@ export interface IndiceEsquema {
   nombre: string;
   tipo: TipoIndice;
   velneo: { tipo: number };
+  /** Campos de las partes, en orden (inspector). Sin inspector no se conocen. */
+  partes?: string[];
 }
+
+/** Plural de una tabla (inspector): p. ej. pedido → líneas por el índice PED de la tabla de líneas. */
+export interface PluralEsquema {
+  id: string;
+  nombre: string;
+  /** Tabla de los registros del plural (id de la API). */
+  tabla: string;
+  /** Índice de `tabla` que resuelve el plural. */
+  indice: string;
+}
+
+export type TipoTabla = "maestra" | "historica" | "submaestra" | "arbolada" | "extension";
 
 export interface TablaEsquema {
   id: string;
@@ -57,6 +76,10 @@ export interface TablaEsquema {
   tieneIndiceId: boolean;
   campos: CampoEsquema[];
   indices: IndiceEsquema[];
+  /** Inspector: nombre en singular, tipo de tabla y plurales. */
+  singular?: string;
+  tipoTabla?: TipoTabla;
+  plurales?: PluralEsquema[];
 }
 
 export interface ElementoEstatico {
@@ -116,4 +139,6 @@ export interface EsquemaLock {
   /** Permisos por rol. "diseno" = la credencial de diseño (acceso completo). */
   roles: Record<string, PermisosRol>;
   avisos: AvisoEsquema[];
+  /** Datos del inspector usado; null o ausente si no estaba instalado. No entra en la huella del lock. */
+  inspector?: { contrato: string; huella: string; generado: string } | null;
 }

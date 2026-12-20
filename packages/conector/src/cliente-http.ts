@@ -54,6 +54,8 @@ export interface OpcionesPeticion {
   cuerpo?: unknown;
   /** Cabeceras extra (p. ej. If-None-Match). No pueden sustituir a Authorization. */
   cabeceras?: Record<string, string> | undefined;
+  /** Tiempo máximo de ESTA petición (p. ej. el inspector de esquema, ~20 s con vERP). Por defecto el del cliente. */
+  timeoutMs?: number | undefined;
 }
 
 const LECTURAS: ReadonlySet<MetodoHttp> = new Set(["GET", "HEAD"]);
@@ -177,6 +179,7 @@ export class ClienteHttp {
     const pagina = lectura ? this.plazoActual() : undefined;
     const limite = lectura ? Math.min(Date.now() + this.plazoLecturaMs, pagina ?? Infinity) : Infinity;
     const cc = this.cortacircuitos;
+    const tope = op.timeoutMs ?? this.timeoutMs;
     for (let intento = 1; ; intento++) {
       const paso = cc?.pasar() ?? { ok: true };
       if (!paso.ok) throw caido(metodo, rutaTraza, paso.reintentarEnMs);
@@ -185,7 +188,7 @@ export class ClienteHttp {
         cc?.liberar();
         throw sinTiempo(metodo, rutaTraza);
       }
-      const espera = Math.min(this.timeoutMs, restante);
+      const espera = Math.min(tope, restante);
       const t0 = Date.now();
       let resp: Response;
       try {
@@ -201,10 +204,10 @@ export class ClienteHttp {
         const ms = Date.now() - t0;
         this.trazar({ metodo, ruta: rutaTraza, status: 0, ms, intento });
         if (err.tipo === "certificado") cc?.liberar();
-        else if (err.tipo !== "timeout" || ms >= Math.min(ESPERA_QUE_CUENTA_MS, this.timeoutMs)) cc?.fallo();
+        else if (err.tipo !== "timeout" || ms >= Math.min(ESPERA_QUE_CUENTA_MS, tope)) cc?.fallo();
         else cc?.liberar();
         // Cortado por el plazo (no por el de la propia petición): se dice así.
-        if (err.tipo === "timeout" && espera < this.timeoutMs) err = sinTiempo(metodo, rutaTraza);
+        if (err.tipo === "timeout" && espera < tope) err = sinTiempo(metodo, rutaTraza);
         if (err.reintentable && intento < maxIntentos) {
           const w = this.retroceso(intento);
           if (Date.now() + w < limite) {

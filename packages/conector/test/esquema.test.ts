@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { compararEsquemas, crearCliente, importarEsquema, type EsquemaLock } from "../src/index.js";
+import { compararEsquemas, crearCliente, importarEsquema, leerInspector, type EsquemaLock } from "../src/index.js";
 import { fixture } from "./ayuda.js";
 
 const ETAG = '"73dbe6a14ec26c7c720ddad57dee5c1a9c12a85b"';
 
 /** Instancia simulada con respuestas reales (tablas, schema de ART_M, estáticas, OpenAPI recortado). */
-function instancia() {
+function instancia(inspector: "no" | "si" | "falla" = "no") {
   const llamadas: string[] = [];
   const fetchFalso: typeof fetch = async (entrada, init) => {
     const url = new URL(String(entrada));
@@ -32,6 +32,20 @@ function instancia() {
       if (h["if-none-match"] === ETAG) return new Response(null, { status: 304, headers: { etag: ETAG } });
       return ok(fixture("openapi-recortado.json"), { etag: ETAG });
     }
+    if (ruta === "data/processes/FWK_INSPECTOR") {
+      if (inspector === "no") {
+        return new Response('{"status":404,"detail":"no accesible con este perfil"}', { status: 404, headers: { "content-type": "application/problem+json" } });
+      }
+      // El esquema real del sondeo 8, servido en dos trozos como hace el proceso.
+      const parte = Number((JSON.parse(String(init?.body)) as { arguments: { PARTE: number } }).arguments.PARTE);
+      const texto = JSON.stringify(JSON.parse(fixture("inspector-sondeo8.json")));
+      const mitad = Math.ceil(texto.length / 2);
+      const variables =
+        inspector === "falla"
+          ? { RESULTADO: "", PARTES: 0, ERROR: "theApp is not defined" }
+          : { RESULTADO: parte === 1 ? texto.slice(0, mitad) : texto.slice(mitad), PARTES: 2, ERROR: "" };
+      return ok(JSON.stringify({ processId: "FWK_INSPECTOR", processName: "", status: "success", returnValue: null, variables }));
+    }
     throw new Error(`Ruta no simulada: ${ruta}`);
   };
   const cliente = () => crearCliente({ url: "https://77.216.204.2/fwk_api", credencial: "k", fetch: fetchFalso, reintentos: 0 });
@@ -51,7 +65,9 @@ describe("importarEsquema", () => {
 
     // 5 tablas en el catálogo; FPG_M falla → aviso, no rompe
     expect(e.tablas.map((t) => t.id)).toEqual(["ART_M", "ART_PRV_G", "FAM_M", "SER_CNT_M"]);
-    expect(e.avisos).toEqual([{ codigo: "SCHEMA_ILEGIBLE", objeto: "FPG_M", mensaje: "403: Tabla no permitida" }]);
+    expect(e.avisos.map((a) => a.codigo)).toEqual(["SCHEMA_ILEGIBLE", "INSPECTOR_NO_INSTALADO"]);
+    expect(e.avisos[0]).toEqual({ codigo: "SCHEMA_ILEGIBLE", objeto: "FPG_M", mensaje: "403: Tabla no permitida" });
+    expect(e.inspector).toBeNull();
 
     const art = e.tablas[0]!;
     expect(art.nombre).toBe("Artículos");
@@ -127,5 +143,71 @@ describe("compararEsquemas", () => {
     despues.tablas = despues.tablas.filter((t) => t.id !== "FAM_M");
     despues.huella = "sha256:otra";
     expect(compararEsquemas(antes, despues)[0]).toMatchObject({ gravedad: "rompe", ruta: "FAM_M" });
+  });
+});
+
+describe("inspector de esquema (sondeo 8)", () => {
+  it("lee los trozos y enriquece enlaces, subtipos, partes de índices y plurales", async () => {
+    const { cliente, llamadas } = instancia("si");
+    const e = await importarEsquema({ diseno: cliente(), ahora: reloj });
+    expect(llamadas.filter((l) => l === "data/processes/FWK_INSPECTOR")).toHaveLength(2);
+    expect(e.inspector).toMatchObject({ contrato: "1.0" });
+
+    const art = e.tablas.find((t) => t.id === "ART_M")!;
+    expect(art.singular).toBe("Artículo");
+    expect(art.tipoTabla).toBe("maestra");
+    const campo = (id: string) => art.campos.find((c) => c.id === id)!;
+    expect(campo("FAM").enlace).toEqual({ tipo: "maestro", tabla: "FAM_M" });
+    expect(campo("PRV").enlace).toEqual({ tipo: "maestro", tabla: "ENT_M" });
+    // Campos objeto: la API no distingue; el inspector sí.
+    expect(campo("IMG").tipo).toBe("imagen");
+    expect(campo("DSC").tipo).toBe("textoLargo");
+    expect(campo("IMG").velneo.subtipoObjeto).toBe(0);
+    // Partes de los índices
+    expect(art.indices.find((i) => i.id === "WORDS")?.partes).toEqual(["DSC", "NAME", "REF"]);
+    expect(art.indices.find((i) => i.id === "FAM_ID_TPV")?.partes).toEqual(["FAM", "ID"]);
+    // Plurales: solo hacia tablas que publica la API
+    expect(e.tablas.find((t) => t.id === "FAM_M")?.plurales?.map((p) => p.tabla)).toContain("ART_M");
+    expect(art.plurales?.every((p) => e.tablas.some((t) => t.id === p.tabla))).toBe(true);
+
+    // Avisos resumidos, no uno por campo
+    const codigos = e.avisos.map((a) => a.codigo);
+    expect(codigos).toContain("ENLACE_FUERA_DE_LA_API");
+    expect(codigos).toContain("ESTATICA_SIN_TABLA");
+    expect(codigos).not.toContain("INSPECTOR_NO_INSTALADO");
+  });
+
+  it("la huella cambia con el inspector y es estable entre importaciones", async () => {
+    const sin = await importarEsquema({ diseno: instancia("no").cliente(), ahora: reloj });
+    const con1 = await importarEsquema({ diseno: instancia("si").cliente(), ahora: reloj });
+    const con2 = await importarEsquema({ diseno: instancia("si").cliente(), ahora: reloj });
+    expect(con1.huella).not.toBe(sin.huella);
+    expect(con2.huella).toBe(con1.huella);
+  });
+
+  it("si el proceso falla en Velneo, la importación sigue y lo avisa", async () => {
+    const e = await importarEsquema({ diseno: instancia("falla").cliente(), ahora: reloj });
+    expect(e.inspector).toBeNull();
+    expect(e.avisos.find((a) => a.codigo === "INSPECTOR_FALLO")?.mensaje).toContain("theApp is not defined");
+    expect(e.tablas.find((t) => t.id === "ART_M")?.campos.find((c) => c.id === "FAM")?.enlace).toBeNull();
+  });
+
+  it("se puede desactivar (importación rápida)", async () => {
+    const { cliente, llamadas } = instancia("si");
+    const e = await importarEsquema({ diseno: cliente(), ahora: reloj, inspector: false });
+    expect(llamadas).not.toContain("data/processes/FWK_INSPECTOR");
+    expect(e.avisos.some((a) => a.codigo.startsWith("INSPECTOR"))).toBe(false);
+  });
+});
+
+describe("inspector antiguo (trozos de 30 KB)", () => {
+  it("no se queda media hora leyendo: lo avisa y la importación sigue", async () => {
+    const fetchFalso: typeof fetch = async () =>
+      new Response(JSON.stringify({ processId: "FWK_INSPECTOR", status: "success", returnValue: null, variables: { RESULTADO: "{", PARTES: 109, ERROR: "" } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const c = crearCliente({ url: "https://77.216.204.2/fwk_api", credencial: "k", fetch: fetchFalso, reintentos: 0 });
+    await expect(leerInspector(c)).rejects.toThrow(/109 trozos.*versión actual de FWK_INSPECTOR/);
   });
 });
