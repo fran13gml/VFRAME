@@ -18,44 +18,43 @@ Perfil de la ruta `/fwk_api`: permitir la tabla con alta, lectura y borrado.
 ### 9.2 Proceso `FWK_DISCO` (lenguaje Velneo, sin origen, acceso web, no privado)
 
 Variables locales, todas no privadas:
-- alfa: `OPERACION`, `RUTA`, `DESTINO`, `TOKEN`, `RESULTADO`, `ERROR`, `TMP`, `CUR`, `JSON`, `SEP`;
+- alfa: `OPERACION`, `RUTA`, `DESTINO`, `TOKEN`, `RESULTADO`, `ERROR`, `TMP`, `CUR`, `SEP`;
 - numéricas: `MAXIMO`, `BYTES`, `N`;
 - booleanas: `OK`, `ES_DIR`, `SOLO_LEC`;
 - fecha `FCH` y hora `HOR`.
 
+**Sin JSON** (las fórmulas de Velneo no admiten comillas simples y escapar `"` es incómodo). `RESULTADO` es **texto con separadores**:
+- `¦` (barra partida) entre campos y `¶` (calderón) entre entradas, dos caracteres que no salen en nombres de fichero;
+- VFRAME lo interpreta.
+
 ```
 Set ( ERROR, "" )
 Set ( RESULTADO, "" )
+Set ( SEP, "" )
 Set ( TMP, tempPath() + "/vframe_" + TOKEN )
 
 If ( OPERACION = "carpetas" )
-    Set ( JSON, "" )
-    Set ( SEP, "" )
     Sdv: recorrer carpetas del servidor ( Normales, CUR )
-        Set ( JSON, JSON + SEP + "{\"nombre\":\"" + CUR + "\",\"tipo\":\"normal\"}" )
-        Set ( SEP, "," )
+        Set ( RESULTADO, RESULTADO + SEP + CUR + "¦normal" )
+        Set ( SEP, "¶" )
     Sdv: recorrer carpetas del servidor ( Datos instancias, CUR )
-        Set ( JSON, JSON + SEP + "{\"nombre\":\"" + CUR + "\",\"tipo\":\"instancias\"}" )
-        Set ( SEP, "," )
-    Set ( RESULTADO, "[" + JSON + "]" )
+        Set ( RESULTADO, RESULTADO + SEP + CUR + "¦instancias" )
+        Set ( SEP, "¶" )
 
 Else If ( OPERACION = "listar" )
-    Set ( JSON, "" )
-    Set ( SEP, "" )
     Set ( N, 0 )
     Sdv: recorrer directorio del servidor ( RUTA, CUR, ES_DIR, SOLO_LEC )
         If ( MAXIMO > 0 & N >= MAXIMO )
             Finalizar bucle
         SDV: get atributos de fichero en el servidor ( CUR, FCH, HOR, BYTES, ES_DIR, OK )
-        Set ( JSON, JSON + SEP + "{\"ruta\":\"" + CUR + "\",\"directorio\":" + choose(ES_DIR, "true", "false") + ",\"soloLectura\":" + choose(SOLO_LEC, "true", "false") + ",\"bytes\":" + BYTES + ",\"fecha\":\"" + dateToString(FCH, "yyyy-MM-dd") + "\",\"hora\":\"" + timeToString(HOR, "hh:mm:ss") + "\"}" )
-        Set ( SEP, "," )
+        Set ( RESULTADO, RESULTADO + SEP + CUR + "¦" + ES_DIR + "¦" + SOLO_LEC + "¦" + BYTES + "¦" + FCH + "¦" + HOR )
+        Set ( SEP, "¶" )
         Set ( N, N + 1 )
-    Set ( RESULTADO, "[" + JSON + "]" )
 
 Else If ( OPERACION = "atributos" )
     SDV: get atributos de fichero en el servidor ( RUTA, FCH, HOR, BYTES, ES_DIR, OK )
     If ( OK )
-        Set ( RESULTADO, "{\"bytes\":" + BYTES + ",\"directorio\":" + choose(ES_DIR, "true", "false") + ",\"fecha\":\"" + dateToString(FCH, "yyyy-MM-dd") + "\",\"hora\":\"" + timeToString(HOR, "hh:mm:ss") + "\"}" )
+        Set ( RESULTADO, BYTES + "¦" + ES_DIR + "¦" + FCH + "¦" + HOR )
     Else
         Set ( ERROR, "no existe o sin permiso" )
 
@@ -70,9 +69,10 @@ Else If ( OPERACION = "bajar" )
             [importar el fichero TMP al campo objeto binario FICHERO]
             Alta de ficha
         Eliminar fichero ( TMP )
-        Set ( RESULTADO, "{\"token\":\"" + TOKEN + "\"}" )
+        Set ( RESULTADO, TOKEN )
 
 Else If ( OPERACION = "subir" )
+    Set ( OK, 0 )
     Cargar lista ( FWK_DISCO_TMP, TOKEN, TOKEN )
         Recorrer lista lectura/escritura
             [exportar el campo objeto binario FICHERO al fichero TMP]
@@ -83,7 +83,7 @@ Else If ( OPERACION = "subir" )
     If ( !OK )
         Set ( ERROR, "no se pudo subir (¿existe el TOKEN?, ¿permiso de escritura?)" )
     Else
-        Set ( RESULTADO, "{\"ruta\":\"" + RUTA + "\"}" )
+        Set ( RESULTADO, RUTA )
 
 Else If ( OPERACION = "mover" )
     SDV: renombrar o mover fichero en el servidor ( RUTA, DESTINO, OK )
@@ -99,8 +99,7 @@ Else
     Set ( ERROR, "OPERACION desconocida: " + OPERACION )
 ```
 
-- Las barras invertidas de las comillas (`\"`) sirven para que el JSON quede bien. En Velneo es más cómodo concatenar `'"'`; lo que importa es el resultado (`[{"ruta":"VFRAME/a.pdf",…}]`).
-- Si el nombre de un fichero tiene comillas o barras, el JSON se rompe. Para la prueba no importa; en la versión buena se escapan.
+- Si `+` entre texto y número o booleano no convierte solo, usa `numToString(BYTES)` o la conversión que uses normalmente. Las fechas y horas, en el formato que salgan: el sondeo nos dirá cuál es.
 - **[VALIDAR]** en el sondeo:
   - si `recorrer directorio` devuelve la ruta completa o solo el nombre;
   - formato de `FCH`/`HOR`;
