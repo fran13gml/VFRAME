@@ -5,7 +5,7 @@
  * señales de la ficha (antesDeGuardar, alGuardar…), que se ejecutan en el navegador.
  */
 import { codigoError, mensajeError } from "@/lib/errores";
-import { VelneoError, type Registro } from "@velneo-builder/conector";
+import { VelneoError, type ClienteVelneo, type Registro } from "@velneo-builder/conector";
 import { caminoA, encajarRuta, estadoNodo, evaluarValor, RAIZ, type ContextoValores, type EstadoPadre, type Fuente, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import { cargarApp } from "@/lib/app";
@@ -13,13 +13,26 @@ import { camposDeFormulario, grabacionConcurrente, mismoValor, prepararGrabacion
 import { sesionActual, type SesionActual } from "@/lib/sesion";
 import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
 import { camposUsados } from "@/lib/datos";
+import { maestrosUsados } from "@velneo-builder/modelo";
+import { resolverMaestros } from "@/lib/maestros";
 import { convertir } from "@/lib/fichas";
 import { buscarOpciones, propsBuscador, propsDeNodo, valorPermitido, type Opcion } from "@/lib/opciones";
 import { columnasVista, propsLineas, valorEnlaceDe } from "@/lib/lineas";
 import { grabarCambios } from "@/lib/comandos-datos";
 import { limites, textoEspera } from "@/lib/limites";
 
-/** Al navegador solo vuelve lo que la página usa del registro (más su clave). */
+/** Al navegador solo vuelve lo que la página usa del registro (más su clave), con los campos de maestros (#FAM.NAME). */
+async function recortarConMaestros(c: Contexto, velneo: ClienteVelneo, fuente: string, tabla: string, r: Registro | null): Promise<Registro | null> {
+  if (!r) return r;
+  const rutas = maestrosUsados(c.pagina).get(fuente);
+  if (!rutas?.size) return recortar(c, fuente, tabla, r);
+  const copia = { ...r } as Record<string, unknown>;
+  await resolverMaestros(velneo, c.app, tabla, [copia], rutas);
+  const base = recortar(c, fuente, tabla, r) as Record<string, unknown>;
+  for (const ruta of rutas) base[ruta] = copia[ruta] ?? null;
+  return base as Registro;
+}
+
 function recortar(c: Contexto, fuente: string, tabla: string, r: Registro | null): Registro | null {
   if (!r) return r;
   const usados = camposUsados(c.pagina).get(fuente) ?? new Set<string>();
@@ -177,7 +190,7 @@ export async function guardarFormulario(datos: FormData): Promise<RespuestaFicha
       if (!ok) return fallo(`${cf.etiqueta}: lo elegido no es una de las opciones`);
     }
 
-    if (ficha.clave && Object.keys(g.cambios).length === 0) return { ok: true, registro: recortar(c, String(c.nodo.props?.fuente), ficha.fuente.tabla, actual), sinCambios: true };
+    if (ficha.clave && Object.keys(g.cambios).length === 0) return { ok: true, registro: await recortarConMaestros(c, velneo, String(c.nodo.props?.fuente), ficha.fuente.tabla, actual), sinCambios: true };
     // Valores que pone el servidor (quién da el alta o modifica, empresa…): ganan a lo escrito por el usuario.
     const mapa = (c.nodo.props?.[ficha.clave ? "valoresModificacion" : "valoresAlta"] as Record<string, ValorExpresion> | undefined) ?? {};
     const fijos = valoresFijos(mapa, tabla, { ...c.valores, fila: actual ?? {} });
@@ -193,7 +206,7 @@ export async function guardarFormulario(datos: FormData): Promise<RespuestaFicha
       // PATCH no devuelve la ficha: se relee para ver lo que calcularon los triggers.
       registro = await velneo.tablas.leer(ficha.fuente.tabla, ficha.clave);
     }
-    return { ok: true, registro: recortar(c, String(c.nodo.props?.fuente), ficha.fuente.tabla, registro) };
+    return { ok: true, registro: await recortarConMaestros(c, velneo, String(c.nodo.props?.fuente), ficha.fuente.tabla, registro) };
   } catch (e) {
     return fallo(mensajeVelneo(e, "No se pudo guardar"));
   }

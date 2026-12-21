@@ -2,12 +2,13 @@
 import { codigoError, mensajeError } from "@/lib/errores";
 import "server-only";
 import { VelneoError, type Filtro, type Pagina as PaginaDatos, type Registro } from "@velneo-builder/conector";
-import { camposUsados, fuentesSoloEnteras, filtrosDePanel, rolesEfectivos, rolPermitido, type FiltroPanel, type ResultadoPanel, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, fuentesPermitidas, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
+import { camposUsados, maestrosUsados, fuentesSoloEnteras, filtrosDePanel, rolesEfectivos, rolPermitido, type FiltroPanel, type ResultadoPanel, estadoBusqueda, type EstadoBusqueda, evaluarValor, filtrosDeRejilla, vistaActiva, type PropsVistas, fuentesPermitidas, type ConfigFiltrosRejilla, type ContextoValores, type Fuente, type Nodo, type Pagina, type ResultadoFiltrosRejilla } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { ejecutarBusqueda } from "./reglas";
 
 /** Los campos que la página usa de cada fuente viven en el modelo (también los enseña el editor). */
 export { camposUsados };
+import { nuevaCacheMaestros, resolverMaestros } from "./maestros";
 import { campoClave, clienteVelneo, reglasDe, tablaEsquema } from "./velneo";
 import { columnasVisiblesFiltrables } from "./personalizacion";
 
@@ -128,6 +129,9 @@ export async function cargarFuentes(
   const velneo = clienteVelneo(app, rolDatos, ctx);
   const reglas = reglasDe(app, rolDatos, ctx);
   const usados = camposUsados(pagina);
+  const maestros = maestrosUsados(pagina);
+  // Una caché para toda la página: dos rejillas con la misma familia la leen una vez.
+  const cacheMaestros = nuevaCacheMaestros();
   // Listas que solo leen enteras los indicadores y gráficos: sus filtros sí, su primera página no (modelo › plan-datos).
   const soloEnteras = fuentesSoloEnteras(pagina);
   // Seguridad: las fuentes que solo usan nodos prohibidos para el rol no se piden a Velneo.
@@ -181,6 +185,11 @@ export async function cargarFuentes(
               ? await velneo.tablas.leer(f.tabla, { partes: { [campo]: valor as string | number } }, { campos: [...campos] })
               : await velneo.tablas.leer(f.tabla, { dir: Number(valor) }, { campos: [...campos] });
           }
+        }
+        // Campos de maestros (#FAM.NAME, columna FAM.NAME): la API no navega punteros; se leen aquí.
+        if (tabla && !total) {
+          const filas = datos.pagina ? (datos.pagina.registros as Record<string, unknown>[]) : datos.registro ? [datos.registro as Record<string, unknown>] : [];
+          await resolverMaestros(velneo, app, tabla, filas, maestros.get(nombre), cacheMaestros);
         }
       } catch (e) {
         datos.error = mensajeError(e, "No se pudieron leer los datos");

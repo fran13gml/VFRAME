@@ -4,7 +4,8 @@
  *
  * Imita lo que sabemos de la API real (HALLAZGOS-API-V38*.md): Bearer, problem+json, listas con
  * limit/offset/fields/sort/filter[CAMPO][op], registro por _dir o key[ID], altas, modificaciones y bajas,
- * objetos (imagen), búsquedas con variables y el proceso FWK_PRUEBA. Una sola tabla: ART_M.
+ * objetos (imagen), búsquedas con variables y el proceso FWK_PRUEBA. Tabla principal: ART_M. Maestro FAM_M (solo
+ * lectura por clave, para los campos de maestro #FAM.NAME; no sale en el catálogo de tablas).
  *
  * Sin dependencias (node:http). Datos de partida: los fixtures del conector (estructura de la instancia de pruebas).
  *
@@ -45,6 +46,12 @@ const OPENAPI = (() => {
   return Buffer.from(JSON.stringify(d));
 })();
 const IMAGEN = readFileSync(aqui("./imagen.jpg"));
+/** Familias de los artículos de partida (FAM = "1", "VTA", "SUM"). */
+const FAMILIAS = [
+  { _dir: 1, ID: "1", NAME: "General" },
+  { _dir: 2, ID: "VTA", NAME: "Venta" },
+  { _dir: 3, ID: "SUM", NAME: "Suministros" },
+];
 const VARIABLES_BUSQUEDA = new Set(["ALM", "ART", "EMP", "LOT", "PRE"]);
 
 let registros = structuredClone(INICIAL);
@@ -174,6 +181,15 @@ async function atender(req, res) {
     const lim = Number(q.limit ?? 20), off = Number(q.offset ?? 0);
     const pag = rs.slice(off, off + lim);
     return responder(res, 200, { count: pag.length, hasMore: off + lim < rs.length, limit: lim, offset: off, totalRecords: rs.length, queryId: mq[1], queryName: "x", records: pag });
+  }
+
+  // Maestro de familias: ficha por clave (lo que hace VFRAME para #FAM.NAME).
+  const mf = /^data\/tables\/FAM_M\/records\/(\w+)$/.exec(p);
+  if (mf && req.method === "GET") {
+    const id = q["key[ID]"] ?? mf[1];
+    const f = FAMILIAS.find((x) => x.ID === id);
+    if (!f) return problema(res, 404, `No existe el registro con clave ${id} en FAM_M`);
+    return responder(res, 200, proyectar(f, q.fields));
   }
 
   const m = /^data\/tables\/ART_M\/records(?:\/(\w+))?(?:\/(\w+))?$/.exec(p);

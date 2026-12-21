@@ -14,17 +14,37 @@ import { propiedadesDe } from "./props.js";
 import { formula } from "./valores.js";
 import { fuentesPermitidas } from "./visibilidad.js";
 
-/** Campos que la página usa de cada fuente (para `campos: "auto"`). */
+/** Campos que la página usa de cada fuente (para `campos: "auto"`). De «FAM.NAME» se pide el puntero FAM. */
 export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
+  return recogerUsados(pagina).campos;
+}
+
+/**
+ * Campos de MAESTROS que la página usa de cada fuente: «FAM.NAME» (#FAM.NAME en una fórmula o una columna FAM.NAME).
+ * La API de instancia no navega punteros: el servidor los resuelve leyendo los maestros (runtime › maestros).
+ */
+export function maestrosUsados(pagina: Pagina): Map<string, Set<string>> {
+  return recogerUsados(pagina).maestros;
+}
+
+function recogerUsados(pagina: Pagina): { campos: Map<string, Set<string>>; maestros: Map<string, Set<string>> } {
   const usados = new Map<string, Set<string>>();
+  const maestros = new Map<string, Set<string>>();
   const anadir = (fuente: string, campo: string) => {
+    const punto = campo.indexOf(".");
+    if (punto > 0) {
+      let m = maestros.get(fuente);
+      if (!m) maestros.set(fuente, (m = new Set()));
+      m.add(campo);
+      campo = campo.slice(0, punto);
+    }
     let s = usados.get(fuente);
     if (!s) usados.set(fuente, (s = new Set()));
     s.add(campo);
   };
   const camposFormula = (fuente: string, texto: string | undefined) => {
     const f = texto ? formula(texto) : null;
-    if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c.split(".")[0]!);
+    if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c);
   };
   /** Dentro de un formulario: sus campos y los #CAMPO de las condiciones de todo lo que contiene. */
   const recogerFormulario = (fuente: string, n: Nodo) => {
@@ -67,7 +87,7 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
       for (const af of (n.props.accionesFila as { visibleSi?: string; activoSi?: string }[] | undefined) ?? []) {
         for (const cond of [af.visibleSi, af.activoSi]) {
           const f = cond ? formula(cond) : null;
-          if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c.split(".")[0]!);
+          if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c);
         }
       }
     }
@@ -112,19 +132,19 @@ export function camposUsados(pagina: Pagina): Map<string, Set<string>> {
     llamar(pagina.manejadores[id]!.instrucciones);
   }
   for (const [id, fuentes] of fuentesDe) {
-    const campos = camposDeInstrucciones(pagina.manejadores[id]!.instrucciones);
+    const campos = camposDeInstrucciones(pagina.manejadores[id]!.instrucciones, { rutas: true });
     for (const f of fuentes) for (const c of campos) anadir(f, c);
   }
   // Vistas de una rejilla: la misma tabla y las mismas columnas → los mismos campos que la fuente principal.
   const vistas = (n: Nodo) => {
     if (n.tipo === "rejilla" && n.props) {
-      const base = usados.get(String(n.props.fuente)) ?? new Set<string>();
+      const base = [...(usados.get(String(n.props.fuente)) ?? []), ...(maestros.get(String(n.props.fuente)) ?? [])];
       for (const v of (n.props.vistas as { fuente: string }[] | undefined) ?? []) for (const c of base) anadir(v.fuente, c);
     }
     for (const h of n.hijos ?? []) vistas(h);
   };
   vistas(pagina.raiz);
-  return usados;
+  return { campos: usados, maestros };
 }
 
 /**

@@ -4,14 +4,15 @@
  * permisos (todo recalculado aquí, como al pintar), hasta 10.000 filas, pidiendo a Velneo de 500 en 500.
  * Separador «;», coma decimal y BOM UTF-8 para que Excel lo abra bien con doble clic.
  */
+import type { CampoEsquema } from "@velneo-builder/conector";
 import { mensajeError } from "@/lib/errores";
-import { caminoA, clavePreferencias, columnasEfectivas, PreferenciasRejilla, puedeExportar, rolesDelCamino, rolPermitido, type ConfigPersonalizacion } from "@velneo-builder/modelo";
+import { rutaMaestro, caminoA, clavePreferencias, columnasEfectivas, PreferenciasRejilla, puedeExportar, rolesDelCamino, rolPermitido, type ConfigPersonalizacion } from "@velneo-builder/modelo";
 import { valorCsv } from "@/componentes/formato";
 import { buscarPagina, cargarApp } from "@/lib/app";
 import { almacenPreferencias } from "@/lib/preferencias";
 import { limites, textoEspera } from "@/lib/limites";
 import { sesionActual } from "@/lib/sesion";
-import { campoClave } from "@/lib/velneo";
+import { campoClave, tablaEsquema } from "@/lib/velneo";
 import { vistaRejilla } from "@/lib/vista-rejilla";
 
 export const dynamic = "force-dynamic";
@@ -48,8 +49,16 @@ export async function GET(req: Request) {
   const vista = vistaRejilla(app, sesion, pagina, encontrada!.param, nodo, query, prefsTodas);
   if (!vista) return new Response("No encontrado", { status: 404 });
   const { cx, tabla } = vista;
+  // Columna de un maestro («FAM.NAME»): tipo y nombre del campo final («Familia › Nombre»).
+  const defMaestro = (campo: string) => {
+    if (!tabla || !app.esquema || !campo.includes(".")) return undefined;
+    const r = rutaMaestro(app.esquema, tabla.id, campo);
+    if (!r.ok) return undefined;
+    const nombres = r.pasos.map((x) => tablaEsquema(app, x.desde)?.campos.find((c) => c.id === x.puntero)?.nombre || x.puntero);
+    return { ...r.campo, id: campo, nombre: [...nombres, r.campo.nombre].join(" › ") } as CampoEsquema;
+  };
   const cols = columnasEfectivas(cx.declaradas, pr.success ? pr.data : null, cx.anadibles, cx.nivel)
-    .map((c) => ({ ...c, def: tabla?.campos.find((x) => x.id === c.campo) }))
+    .map((c) => ({ ...c, def: tabla?.campos.find((x) => x.id === c.campo) ?? defMaestro(c.campo) }))
     .filter((c) => !TIPOS_FUERA.has(c.def?.tipo ?? ""));
   if (!cols.length) return new Response("Nada que exportar", { status: 400 });
 

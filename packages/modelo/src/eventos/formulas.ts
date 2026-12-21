@@ -33,12 +33,12 @@ export function formulasDeInstrucciones(lista: readonly Instruccion[]): FormulaE
   return out;
 }
 
-/** Campos del registro (#CAMPO) que usan unas instrucciones. */
-export function camposDeInstrucciones(lista: readonly Instruccion[]): string[] {
+/** Campos del registro (#CAMPO) que usan unas instrucciones. Con `rutas`, completos: «FAM.NAME» (campo de un maestro). */
+export function camposDeInstrucciones(lista: readonly Instruccion[], op: { rutas?: boolean } = {}): string[] {
   const out = new Set<string>();
   for (const { texto } of formulasDeInstrucciones(lista)) {
     const f = formula(texto);
-    if (f.ok) for (const c of f.dependencias.campos) out.add(c.split(".")[0]!);
+    if (f.ok) for (const c of f.dependencias.campos) out.add(op.rutas ? c : c.split(".")[0]!);
   }
   return [...out];
 }

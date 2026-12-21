@@ -12,6 +12,8 @@ import { contextoPersonalizacion, type ContextoPersonalizacion } from "./persona
 import type { SesionActual } from "./sesion";
 import { clienteVelneo, tablaEsquema } from "./velneo";
 
+import { nuevaCacheMaestros, resolverMaestros } from "./maestros";
+
 export interface VistaRejilla {
   cx: ContextoPersonalizacion;
   /** Fuente que ve el usuario (la principal o la de la vista elegida). */
@@ -38,6 +40,13 @@ export function vistaRejilla(
   const valores = { param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, filtros: panel.valores as Record<string, unknown> };
   const velneo = clienteVelneo(app, rol, valores);
   const tabla = cx.tabla ? tablaEsquema(app, cx.tabla) : undefined;
+  // Columnas de maestros («FAM.NAME»): se pide el puntero y se leen los maestros (lib/maestros.ts).
+  const cache = nuevaCacheMaestros();
+  const base = (campos: string[]) => [...new Set(campos.map((c) => c.split(".")[0]!))];
+  const conMaestros = async (registros: Registro[], campos: string[]) => {
+    if (tabla) await resolverMaestros(velneo, app, tabla.id, registros as Record<string, unknown>[], campos.filter((c) => c.includes(".")), cache);
+    return registros;
+  };
   if (f.tipo === "lista") {
     const u = filtrosUsuarioDePagina(app, pagina, query, rol, prefsTodas).get(cx.fuente);
     // Los del usuario y los del panel se SUMAN a los fijos: un filtro fijo puede ser seguridad (EMP = $EMPRESA).
@@ -47,8 +56,8 @@ export function vistaRejilla(
       fuente: cx.fuente,
       tabla,
       leer: async (campos, offset, limite) => {
-        const p = await velneo.tablas.listar(f.tabla, { campos, orden: u?.orden ?? f.orden, filtros, limite, offset });
-        return { registros: p.registros, hayMas: p.hayMas, total: p.totalExacto ? p.total : null };
+        const p = await velneo.tablas.listar(f.tabla, { campos: base(campos), orden: u?.orden ?? f.orden, filtros, limite, offset });
+        return { registros: await conMaestros(p.registros, campos), hayMas: p.hayMas, total: p.totalExacto ? p.total : null };
       },
     };
   }
@@ -63,10 +72,10 @@ export function vistaRejilla(
     cx,
     fuente: cx.fuente,
     tabla,
-    leer: async (_campos, offset, limite) => {
+    leer: async (campos, offset, limite) => {
       if (!est.buscar) return { registros: [], hayMas: false, total: 0 };
       const p = await velneo.busquedas.ejecutar(f.busqueda, { ...est.enviar, ...fijas }, { limite, offset });
-      return { registros: p.registros, hayMas: p.hayMas, total: p.totalExacto ? p.total : null };
+      return { registros: await conMaestros(p.registros, campos), hayMas: p.hayMas, total: p.totalExacto ? p.total : null };
     },
   };
 }

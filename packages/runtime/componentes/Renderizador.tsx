@@ -27,7 +27,7 @@ import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
-import { COMPONENTES_CAMPO, construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
+import { rutaMaestro, COMPONENTES_CAMPO, construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
 import { FiltrosPanelCliente, type FiltroCliente } from "./FiltrosPanel";
 import { AcordeonCliente, PasosCliente, PilaCliente, type ElementoPilaCliente, type PasoCliente, type SeccionCliente } from "./Contenedores";
 import { BarraAccionesCliente, type ElementoBarra } from "./BarraAcciones";
@@ -282,9 +282,12 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
   const prefsLeidas = PreferenciasRejilla.safeParse(ctx.preferencias?.[clavePreferencias(ctx.pagina.id, nodo.id)] ?? null);
   const prefs = prefsLeidas.success ? prefsLeidas.data : null;
   const efectivas = columnasEfectivas(cx.declaradas, prefs, cx.anadibles, cx.nivel);
-  const tituloDe = (campo: string, titulo?: string) => titulo || tabla?.campos.find((x) => x.id === campo)?.nombre || campo;
+  // Columna de un maestro («FAM.NAME»): título «Familia › Nombre» y el tipo del campo final. No se ordena ni se
+  // filtra desde la cabecera (la API no ordena por un campo del maestro; HALLAZGOS-API-V38.md §12).
+  const defMaestro = (campo: string) => defCampoMaestro(ctx, tabla?.id, campo);
+  const tituloDe = (campo: string, titulo?: string) => titulo || tabla?.campos.find((x) => x.id === campo)?.nombre || defMaestro(campo)?.nombre || campo;
   const cols = efectivas.map((c) => {
-    const def: CampoEsquema | undefined = tabla?.campos.find((x) => x.id === c.campo);
+    const def: CampoEsquema | undefined = tabla?.campos.find((x) => x.id === c.campo) ?? defMaestro(c.campo);
     return { campo: c.campo, def, titulo: tituloDe(c.campo, c.titulo), ancho: c.ancho, anadida: c.anadida, formato: c.formato, ajustar: c.ajustar, total: c.total };
   });
   const personalizable = cx.nivel !== "ninguna";
@@ -321,7 +324,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
     : [];
   // Personalizable: cualquier columna visible filtrable se filtra desde la cabecera y se ordena (lo vuelve a
   // comprobar el servidor en filtrosUsuarioDePagina).
-  const visiblesFiltrables = esLista && personalizable ? cols.filter((c) => c.def && controlPorTipo(c.def.tipo)).map((c) => c.campo) : [];
+  const visiblesFiltrables = esLista && personalizable ? cols.filter((c) => c.def && !c.campo.includes(".") && controlPorTipo(c.def.tipo)).map((c) => c.campo) : [];
   const ordenables = new Set(esLista ? [...(p.ordenUsuario ?? []), ...visiblesFiltrables] : []);
   const filtroDeCabecera = new Map<string, FiltroBarra>();
   for (const f of filtros) filtroDeCabecera.set(f.campo, f);
@@ -1712,12 +1715,22 @@ function formatoValor(v: unknown, formato: string, decimales: number | undefined
   }
 }
 
+/** «FAM.NAME» desde la tabla `tabla`: definición del campo final con el nombre «Familia › Nombre» (modelo › maestros). */
+function defCampoMaestro(ctx: ContextoRender, tabla: string | undefined, ruta: string): CampoEsquema | undefined {
+  if (!tabla || !ctx.app.esquema || !ruta.includes(".")) return undefined;
+  const r = rutaMaestro(ctx.app.esquema, tabla, ruta);
+  if (!r.ok) return undefined;
+  const nombres = r.pasos.map((x) => tablaEsquema(ctx.app, x.desde)?.campos.find((c) => c.id === x.puntero)?.nombre || x.puntero);
+  return { ...(r.campo as CampoEsquema), id: ruta, nombre: [...nombres, r.campo.nombre].join(" › "), calculado: true };
+}
+
 function EtiquetaValor({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
   const p = (nodo.props ?? {}) as { etiqueta?: string; valor?: string; formato?: string; decimales?: number; disposicion?: string; destacado?: boolean; copiable?: boolean; enlacePagina?: string; enlaceParametros?: Record<string, unknown> };
   // #CAMPO tal cual: se sabe el campo (etiqueta y formato por defecto).
-  const solo = /^#([A-Za-z0-9_]+)$/.exec((p.valor ?? "").trim());
+  // #FAM.NAME: el campo del maestro («Familia › Nombre») con el tipo del campo final.
+  const solo = /^#([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)$/.exec((p.valor ?? "").trim());
   const tabla = ctx.formulario?.tabla ?? undefined;
-  const def = solo ? tabla?.campos.find((c) => c.id === solo[1]) : undefined;
+  const def = solo ? (tabla?.campos.find((c) => c.id === solo[1]) ?? defCampoMaestro(ctx, tabla?.id, solo[1]!)) : undefined;
   const valor = p.valor ? evaluarValor(p.valor, ctx.valores) : null;
   const formato = (p.formato ?? "auto") === "auto" && !def && typeof valor === "number" ? "numero" : (p.formato ?? "auto");
   const texto = formatoValor(valor, formato, p.decimales, def);

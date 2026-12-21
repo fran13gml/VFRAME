@@ -5,6 +5,30 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-21 — Campos de maestros (inspector en uso)
+
+**Hecho**
+- Sondeo 8b: caben trozos de 2 MB y vERP sale en 2 llamadas (55 s). La tabla estática de un enlace está en la propiedad «Tabla estática enlazada» (`idProyecto@ID`); el inspector ya la lee.
+- Modelo (`maestros.ts`):
+  - `rutaMaestro`, `punterosDe`, `columnasMaestro` y `nodoParaCampo`;
+  - `maestrosUsados` en el plan de datos (de `FAM.NAME` se pide el puntero `FAM`);
+  - el validador explica cada error (sin inspector, campo que no es puntero, maestro no publicado, campo inexistente o demasiados niveles).
+- Runtime (`lib/maestros.ts`):
+  - lee los maestros por clave, agrupando por valor, en paralelo (8) y con caché por petición;
+  - se usa en las fuentes de la página, la exportación y la respuesta de guardar una ficha;
+  - las tablas estáticas se resuelven sin llamar a Velneo.
+- Rejilla: columnas «Familia › Nombre». «Etiqueta y valor» con `#FAM.NAME` toma la etiqueta del maestro.
+- Editor:
+  - al soltar un puntero en una ficha se crea un buscador de maestro; un enlace a tabla estática, un combo u opciones;
+  - el editor de columnas ofrece el nombre de cada maestro.
+- Pruebas: modelo 362, editor 79, runtime 70 y e2e nuevo `maestros.spec.ts` (3 familias, 3 lecturas). Fixture: FAM_M en el simulador y en el esquema.
+
+**Queda**
+- Líneas a partir de los plurales.
+- Comandos «Leer ficha de maestro» y «Cargar plurales».
+- Refrescar `#FAM.NAME` al cambiar el puntero en la ficha sin guardar (deuda).
+- La prueba e2e «fila en curso…» falla a veces con la batería entera y pasa sola (vigilar).
+
 ## 2026-12-20 (4) — Inspector de esquema con Velneo real (sondeo 8) y conector
 
 **Hecho** (`claude/HALLAZGOS-INSPECTOR-V38.md`)

@@ -24,7 +24,7 @@ import {
   usosDeObjeto,
   propVisible,
 } from "@velneo-builder/modelo";
-import { esFormulario, navegacionPropuesta, operacionesDesvincular, parametrosRuta, ponerEnMenu, quitarDelMenu, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
+import { nodoParaCampo, esFormulario, navegacionPropuesta, operacionesDesvincular, parametrosRuta, ponerEnMenu, quitarDelMenu, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2, WandSparkles } from "lucide-react";
 import { Asistente } from "./asistente";
 import { useState, type ReactNode } from "react";
@@ -226,7 +226,7 @@ function DatosTabla(p: { pagina: Pagina; nodo: Nodo }) {
         else cambiar(["props", "columnas"], [...columnas, id], `Añadir columna ${id}`);
         return;
       case "fichaCampo": {
-        const { ops } = operacionesAnadirCampos(p.pagina, p.nodo.id, [id]);
+        const { ops } = operacionesAnadirCampos(p.pagina, p.nodo.id, [id], (c) => nodoParaCampo(esquema, tablaFicha(p.pagina, p.nodo.id, esquema), c));
         hacer(ops, `Añadir ${id} a la ficha`);
         return;
       }
@@ -258,7 +258,7 @@ function DatosTabla(p: { pagina: Pagina; nodo: Nodo }) {
             title="Añade al final de la ficha un control por cada campo que todavía no está"
             onClick={() => {
               if (!confirm(`¿Añadir a la ficha los ${faltan.length} campos que faltan?`)) return;
-              hacer(operacionesAnadirCampos(p.pagina, p.nodo.id, faltan.map((c) => c.id)).ops, `Añadir ${faltan.length} campos a la ficha`);
+              hacer(operacionesAnadirCampos(p.pagina, p.nodo.id, faltan.map((c) => c.id), (c) => nodoParaCampo(esquema, tablaFicha(p.pagina, p.nodo.id, esquema), c)).ops, `Añadir ${faltan.length} campos a la ficha`);
             }}
           >
             <ListPlus size={13} /> Añadir los que faltan ({faltan.length})

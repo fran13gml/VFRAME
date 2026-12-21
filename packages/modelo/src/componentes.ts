@@ -75,9 +75,11 @@ export function componentesRegistrados(): DeclaracionComponente[] {
 
 // ---------------------------------------------------------------- elementos compartidos
 
+/** Campo de una columna: «NAME» o de un maestro, «FAM.NAME» (hasta 3 maestros encadenados; maestros.ts). */
+const campoColumna = z.string().regex(/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){0,3}$/);
 export const ColumnaRejilla = z.union([
-  z.string().regex(/^[A-Za-z0-9_]+$/),
-  z.object({ campo: z.string().regex(/^[A-Za-z0-9_]+$/), titulo: z.string().optional(), ancho: z.number().optional() }),
+  campoColumna,
+  z.object({ campo: campoColumna, titulo: z.string().optional(), ancho: z.number().optional() }),
 ]);
 
 /** Campos de una acción de fila (botón en cada fila). `roles` es seguridad; `visibleSi`/`activoSi` se evalúan fila a fila. */

@@ -237,7 +237,13 @@ export function datosDeNodo(pagina: Pagina, nodo: Nodo, esquema: EsquemaLock | n
 }
 
 /** Inserta un componente «campo» por cada campo, al final del formulario, con ids legibles y sin repetir. */
-export function operacionesAnadirCampos(pagina: Pagina, formulario: string, campos: readonly string[]): { ops: Operacion[]; ids: string[] } {
+export function operacionesAnadirCampos(
+  pagina: Pagina,
+  formulario: string,
+  campos: readonly string[],
+  /** Control de cada campo (buscador de maestro para un puntero…): modelo › nodoParaCampo. Por defecto, «campo». */
+  control: (campo: string) => { tipo: string; props: Record<string, unknown> } = (campo) => ({ tipo: "campo", props: { campo } }),
+): { ops: Operacion[]; ids: string[] } {
   const f = buscarNodo(pagina.raiz, formulario)?.nodo;
   if (!f) throw new Error(`No existe el nodo ${formulario}`);
   const existentes = idsOcupados(pagina);
@@ -246,7 +252,7 @@ export function operacionesAnadirCampos(pagina: Pagina, formulario: string, camp
   const ops: Operacion[] = campos.map((campo, i) => {
     const id = idLibre(`campo_${campo.toLowerCase()}`, [...existentes, ...ids]);
     ids.push(id);
-    return { op: "insertarNodo", pagina: pagina.id, padre: formulario, posicion: base + i, nodo: { id, tipo: "campo", props: { campo } } };
+    return { op: "insertarNodo", pagina: pagina.id, padre: formulario, posicion: base + i, nodo: { id, ...control(campo) } as Nodo };
   });
   return { ops, ids };
 }

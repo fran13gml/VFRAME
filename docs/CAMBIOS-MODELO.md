@@ -220,3 +220,13 @@ Cambio menor (solo añade). Diseño: `claude/AUDITORIA-COMANDOS.md` §4.
 - **Añadido (rejilla):** `modificarEnBloque` (lista de campos), `rolesModificanEnBloque`, `quitarSeleccionadas`, `soloSeleccionadas`.
 - **Añadido (señal de página):** `alCambiarConexion`.
 - **Migración:** ninguna.
+
+### 0.4 · añadido (2026-12-21) — campos de maestros
+
+Cambio menor (solo añade). Diseño: `claude/PLAN-VERSION-INTERNA.md` §2, `claude/HALLAZGOS-INSPECTOR-V38.md`.
+
+- **Añadido:** `#PUNTERO.CAMPO` en las fórmulas (`#FAM.NAME`, hasta 3 maestros encadenados; de una tabla estática, `.ID` y `.NAME`). Lo resuelve el servidor leyendo los maestros por clave.
+- **Añadido:** columnas de rejilla de un maestro (`"FAM.NAME"`), con título «Familia › Nombre». No se ordenan ni se filtran desde la cabecera.
+- **Cambiado:** el validador comprueba esas rutas con el esquema (inspector): puntero, tabla publicada y campo final. Antes solo avisaba de que no estaba disponible.
+- **Cambiado:** el validador comprueba los `#CAMPO` del valor de «Etiqueta y valor».
+- **Migración:** ninguna.

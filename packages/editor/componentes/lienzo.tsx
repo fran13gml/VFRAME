@@ -13,6 +13,7 @@
  * Todo son operaciones normales del modelo (Ctrl+Z las deshace).
  */
 import {
+  nodoParaCampo,
   buscarNodo,
   caminoA,
   componentesRegistrados,
@@ -579,7 +580,9 @@ export function Lienzo() {
     const t = tablaFicha(pagina, c.contenedor, esquema);
     if (!dentroDeFormulario(pagina, c.contenedor)) return avisar({ tipo: "error", texto: "Los campos se sueltan dentro de una ficha (formulario) o en una rejilla de datos" });
     if (t && t.id !== que.tabla) return avisar({ tipo: "error", texto: `Esta ficha es de ${t.id}: los campos de ${que.tabla} no son de su tabla` });
-    const r = operacionesSoltarCampos(pagina, c.contenedor, c.indice, que.campos);
+    // Como vDevelop: un puntero a maestro entra como buscador de maestro; un enlace a tabla estática, como combo.
+    const tablaCampos = t ?? esquema?.tablas.find((x) => x.id === que.tabla) ?? null;
+    const r = operacionesSoltarCampos(pagina, c.contenedor, c.indice, que.campos, (campo) => nodoParaCampo(esquema, tablaCampos, campo) as Partial<Nodo>);
     if (r.ops.length && c.posicion) r.ops.push({ op: "cambiarNodo", pagina: pagina.id, nodo: r.seleccion!, ruta: ["posicion"], valor: c.posicion });
     if (r.ops.length) hacer(r.ops, que.campos.length > 1 ? `Añadir ${que.campos.length - r.repetidos.length} campos` : `Añadir campo ${que.campos[0]}`, { tipo: "nodo", pagina: pagina.id, nodo: r.seleccion! });
     if (r.repetidos.length) avisar({ tipo: "info", texto: `Ya estaban en la ficha (no se repiten): ${r.repetidos.join(", ")}` });

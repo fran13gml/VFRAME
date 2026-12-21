@@ -6,6 +6,7 @@
  *
  * Lo usan el editor (ventana del asistente) y, más adelante, los conceptos y la IA.
  */
+import { destinoPuntero } from "./maestros.js";
 import type { CampoEsquema, EsquemaLock, TablaEsquema, TipoSemantico } from "@velneo-builder/conector";
 import type { Nodo } from "./esquemas.js";
 import { idLibre } from "./operaciones.js";
@@ -89,10 +90,28 @@ export function campoClaveTabla(t: TablaEsquema): string {
 
 /** Tabla destino de un puntero (cuando la da el inspector): estática o maestra. */
 function destinoEnlace(c: CampoEsquema, esquema: EsquemaLock | null): { tipo: "estatica"; id: string; items: number } | { tipo: "maestro"; id: string } | null {
-  if (!c.enlace) return null;
-  const est = esquema?.tablasEstaticas.find((x) => x.id === c.enlace!.tabla);
-  if (est || c.enlace.tipo === "estatica") return { tipo: "estatica", id: c.enlace.tabla, items: est?.items.length ?? 99 };
-  return { tipo: "maestro", id: c.enlace.tabla };
+  // Solo los enlaces que se eligen de una lista: a maestro y a tabla estática (no hermano contiguo, singular de
+  // plural, extensión…), y solo si la tabla destino está publicada en la API (si no, no hay de dónde elegir).
+  const d = destinoPuntero(c);
+  if (!d) return null;
+  if (d.tipo === "estatica") {
+    const est = esquema?.tablasEstaticas.find((x) => x.id === d.tabla);
+    return est || !esquema ? { tipo: "estatica", id: d.tabla, items: est?.items.length ?? 99 } : null;
+  }
+  return !esquema || esquema.tablas.some((t) => t.id === d.tabla) ? { tipo: "maestro", id: d.tabla } : null;
+}
+
+/**
+ * Control para un campo que se suelta en una ficha (lienzo, panel «Añadir campo»): como en vDevelop, un puntero a
+ * maestro es un buscador de maestro y un enlace a tabla estática, un combo (u opciones si son pocas). El resto,
+ * el componente «campo» de siempre.
+ */
+export function nodoParaCampo(esquema: EsquemaLock | null, tabla: TablaEsquema | null | undefined, campo: string): { tipo: string; props: Record<string, unknown> } {
+  const def = tabla?.campos.find((c) => c.id === campo);
+  const d = def && !def.calculado ? destinoEnlace(def, esquema) : null;
+  if (d?.tipo === "maestro") return { tipo: "buscadorMaestro", props: { campo, tabla: d.id } };
+  if (d?.tipo === "estatica") return d.items <= 4 ? { tipo: "opciones", props: { campo, origen: "estatica", estatica: d.id, disposicion: "horizontal" } } : { tipo: "combo", props: { campo, origen: "estatica", estatica: d.id } };
+  return { tipo: "campo", props: { campo } };
 }
 
 /** Controles posibles para un campo; el primero es el propuesto. */

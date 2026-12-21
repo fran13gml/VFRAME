@@ -127,7 +127,10 @@
           },
           "calculado": false,
           "punteroCompuesto": null,
-          "enlace": null
+          "enlace": {
+            "tipo": "maestro",
+            "tabla": "FAM_M"
+          }
         },
         {
           "id": "PRV",
@@ -814,6 +817,63 @@
           }
         }
       ]
+    },
+    {
+      "id": "FAM_M",
+      "nombre": "Familias",
+      "indiceLista": "ID",
+      "tieneIndiceId": true,
+      "singular": "Familia",
+      "tipoTabla": "maestra",
+      "campos": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 6,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NAME",
+          "nombre": "Nombre",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 40,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        }
+      ],
+      "indices": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          },
+          "partes": [
+            "ID"
+          ]
+        }
+      ],
+      "plurales": [
+        {
+          "id": "ARTICULOS",
+          "nombre": "Artículos",
+          "tabla": "ART_M",
+          "indice": "FAM"
+        }
+      ]
     }
   ],
   "tablasEstaticas": [
@@ -933,12 +993,7 @@
           "DELETE"
         ],
         "FAM_M": [
-          "GET",
-          "HEAD",
-          "POST",
-          "PUT",
-          "PATCH",
-          "DELETE"
+          "GET"
         ]
       },
       "procesos": [
@@ -966,12 +1021,7 @@
           "DELETE"
         ],
         "FAM_M": [
-          "GET",
-          "HEAD",
-          "POST",
-          "PUT",
-          "PATCH",
-          "DELETE"
+          "GET"
         ]
       },
       "procesos": [
@@ -996,5 +1046,10 @@
     }
   ],
   "generado": "2026-12-08T18:40:19.488Z",
-  "huella": "sha256:121832cdba7f091b64cb65a0f53f72bf72184701e348166ebedaa498991bfd40"
+  "huella": "sha256:121832cdba7f091b64cb65a0f53f72bf72184701e348166ebedaa498991bfd40",
+  "inspector": {
+    "contrato": "1.0",
+    "huella": "sha256:pruebas",
+    "generado": "2026-12-21T09:30:31.047Z"
+  }
 }

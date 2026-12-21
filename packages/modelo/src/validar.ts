@@ -3,6 +3,7 @@
  * Devuelve problemas para mostrar en el editor (o en el runtime en desarrollo); no lanza.
  */
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
+import { rutaMaestro } from "./maestros.js";
 import { controlPorTipo } from "./rejilla/filtros.js";
 import { camposDe, formularioBusqueda, PARECE_SEGURIDAD } from "./busqueda/formulario.js";
 import type { z } from "zod";
@@ -434,6 +435,11 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         const t = validarTarjetas(props.data as Record<string, unknown>, donde, n);
         info.tabla = t;
         if ((props.data as { modo?: string }).modo === "libre") hijo = { ...hijo, formulario: { id: n.id, tabla: t }, tarjeta: n.id };
+      } else if (n.tipo === "etiquetaValor") {
+        // #CAMPO y #PUNTERO.CAMPO del registro de la ficha (o de la tarjeta) que la contiene.
+        const v = (props.data as { valor?: string }).valor;
+        // Las variables de la página (y las entradas de un formulario reutilizable) también se pueden enseñar.
+        if (v) validarValor(v, `${donde} › props › valor`, ctx.formulario?.tabla ?? null, new Set(), new Set([...entradasPagina, ...Object.keys(p.variables ?? {})]));
       } else if (n.tipo === "kpi") {
         validarKpi(props.data as Record<string, unknown>, donde, ctx);
       } else if (n.tipo === "subrejilla") {
@@ -885,7 +891,12 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       const t = tablaDeFuente.get(pr.fuente);
       for (const col of pr.columnas) {
         const campo = typeof col === "string" ? col : col.campo;
-        if (t && !campoExiste(t, campo)) err(`${donde} › columnas`, `${t.id}.${campo} no existe`);
+        if (!t) continue;
+        if (campo.includes(".")) {
+          // Columna de un maestro («Familia › Nombre»): el servidor lee el maestro (maestros.ts).
+          const r = esquema ? rutaMaestro(esquema, t.id, campo) : null;
+          if (r && !r.ok) err(`${donde} › columnas`, r.error.replace(/^#/, ""));
+        } else if (!campoExiste(t, campo)) err(`${donde} › columnas`, `${t.id}.${campo} no existe`);
       }
       // Vistas (FILTROS-REJILLA §3, capa 1): misma tabla que la fuente principal, porque las columnas son las mismas.
       const idsVista = new Set<string>();
@@ -975,7 +986,10 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         if (!tablaFila) {
           if (esquema) err(donde, `#${c}: aquí no hay registro (los campos existen en una ficha, en una fila de rejilla o en la señal que los trae)`);
         } else if (!campoExiste(tablaFila, campo!)) err(donde, `#${c}: ${tablaFila.id}.${campo} no existe`);
-        else if (resto.length) aviso(donde, `#${c}: leer campos de un maestro aún no está disponible (la API no navega punteros)`);
+        else if (resto.length && esquema) {
+          const r = rutaMaestro(esquema, tablaFila.id, c);
+          if (!r.ok) err(donde, r.error);
+        }
       }
       for (const n of f.dependencias.variables) {
         if (!c.app.sesion?.variables[n]) err(donde, `$${n}: variable de sesión no declarada en app.json › sesion › variables`);

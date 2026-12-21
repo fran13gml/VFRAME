@@ -327,7 +327,9 @@ export const prop = {
     return cerrar(idMayusculas, o, { control: "manejador" });
   },
   columnas(o: Base & { propFuente: string }) {
-    const Columna = z.union([idVelneo, z.object({ campo: idVelneo, titulo: z.string().optional(), ancho: z.number().optional() })]);
+    // «NAME» o un campo de maestro, «FAM.NAME» (maestros.ts).
+    const campo = z.string().regex(/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){0,3}$/);
+    const Columna = z.union([campo, z.object({ campo, titulo: z.string().optional(), ancho: z.number().optional() })]);
     return cerrar(z.array(Columna).min(1), { ...o, requerida: true }, { control: "columnas", propFuente: o.propFuente });
   },
   campos(o: Base & { propFuente: string; solo?: "texto" | "filtrables" }) {

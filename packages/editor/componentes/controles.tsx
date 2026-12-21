@@ -4,8 +4,8 @@
  * el editor no conoce ningún componente concreto.
  */
 import { SelectorIcono } from "./selector-icono";
-import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
-import { buscarNodo, controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type FiltroPanel, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
+import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
+import { columnasMaestro, buscarNodo, controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type FiltroPanel, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
@@ -548,6 +548,10 @@ export function mover<T>(lista: readonly T[], de: number, a: number): T[] {
 type Columna = string | { campo: string; titulo?: string; ancho?: number };
 
 function EditorColumnas(p: { valor: Columna[]; tabla: TablaEsquema | null; alCambiar: (v: Columna[]) => void }) {
+  const { esquema } = useEditor();
+  // Además de los campos de la tabla, el nombre de cada maestro («Familia › Nombre»): lo lee el servidor.
+  const deMaestros = p.tabla && esquema ? (columnasMaestro(esquema, p.tabla.id) as CampoEsquema[]) : [];
+  const tablaConMaestros: TablaEsquema | null = p.tabla ? { ...p.tabla, campos: [...p.tabla.campos, ...deMaestros] } : null;
   const norm = p.valor.map((c) => (typeof c === "string" ? { campo: c } : c));
   const usados = new Set(norm.map((c) => c.campo));
   const poner = (i: number, c: { campo: string; titulo?: string; ancho?: number }) => {
@@ -560,13 +564,13 @@ function EditorColumnas(p: { valor: Columna[]; tabla: TablaEsquema | null; alCam
     <div className="lista-editable">
       {norm.map((c, i) => (
         <div className="fila-columna" key={`${c.campo}-${i}`}>
-          <SelectorCampo tabla={p.tabla} valor={c.campo} alCambiar={(v) => v && poner(i, { ...c, campo: v })} />
-          <input className="entrada" placeholder={p.tabla?.campos.find((x) => x.id === c.campo)?.nombre ?? "Título"} value={c.titulo ?? ""} onChange={(e) => poner(i, { ...c, titulo: e.target.value || undefined } as never)} />
+          <SelectorCampo tabla={tablaConMaestros} valor={c.campo} alCambiar={(v) => v && poner(i, { ...c, campo: v })} />
+          <input className="entrada" placeholder={tablaConMaestros?.campos.find((x) => x.id === c.campo)?.nombre ?? "Título"} value={c.titulo ?? ""} onChange={(e) => poner(i, { ...c, titulo: e.target.value || undefined } as never)} />
           <BotonesFila indice={i} total={norm.length} mover={(a, b) => p.alCambiar(mover(p.valor, a, b))} quitar={() => p.alCambiar(p.valor.filter((_, j) => j !== i))} />
         </div>
       ))}
       <SelectorCampo
-        tabla={p.tabla ? { ...p.tabla, campos: p.tabla.campos.filter((c) => !usados.has(c.id)) } : null}
+        tabla={tablaConMaestros ? { ...tablaConMaestros, campos: tablaConMaestros.campos.filter((c) => !usados.has(c.id)) } : null}
         valor={undefined}
         vacio="+ Añadir columna…"
         alCambiar={(v) => v && p.alCambiar([...p.valor, v])}
