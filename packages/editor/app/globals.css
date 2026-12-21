@@ -1155,3 +1155,10 @@ select.entrada { padding-right: 26px; }
 .est-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
 .est-rejilla > label:not(.casilla) { display: grid; gap: 3px; font-size: 12px; color: var(--texto-2); }
 @media (max-width: 900px) { .est-cuerpo { grid-template-columns: 1fr; } .est-muestras { position: static; } }
+
+/* Asistente: líneas (plurales) que se ponen al final de la ficha. */
+.asis-lineas { border: 1px solid var(--borde, #ddd); border-radius: 8px; padding: 8px 12px; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.asis-lineas legend { font-weight: 600; padding: 0 4px; }
+.asis-lineas .chip-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.asis-lineas .sutil { opacity: 0.65; font-size: 0.9em; }
+.asis-lineas .prop-ayuda { flex-basis: 100%; margin: 4px 0 0; }

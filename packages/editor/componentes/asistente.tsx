@@ -15,6 +15,7 @@ import {
   NOMBRES_ANCHO,
   NOMBRES_CONTROL,
   proponerCampos,
+  lineasPropuestas,
   proponerReparto,
   type AnchoAsistente,
   type BloquePlan,
@@ -79,6 +80,8 @@ export function Asistente(p: { origen: OrigenAsistente; alCerrar: () => void }) 
   const [botones, setBotones] = useState({ textoGuardar: "Guardar", permitirEliminar: true, volver: true });
   /** Navegación de la página nueva (ENTRADA-Y-NAVEGACION §7): las mismas operaciones que usarán conceptos e IA. */
   const [nav, setNav] = useState({ accion: true, buscador: true });
+  /** Plurales elegidos como líneas (pedido → líneas), si el inspector los conoce. */
+  const [lineas, setLineas] = useState<string[]>([]);
 
   const tabla = esquema?.tablas.find((t) => t.id === tablaId) ?? null;
   const tablas = useMemo(() => {
@@ -122,7 +125,8 @@ export function Asistente(p: { origen: OrigenAsistente; alCerrar: () => void }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claves, tabla]);
 
-  const plan: PlanAsistente | null = tabla ? { tabla: tabla.id, uso, campos: planCampos, forma, bloques, resumen, pasos: opPasos } : null;
+  const plan: PlanAsistente | null = tabla ? { tabla: tabla.id, uso, campos: planCampos, forma, bloques, resumen, pasos: opPasos, lineas } : null;
+  const plurales = useMemo(() => (tabla ? lineasPropuestas(tabla, esquema) : []), [tabla, esquema]);
   const nombreBloque = FORMAS.find((f) => f.forma === forma)!.bloque;
 
   const creado = useMemo(() => {
@@ -234,7 +238,7 @@ export function Asistente(p: { origen: OrigenAsistente; alCerrar: () => void }) 
                     </label>
                     <div className="lista-tablas" role="listbox" aria-label="Tablas">
                       {tablas.map((t) => (
-                        <button key={t.id} type="button" role="option" aria-selected={tablaId === t.id} className={`dato ${tablaId === t.id ? "usado" : ""}`} onClick={() => { setTablaId(t.id); setBloques([]); }}>
+                        <button key={t.id} type="button" role="option" aria-selected={tablaId === t.id} className={`dato ${tablaId === t.id ? "usado" : ""}`} onClick={() => { setTablaId(t.id); setBloques([]); setLineas([]); }}>
                           <span className="dato-marca">{tablaId === t.id ? <Check size={12} /> : <Database size={12} />}</span>
                           <code>{t.id}</code>
                           <span className="dato-nombre">{t.nombre}</span>
@@ -339,7 +343,26 @@ export function Asistente(p: { origen: OrigenAsistente; alCerrar: () => void }) 
                       ))}
                   </tbody>
                 </table>
-                <p className="prop-ayuda">Los punteros a tablas (combo, buscador de maestro) se proponen solos cuando el inspector de esquema diga a qué tabla apuntan. Las líneas (plurales), igual: llegarán con el inspector.</p>
+                {esquema?.inspector ? (
+                  plurales.length > 0 && (
+                    <fieldset className="asis-lineas">
+                      <legend>Líneas (plurales de {tabla?.nombre})</legend>
+                      {plurales.map((l) => (
+                        <label key={l.id} className="chip-check">
+                          <input
+                            type="checkbox"
+                            checked={lineas.includes(l.id)}
+                            onChange={(e) => setLineas((x) => (e.target.checked ? [...x, l.id] : x.filter((y) => y !== l.id)))}
+                          />
+                          {l.nombre} <span className="sutil">({l.tabla} por {l.campoEnlace})</span>
+                        </label>
+                      ))}
+                      <p className="prop-ayuda">Se ponen al final de la ficha, enlazadas con la cabecera, con sus primeras columnas (luego se cambian).</p>
+                    </fieldset>
+                  )
+                ) : (
+                  <p className="prop-ayuda">Sin inspector de esquema (FWK_INSPECTOR) no se sabe a qué tabla apunta cada puntero ni qué líneas tiene la tabla: los punteros van como campo normal.</p>
+                )}
               </>
             )}
 

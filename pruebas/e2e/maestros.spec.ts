@@ -21,7 +21,24 @@ test.describe("campos de maestros", () => {
     await expect(page.getByText("Familia: Venta")).toBeVisible();
 
     // Agrupado por valor y con caché para toda la página: 3 familias distintas → 3 lecturas, aunque la ficha también la use.
-    const lecturas = (await peticionesVelneo()).filter((p) => p.ruta.includes("FAM_M"));
+    // (La ficha de familia de la página, fuente propia, pide «NAME,ID»; las lecturas de maestro, «ID,NAME».)
+    const lecturas = (await peticionesVelneo()).filter((p) => p.ruta.includes("FAM_M") && p.ruta.includes("fields=ID%2CNAME"));
     expect(lecturas).toHaveLength(3);
+  });
+});
+
+test.describe("comandos de maestros", () => {
+  test("Leer ficha de maestro y Cargar plurales (por el índice del plural)", async ({ page }) => {
+    await reiniciarVelneo();
+    await page.goto(`${RUNTIME}/maestros-prueba/2`);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Leer familia" }).click();
+    await expect(page.locator(".dialogo p")).toHaveText("Maestro: Venta");
+    await page.locator(".dialogo").getByRole("button", { name: "Aceptar" }).click();
+
+    await page.getByRole("button", { name: "Contar artículos" }).click();
+    await expect(page.locator(".dialogo p")).toHaveText("Artículos: 2");
+    const lista = (await peticionesVelneo()).filter((p) => p.ruta.startsWith("/fwk_api/data/tables/ART_M/records?") && p.ruta.includes("filter"));
+    expect(decodeURIComponent(lista.at(-1)!.ruta)).toContain("filter[FAM][eq]=VTA");
   });
 });

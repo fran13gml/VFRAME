@@ -917,7 +917,7 @@ function Parametros(p: {
   procesar: string | null;
   instrucciones: readonly Instruccion[];
 }) {
-  const { hacer } = useEditor();
+  const { hacer, esquema } = useEditor();
   const i = p.instruccion;
   if (p.sel?.tipo === "cabecera") {
     const { dentro, clave } = p.sel;
@@ -1001,12 +1001,21 @@ function Parametros(p: {
             }}
             alCambiar={(v) =>
               hacer(
-                {
-                  op: "cambiarPagina",
-                  pagina: p.pagina.id,
-                  ruta: [...rutaEnPagina(p.id, ruta), k],
-                  valor: v,
-                },
+                [
+                  {
+                    op: "cambiarPagina",
+                    pagina: p.pagina.id,
+                    ruta: [...rutaEnPagina(p.id, ruta), k],
+                    valor: v,
+                  },
+                  // Lo que se rellena solo (la tabla del maestro al elegir el puntero, la del plural…).
+                  ...Object.entries(d.completar?.({ ...i, [k]: v }, { esquema, tabla: p.tabla?.id ?? null }) ?? {}).map(([kc, vc]) => ({
+                    op: "cambiarPagina" as const,
+                    pagina: p.pagina.id,
+                    ruta: [...rutaEnPagina(p.id, ruta), kc],
+                    valor: vc,
+                  })),
+                ],
                 `${d.nombre}: ${meta.etiqueta} (${p.id})`,
               )
             }

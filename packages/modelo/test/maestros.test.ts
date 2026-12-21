@@ -104,3 +104,70 @@ describe("columnas de maestro que ofrece el editor", () => {
     ]);
   });
 });
+
+describe("líneas a partir de los plurales", () => {
+  it("el plural ARTICULOS de FAM_M: enlace FAM (primera parte del índice) y columnas propuestas", async () => {
+    const { lineasPropuestas } = await import("../src/index.js");
+    const fam = esquema.tablas.find((t) => t.id === "FAM_M")!;
+    const [l] = lineasPropuestas(fam, esquema);
+    expect(l).toMatchObject({ id: "ARTICULOS", tabla: "ART_M", campoEnlace: "FAM", orden: [] });
+    expect(l!.columnas.length).toBeGreaterThan(0);
+    expect(l!.columnas).not.toContain("FAM");
+    expect(l!.columnas.length).toBeLessThanOrEqual(5);
+  });
+
+  it("no propone plurales sin índice resuelto ni con un enlace que no apunta a la cabecera", async () => {
+    const { lineasPropuestas } = await import("../src/index.js");
+    const e = structuredClone(esquema);
+    e.tablas.find((t) => t.id === "ART_M")!.indices.find((i) => i.id === "FAM")!.partes = undefined as never;
+    expect(lineasPropuestas(e.tablas.find((t) => t.id === "FAM_M")!, e)).toEqual([]);
+    const e2 = structuredClone(esquema);
+    e2.tablas.find((t) => t.id === "ART_M")!.campos.find((c) => c.id === "FAM")!.enlace = { tipo: "maestro", tabla: "OTRA_M" };
+    expect(lineasPropuestas(e2.tablas.find((t) => t.id === "FAM_M")!, e2)).toEqual([]);
+  });
+
+  it("el asistente pone las líneas elegidas al final, como subrejilla de la ficha (válida)", async () => {
+    const { planInicial, generarContenido } = await import("../src/index.js");
+    const fam = esquema.tablas.find((t) => t.id === "FAM_M")!;
+    const plan = { ...planInicial(fam, esquema), lineas: ["ARTICULOS", "NO_EXISTE"] };
+    const r = generarContenido(plan, fam, esquema);
+    const ultimo = r.nodos[r.nodos.length - 1]!;
+    expect(ultimo).toMatchObject({ tipo: "subrejilla", props: { titulo: "Artículos", tabla: "ART_M", campoEnlace: "FAM", valorEnlace: "#ID" } });
+    expect(r.avisos).toContainEqual(expect.stringContaining("NO_EXISTE"));
+    const consulta = generarContenido({ ...plan, uso: "consulta", lineas: ["ARTICULOS"] }, fam, esquema);
+    expect(consulta.nodos.at(-1)!.props).toMatchObject({ permitirAlta: false, permitirEditar: false, permitirEliminar: false });
+  });
+});
+
+describe("comandos «Leer ficha de maestro» y «Cargar plurales»", () => {
+  it("el editor rellena la tabla del maestro y la del plural (completar)", async () => {
+    const { buscarComando } = await import("../src/index.js");
+    const leer = buscarComando("leerMaestro")!;
+    expect(leer.completar!({ cmd: "leerMaestro", puntero: "FAM" }, { esquema, tabla: "ART_M" })).toEqual({ tabla: "FAM_M" });
+    expect(leer.completar!({ cmd: "leerMaestro", puntero: "NAME" }, { esquema, tabla: "ART_M" })).toEqual({});
+    const plurales = buscarComando("cargarPlurales")!;
+    expect(plurales.completar!({ cmd: "cargarPlurales", plural: "ARTICULOS" }, { esquema, tabla: "FAM_M" })).toEqual({ tabla: "ART_M", campoEnlace: "FAM" });
+  });
+
+  it("peticiones al servidor: la tabla sale de la definición; del navegador solo el valor", async () => {
+    const { peticionDatos } = await import("../src/index.js");
+    expect(peticionDatos({ cmd: "leerMaestro", puntero: "FAM", tabla: "FAM_M", variable: "F" }, { clave: "VTA" })).toEqual({ ok: true, peticion: { op: "leer", tabla: "FAM_M", clave: "VTA", campos: [] } });
+    expect(peticionDatos({ cmd: "leerMaestro", puntero: "FAM", tabla: "FAM_M", variable: "F" }, { clave: "" })).toMatchObject({ ok: false, motivo: "El puntero está vacío" });
+    expect(peticionDatos({ cmd: "cargarPlurales", plural: "ARTICULOS", tabla: "ART_M", campoEnlace: "FAM", orden: ["ID"], variable: "L" }, { filtros: ["VTA"] })).toMatchObject({
+      ok: true,
+      peticion: { op: "lista", tabla: "ART_M", filtros: [{ campo: "FAM", op: "eq", valor: "VTA" }], orden: ["ID"] },
+    });
+  });
+
+  it("el validador comprueba el puntero, el plural y las variables", async () => {
+    const r = validarEstructura(leer("app.json"), paginas());
+    const c = structuredClone(r.cargada!);
+    const pm = c.paginas.find((p) => p.id === "maestros_prueba")!;
+    const ins = (id: string) => pm.manejadores[id]!.instrucciones[0]!;
+    ins("LEER").tabla = "OTRA_M";
+    ins("CONTAR").plural = "NO_EXISTE";
+    const msgs = validarApp(c, esquema).filter((p) => p.nivel === "error" && p.donde.includes("maestros_prueba")).map((p) => p.mensaje);
+    expect(msgs).toContainEqual(expect.stringContaining("FAM apunta a FAM_M, no a OTRA_M"));
+    expect(msgs).toContainEqual(expect.stringContaining("FAM_M no tiene el plural «NO_EXISTE». Tiene: ARTICULOS"));
+  });
+});

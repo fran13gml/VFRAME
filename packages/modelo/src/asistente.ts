@@ -62,6 +62,58 @@ export interface PlanAsistente {
   /** Pasos: último paso «Resumen y confirmar». */
   resumen: boolean;
   pasos: { indicador: "numeros" | "barra" | "lateral"; validarAlAvanzar: boolean; permitirSaltar: boolean; textoFinalizar: string };
+  /** Plurales de la tabla que se ponen como líneas al final (inspector): ids de `tabla.plurales`. */
+  lineas?: string[];
+}
+
+/** Un plural que se puede poner como líneas de la ficha: tabla, campo que enlaza con la cabecera y columnas propuestas. */
+export interface LineasPropuestas {
+  id: string;
+  nombre: string;
+  tabla: string;
+  campoEnlace: string;
+  orden: string[];
+  columnas: string[];
+}
+
+const MAXIMO_COLUMNAS_LINEAS = 5;
+
+/**
+ * Plurales de una tabla que se pueden enseñar como líneas (pedido → líneas): los que el inspector conoce, con la
+ * tabla publicada en la API y el índice resuelto en partes. La primera parte del índice es el enlace con la
+ * cabecera (un puntero a esta tabla); el resto, el orden (p. ej. PED + LIN).
+ */
+export function lineasPropuestas(tabla: TablaEsquema, esquema: EsquemaLock | null): LineasPropuestas[] {
+  if (!esquema) return [];
+  return (tabla.plurales ?? []).flatMap((pl) => {
+    const t = esquema.tablas.find((x) => x.id === pl.tabla);
+    const partes = t?.indices.find((i) => i.id === pl.indice)?.partes;
+    if (!t || !partes?.length) return [];
+    const campoEnlace = partes[0]!;
+    const def = t.campos.find((c) => c.id === campoEnlace);
+    // Solo si el enlace apunta de verdad a esta tabla (si no, es un plural por otra vía: histórico por fecha, etc.).
+    if (!def || destinoPuntero(def)?.tabla !== tabla.id) return [];
+    const clave = campoClaveTabla(t);
+    const columnas = proponerCampos(t, esquema, "edicion")
+      .filter((c) => c.incluido && c.campo !== campoEnlace && c.campo !== clave)
+      .slice(0, MAXIMO_COLUMNAS_LINEAS)
+      .map((c) => c.campo);
+    return [{ id: pl.id, nombre: pl.nombre || t.nombre, tabla: t.id, campoEnlace, orden: partes.slice(1), columnas }];
+  });
+}
+
+/** Nodo «líneas» (subrejilla) de un plural, con el valor de la cabecera (su clave). En consulta, de solo lectura. */
+export function nodoLineas(l: LineasPropuestas, cabecera: TablaEsquema, id: string, uso: UsoAsistente = "edicion"): Nodo {
+  const props: Record<string, unknown> = {
+    titulo: l.nombre,
+    tabla: l.tabla,
+    campoEnlace: l.campoEnlace,
+    valorEnlace: `#${campoClaveTabla(cabecera)}`,
+    columnas: l.columnas.map((campo) => ({ campo })),
+  };
+  if (l.orden.length) props.orden = l.orden;
+  if (uso === "consulta") Object.assign(props, { permitirAlta: false, permitirEditar: false, permitirEliminar: false });
+  return { id, tipo: "subrejilla", props } as Nodo;
 }
 
 /** Un campo de la tabla en el paso «Campos»: lo propuesto y por qué está fuera si lo está. */
@@ -374,6 +426,13 @@ export function generarContenido(plan: PlanAsistente, tabla: TablaEsquema, esque
       nodos = [{ id: nuevoId("pasos"), tipo: "pasos", props, hijos: pasos } as Nodo];
       break;
     }
+  }
+  // Líneas (plurales) al final, como en una ficha de pedido de vClient.
+  const propuestas = new Map(lineasPropuestas(tabla, esquema).map((l) => [l.id, l]));
+  for (const id of plan.lineas ?? []) {
+    const l = propuestas.get(id);
+    if (!l) avisos.push(`Líneas ${id}: el inspector no da su tabla o su enlace; no se han puesto`);
+    else nodos.push(nodoLineas(l, tabla, nuevoId(`lineas_${id.toLowerCase()}`), plan.uso));
   }
   const sinSitio = plan.campos.filter((c) => !enBloque.has(c.campo));
   if (sinSitio.length) avisos.push(`Sin grupo ni paso (no se han puesto): ${sinSitio.map((c) => c.campo).join(", ")}`);

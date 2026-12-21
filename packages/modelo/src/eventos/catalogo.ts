@@ -8,6 +8,7 @@
  */
 import type { z } from "zod";
 import type { Instruccion } from "./tipos.js";
+import type { EsquemaLock } from "@velneo-builder/conector";
 
 /** Dónde corre: navegador, servidor de la app (con la clave), vServer, agente. */
 export type DondeCorre = "navegador" | "servidor" | "velneo" | "agente";
@@ -70,6 +71,11 @@ export interface DeclaracionComando {
   /** Código TypeScript de la línea (sin las subramas, que añade el generador con `{{subrama}}`). */
   ts: (i: Instruccion, e: EntornoTs) => string;
   ejemplo?: string;
+  /**
+   * Parámetros que el editor rellena solo al cambiar otro (con el esquema): p. ej. la tabla del maestro al elegir
+   * el puntero. Devuelve solo lo que cambia. Sirve para que lo que va a Velneo esté en la definición (seguridad).
+   */
+  completar?: (i: Instruccion, c: { esquema: EsquemaLock | null; tabla: string | null }) => Record<string, unknown>;
 }
 
 const registro = new Map<string, DeclaracionComando>();

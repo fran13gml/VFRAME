@@ -3,27 +3,179 @@
   "ruta": "/maestros-prueba/:clave?",
   "titulo": "Maestros",
   "fuentes": {
-    "arts": { "tipo": "lista", "tabla": "ART_M", "orden": ["ID"], "pagina": 10 },
-    "articulo": { "tipo": "registro", "tabla": "ART_M", "clave": "param.clave", "campoClave": "ID" }
+    "arts": {
+      "tipo": "lista",
+      "tabla": "ART_M",
+      "orden": [
+        "ID"
+      ],
+      "pagina": 10
+    },
+    "articulo": {
+      "tipo": "registro",
+      "tabla": "ART_M",
+      "clave": "param.clave",
+      "campoClave": "ID"
+    },
+    "familia": {
+      "tipo": "registro",
+      "tabla": "FAM_M",
+      "clave": "'VTA'",
+      "campoClave": "ID"
+    }
   },
   "raiz": {
     "id": "principal",
     "tipo": "seccion",
-    "props": { "titulo": "Maestros" },
+    "props": {
+      "titulo": "Maestros"
+    },
     "hijos": [
-      { "id": "mp_rejilla", "tipo": "rejilla", "props": { "fuente": "arts", "columnas": ["ID", "NAME", "FAM", "FAM.NAME"] } },
+      {
+        "id": "mp_rejilla",
+        "tipo": "rejilla",
+        "props": {
+          "fuente": "arts",
+          "columnas": [
+            "ID",
+            "NAME",
+            "FAM",
+            "FAM.NAME"
+          ]
+        }
+      },
       {
         "id": "mp_ficha",
         "tipo": "formulario",
-        "props": { "fuente": "articulo" },
+        "props": {
+          "fuente": "articulo"
+        },
         "hijos": [
-          { "id": "mp_name", "tipo": "campo", "props": { "campo": "NAME" } },
-          { "id": "mp_familia", "tipo": "etiquetaValor", "props": { "valor": "#FAM.NAME" } },
-          { "id": "mp_frase", "tipo": "etiquetaValor", "props": { "etiqueta": "Frase", "valor": "'Familia: ' + #FAM.NAME" } }
+          {
+            "id": "mp_name",
+            "tipo": "campo",
+            "props": {
+              "campo": "NAME"
+            }
+          },
+          {
+            "id": "mp_familia",
+            "tipo": "etiquetaValor",
+            "props": {
+              "valor": "#FAM.NAME"
+            }
+          },
+          {
+            "id": "mp_frase",
+            "tipo": "etiquetaValor",
+            "props": {
+              "etiqueta": "Frase",
+              "valor": "'Familia: ' + #FAM.NAME"
+            }
+          },
+          {
+            "id": "mp_leer",
+            "tipo": "boton",
+            "props": {
+              "texto": "Leer familia",
+              "variante": "secundario"
+            }
+          }
+        ]
+      },
+      {
+        "id": "mp_fam",
+        "tipo": "formulario",
+        "props": {
+          "fuente": "familia"
+        },
+        "hijos": [
+          {
+            "id": "mp_fam_name",
+            "tipo": "campo",
+            "props": {
+              "campo": "NAME"
+            }
+          },
+          {
+            "id": "mp_contar",
+            "tipo": "boton",
+            "props": {
+              "texto": "Contar artículos",
+              "variante": "secundario"
+            }
+          }
         ]
       }
     ]
   },
-  "manejadores": {},
-  "conexiones": []
+  "manejadores": {
+    "LEER": {
+      "lenguaje": "velneo",
+      "variables": {
+        "FAMI": {
+          "tipo": "objeto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "leerMaestro",
+          "puntero": "FAM",
+          "tabla": "FAM_M",
+          "variable": "FAMI",
+          "siOk": [
+            {
+              "cmd": "mensaje",
+              "texto": "'Maestro: ' + jsonGet(FAMI, 'NAME')"
+            }
+          ],
+          "siNo": [
+            {
+              "cmd": "mensaje",
+              "texto": "'sin familia'"
+            }
+          ]
+        }
+      ]
+    },
+    "CONTAR": {
+      "lenguaje": "velneo",
+      "variables": {
+        "ARTS": {
+          "tipo": "lista"
+        },
+        "TOT": {
+          "tipo": "numero"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "cargarPlurales",
+          "plural": "ARTICULOS",
+          "tabla": "ART_M",
+          "campoEnlace": "FAM",
+          "variable": "ARTS",
+          "total": "TOT",
+          "siOk": [
+            {
+              "cmd": "mensaje",
+              "texto": "'Artículos: ' + TOT"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "mp_leer",
+      "senal": "alPulsar",
+      "manejador": "LEER"
+    },
+    {
+      "control": "mp_contar",
+      "senal": "alPulsar",
+      "manejador": "CONTAR"
+    }
+  ]
 }

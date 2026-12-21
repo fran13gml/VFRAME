@@ -21,6 +21,9 @@ export function formulasDeInstrucciones(lista: readonly Instruccion[]): FormulaE
     const d = buscarComando(i.cmd);
     if (!d) return;
     const sitio = `${ruta.map((r) => (typeof r === "number" ? r + 1 : r)).join(".")}:${i.cmd}`;
+    // El puntero de «Leer ficha de maestro» y el valor por defecto de «Cargar plurales» son #CAMPO del registro.
+    if (i.cmd === "leerMaestro" && typeof i.puntero === "string" && i.puntero) out.push({ ruta, sitio: `${sitio} › puntero`, texto: `#${i.puntero}` });
+    if (i.cmd === "cargarPlurales" && i.valorEnlace === undefined) out.push({ ruta, sitio: `${sitio} › valorEnlace`, texto: "#ID" });
     for (const [k, , meta] of propiedadesDe(d.parametros)) {
       const v = i[k];
       const c = meta.editor.control;

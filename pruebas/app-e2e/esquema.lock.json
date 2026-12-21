@@ -686,7 +686,10 @@
           "tipo": "clave_unica",
           "velneo": {
             "tipo": 0
-          }
+          },
+          "partes": [
+            "ID"
+          ]
         },
         {
           "id": "ID_ON",
@@ -694,7 +697,10 @@
           "tipo": "clave_unica",
           "velneo": {
             "tipo": 0
-          }
+          },
+          "partes": [
+            "ID"
+          ]
         },
         {
           "id": "ID_TPV",
@@ -702,7 +708,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "ID"
+          ]
         },
         {
           "id": "NAME",
@@ -710,7 +719,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "NAME"
+          ]
         },
         {
           "id": "NOM_TOD",
@@ -718,7 +730,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "NAME"
+          ]
         },
         {
           "id": "WORDS",
@@ -726,7 +741,12 @@
           "tipo": "palabras",
           "velneo": {
             "tipo": 1
-          }
+          },
+          "partes": [
+            "DSC",
+            "NAME",
+            "REF"
+          ]
         },
         {
           "id": "PARTS",
@@ -734,7 +754,12 @@
           "tipo": "trozos_palabras",
           "velneo": {
             "tipo": 4
-          }
+          },
+          "partes": [
+            "DSC",
+            "NAME",
+            "REF"
+          ]
         },
         {
           "id": "COD_BAR",
@@ -742,7 +767,10 @@
           "tipo": "clave_unica",
           "velneo": {
             "tipo": 0
-          }
+          },
+          "partes": [
+            "COD_BAR"
+          ]
         },
         {
           "id": "EMP",
@@ -750,7 +778,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "EMP"
+          ]
         },
         {
           "id": "FAM",
@@ -758,7 +789,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "FAM"
+          ]
         },
         {
           "id": "FAM_ID_TPV",
@@ -766,7 +800,11 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "FAM",
+            "ID"
+          ]
         },
         {
           "id": "IMG_CHG_TIM",
@@ -774,7 +812,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "IMG_CHG_TIM"
+          ]
         },
         {
           "id": "PAR_ERP",
@@ -782,7 +823,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "EMP"
+          ]
         },
         {
           "id": "PRV",
@@ -790,7 +834,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "PRV"
+          ]
         },
         {
           "id": "REF",
@@ -798,7 +845,10 @@
           "tipo": "clave_unica",
           "velneo": {
             "tipo": 0
-          }
+          },
+          "partes": [
+            "REF"
+          ]
         },
         {
           "id": "TIP_MAT",
@@ -806,7 +856,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "TIP_MAT"
+          ]
         },
         {
           "id": "WEB",
@@ -814,7 +867,10 @@
           "tipo": "acepta_repetidas",
           "velneo": {
             "tipo": 3
-          }
+          },
+          "partes": [
+            "WEB_VIS"
+          ]
         }
       ]
     },
@@ -993,7 +1049,12 @@
           "DELETE"
         ],
         "FAM_M": [
-          "GET"
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
         ]
       },
       "procesos": [
@@ -1021,7 +1082,12 @@
           "DELETE"
         ],
         "FAM_M": [
-          "GET"
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
         ]
       },
       "procesos": [

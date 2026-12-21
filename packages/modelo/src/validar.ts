@@ -3,7 +3,8 @@
  * Devuelve problemas para mostrar en el editor (o en el runtime en desarrollo); no lanza.
  */
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
-import { rutaMaestro } from "./maestros.js";
+import { destinoPuntero, rutaMaestro } from "./maestros.js";
+import { lineasPropuestas } from "./asistente.js";
 import { controlPorTipo } from "./rejilla/filtros.js";
 import { camposDe, formularioBusqueda, PARECE_SEGURIDAD } from "./busqueda/formulario.js";
 import type { z } from "zod";
@@ -1138,6 +1139,40 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     }
 
     /** Abrir ficha de la rejilla, Disparar señal y Cambiar de empresa (AUDITORIA-COMANDOS.md §2.1). */
+    /** «Leer ficha de maestro» y «Cargar plurales»: el puntero o el plural, con el esquema del inspector (maestros.ts). */
+    function comprobarMaestros(i: Instruccion, d: string, e: Estado) {
+      if (i.cmd !== "leerMaestro" && i.cmd !== "cargarPlurales") return;
+      const s = (k: string) => (typeof i[k] === "string" ? (i[k] as string) : "");
+      const decl = (k: string) => (s(k) ? e.decls[s(k)] : undefined);
+      if (!e.tabla) return err(d, "Aquí no hay registro en curso: va en un manejador de una ficha o de una rejilla");
+      if (!esquema) return;
+      if (i.cmd === "leerMaestro") {
+        const puntero = s("puntero");
+        if (!puntero) return err(`${d} › puntero`, "Elige el puntero");
+        const r = rutaMaestro(esquema, e.tabla.id, `${puntero}.ID`);
+        const campo = e.tabla.campos.find((c) => c.id === puntero);
+        if (!campo) return err(`${d} › puntero`, `${e.tabla.id}.${puntero} no existe`);
+        const destino = destinoPuntero(campo);
+        if (!destino || destino.tipo !== "maestro") return err(`${d} › puntero`, !r.ok ? r.error.replace(/\.ID\b/, "") : `${puntero} no es un puntero a un maestro`);
+        if (s("tabla") !== destino.tabla) err(`${d} › tabla`, `${puntero} apunta a ${destino.tabla}${s("tabla") ? `, no a ${s("tabla")}` : ""}: vuelve a elegir el puntero`);
+        const x = decl("variable");
+        if (x && !(x.tipo === "objeto" || (x.tipo === "registro" && (!x.tabla || x.tabla === destino.tabla)))) err(`${d} › variable`, `${s("variable")} es ${describirTipo(x)} y aquí va un registro de ${destino.tabla}`);
+        return;
+      }
+      const posibles = lineasPropuestas(e.tabla, esquema);
+      const l = posibles.find((x) => x.id === s("plural"));
+      if (!l) {
+        return err(`${d} › plural`, posibles.length ? `${e.tabla.id} no tiene el plural «${s("plural")}». Tiene: ${posibles.map((x) => x.id).join(", ")}` : `${e.tabla.id} no tiene plurales conocidos (¿inspector de esquema instalado?)`);
+      }
+      if (s("tabla") !== l.tabla || s("campoEnlace") !== l.campoEnlace) err(`${d} › plural`, `El plural ${l.id} es ${l.tabla} por ${l.campoEnlace}: vuelve a elegirlo`);
+      const t = esquema.tablas.find((x) => x.id === l.tabla)!;
+      for (const c of Array.isArray(i.orden) ? (i.orden as unknown[]) : []) if (typeof c === "string" && !t.campos.some((x) => x.id === c)) err(`${d} › orden`, `${t.id} no tiene el campo ${c}`);
+      const x = decl("variable");
+      if (x && !(x.tipo === "lista" || (x.tipo === "listaRegistros" && (!x.tabla || x.tabla === l.tabla)))) err(`${d} › variable`, `${s("variable")} es ${describirTipo(x)} y aquí va una lista de registros de ${l.tabla}`);
+      const tot = decl("total");
+      if (tot && tot.tipo !== "numero") err(`${d} › total`, `${s("total")} es ${describirTipo(tot)} y aquí va un número`);
+    }
+
     function comprobarTanda2(i: Instruccion, d: string, _e: Estado) {
       if (i.cmd === "abrirFichaRejilla") {
         const n = typeof i.control === "string" && i.control ? buscarNodo(expandida.pagina.raiz, i.control)?.nodo : undefined;
@@ -1517,6 +1552,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         comprobarRejilla(i, d, e);
         comprobarModificarCampo(i, d, e);
         comprobarTanda2(i, d, e);
+        comprobarMaestros(i, d, e);
         comprobarLectores(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);

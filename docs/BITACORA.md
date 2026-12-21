@@ -23,11 +23,20 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
   - el editor de columnas ofrece el nombre de cada maestro.
 - Pruebas: modelo 362, editor 79, runtime 70 y e2e nuevo `maestros.spec.ts` (3 familias, 3 lecturas). Fixture: FAM_M en el simulador y en el esquema.
 
+**Hecho también (segunda parte)**
+- **Líneas desde plurales:**
+  - el asistente ofrece los plurales de la tabla y las pone al final de la ficha, enlazadas por la primera parte del índice del plural, con 5 columnas propuestas;
+  - en consulta, de solo lectura.
+- **Comandos:**
+  - «Leer ficha de maestro» y «Cargar plurales», que el editor rellena solo con `completar`;
+  - el validador comprueba el puntero, el plural, el enlace y los tipos de las variables;
+  - el servidor solo ejecuta lo que hay en la definición.
+- Pruebas: modelo 362; e2e 101 (incluye `maestros.spec.ts`: Leer maestro y Cargar plurales con `filter[FAM][eq]=VTA`).
+
 **Queda**
-- Líneas a partir de los plurales.
-- Comandos «Leer ficha de maestro» y «Cargar plurales».
 - Refrescar `#FAM.NAME` al cambiar el puntero en la ficha sin guardar (deuda).
 - La prueba e2e «fila en curso…» falla a veces con la batería entera y pasa sola (vigilar).
+- Probar con Velneo real tras «Actualizar esquema» con el inspector: buscador de FAM, columnas «Familia › Nombre» y líneas de un pedido.
 
 ## 2026-12-20 (4) — Inspector de esquema con Velneo real (sondeo 8) y conector
 

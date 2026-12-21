@@ -12,7 +12,7 @@ import type { Nodo } from "../esquemas.js";
 import { buscarNodo } from "../operaciones.js";
 import type { Instruccion } from "./tipos.js";
 
-export const COMANDOS_DATOS = ["cargarLista", "leerRegistro", "crearRegistro", "modificarRegistro", "eliminarRegistro", "existeRegistro"] as const;
+export const COMANDOS_DATOS = ["cargarLista", "leerRegistro", "crearRegistro", "modificarRegistro", "eliminarRegistro", "existeRegistro", "leerMaestro", "cargarPlurales"] as const;
 export type ComandoDatos = (typeof COMANDOS_DATOS)[number];
 export const esComandoDatos = (cmd: string): cmd is ComandoDatos => (COMANDOS_DATOS as readonly string[]).includes(cmd);
 
@@ -161,6 +161,21 @@ export function peticionDatos(i: Instruccion, enviado: ValoresDatos): { ok: true
     case "existeRegistro":
       if (!tabla) return no("Falta la tabla");
       return { ok: true, peticion: { op: "existe", tabla, filtros: filtrosConValores(i, enviado.filtros) } };
+    case "leerMaestro": {
+      // La tabla del maestro está en la definición (la puso el editor); del navegador solo llega el valor del puntero.
+      if (!tabla) return no("Falta la tabla del maestro: elige el puntero otra vez (o instala el inspector de esquema)");
+      const clave = claveDe(enviado.clave);
+      if (clave === null) return no("El puntero está vacío");
+      return { ok: true, peticion: { op: "leer", tabla, clave, campos } };
+    }
+    case "cargarPlurales": {
+      const enlace = s(i, "campoEnlace");
+      if (!tabla || !enlace) return no("Faltan la tabla o el campo de enlace del plural");
+      const v = primitivo(enviado.filtros?.[0]);
+      if (vacio(v) || Array.isArray(v)) return no("El registro en curso no tiene valor de enlace");
+      const orden = (Array.isArray(i.orden) ? (i.orden as unknown[]) : []).filter((c): c is string => typeof c === "string" && !!c);
+      return { ok: true, peticion: { op: "lista", tabla, filtros: [{ campo: enlace, op: "eq", valor: v as string | number | boolean }], orden, campos, limite } };
+    }
     case "leerRegistro":
     case "modificarRegistro":
     case "eliminarRegistro": {

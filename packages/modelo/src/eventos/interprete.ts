@@ -1542,6 +1542,8 @@ async function comandoDatos(i: Instruccion, ruta: RutaInstruccion, m: Marco, e: 
     enviado.filtros = filtrosDe(i).map((f) => (f.op === "between" ? [calc(f.valor), calc(f.hasta)] : calc(f.valor)));
   }
   if (["leerRegistro", "modificarRegistro", "eliminarRegistro"].includes(i.cmd)) enviado.clave = primitivo(valor(i.clave, m, e));
+  if (i.cmd === "leerMaestro") enviado.clave = primitivo(valor(`#${s("puntero")}`, m, e));
+  if (i.cmd === "cargarPlurales") enviado.filtros = [primitivo(valor(i.valorEnlace ?? "#ID", m, e))];
   if (i.cmd === "crearRegistro" || i.cmd === "modificarRegistro") {
     enviado.valores = Object.fromEntries(Object.entries((i.valores as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))]));
   }
@@ -1553,10 +1555,12 @@ async function comandoDatos(i: Instruccion, ruta: RutaInstruccion, m: Marco, e: 
   }
   switch (i.cmd) {
     case "cargarLista":
+    case "cargarPlurales":
       asignar(s("variable"), r.registros ?? [], m, e);
       if (s("total")) asignar(s("total"), r.total ?? (r.registros ?? []).length, m, e);
       break;
     case "leerRegistro":
+    case "leerMaestro":
       if (!r.registro) {
         await sub("siNo");
         return;

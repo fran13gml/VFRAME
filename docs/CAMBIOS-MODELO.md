@@ -230,3 +230,14 @@ Cambio menor (solo añade). Diseño: `claude/PLAN-VERSION-INTERNA.md` §2, `clau
 - **Cambiado:** el validador comprueba esas rutas con el esquema (inspector): puntero, tabla publicada y campo final. Antes solo avisaba de que no estaba disponible.
 - **Cambiado:** el validador comprueba los `#CAMPO` del valor de «Etiqueta y valor».
 - **Migración:** ninguna.
+
+### 0.4 · añadido (2026-12-21) — líneas desde plurales y comandos de maestros
+
+Cambio menor (solo añade).
+
+- **Añadido (comandos):**
+  - `leerMaestro` (Leer ficha de maestro): `puntero`, `tabla`, `campos`, `variable`; ramas «Si existe», «Si no existe» y «Si falla»;
+  - `cargarPlurales` (Cargar plurales): `plural`, `tabla`, `campoEnlace`, `valorEnlace` (`#ID` por defecto), `orden`, `campos`, `limite`, `variable` y `total`; ramas «Con la lista» y «Si falla».
+- **Añadido (declaración de comando):** `completar(i, {esquema, tabla})`. El editor rellena la tabla del maestro o del plural al elegir el puntero o el plural, y así lo que se pide a Velneo queda en la definición.
+- **Añadido (asistente):** `PlanAsistente.lineas` (plurales elegidos), `lineasPropuestas` y `nodoLineas`. Las líneas son subrejillas enlazadas por la primera parte del índice del plural.
+- **Migración:** ninguna.
