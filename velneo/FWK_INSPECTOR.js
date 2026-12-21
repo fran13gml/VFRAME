@@ -129,7 +129,7 @@ function aliasDeId(idProyecto) {
   return idProyecto;
 }
 function normalizarRef(ref) {
-  var r = String(ref || "");
+  var r = String(ref || "").replace("@", "/"); // las propiedades de objeto usan «idProyecto@ID»
   var i = r.indexOf("/");
   if (i < 0) return r || null;
   if (i === r.length - 1) return null;
@@ -260,11 +260,11 @@ function describirTabla(t, heredada) {
             if (of && !of.isNull()) for (var k = 0; k < of.propertyCount(); k++) r[String(of.propertyName(k))] = String(of.propertyData(k));
             return r;
           }, {});
-          for (var nombreProp in props) {
-            var v = props[nombreProp];
-            if (v && v.indexOf("/") > 0 && /est[aá]tica|static|enlace|tabla/i.test(nombreProp)) { enlace.tabla = normalizarRef(v); break; }
-          }
-          if (!enlace.tabla) enlace.propiedades = props; // [VALIDAR] para ver dónde guarda Velneo la tabla estática
+          // Sondeo 8b: la propiedad «Tabla estática enlazada» vale «idProyecto@ID» (p. ej. «4ek4uta3.vcd@AGE_AVA»).
+          var v = props["Tabla estática enlazada"] || "";
+          if (!v) for (var nombreProp in props) if (/est[aá]tica|static/i.test(nombreProp) && props[nombreProp]) { v = props[nombreProp]; break; }
+          if (v) enlace.tabla = normalizarRef(v);
+          else enlace.propiedades = props; // para ver dónde lo guarda Velneo si cambia
         }
       }
       var privado = false;

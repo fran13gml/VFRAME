@@ -115,9 +115,9 @@ export async function leerInspector(cliente: ClienteVelneo, op: OpcionesInspecto
 const SUBTIPOS_OBJETO: ReadonlySet<string> = new Set(["imagen", "textoLargo", "textoEnriquecido", "binario", "formula"]);
 const TIPOS_TABLA: ReadonlySet<string> = new Set(["maestra", "historica", "submaestra", "arbolada", "extension"]);
 
-/** «alias/ART_M» → «ART_M» (la API de instancia usa el id sin alias). */
+/** «alias/ART_M» (o «idProyecto@ART_M», como en las propiedades de Velneo) → «ART_M»: la API usa el id sin alias. */
 export function idDeRef(ref: string): string {
-  const i = ref.lastIndexOf("/");
+  const i = Math.max(ref.lastIndexOf("/"), ref.lastIndexOf("@"));
   return i < 0 ? ref : ref.slice(i + 1);
 }
 

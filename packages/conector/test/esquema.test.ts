@@ -211,3 +211,12 @@ describe("inspector antiguo (trozos de 30 KB)", () => {
     await expect(leerInspector(c)).rejects.toThrow(/109 trozos.*versión actual de FWK_INSPECTOR/);
   });
 });
+
+describe("referencias de Velneo", () => {
+  it("idDeRef entiende «alias/ID» y «idProyecto@ID» (propiedades de objeto)", async () => {
+    const { idDeRef } = await import("../src/index.js");
+    expect(idDeRef("velneo_verp_2_dat/FAM_M")).toBe("FAM_M");
+    expect(idDeRef("4ek4uta3.vcd@AGE_AVA")).toBe("AGE_AVA");
+    expect(idDeRef("ART_M")).toBe("ART_M");
+  });
+});
