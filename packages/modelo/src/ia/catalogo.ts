@@ -4,6 +4,7 @@
  * nunca datos de negocio. Sale de las declaraciones (lo que el programa sabe hacer), no de una lista a mano: un
  * componente o comando nuevo, o uno de un tercero, entra solo.
  */
+import { leerPlan, planComoTexto } from "../plan.js";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { z } from "zod";
 import { componentesRegistrados } from "../componentes.js";
@@ -149,6 +150,8 @@ export function resumenApp(c: AppCargada): string {
   if (vs.length) l.push(`Variables de sesión ($NOMBRE en fórmulas): ${vs.map(([k, v]) => `${k}:${(v as { tipo?: string }).tipo ?? "texto"}`).join(", ")}.`);
   l.push("Páginas:");
   for (const p of c.paginas) l.push(`- ${p.id} ${p.tipo === "formulario" ? "[formulario reutilizable]" : p.ruta}${p.titulo ? ` «${p.titulo}»` : ""}${p.carpeta ? ` carpeta ${p.carpeta}` : ""}${p.roles ? ` roles ${p.roles.join(",")}` : ""}`);
+  const plan = leerPlan(a);
+  if (plan) l.push(`Plan de la app (lo acordado con el desarrollador; respétalo y dilo si una petición lo contradice):\n${planComoTexto(plan, c.paginas)}`);
   const doc = a.documentos;
   if (doc)
     l.push(

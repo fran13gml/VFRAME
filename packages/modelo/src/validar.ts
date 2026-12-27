@@ -13,6 +13,7 @@ import type { ColumnaLinea } from "./props.js";
 import { TABLA_PUNTO_GRAFICO, tipoGrafico, validarDatosGrafico } from "./graficos.js";
 import { TABLA_ENTRADA_DISCO } from "./componentes-ficheros.js";
 import { HUECOS_PLANTILLA } from "./documentos.js";
+import { validarPlan } from "./plan.js";
 import { usosDocumentos, validarDocumentosApp, validarUsoFicheros, valorTablaDocumento } from "./validar-documentos.js";
 import { COMANDOS_CON_GESTOR, esComandoDisco } from "./eventos/serie8.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
@@ -262,6 +263,9 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
 
   /** Formularios que graban: tabla, si borran y qué roles los ven. */
   const escrituras: { tabla: string; eliminar: boolean; roles: string[] | undefined; donde: string; verbos?: readonly ("POST" | "PATCH" | "DELETE")[] }[] = [];
+
+  // Plan de la app (IA-APP-COMPLETA.md §4): solo avisos, el plan no bloquea publicar.
+  for (const x of validarPlan(c.app, c.paginas, esquema)) out.push({ nivel: "aviso", ...x });
 
   // Ficheros (DISCO-VIRTUAL.md): destinos, carpetas, procesos y tabla temporal. Lo que piden a Velneo, a los permisos.
   out.push(...validarDocumentosApp(c.app, esquema));

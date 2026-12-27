@@ -5,6 +5,22 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-27 (noche) — Plan de la app, fase P1
+
+**Hecho**
+- Decisiones de Frankie (IA-APP-COMPLETA.md §4.6): el plan vive en `app.json`; listas y fichas sin IA; el inicio será un chat con opciones para elegir.
+- Modelo: `plan-esquema.ts` (formato) y `plan.ts` (estado derivado, avisos del validador, `generarModulo` y texto para la IA). Las plantillas de página pasan al modelo.
+- `generarModulo`: listas y fichas enlazadas con las plantillas, en la carpeta del módulo, con sus roles, en el menú (grupo = módulo, con icono) y como inicio de los roles que lo tengan en el plan. Una ruta que choca no se crea y se explica.
+- Editor: pestaña **Plan**: objetivo, personas (tareas, dispositivo e inicio), módulos con roles y páginas (hecha, pendiente o para la IA), añadir y quitar, **Generar** en un paso de deshacer.
+- La IA recibe el plan como contexto en cada petición.
+- Pruebas: 6 unitarias (`plan.test.ts`) y 1 e2e (`plan.spec.ts`).
+
+**Queda**
+- P2: chat con opciones para empezar, `proponer_plan`, ranking de tablas y `ver_dominio`, y páginas para la IA desde el plan.
+- P3: revisión del conjunto y tareas de Velneo de toda la app.
+
+---
+
 ## 2026-12-27 (tarde) — Ficheros: disco del servidor y documentos en VFRAME
 
 **Hecho**

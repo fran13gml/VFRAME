@@ -36,3 +36,5 @@ export * from "./maestros.js";
 export * from "./documentos.js";
 export * from "./validar-documentos.js";
 export * from "./velneo/piezas.js";
+export * from "./plantillas-pagina.js";
+export * from "./plan.js";

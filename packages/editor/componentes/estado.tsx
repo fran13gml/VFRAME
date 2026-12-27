@@ -111,7 +111,7 @@ export interface ContextoEditor {
   limpiarConsola(): void;
 }
 
-export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos";
+export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan";
 
 export interface LineaConsola {
   n: number;

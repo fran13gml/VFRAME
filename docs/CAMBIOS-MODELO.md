@@ -253,3 +253,13 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/DISCO-VIRTUAL.md`.
 - **Esquema (`esquema.lock.json`):** `disco` (carpetas de FWK_DISCO.js: existe, instancias) y `idRef` por tabla (del inspector).
 - **Esbozo de la IA:** `documentos` (se mezcla con lo que haya) y `js` en cada proceso necesario (el proceso como script JavaScript para pegar).
 - **Migración:** ninguna.
+
+### 0.4 · añadido (2026-12-27) — plan de la app
+
+Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` §4.
+
+- **Añadido en `app.json`:** `plan` = `{ objetivo?, personas: [{ rol, tareas[], dispositivo? }], modulos: [{ id, titulo, icono?, roles[], paginas: [{ id, titulo, tipo, tabla?, para? }] }], inicios?: { rol: página }, origen? }`. Tipos de página: `lista`, `ficha`, `listaFicha`, `panel`, `inicio`, `libre`. El runtime lo ignora.
+- El estado (hecha, pendiente, para la IA) no se guarda: sale de si la página existe.
+- El validador solo da **avisos** del plan (roles, tablas, «para», páginas repetidas, inicios).
+- Las plantillas de página («Nueva página») pasan del editor al modelo (`plantillas-pagina.ts`).
+- **Migración:** ninguna.

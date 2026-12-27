@@ -11,6 +11,7 @@ import { Posicion, Tamano } from "./maquetacion.js";
 import { Conexion, idMayusculas, Manejador, VariablePagina } from "./eventos/tipos.js";
 import { VERSION_MODELO } from "./migraciones.js";
 import { Documentos } from "./documentos.js";
+import { PlanApp } from "./plan-esquema.js";
 
 const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, "id: minúscula inicial, letras, números y _");
 const idVelneo = z.string().regex(/^[A-Za-z0-9_]+$/, "identificador Velneo: letras, números y _");
@@ -192,6 +193,8 @@ export const App = z.object({
   reglasDatos: z.record(idVelneo, ReglaDatos).optional(),
   /** Ficheros: disco del servidor y gestor documental (documentos.ts, DISCO-VIRTUAL.md). */
   documentos: Documentos.optional(),
+  /** Plan de la app (IA-APP-COMPLETA.md §4): personas, módulos y páginas. El runtime lo ignora. */
+  plan: PlanApp.optional(),
 });
 export type App = z.infer<typeof App>;
 
