@@ -1185,6 +1185,187 @@
         }
       ],
       "plurales": []
+    },
+    {
+      "id": "UBI_M",
+      "nombre": "Ubicaciones",
+      "indiceLista": "ID",
+      "tieneIndiceId": true,
+      "tipoTabla": "arbolada",
+      "singular": "Ubicación",
+      "idRef": "art_dat/UBI_M",
+      "campos": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NAME",
+          "nombre": "Nombre",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PADRE",
+          "nombre": "Ubicación padre",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": {
+            "tipo": "maestro",
+            "tabla": "UBI_M"
+          }
+        }
+      ],
+      "indices": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          },
+          "partes": [
+            "ID"
+          ]
+        },
+        {
+          "id": "PADRE",
+          "nombre": "Padre",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          },
+          "partes": [
+            "PADRE"
+          ]
+        }
+      ],
+      "plurales": []
+    },
+    {
+      "id": "NOT_W",
+      "nombre": "Notas",
+      "indiceLista": "ID",
+      "tieneIndiceId": true,
+      "tipoTabla": "maestra",
+      "idRef": "art_dat/NOT_W",
+      "campos": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ART",
+          "nombre": "Artículo",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": {
+            "tipo": "maestro",
+            "tabla": "ART_M"
+          }
+        },
+        {
+          "id": "TXT",
+          "nombre": "Texto",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "FCH",
+          "nombre": "Fecha",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "AUT",
+          "nombre": "Autor",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        }
+      ],
+      "indices": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          },
+          "partes": [
+            "ID"
+          ]
+        },
+        {
+          "id": "ART",
+          "nombre": "Artículo",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 3
+          },
+          "partes": [
+            "ART"
+          ]
+        }
+      ],
+      "plurales": []
     }
   ],
   "tablasEstaticas": [
@@ -1359,6 +1540,22 @@
           "PUT",
           "PATCH",
           "DELETE"
+        ],
+        "UBI_M": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "NOT_W": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
         ]
       },
       "procesos": [
@@ -1403,6 +1600,22 @@
           "DELETE"
         ],
         "DOC_W": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "UBI_M": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "NOT_W": [
           "GET",
           "HEAD",
           "POST",

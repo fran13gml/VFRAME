@@ -11,6 +11,7 @@
  */
 import "server-only";
 import { appendFileSync, mkdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ClienteVelneo } from "@velneo-builder/conector";
@@ -35,8 +36,29 @@ export interface EntradaAuditoria {
   ms: number;
 }
 
+/** La clave como texto comparable: 3, "3" y { partes: { ID: 3 } } son la misma; las compuestas, sus partes con «|». */
+export function textoClave(c: unknown): string {
+  if (c && typeof c === "object") {
+    const partes = (c as { partes?: Record<string, unknown> }).partes;
+    if (partes && typeof partes === "object") return Object.values(partes).map(String).join("|");
+    return JSON.stringify(c);
+  }
+  return String(c);
+}
+
+export interface FiltroAuditoria {
+  app: string;
+  objeto: string;
+  clave: unknown;
+  /** Días hacia atrás desde hoy. */
+  dias: number;
+  max: number;
+}
+
 export interface DestinoAuditoria {
   apuntar(e: EntradaAuditoria): void;
+  /** Historial de un registro (lo más reciente primero), si el destino sabe leer. Para el componente «Actividad». */
+  leer?(f: FiltroAuditoria): Promise<EntradaAuditoria[]>;
 }
 
 export class AuditoriaFichero implements DestinoAuditoria {
@@ -53,6 +75,33 @@ export class AuditoriaFichero implements DestinoAuditoria {
       // Que el registro falle no debe impedir trabajar, pero tiene que verse.
       console.error(`[vframe] auditoría: no se pudo apuntar (${err instanceof Error ? err.message : String(err)})`);
     }
+  }
+  async leer(f: FiltroAuditoria): Promise<EntradaAuditoria[]> {
+    const out: EntradaAuditoria[] = [];
+    const clave = textoClave(f.clave);
+    const hoy = Date.now();
+    for (let i = 0; i < Math.min(f.dias, 366) && out.length < f.max; i++) {
+      const dia = new Date(hoy - i * 86400000).toISOString().slice(0, 10);
+      let texto: string;
+      try {
+        texto = await readFile(join(this.dir, `auditoria-${dia}.jsonl`), "utf8");
+      } catch {
+        continue;
+      }
+      const delDia: EntradaAuditoria[] = [];
+      for (const l of texto.split("\n")) {
+        // Filtro barato antes de parsear: el objeto tiene que salir en la línea.
+        if (!l || !l.includes(f.objeto)) continue;
+        try {
+          const e = JSON.parse(l) as EntradaAuditoria;
+          if (e.app === f.app && e.objeto === f.objeto && e.clave !== undefined && textoClave(e.clave) === clave) delDia.push(e);
+        } catch {
+          /* línea rota: se ignora */
+        }
+      }
+      out.push(...delDia.reverse());
+    }
+    return out.slice(0, f.max);
   }
 }
 

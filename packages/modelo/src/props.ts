@@ -66,6 +66,14 @@ export type Control =
   /** Parámetros de la ruta de la página de la prop hermana → fórmula. */
   | { control: "parametrosRuta"; propPagina: string }
   | { control: "fuentesPagina" }
+  /** Un componente propio de la app (app.json › componentes). */
+  | { control: "componentePropio" }
+  /** Valores de las propiedades del componente propio de la prop hermana. */
+  | { control: "valoresPropio"; propComponente: string }
+  /** Un comando propio de la app (app.json › comandos). */
+  | { control: "comandoPropio" }
+  /** Parámetros del comando propio de la prop hermana → fórmula. */
+  | { control: "argumentosComando"; propComando: string }
   | { control: "manejador" }
   /** Lista de campos de la fuente de la prop hermana (búsqueda rápida, orden). `solo` limita los tipos que se ofrecen. */
   /** `deTabla`: `propFuente` nombra una prop con una TABLA (no una fuente). */
@@ -331,6 +339,18 @@ export const prop = {
   },
   parametrosRuta(o: Base & { propPagina: string }) {
     return cerrar(z.record(z.string(), ValorExpresion), { ...o, defecto: {} }, { control: "parametrosRuta", propPagina: o.propPagina });
+  },
+  componentePropio(o: Base & { requerida?: boolean }) {
+    return cerrar(z.string().regex(/^([a-z][a-zA-Z0-9_]*)?$/), o, { control: "componentePropio" });
+  },
+  valoresPropio(o: Base & { propComponente: string }) {
+    return cerrar(z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])), { ...o, defecto: {} }, { control: "valoresPropio", propComponente: o.propComponente });
+  },
+  comandoPropio(o: Base & { requerida?: boolean }) {
+    return cerrar(z.union([idMayusculas, z.literal("")]), o, { control: "comandoPropio" });
+  },
+  argumentosComando(o: Base & { propComando: string }) {
+    return cerrar(z.record(idMayusculas, ValorExpresion), { ...o, defecto: {} }, { control: "argumentosComando", propComando: o.propComando });
   },
   fuentesPagina(o: Base) {
     return cerrar(z.array(idNodo), o, { control: "fuentesPagina" });

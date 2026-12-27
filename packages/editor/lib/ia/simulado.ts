@@ -8,6 +8,7 @@
  *  - «opciones…» → preguntas con opciones para elegir.
  *  - «proponer_plan…» → mira el área de FAM_M (ver_dominio) y propone un plan; con «mal», primero uno sin formato.
  *  - «crea esta página del plan / estas N páginas del plan» → una página por id pedido, en su carpeta y menú.
+ *  - «plano…» → página con un componente HTML propio nuevo (plano del almacén) declarado en componentesNuevos.
  *  - lo demás → página nueva con rejilla de artículos y menú. Al recibir el impacto (la ficha de artículo ya existe
  *    y la lista no la abre), la conecta; con «sola» explica por qué no.
  */
@@ -62,6 +63,40 @@ export class ProveedorSimulado implements ProveedorIA {
     }
 
     if (peticion.includes("pregunta")) return llamar("proponer", { esbozo: { resumen: "Necesito saber más", preguntas: ["¿De qué tabla salen los datos?", "¿Quién la usa?"] } });
+    if (peticion.includes("plano") && !resultados.length)
+      return llamar("proponer", {
+        esbozo: {
+          resumen: "Página con el plano del almacén: un componente propio, porque ningún componente de serie dibuja un plano.",
+          componentesNuevos: {
+            planoAlmacen: {
+              porQue: "Miré gráficos (mapa de calor), tarjetas y árbol: ninguno dibuja huecos de un almacén en su sitio.",
+              definicion: {
+                tipo: "html",
+                nombre: "Plano del almacén",
+                descripcion: "Los artículos como huecos de un plano; al pulsar uno avisa",
+                propiedades: { articulos: { tipo: "fuente", etiqueta: "Artículos", campos: ["NAME"] } },
+                senales: [{ id: "alElegir", nombre: "Al elegir un hueco", descripcion: "", variables: ["NOMBRE"] }],
+                html: '<div id="p" role="list" aria-label="Plano"></div>',
+                css: "#p{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#p button{padding:10px}",
+                js: "vframe.alCambiar(function(s){var p=document.getElementById('p');p.innerHTML='';s.datos.forEach(function(r){var b=document.createElement('button');b.textContent=r.NAME;b.onclick=function(){vframe.emitir('alElegir',{NOMBRE:r.NAME})};p.appendChild(b)})});",
+                alto: 160,
+              },
+            },
+          },
+          paginas: [
+            {
+              id: "plano_almacen",
+              ruta: "/plano-almacen",
+              titulo: "Plano del almacén",
+              carpeta: "Almacén",
+              fuentes: { arts: { tipo: "lista", tabla: "ART_M" } },
+              contenido: [{ tipo: "propio", id: "plano", props: { componente: "planoAlmacen", valores: { articulos: "arts" } } }],
+              navegacion: { menu: { grupo: "Almacén", icono: "map" } },
+            },
+          ],
+        },
+      });
+    if (peticion.includes("plano")) return { bloques: [{ tipo: "texto", texto: "El plano no necesita enlazarse con otras páginas." }], parada: "fin", uso };
     if (peticion.includes("opciones")) return llamar("proponer", { esbozo: { resumen: "Antes de seguir:", preguntas: [{ pregunta: "¿Quién la usa?", opciones: ["Administración", "Almacén"], varias: true }, "¿Algo más?"] } });
     if (peticion.includes("proponer_plan")) {
       if (!resultados.length) return llamar("ver_dominio", { tabla: "FAM_M" });

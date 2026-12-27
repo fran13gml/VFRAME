@@ -1,0 +1,64 @@
+{
+  "id": "negocio_prueba",
+  "ruta": "/negocio-prueba/:clave?",
+  "titulo": "Componentes de negocio",
+  "fuentes": {
+    "articulo": { "tipo": "registro", "tabla": "ART_M", "clave": "param.clave", "campoClave": "ID" },
+    "arts": { "tipo": "lista", "tabla": "ART_M", "pagina": 20 },
+    "ubis": { "tipo": "lista", "tabla": "UBI_M", "pagina": 50 },
+    "notas": { "tipo": "lista", "tabla": "NOT_W", "filtros": [{ "campo": "ART", "op": "eq", "valor": "param.clave" }], "pagina": 50 }
+  },
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": { "titulo": "Componentes de negocio" },
+    "hijos": [
+      {
+        "id": "cal",
+        "tipo": "calendario",
+        "props": { "fuente": "arts", "campoInicio": "ALT_TIM", "titulo": "#NAME", "color": "choose(#FAM = 'VTA', 'exito', 'info')", "vista": "mes", "vistaMovil": "mes" }
+      },
+      {
+        "id": "ubi",
+        "tipo": "arbol",
+        "props": { "fuente": "ubis", "titulo": "#NAME", "abiertos": 1 }
+      },
+      {
+        "id": "ficha",
+        "tipo": "formulario",
+        "props": { "fuente": "articulo" },
+        "hijos": [
+          { "id": "estados", "tipo": "lineaEstados", "props": { "campo": "TIP_MAT", "estados": "M:Materia prima,P:Producto,S:Servicio", "pulsar": "siguiente", "confirmar": true } },
+          { "id": "nombre", "tipo": "campo", "props": { "campo": "NAME" } },
+          { "id": "act", "tipo": "actividad", "props": { "notas": "notas", "campoTexto": "TXT", "campoFecha": "FCH", "campoAutor": "AUT" } },
+          { "id": "firma", "tipo": "firma", "props": { "etiqueta": "Firma de recepción", "texto": "Recibo la mercancía en buen estado." } }
+        ]
+      }
+    ]
+  },
+  "manejadores": {
+    "MOVER": {
+      "instrucciones": [
+        { "cmd": "modificarRegistro", "tabla": "ART_M", "clave": "#ID", "valores": { "ALT_TIM": "#FECHA_NUEVA" } },
+        { "cmd": "notificar", "texto": "'MOVIDO ' + #NAME + ' ' + #FECHA_NUEVA" }
+      ]
+    },
+    "UBICACION": { "instrucciones": [{ "cmd": "notificar", "texto": "'UBI ' + #NAME" }] },
+    "ESTADO": {
+      "instrucciones": [
+        { "cmd": "modificarRegistro", "tabla": "ART_M", "clave": "#ID", "valores": { "TIP_MAT": "#ESTADO_NUEVO" } }
+      ]
+    },
+    "NOTA": {
+      "instrucciones": [{ "cmd": "crearRegistro", "tabla": "NOT_W", "valores": { "ART": "#ID", "TXT": "#TEXTO", "AUT": "'Prueba'" } }]
+    },
+    "FIRMAR": { "instrucciones": [{ "cmd": "notificar", "texto": "'FIRMA ' + #FIRMANTE" }] }
+  },
+  "conexiones": [
+    { "control": "cal", "senal": "alMover", "manejador": "MOVER" },
+    { "control": "ubi", "senal": "alElegir", "manejador": "UBICACION" },
+    { "control": "estados", "senal": "alElegirEstado", "manejador": "ESTADO" },
+    { "control": "act", "senal": "alEnviarNota", "manejador": "NOTA" },
+    { "control": "firma", "senal": "alFirmar", "manejador": "FIRMAR" }
+  ]
+}

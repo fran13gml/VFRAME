@@ -96,5 +96,119 @@
       }
     },
     "porDefecto": "disco"
+  },
+  "componentes": {
+    "tarjetaAviso": {
+      "tipo": "compuesto",
+      "nombre": "Tarjeta de aviso",
+      "descripcion": "Un aviso con un botón de confirmar",
+      "propiedades": {
+        "titulo": {
+          "tipo": "texto",
+          "etiqueta": "Título",
+          "requerida": true
+        },
+        "textoBoton": {
+          "tipo": "texto",
+          "etiqueta": "Texto del botón",
+          "defecto": "Confirmar"
+        }
+      },
+      "senales": [
+        {
+          "id": "alConfirmar",
+          "nombre": "Al confirmar",
+          "descripcion": "Al pulsar el botón",
+          "desde": {
+            "nodo": "boton",
+            "senal": "alPulsar"
+          }
+        }
+      ],
+      "contenido": {
+        "id": "caja",
+        "tipo": "grupo",
+        "props": {
+          "titulo": "{{titulo}}"
+        },
+        "hijos": [
+          {
+            "id": "texto",
+            "tipo": "texto",
+            "props": {
+              "texto": "Revisa {{titulo}} antes de seguir"
+            }
+          },
+          {
+            "id": "boton",
+            "tipo": "boton",
+            "props": {
+              "texto": "{{textoBoton}}"
+            }
+          }
+        ]
+      },
+      "origen": {
+        "tipo": "manual"
+      }
+    },
+    "contador": {
+      "tipo": "html",
+      "nombre": "Contador",
+      "descripcion": "Cuenta pulsaciones y los registros recibidos",
+      "propiedades": {
+        "inicio": {
+          "tipo": "numero",
+          "etiqueta": "Empieza en",
+          "defecto": 0
+        },
+        "registros": {
+          "tipo": "fuente",
+          "etiqueta": "Registros",
+          "campos": [
+            "NAME"
+          ]
+        }
+      },
+      "senales": [
+        {
+          "id": "alCambiar",
+          "nombre": "Al cambiar",
+          "descripcion": "Cada pulsación",
+          "variables": [
+            "VALOR"
+          ]
+        }
+      ],
+      "html": "<button id=\"b\" type=\"button\">Sumar</button> <output id=\"n\"></output> <span id=\"r\"></span>",
+      "css": "button{font:inherit;padding:4px 10px}",
+      "js": "var v=null;vframe.alCambiar(function(s){if(v===null)v=Number(s.props.inicio||0);document.getElementById('n').textContent=v;document.getElementById('r').textContent=s.datos.length+' registros: '+s.datos.map(function(x){return x.NAME}).join(', ');});document.getElementById('b').onclick=function(){v++;document.getElementById('n').textContent=v;vframe.emitir('alCambiar',{VALOR:v,OTRA:'no pasa'});};",
+      "alto": 80
+    }
+  },
+  "comandos": {
+    "SALUDAR": {
+      "nombre": "Saludar",
+      "descripcion": "Devuelve un saludo",
+      "parametros": {
+        "NOMBRE": {
+          "tipo": "texto",
+          "requerido": true
+        }
+      },
+      "salida": "SALIDA",
+      "variables": {
+        "SALIDA": {
+          "tipo": "texto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "set",
+          "variable": "SALIDA",
+          "valor": "'Hola ' + NOMBRE"
+        }
+      ]
+    }
   }
 }

@@ -79,3 +79,24 @@ test.describe("generador por intención (IA)", () => {
     await expect(nueva.locator("[data-impactos]")).toHaveCount(0);
   });
 });
+
+test.describe("la IA crea lo que falta (componentes propios)", () => {
+  test("propone un componente HTML propio con su porqué; al aceptar queda en «Propios» como hecho por la IA", async ({ page }) => {
+    const v = await abrir(page);
+    await v.getByLabel("Petición a la IA").fill("Quiero un plano del almacén con los artículos");
+    await v.getByLabel("Petición a la IA").press("Control+Enter");
+    const nuevos = v.getByLabel("Lo nuevo para esta app");
+    await expect(nuevos).toContainText("Plano del almacén");
+    await expect(nuevos).toContainText("ninguno dibuja huecos");
+    await v.locator("[data-propuesta]").last().getByRole("button", { name: "Aceptar" }).click();
+    await v.getByRole("button", { name: /^Cerrar/ }).click();
+    await page.getByRole("tab", { name: "Propios" }).click();
+    const propios = page.getByRole("region", { name: "Componentes y comandos propios" });
+    const item = propios.getByRole("button", { name: /Plano del almacén/ });
+    await expect(item.getByLabel("Hecho por la IA")).toBeVisible();
+    await expect(item).toContainText("1 usos");
+    await item.click();
+    await expect(propios).toContainText("Lo propuso la IA para");
+    await expect(propios.frameLocator("iframe").locator("#p")).toBeAttached();
+  });
+});

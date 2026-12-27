@@ -1,0 +1,29 @@
+{
+  "id": "propios_prueba",
+  "ruta": "/propios-prueba",
+  "titulo": "Componentes propios",
+  "fuentes": { "arts": { "tipo": "lista", "tabla": "ART_M", "pagina": 10 } },
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": { "titulo": "Componentes propios" },
+    "hijos": [
+      { "id": "aviso", "tipo": "propio", "props": { "componente": "tarjetaAviso", "valores": { "titulo": "Inventario" } } },
+      { "id": "cuenta", "tipo": "propio", "props": { "componente": "contador", "valores": { "inicio": 5, "registros": "arts" } } }
+    ]
+  },
+  "manejadores": {
+    "CONFIRMAR": {
+      "variables": { "R": { "tipo": "texto" } },
+      "instrucciones": [
+        { "cmd": "comandoPropio", "comando": "SALUDAR", "argumentos": { "NOMBRE": "'Ana'" }, "variable": "R" },
+        { "cmd": "notificar", "texto": "R" }
+      ]
+    },
+    "CUENTA": { "instrucciones": [{ "cmd": "notificar", "texto": "'VALOR ' + #VALOR" }] }
+  },
+  "conexiones": [
+    { "control": "aviso", "senal": "alConfirmar", "manejador": "CONFIRMAR" },
+    { "control": "cuenta", "senal": "alCambiar", "manejador": "CUENTA" }
+  ]
+}

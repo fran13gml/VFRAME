@@ -335,6 +335,96 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
         </Fila>
       );
     }
+    case "componentePropio": {
+      const defs = Object.entries(app.app.componentes ?? {});
+      return (
+        <Fila {...comun}>
+          <Selector opciones={defs.map(([k, d]) => ({ valor: k, etiqueta: `${d.nombre} · ${d.tipo === "html" ? "HTML" : "compuesto"}` }))} valor={(valor as string | undefined) || undefined} vacio="Elige un componente propio…" alCambiar={(v) => alCambiar(v ?? "")} />
+          {!defs.length && <div className="prop-ayuda">La app no tiene componentes propios: pídeselos a la IA o créalos en «Propios».</div>}
+        </Fila>
+      );
+    }
+    case "valoresPropio": {
+      const def = app.app.componentes?.[String(entorno.hermanas[ed.propComponente] ?? "")];
+      if (!def) return null;
+      const actual = (valor as Record<string, unknown> | undefined) ?? {};
+      const poner = (k: string, v: unknown) => {
+        const n = { ...actual };
+        if (v === undefined || v === "") delete n[k];
+        else n[k] = v;
+        alCambiar(n);
+      };
+      const entradas = Object.entries(def.propiedades ?? {});
+      if (!entradas.length) return null;
+      return (
+        <Fila {...comun} ancho>
+          {entradas.map(([k, pr]) => {
+            const v = actual[k];
+            let control: ReactNode;
+            if (pr.tipo === "booleano") control = <input type="checkbox" checked={v === undefined ? pr.defecto === true : v === true} onChange={(e) => poner(k, e.target.checked)} aria-label={pr.etiqueta} />;
+            else if (pr.tipo === "numero")
+              control = <input className="entrada entrada-numero" inputMode="decimal" aria-label={pr.etiqueta} value={typeof v === "number" ? String(v) : ""} placeholder={pr.defecto !== undefined ? String(pr.defecto) : ""} onChange={(e) => poner(k, e.target.value === "" || Number.isNaN(Number(e.target.value.replace(",", "."))) ? undefined : Number(e.target.value.replace(",", ".")))} />;
+            else if (pr.tipo === "opciones") control = <Selector opciones={(pr.opciones ?? []).map((o) => ({ valor: o, etiqueta: o }))} valor={typeof v === "string" ? v : undefined} vacio={pr.defecto !== undefined ? String(pr.defecto) : "Elige…"} alCambiar={(x) => poner(k, x)} />;
+            else if (pr.tipo === "fuente")
+              control = <Selector opciones={Object.entries(entorno.pagina.fuentes ?? {}).map(([f, x]) => ({ valor: f, etiqueta: `${f} · ${x.tipo}` }))} valor={typeof v === "string" ? v : undefined} vacio="Elige una fuente…" alCambiar={(x) => poner(k, x)} />;
+            else if (pr.tipo === "campo") control = <SelectorCampo tabla={tablaDeFuente(entorno.pagina, actual[pr.deFuente ?? ""], esquema)} valor={typeof v === "string" ? v : undefined} alCambiar={(x) => poner(k, x)} />;
+            else if (pr.tipo === "icono") control = <SelectorIcono valor={typeof v === "string" ? v : undefined} alCambiar={(x) => poner(k, x || undefined)} />;
+            else if (pr.tipo === "formula")
+              control = <EntradaFormula titulo={`${def.nombre} · ${pr.etiqueta}`} valor={typeof v === "string" ? v : ""} tabla={entorno.tabla} pagina={entorno.pagina} {...(entorno.extra ? { extra: entorno.extra } : {})} alCambiar={(t) => poner(k, t)} />;
+            else control = <CampoTexto valor={v} defecto={pr.defecto} multilinea={false} placeholder={undefined} alCambiar={(t) => poner(k, t)} />;
+            return (
+              <div key={k} className="argumento" title={pr.ayuda}>
+                <span className="argumento-nombre">
+                  {pr.etiqueta}
+                  {pr.requerida && <span className="prop-requerida">*</span>}
+                </span>
+                {control}
+              </div>
+            );
+          })}
+        </Fila>
+      );
+    }
+    case "comandoPropio": {
+      const cmds = Object.entries(app.app.comandos ?? {});
+      return (
+        <Fila {...comun}>
+          <Selector opciones={cmds.map(([k, c]) => ({ valor: k, etiqueta: `${k} · ${c.nombre}` }))} valor={(valor as string | undefined) || undefined} vacio="Elige un comando propio…" alCambiar={(v) => alCambiar(v ?? "")} />
+          {!cmds.length && <div className="prop-ayuda">La app no tiene comandos propios.</div>}
+        </Fila>
+      );
+    }
+    case "argumentosComando": {
+      const cmd = app.app.comandos?.[String(entorno.hermanas[ed.propComando] ?? "")];
+      if (!cmd) return null;
+      const actual = (valor as Record<string, unknown> | undefined) ?? {};
+      return (
+        <Fila {...comun} ancho>
+          {Object.entries(cmd.parametros ?? {}).map(([k, x]) => (
+            <div key={k} className="argumento">
+              <span className="argumento-nombre" title={x.tipo}>
+                {x.etiqueta ?? k}
+                {x.requerido && <span className="prop-requerida">*</span>}
+              </span>
+              <EntradaFormula
+                titulo={`${cmd.nombre} · ${k}`}
+                valor={typeof actual[k] === "string" ? (actual[k] as string) : ""}
+                tabla={entorno.tabla}
+                pagina={entorno.pagina}
+                {...(entorno.extra ? { extra: entorno.extra } : {})}
+                alCambiar={(t) => {
+                  const n = { ...actual };
+                  if (t === "") delete n[k];
+                  else n[k] = t;
+                  alCambiar(n);
+                }}
+              />
+            </div>
+          ))}
+          {cmd.salida && <div className="prop-ayuda">Devuelve {cmd.salida}.</div>}
+        </Fila>
+      );
+    }
     case "parametrosRuta": {
       const destino = app.paginas.find((x) => x.id === entorno.hermanas[ed.propPagina]);
       const nombres = destino ? parametrosRuta(destino.ruta) : [];

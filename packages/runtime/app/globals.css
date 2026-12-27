@@ -949,3 +949,85 @@ button.vf-fichero-nombre:hover:not(:disabled) { text-decoration: underline; }
   .vf-fichero { grid-template-columns: 24px minmax(0, 1fr) auto; }
   .vf-fichero .vf-fichero-dato { display: none; }
 }
+
+/* ---------------------------------------------------------------- componentes de negocio (P3) */
+.vf-entrada { padding: 8px 10px; border: 1px solid var(--borde); border-radius: var(--radio); font: inherit; background: var(--superficie); color: var(--texto); width: 100%; box-sizing: border-box; }
+.vf-calendario, .vf-arbol-caja, .vf-actividad-caja, .vf-firma { background: var(--superficie); border: 1px solid var(--borde); border-radius: calc(var(--radio) + 4px); padding: 12px; }
+.vf-cal-barra { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.vf-cal-navegar { display: flex; gap: 6px; align-items: center; }
+.vf-cal-periodo { margin: 0 0 0 8px; font-size: 16px; text-transform: capitalize; }
+.vf-cal-vistas { display: inline-flex; border: 1px solid var(--borde); border-radius: var(--radio-p); overflow: hidden; }
+.vf-cal-vistas button { border: 0; background: transparent; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; color: var(--texto); min-height: 32px; }
+.vf-cal-vistas button.activa { background: var(--principal-suave); color: var(--principal); font-weight: 600; }
+.vf-cal-mes { display: grid; border-top: 1px solid var(--borde); border-left: 1px solid var(--borde); }
+.vf-cal-cabecera { padding: 6px; font-size: 12px; color: var(--suave); text-transform: capitalize; border-right: 1px solid var(--borde); border-bottom: 1px solid var(--borde); text-align: center; }
+.vf-cal-cabecera.hoy { color: var(--principal); font-weight: 600; }
+.vf-cal-dia { min-height: 96px; padding: 4px; border-right: 1px solid var(--borde); border-bottom: 1px solid var(--borde); display: flex; flex-direction: column; gap: 2px; min-width: 0; cursor: default; }
+.vf-cal-dia.fuera { background: color-mix(in srgb, var(--borde) 25%, transparent); color: var(--suave); }
+.vf-cal-num { font-size: 12px; align-self: flex-end; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; }
+.vf-cal-dia.hoy .vf-cal-num { background: var(--principal); color: var(--sobre-principal); }
+.vf-cal-evento { display: flex; gap: 4px; align-items: baseline; width: 100%; min-height: 22px; box-sizing: border-box; padding: 2px 6px; border-radius: var(--radio-p); border: 0; border-left: 3px solid currentColor; font: inherit; font-size: 12px; text-align: left; cursor: pointer; overflow: hidden; text-decoration: none; background: var(--principal-suave); color: var(--principal); }
+.vf-cal-evento:focus-visible { outline: 2px solid var(--principal); outline-offset: 1px; }
+.vf-cal-titulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vf-cal-hora { font-variant-numeric: tabular-nums; opacity: .8; }
+.vf-cal-exito { background: var(--exito-suave); color: var(--exito); }
+.vf-cal-aviso { background: var(--aviso-suave); color: var(--avisoc); }
+.vf-cal-error { background: var(--error-suave); color: var(--error); }
+.vf-cal-neutro { background: color-mix(in srgb, var(--borde) 45%, transparent); color: var(--texto); }
+.vf-cal-mas { border: 0; background: none; color: var(--principal); font: inherit; font-size: 12px; cursor: pointer; text-align: left; padding: 2px 6px; }
+.vf-cal-semana { display: grid; position: relative; }
+.vf-cal-todo { font-size: 11px; color: var(--suave); padding: 4px; }
+.vf-cal-todo-dia { min-height: 28px; border-bottom: 1px solid var(--borde); padding: 2px; display: flex; flex-direction: column; gap: 2px; }
+.vf-cal-horas div { font-size: 11px; color: var(--suave); text-align: right; padding-right: 6px; box-sizing: border-box; }
+.vf-cal-columna { position: relative; border-left: 1px solid var(--borde); }
+.vf-cal-hueco { border-bottom: 1px solid color-mix(in srgb, var(--borde) 60%, transparent); box-sizing: border-box; }
+.vf-cal-columna .vf-cal-evento { align-items: flex-start; flex-direction: column; gap: 0; }
+.vf-cal-agenda { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.vf-cal-agenda h4 { margin: 0 0 6px; font-size: 13px; text-transform: capitalize; color: var(--suave); }
+.vf-cal-agenda li.hoy h4 { color: var(--principal); }
+.vf-cal-agenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.vf-cal-agenda .vf-cal-evento { font-size: 14px; min-height: 36px; align-items: center; }
+.vf-cal-detalle { display: block; font-size: 12px; color: var(--suave); padding: 2px 9px 0; }
+.vf-cal-vacio { padding: 24px; text-align: center; color: var(--suave); }
+@media (max-width: 640px) { .vf-cal-dia { min-height: 64px; } .vf-cal-dia .vf-cal-evento .vf-cal-titulo { display: none; } .vf-cal-dia .vf-cal-evento { min-height: 8px; padding: 0; } }
+
+.vf-estados { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.vf-estados ol { list-style: none; display: flex; margin: 0; padding: 0; gap: 0; flex-wrap: wrap; }
+.vf-estado > button, .vf-estado > span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px 6px 10px; font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--suave); min-height: 32px; }
+.vf-estado + .vf-estado { border-left: 1px solid var(--borde); }
+.vf-estado > button { cursor: pointer; color: var(--principal); border-radius: var(--radio-p); }
+.vf-estado > button:hover { background: var(--principal-suave); }
+.vf-estado-punto { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; border: 1px solid currentColor; }
+.vf-estado.hecho .vf-estado-punto { background: var(--exito); border-color: var(--exito); color: #fff; }
+.vf-estado.actual > span, .vf-estado.actual > button { color: var(--texto); font-weight: 600; }
+.vf-estado.actual .vf-estado-punto { background: var(--principal); border-color: var(--principal); color: var(--sobre-principal); }
+.vf-estados-movil { display: none; font-size: 13px; font-weight: 600; }
+@media (max-width: 640px) { .vf-estados ol .vf-estado:not(.actual):not(:has(button)) { display: none; } .vf-estados-movil { display: inline; } .vf-estados ol .vf-estado.actual { display: none; } }
+
+.vf-arbol-buscar { margin-bottom: 8px; }
+.vf-arbol { list-style: none; margin: 0; padding: 0; max-height: 520px; overflow: auto; }
+.vf-arbol-nodo { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 6px; border-radius: var(--radio-p); cursor: pointer; font-size: 14px; }
+.vf-arbol-nodo:hover { background: var(--hover); }
+.vf-arbol-nodo:focus-visible { outline: 2px solid var(--principal); outline-offset: -2px; }
+.vf-arbol-nodo.elegido { background: var(--principal-suave); color: var(--principal); }
+.vf-arbol-flecha { width: 18px; display: inline-grid; place-items: center; flex: none; }
+.vf-arbol-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-arbol-detalle { color: var(--suave); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.vf-actividad-nueva { display: grid; gap: 6px; margin-bottom: 12px; justify-items: end; }
+.vf-actividad { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; position: relative; }
+.vf-actividad > li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; }
+.vf-actividad-icono { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--principal-suave); color: var(--principal); }
+.vf-actividad-nota .vf-actividad-icono { background: var(--aviso-suave); color: var(--avisoc); }
+.vf-actividad .fallo .vf-actividad-icono { background: var(--error-suave); color: var(--error); }
+.vf-actividad-cabeza { font-size: 13px; } .vf-actividad-cabeza time { color: var(--suave); margin-left: 6px; }
+.vf-actividad-texto { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.vf-firma-interior { display: grid; gap: 8px; }
+.vf-firma-etiqueta { font-weight: 600; font-size: 14px; }
+.vf-firma-legal { margin: 0; font-size: 12px; color: var(--suave); }
+.vf-firma-lienzo { width: 100%; height: 180px; border: 1px dashed var(--borde-fuerte); border-radius: var(--radio); background: #fff; touch-action: none; cursor: crosshair; }
+.vf-firma-imagen { max-width: 100%; max-height: 180px; border: 1px solid var(--borde); border-radius: var(--radio); background: #fff; }
+.vf-firma-botones { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.vf-firma-botones .boton, .vf-cal-navegar .boton, .vf-actividad-nueva .boton { min-height: 32px; }
+.vf-propio-marco { width: 100%; border: 0; display: block; background: transparent; }

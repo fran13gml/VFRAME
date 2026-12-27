@@ -41,7 +41,7 @@ function instruccionActiva(lista: readonly Instruccion[], ruta: RutaInstruccion)
 }
 
 function llama(lista: readonly Instruccion[], id: string): boolean {
-  return lista.some((i) => !i.desactivada && ((i.cmd === "ejecutarManejador" && i.manejador === id) || subramasDe(i).some((s) => llama(s.lista, id))));
+  return lista.some((i) => !i.desactivada && ((i.cmd === "ejecutarManejador" && i.manejador === id) || (i.cmd === "comandoPropio" && `CMD_${String(i.comando)}` === id) || subramasDe(i).some((s) => llama(s.lista, id))));
 }
 
 export function autorizarComando(pagina: Pagina, rol: string, p: PeticionComando, comandos: readonly string[]): Autorizacion {
@@ -101,6 +101,7 @@ export function manejadoresParaRol(pagina: Pagina, rol: string): { manejadores: 
     const ver = (l: readonly Instruccion[]) =>
       l.forEach((i) => {
         if (i.cmd === "ejecutarManejador" && typeof i.manejador === "string") pendientes.push(i.manejador);
+        if (i.cmd === "comandoPropio" && typeof i.comando === "string") pendientes.push(`CMD_${i.comando}`);
         subramasDe(i).forEach((s) => ver(s.lista));
       });
     ver(pagina.manejadores[id]!.instrucciones);

@@ -3,6 +3,7 @@
  * cada rol. El runtime lo usa para pedir (camposUsados, camposLecturaCompleta) y el editor para ENSEÑARLO
  * (planDeDatos, panel «Datos de la página»): lo que ve el desarrollador es exactamente lo que se pide.
  */
+import { CAMPOS_SENAL_POR_TIPO } from "./componentes-negocio.js";
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { COMPONENTES_CAMPO, declaracion } from "./componentes.js";
 import { Fuente, type App, type Nodo, type Pagina } from "./esquemas.js";
@@ -56,6 +57,9 @@ function recogerUsados(pagina: Pagina): { campos: Map<string, Set<string>>; maes
     const decl = declaracion(n.tipo);
     for (const [k, , meta] of decl ? propiedadesDe(decl.propiedades) : []) if (meta.editor.control === "formula" && typeof pr[k] === "string") camposFormula(fuente, pr[k] as string);
     if (n.tipo === "imagen" && pr.origen !== "recurso" && typeof pr.campo === "string") anadir(fuente, pr.campo);
+    // Componentes de negocio que leen un campo de la ficha (estado, firma guardada).
+    if (n.tipo === "lineaEstados" && typeof pr.campo === "string" && pr.campo) anadir(fuente, pr.campo);
+    if (n.tipo === "firma" && typeof pr.campoImagen === "string" && pr.campoImagen) anadir(fuente, pr.campoImagen);
     const deMapa = (m: unknown) => {
       for (const v of Object.values((m as Record<string, unknown>) ?? {})) if (typeof v === "string") camposFormula(fuente, v);
     };
@@ -72,8 +76,12 @@ function recogerUsados(pagina: Pagina): { campos: Map<string, Set<string>>; maes
   };
   /** Fuente cuyo registro ve cada control en sus señales (#CAMPO): la de la ficha que lo contiene o la de la rejilla. */
   const fuenteDeControl = new Map<string, string>();
+  /** Variables que una señal añade al registro (#ESTADO_NUEVO, #FIRMA…): no son campos y no se piden a Velneo. */
+  const extrasDeControl = new Map<string, Set<string>>();
   const visitar = (n: Nodo, ficha: string | null = null) => {
     if (ficha) fuenteDeControl.set(n.id, ficha);
+    const extra = CAMPOS_SENAL_POR_TIPO[n.tipo];
+    if (extra) extrasDeControl.set(n.id, new Set(extra.campos.map((c) => c.id)));
     if (n.tipo === "formulario" && n.props) {
       const fuente = String(n.props.fuente);
       fuenteDeControl.set(n.id, fuente);
@@ -90,6 +98,12 @@ function recogerUsados(pagina: Pagina): { campos: Map<string, Set<string>>; maes
           if (f?.ok) for (const c of f.dependencias.campos) anadir(fuente, c);
         }
       }
+    }
+    if (n.tipo === "propio" && n.props?.camposFuentes && typeof n.props.camposFuentes === "object") {
+      for (const [f, cs] of Object.entries(n.props.camposFuentes as Record<string, string[]>)) for (const c of cs) anadir(f, c);
+    }
+    if (n.tipo === "actividad" && typeof n.props?.notas === "string" && n.props.notas) {
+      for (const k of ["campoTexto", "campoFecha", "campoAutor"]) if (typeof n.props[k] === "string" && n.props[k]) anadir(n.props.notas, n.props[k] as string);
     }
     if (n.tipo === "tarjetas" && n.props) {
       const fuente = String(n.props.fuente);
@@ -114,8 +128,11 @@ function recogerUsados(pagina: Pagina): { campos: Map<string, Set<string>>; maes
 
   // Manejadores: los #CAMPO que usan se piden a la fuente del control que los dispara (y a la de quien los llama).
   const fuentesDe = new Map<string, Set<string>>();
+  const fuera = new Map<string, Set<string>>();
   const pendientes: [string, string][] = pagina.conexiones.flatMap((cx) => {
     const f = fuenteDeControl.get(cx.control);
+    const ex = extrasDeControl.get(cx.control);
+    if (ex) fuera.set(cx.manejador, new Set([...(fuera.get(cx.manejador) ?? []), ...ex]));
     return f ? [[cx.manejador, f] as [string, string]] : [];
   });
   while (pendientes.length) {
@@ -127,12 +144,14 @@ function recogerUsados(pagina: Pagina): { campos: Map<string, Set<string>>; maes
     const llamar = (l: readonly Instruccion[]) =>
       l.forEach((i) => {
         if (i.cmd === "ejecutarManejador" && typeof i.manejador === "string") pendientes.push([i.manejador, fuente]);
+        if (i.cmd === "comandoPropio" && typeof i.comando === "string") pendientes.push([`CMD_${i.comando}`, fuente]);
         subramasDe(i).forEach((s) => llamar(s.lista));
       });
     llamar(pagina.manejadores[id]!.instrucciones);
   }
   for (const [id, fuentes] of fuentesDe) {
-    const campos = camposDeInstrucciones(pagina.manejadores[id]!.instrucciones, { rutas: true });
+    const ex = fuera.get(id);
+    const campos = camposDeInstrucciones(pagina.manejadores[id]!.instrucciones, { rutas: true }).filter((c) => !ex?.has(c));
     for (const f of fuentes) for (const c of campos) anadir(f, c);
   }
   // Vistas de una rejilla: la misma tabla y las mismas columnas → los mismos campos que la fuente principal.

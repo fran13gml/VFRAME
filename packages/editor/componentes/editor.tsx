@@ -8,7 +8,7 @@ import { BotonEstilo } from "./estilo";
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
@@ -19,6 +19,7 @@ import { ProveedorEditor, useEditor } from "./estado";
 import { Icono } from "./iconos";
 import { MapaApp } from "./mapa";
 import { VistaPlan } from "./plan";
+import { VistaPropios } from "./propios";
 import { Lienzo } from "./lienzo";
 import { Panel } from "./panel";
 
@@ -68,6 +69,9 @@ function Marco(p: { origen: string; avisos: string[] }) {
             <button type="button" role="tab" aria-selected={centro === "plan"} className={centro === "plan" ? "activa" : ""} onClick={() => setCentro("plan")} title="El guion de la app: personas, módulos y páginas">
               <ListChecks size={14} /> Plan
             </button>
+            <button type="button" role="tab" aria-selected={centro === "propios"} className={centro === "propios" ? "activa" : ""} onClick={() => setCentro("propios")} title="Componentes y comandos propios de esta app">
+              <Puzzle size={14} /> Propios
+            </button>
             <button type="button" role="tab" aria-selected={centro === "datos"} className={centro === "datos" ? "activa" : ""} onClick={() => setCentro("datos")} title="Qué pide esta página a Velneo, por rol">
               <Database size={14} /> Datos
             </button>
@@ -82,6 +86,7 @@ function Marco(p: { origen: string; avisos: string[] }) {
           {centro === "mapa" && <MapaApp alAbrirVistaPrevia={() => setCentro("vista")} />}
           {centro === "datos" && <DatosPagina />}
           {centro === "plan" && <VistaPlan />}
+          {centro === "propios" && <VistaPropios />}
           {centro === "eventos" &&
             (dividir ? (
               <div className="centro-dividido">
@@ -181,7 +186,7 @@ const CATEGORIAS: Record<CategoriaComponente, string> = {
 };
 
 function Catalogo() {
-  const { pagina, seleccion, hacer } = useEditor();
+  const { app, pagina, seleccion, hacer } = useEditor();
   const [abierto, setAbierto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -208,10 +213,37 @@ function Catalogo() {
       </button>
       {abierto && pagina && (
         <div className="catalogo-menu" role="menu">
+          {Object.keys(app.app.componentes ?? {}).length > 0 && (
+            <div>
+              <div className="catalogo-grupo">De esta app</div>
+              {Object.entries(app.app.componentes ?? {}).map(([k, d]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="menuitem"
+                  className="catalogo-elemento"
+                  onClick={() => {
+                    const { op, id } = operacionAnadir(pagina, "propio", seleccion.tipo === "nodo" ? seleccion.nodo : null, { componente: k, valores: {} });
+                    hacer(op, `Añadir ${d.nombre.toLowerCase()}`, { tipo: "nodo", pagina: pagina.id, nodo: id });
+                    setAbierto(false);
+                  }}
+                >
+                  <Icono nombre="propio" size={18} />
+                  <span>
+                    <strong>{d.nombre}</strong>
+                    <small>
+                      {d.tipo === "html" ? "HTML aislado" : "Compuesto"}
+                      {d.descripcion ? ` · ${d.descripcion}` : ""}
+                    </small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           {porCategoria.map(([cat, ds]) => (
             <div key={cat}>
               <div className="catalogo-grupo">{cat}</div>
-              {ds.map((d) => (
+              {ds.filter((d) => d.tipo !== "propio" || Object.keys(app.app.componentes ?? {}).length > 0).map((d) => (
                 <button
                   key={d.tipo}
                   type="button"

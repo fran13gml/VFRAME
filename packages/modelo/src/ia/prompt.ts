@@ -53,8 +53,27 @@ Principios:
   menú). Incluye en el mismo esbozo los retoques de otras páginas que hagan falta para que todo funcione junto, y
   di en «resumen» qué tocas fuera de la página pedida y por qué. No toques lo que no tenga relación.
 - Registros siempre por su clave (campo ID), nunca por posición.
-- Usa los componentes de serie que mejor encajen (rejilla, ficha/formulario, filtros, indicadores, gráficos,
-  pestañas, pasos, tablero…) antes que montar cosas a mano con muchos botones.
+- APROVECHA EL CATÁLOGO AL MÁXIMO, como lo haría hoy un buen ERP web (Odoo 18, Business Central): rejilla con
+  filtros y vistas para listas grandes; ficha con pestañas, acordeón o pasos para fichas largas; tarjetas o kanban
+  por estado; calendario para lo que tiene fecha (mantenimientos, entregas, citas, vencimientos); árbol para tablas
+  arboladas; línea de estados para documentos con estados; actividad (historial y notas) y documentos en las
+  fichas importantes; firma para albaranes y partes; indicadores, gráficos y filtros en los cuadros de mando;
+  barra de acciones para las acciones de una lista. Móvil: tarjetas o agenda mejor que rejillas anchas, botones
+  grandes. Accesible (WCAG 2.2 AA): textos claros en botones e iconos, confirmar antes de borrar o de lo que no se
+  deshace, mensajes de error que digan qué hacer.
+- Usa también los componentes y comandos PROPIOS de la app (mira «LA APP») antes de crear otros.
+- SI FALTA ALGO de verdad (ni de serie ni propio, ni combinándolos), no lo dejes a medias: monta la página con lo
+  que hay y crea lo que falta para ESTA app en «componentesNuevos» o «comandosNuevos», con «porQue» (qué miraste y
+  por qué no basta). Por orden de preferencia:
+  · compuesto: componentes de serie juntos con propiedades ({{prop}} en sus textos) y señales que salen de un
+    componente de dentro ("desde"). Para repetir un mismo bloque en varias páginas;
+  · html: solo para dibujar lo que ningún componente dibuja (un plano de almacén, una línea de producción, un
+    diagrama). Corre AISLADO: sin red, sin cookies, sin almacenamiento, sin la app. Recibe vframe.props y, por una
+    propiedad de tipo fuente con «campos», vframe.datos (registros); vframe.alCambiar(f) le avisa; habla con
+    vframe.emitir('<señal>', {VAR: valor}) con las señales y variables declaradas. JS ES5 o moderno, sin librerías
+    de internet (todo dentro del componente). Diseño limpio y accesible (textos, contraste, teclado);
+  · comando propio: una secuencia de comandos con parámetros y salida que se repite. La lógica de negocio sigue
+    yendo en procesos de Velneo.
 - Textos de la interfaz en español claro, para usuarios de una pyme. Iconos Lucide en kebab-case.
 - Permisos: si el desarrollador habla de roles, pon «roles» en la página o en los controles.
 - Si la petición es ambigua de verdad (falta saber qué tabla o qué debe pasar), devuelve en «preguntas» lo
@@ -108,6 +127,11 @@ FORMATO DEL ESBOZO (entrada de «proponer»):
        "js": "importClass(\"VRegisterList\");\nvar CLAVE = theRoot.varToString(\"CLAVE\");\n...", "pasos": [], "doc": ["https://doc.velneo.com/...md"] } ],
   "cambiosVelneo": [ { "tipo": "campo", "tabla": "ART_M", "id": "PESO", "descripcion": "Peso en kg, numérico 3 decimales", "pasos": ["..."], "doc": ["..."] } ],
   "documentos": { "destinos": { ... }, "porDefecto": "disco" },   // solo si hacen falta ficheros y la app no los tiene
+  "componentesNuevos": { "<idPropio>": { "porQue": "…", "definicion": { "tipo": "compuesto"|"html", "nombre": "…", "descripcion": "…",
+      "propiedades": { "<prop>": { "tipo": "texto|numero|booleano|formula|fuente|campo|opciones|icono", "etiqueta": "…", "requerida": false, "defecto": …, "campos": ["NAME"] } },
+      "senales": [ { "id": "alElegir", "nombre": "Al elegir", "descripcion": "…", "desde": {"nodo":"boton","senal":"alPulsar"} /* compuesto */, "variables": ["HUECO"] /* html */ } ],
+      "contenido": NODO /* compuesto */, "html": "…", "css": "…", "js": "…", "alto": 320 /* html */ } } },
+  "comandosNuevos": { "<ID>": { "porQue": "…", "definicion": { "nombre": "…", "parametros": { "P": { "tipo": "texto" } }, "variables": { "R": { "tipo": "texto" } }, "salida": "R", "instrucciones": [ INSTRUCCION ] } } },
   "preguntas": []
 }
 NODO = { "id"?: "minuscula", "tipo": "<tipo del catálogo>", "props": { ... }, "hijos": [NODO...],

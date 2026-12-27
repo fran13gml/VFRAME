@@ -72,7 +72,7 @@ function ProblemasGenerales(p: { problemas: ProblemaUbicado[] }) {
 // ---------------------------------------------------------------- componente
 
 function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
-  const { esquema, problemas, hacer } = useEditor();
+  const { app, esquema, problemas, hacer } = useEditor();
   const { pagina, nodo } = p;
   const decl = declaracion(nodo.tipo);
   const mios = problemas.filter((x) => x.pagina === pagina.id && x.nodo === nodo.id);
@@ -186,7 +186,7 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
 
       {typeof nodo.props?.formulario === "string" && nodo.props.formulario && <UsoFormulario pagina={pagina} nodo={nodo} />}
 
-      {((decl.senales?.length ?? 0) > 0 || typeof nodo.props?.formulario === "string") && (
+      {((decl.senales?.length ?? 0) > 0 || typeof nodo.props?.formulario === "string" || (nodo.tipo === "propio" && !!app.app.componentes?.[String(nodo.props?.componente ?? "")]?.senales?.length)) && (
         <Grupo titulo="Eventos" contador={p.pagina.conexiones.filter((c) => c.control === nodo.id).length}>
           <GrupoEventos pagina={pagina} control={nodo.id} />
         </Grupo>

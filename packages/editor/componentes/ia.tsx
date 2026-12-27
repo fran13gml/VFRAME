@@ -7,7 +7,7 @@
 import { AlertTriangle, BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Download, Hand, Loader2, Network, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { aplicarOperaciones, estadoTareas, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaConOpciones, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
+import { aplicarOperaciones, declaradoDeApp, estadoTareas, mezclarDeclarado, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaConOpciones, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
 import { accionActualizarEsquema, enviarBorrador } from "@/app/acciones";
 import { useEditor } from "./estado";
 import { descargarTexto } from "@/lib/descargar";
@@ -189,7 +189,10 @@ function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setC
       return;
     }
     const pagina = p.creadas[0] ?? p.tocadas[0];
-    ed.hacer(p.ops, `IA: ${p.resumen.slice(0, 60) || "propuesta"}`, pagina ? { tipo: "pagina", pagina } : undefined);
+    // Lo que pide en Velneo (procesos con su JS, campos, índices…) queda en la app hasta que el esquema lo tenga:
+    // así la revisión del conjunto lo junta todo y no se pierde al cerrar el chat.
+    const extra = p.declarado.procesos.length || p.declarado.cambios.length ? [{ op: "cambiarApp" as const, ruta: ["pendientesVelneo"], valor: mezclarDeclarado(declaradoDeApp(ed.app.app), p.declarado) }] : [];
+    ed.hacer([...p.ops, ...extra], `IA: ${p.resumen.slice(0, 60) || "propuesta"}`, pagina ? { tipo: "pagina", pagina } : undefined);
     marcar(p, "aceptada");
   };
 
@@ -336,6 +339,7 @@ function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, alAcepta
         </Plegable>
       )}
       {p.notaIA && <p className="ia-nota">{p.notaIA}</p>}
+      <NuevosPropios esbozo={p.esbozo} />
       {p.impactos.length > 0 && (
         <div className="ia-impactos" data-impactos>
           <div className="ia-procesos-titulo">
@@ -596,6 +600,30 @@ function PlanPropuesto({ e, alAceptar, alDescartar }: { e: Extract<Entrada, { ti
       ) : (
         <p className="prop-ayuda">{e.estado === "aceptada" ? "Plan guardado: míralo y genera los módulos en la pestaña Plan." : "Descartado."}</p>
       )}
+    </div>
+  );
+}
+
+/** Lo que la IA crea para esta app porque falta en el catálogo (se acepta con la propuesta; se ve en «Propios»). */
+function NuevosPropios({ esbozo }: { esbozo: unknown }) {
+  const e = (esbozo ?? {}) as { componentesNuevos?: Record<string, { porQue?: string; definicion?: { nombre?: string; tipo?: string } }>; comandosNuevos?: Record<string, { porQue?: string; definicion?: { nombre?: string } }> };
+  const lista = [
+    ...Object.entries(e.componentesNuevos ?? {}).map(([id, x]) => ({ id, clase: x.definicion?.tipo === "html" ? "Componente HTML aislado" : "Componente compuesto", nombre: x.definicion?.nombre ?? id, porQue: x.porQue ?? "" })),
+    ...Object.entries(e.comandosNuevos ?? {}).map(([id, x]) => ({ id, clase: "Comando propio", nombre: x.definicion?.nombre ?? id, porQue: x.porQue ?? "" })),
+  ];
+  if (!lista.length) return null;
+  return (
+    <div className="ia-nuevos" aria-label="Lo nuevo para esta app">
+      <strong>Crea para esta app {lista.length === 1 ? "algo que no está" : `${lista.length} cosas que no están`} en el catálogo:</strong>
+      <ul>
+        {lista.map((x) => (
+          <li key={x.id}>
+            <span className="chip-mini chip-nuevo">{x.clase}</span> <strong>{x.nombre}</strong> <code>{x.id}</code>
+            {x.porQue && <div className="prop-ayuda">{x.porQue}</div>}
+          </li>
+        ))}
+      </ul>
+      <div className="prop-ayuda">Si aceptas, quedan en la pestaña «Propios», disponibles en toda la app.</div>
     </div>
   );
 }

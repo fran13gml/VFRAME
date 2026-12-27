@@ -12,8 +12,10 @@ import { COMPONENTES_CAMPO, declaracion, motivoNoContiene, PLANTILLAS_TARJETA } 
 import type { ColumnaLinea } from "./props.js";
 import { TABLA_PUNTO_GRAFICO, tipoGrafico, validarDatosGrafico } from "./graficos.js";
 import { TABLA_ENTRADA_DISCO } from "./componentes-ficheros.js";
+import { CAMPOS_SENAL_ACTIVIDAD, CAMPOS_SENAL_CALENDARIO, CAMPOS_SENAL_ESTADOS, CAMPOS_SENAL_FIRMA, campoPadreDe, conCamposSenal, leerEstados } from "./componentes-negocio.js";
 import { HUECOS_PLANTILLA } from "./documentos.js";
 import { validarPlan } from "./plan.js";
+import { expandirPropios, TIPO_PROPIO, validarPropios } from "./propios.js";
 import { usosDocumentos, validarDocumentosApp, validarUsoFicheros, valorTablaDocumento } from "./validar-documentos.js";
 import { COMANDOS_CON_GESTOR, esComandoDisco } from "./eventos/serie8.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
@@ -122,7 +124,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     if (idsPagina.has(p.id)) err(`paginas/${p.id}.json`, `id de página repetido: ${p.id}`);
     idsPagina.add(p.id);
   }
-  const formularios = formulariosDe(c.paginas);
+  const formularios = formulariosDe(c.paginas.map((x) => expandirPropios(x, c.app).pagina));
   if (!idsPagina.has(c.app.inicio)) err("app.json › inicio", `La página de inicio "${c.app.inicio}" no existe`);
   else if (formularios.has(c.app.inicio)) err("app.json › inicio", `"${c.app.inicio}" es un formulario reutilizable: la de inicio tiene que ser una página`);
   for (const m of c.app.navegacion?.menu ?? []) {
@@ -278,8 +280,13 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     }
   }
 
-  for (const pOriginal of c.paginas) {
-    const base = `${esFormulario(pOriginal) ? "formularios" : "paginas"}/${pOriginal.id}.json`;
+  // Componentes y comandos propios (propios.ts): sus definiciones aquí; su contenido, expandido en cada página.
+  for (const pr of validarPropios(c.app, (t) => !!declaracion(t), (id) => !!buscarComando(id))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
+  for (const pSinExpandir of c.paginas) {
+    const base = `${esFormulario(pSinExpandir) ? "formularios" : "paginas"}/${pSinExpandir.id}.json`;
+    const ep = expandirPropios(pSinExpandir, c.app);
+    for (const pr of ep.problemas) (pr.nivel === "error" ? err : aviso)(`${base} › ${pr.nodo}`, pr.mensaje);
+    const pOriginal = ep.pagina;
     comprobarRoles(pOriginal.roles, `${base} › roles`);
     // Usos de formularios reutilizables: se validan sus reglas (entradas, clave, tabla, nombres repetidos) y la
     // página se valida EXPANDIDA (así las conexiones a señales propias y las fuentes de los formularios cuentan).
@@ -464,6 +471,48 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         validarKpi(props.data as Record<string, unknown>, donde, ctx);
       } else if (n.tipo === "subrejilla") {
         validarSubrejilla(props.data as PropsSubrejilla, donde, ctx);
+      } else if (n.tipo === TIPO_PROPIO) {
+        // Solo quedan sin expandir los HTML (los compuestos ya son componentes de serie).
+        const def = c.app.componentes?.[String(n.props?.componente ?? "")];
+        if (def?.tipo === "html") {
+          const valores = (n.props?.valores ?? {}) as Record<string, unknown>;
+          for (const [k, pr] of Object.entries(def.propiedades)) {
+            const v = valores[k];
+            const d = `${donde} › props › valores › ${k}`;
+            if (v === undefined || v === "") continue;
+            if (pr.tipo === "numero" && typeof v !== "number") err(d, `«${pr.etiqueta}» es un número`);
+            if (pr.tipo === "booleano" && typeof v !== "boolean") err(d, `«${pr.etiqueta}» es sí o no`);
+            if (pr.tipo === "opciones" && !pr.opciones?.includes(String(v))) err(d, `«${pr.etiqueta}»: ${String(v)} no es una de sus opciones`);
+            if (pr.tipo === "fuente" && !p.fuentes[String(v)]) err(d, `La fuente "${String(v)}" no existe en la página`);
+            if (pr.tipo === "formula") validarValor(String(v), d, tablaCtx, new Set());
+          }
+          info.senales = def.senales.map((x) => ({ id: x.id, nombre: x.nombre, descripcion: x.descripcion, registro: "fila" as const }));
+          info.tabla = conCamposSenal(null, {
+            id: "",
+            nombre: "",
+            indiceLista: "",
+            tieneIndiceId: false,
+            indices: [],
+            campos: [...new Set(def.senales.flatMap((x) => x.variables))].map((id) => ({ id, nombre: id, tipo: "texto", velneo: { tipo: 0, longitud: 0, decimales: 0 }, calculado: true, punteroCompuesto: null, enlace: null })),
+          } as unknown as TablaEsquema);
+        }
+      } else if (n.tipo === "calendario" || n.tipo === "arbol") {
+        info.tabla = validarDeFuente(props.data as Record<string, unknown>, donde, n.tipo);
+      } else if (n.tipo === "lineaEstados") {
+        validarEstados(props.data as Record<string, unknown>, donde, ctx);
+        info.tabla = conCamposSenal(tablaCtx, CAMPOS_SENAL_ESTADOS);
+      } else if (n.tipo === "actividad") {
+        validarActividad(props.data as Record<string, unknown>, donde, ctx);
+        info.tabla = conCamposSenal(tablaCtx, CAMPOS_SENAL_ACTIVIDAD);
+      } else if (n.tipo === "firma") {
+        const ci = (props.data as { campoImagen?: string }).campoImagen;
+        if (!ctx.formulario) aviso(donde, "La firma va dentro de una ficha: así #ID dice de qué registro es");
+        if (ci && tablaCtx) {
+          const c = tablaCtx.campos.find((x) => x.id === ci);
+          if (!c) err(`${donde} › props › campoImagen`, `${tablaCtx.id}.${ci} no existe`);
+          else if (!["objeto", "imagen", "binario"].includes(c.tipo)) err(`${donde} › props › campoImagen`, `${ci} no es un campo imagen u objeto`);
+        }
+        info.tabla = conCamposSenal(tablaCtx, CAMPOS_SENAL_FIRMA);
       } else if (n.tipo === "exploradorDisco") {
         const pr = props.data as { destino?: string; carpeta?: string; subcarpeta?: string };
         validarUsoFicheros(c.app, { ...pr, soloDisco: true, que: "El explorador de disco" }, `${donde} › props`, err);
@@ -747,6 +796,81 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     }
 
     /** Tarjetas: fuente de lista o búsqueda; huecos con #CAMPO de su tabla; agrupar e imagen, campos suyos. */
+    /** Calendario y árbol: una lista, sus campos y fórmulas de fila. Devuelve la tabla (con los campos de la señal). */
+    function validarDeFuente(pr: Record<string, unknown>, donde: string, tipo: "calendario" | "arbol"): TablaEsquema | null {
+      const d = `${donde} › props`;
+      const s = (k: string) => (typeof pr[k] === "string" ? (pr[k] as string) : "");
+      const f = p.fuentes[s("fuente")];
+      if (!f) {
+        err(`${d} › fuente`, s("fuente") ? `La fuente "${s("fuente")}" no existe en la página` : "Elige la fuente");
+        return null;
+      }
+      if (f.tipo !== "lista") {
+        err(`${d} › fuente`, "Necesita una lista (se filtra por fechas o se lee entera)");
+        return null;
+      }
+      const t = esquema?.tablas.find((x) => x.id === f.tabla) ?? null;
+      const campo = (k: string, tipos?: string[]) => {
+        const c = s(k);
+        if (!c || !t) return;
+        const def = t.campos.find((x) => x.id === c);
+        if (!def) err(`${d} › ${k}`, `${t.id}.${c} no existe`);
+        else if (tipos && !tipos.includes(def.tipo)) err(`${d} › ${k}`, `${c} es de tipo ${def.tipo}: hace falta ${tipos.join(" o ")}`);
+      };
+      for (const k of ["titulo", "detalle", "color"]) if (s(k)) validarValor(s(k), `${d} › ${k}`, t, new Set());
+      if (s("enlacePagina") && !c.paginas.some((x) => x.id === s("enlacePagina"))) err(`${d} › enlacePagina`, `La página "${s("enlacePagina")}" no existe`);
+      if (tipo === "calendario") {
+        if (!s("campoInicio")) err(`${d} › campoInicio`, "Elige el campo de la fecha");
+        campo("campoInicio", ["fecha", "fechaHora"]);
+        campo("campoFin", ["fecha", "fechaHora"]);
+        if (t && s("campoInicio") && !t.indices.some((i) => i.partes?.[0] === s("campoInicio")))
+          aviso(`${d} › campoInicio`, `${s("campoInicio")} no encabeza ningún índice de ${t.id} (o el inspector no lo dice): con muchos registros, filtrar por fechas será lento. Crea un índice por ese campo en vDevelop`);
+        const hi = typeof pr.horaInicio === "number" ? pr.horaInicio : 7;
+        const hf = typeof pr.horaFin === "number" ? pr.horaFin : 20;
+        if (hf <= hi) err(`${d} › horaFin`, "La última hora tiene que ser después de la primera");
+        return conCamposSenal(t, CAMPOS_SENAL_CALENDARIO);
+      }
+      campo("campoPadre");
+      if (t && !s("campoPadre") && !campoPadreDe(t)) err(`${d} › campoPadre`, `${t.id} no tiene un puntero a sí misma: elige el campo del padre`);
+      return t;
+    }
+
+    function validarEstados(pr: Record<string, unknown>, donde: string, ctx: Contexto) {
+      const d = `${donde} › props`;
+      const campo = typeof pr.campo === "string" ? pr.campo : "";
+      const valor = typeof pr.valor === "string" ? pr.valor : "";
+      const t = ctx.formulario?.tabla ?? null;
+      if (!campo && !valor) err(`${d} › campo`, "Elige el campo del estado (o escribe la fórmula)");
+      if (campo && !ctx.formulario) err(`${d} › campo`, "Con un campo, la línea de estados va dentro de una ficha");
+      let estatica: { id: string; nombre: string }[] | undefined;
+      if (campo && t) {
+        const def = t.campos.find((x) => x.id === campo);
+        if (!def) err(`${d} › campo`, `${t.id}.${campo} no existe`);
+        else if (def.enlace?.tipo === "estatica") estatica = esquema?.tablasEstaticas.find((x) => x.id === def.enlace!.tabla)?.items;
+      }
+      if (valor) validarValor(valor, `${d} › valor`, t, new Set());
+      const estados = leerEstados(typeof pr.estados === "string" ? pr.estados : "", estatica);
+      if (estados.length < 2) err(`${d} › estados`, "Hacen falta al menos dos estados (valor:texto separados por comas), o un campo con tabla estática");
+      if (new Set(estados.map((e) => e.valor)).size !== estados.length) err(`${d} › estados`, "Hay estados repetidos");
+    }
+
+    function validarActividad(pr: Record<string, unknown>, donde: string, ctx: Contexto) {
+      const d = `${donde} › props`;
+      const s = (k: string) => (typeof pr[k] === "string" ? (pr[k] as string) : "");
+      if (!ctx.formulario) err(donde, "La actividad va dentro de una ficha (es el historial de ese registro)");
+      if (pr.cambios === false && !s("notas")) err(d, "Sin cambios ni notas no hay nada que enseñar");
+      if (!s("notas")) return;
+      const f = p.fuentes[s("notas")];
+      if (!f || f.tipo !== "lista") {
+        err(`${d} › notas`, `La fuente "${s("notas")}" tiene que ser una lista de la página`);
+        return;
+      }
+      const t = esquema?.tablas.find((x) => x.id === f.tabla) ?? null;
+      if (!s("campoTexto")) err(`${d} › campoTexto`, "Elige el campo del texto de la nota");
+      for (const k of ["campoTexto", "campoFecha", "campoAutor"]) if (s(k) && t && !t.campos.some((x) => x.id === s(k))) err(`${d} › ${k}`, `${t.id}.${s(k)} no existe`);
+      if (!f.filtros.length) aviso(`${d} › notas`, "La fuente de notas no tiene filtros: enseñaría las notas de todas las fichas. Fíltrala por la clave de esta ficha");
+    }
+
     function validarTarjetas(pr: Record<string, unknown>, donde: string, n: Nodo): TablaEsquema | null {
       const d = `${donde} › props`;
       const s = (k: string) => (typeof pr[k] === "string" ? (pr[k] as string) : "");

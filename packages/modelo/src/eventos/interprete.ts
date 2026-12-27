@@ -316,7 +316,7 @@ export async function ejecutarManejador(id: string, registro: Record<string, unk
   return { cancelado, error };
 }
 
-async function correrManejador(id: string, m: Marco, e: EntornoEjecucion, pasos: { n: number; max: number }) {
+async function correrManejador(id: string, m: Marco, e: EntornoEjecucion, pasos: { n: number; max: number }, entradas?: Record<string, unknown>) {
   const man = e.manejadores[id];
   if (!man) throw new ErrorManejador(`El manejador ${id} no existe`);
   if (man.lenguaje === "typescript") throw new ErrorManejador(`El manejador ${id} es TypeScript: aún no se puede ejecutar`);
@@ -324,6 +324,8 @@ async function correrManejador(id: string, m: Marco, e: EntornoEjecucion, pasos:
   // Como Velneo: las variables locales declaradas empiezan con el valor vacío de su tipo.
   m.decls = man.variables ?? {};
   for (const [k, d] of Object.entries(m.decls)) m.locales[k] = valorPorDefecto(d);
+  // Comando propio: sus parámetros llegan con valor (convertido al tipo declarado).
+  for (const [k, v] of Object.entries(entradas ?? {})) if (m.decls[k]) m.locales[k] = convertirA(m.decls[k]!, (v ?? null) as ValorFormula);
   await lista(man.instrucciones, [], m, e, pasos, false);
 }
 
@@ -523,6 +525,21 @@ async function uno(
     case "set":
       asignar(s("variable"), valor(i.valor, m, e), m, e);
       return;
+    case "comandoPropio": {
+      // Expandido en cada página como el manejador CMD_<ID> (propios.ts): mismo registro, variables propias.
+      const id = `CMD_${s("comando")}`;
+      if (!e.manejadores[id]) throw new ErrorManejador(`El comando propio ${s("comando")} no existe en app.json › comandos`);
+      const entradas = Object.fromEntries(Object.entries((i.argumentos as Record<string, unknown>) ?? {}).map(([k, v]) => [k, valor(v, m, e)]));
+      const hijo: Marco = { ...m, cadena: [...m.cadena, id], decls: {}, locales: {}, resultado: {}, objetos: new Map() };
+      try {
+        await correrManejador(id, hijo, e, pasos, entradas);
+      } catch (x) {
+        if (!(x instanceof Fin)) throw x;
+      }
+      const salida = (e.manejadores[id] as { salida?: string }).salida;
+      if (s("variable") && salida) asignar(s("variable"), hijo.locales[salida] ?? null, m, e);
+      return;
+    }
 
     // ---------------------------------------------------------------- objetos (OBJETOS-Y-VENTANAS.md)
     case "abrirObjeto": {

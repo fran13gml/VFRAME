@@ -8,7 +8,8 @@
 import { z } from "zod";
 import { TemaApp } from "./tema.js";
 import { Posicion, Tamano } from "./maquetacion.js";
-import { Conexion, idMayusculas, Manejador, VariablePagina } from "./eventos/tipos.js";
+import { Conexion, idMayusculas, Instruccion, Manejador, VariablePagina } from "./eventos/tipos.js";
+import { DeclaracionVariable } from "./eventos/variables.js";
 import { VERSION_MODELO } from "./migraciones.js";
 import { Documentos } from "./documentos.js";
 import { PlanApp } from "./plan-esquema.js";
@@ -195,6 +196,18 @@ export const App = z.object({
   documentos: Documentos.optional(),
   /** Plan de la app (IA-APP-COMPLETA.md §4): personas, módulos y páginas. El runtime lo ignora. */
   plan: PlanApp.optional(),
+  /**
+   * Componentes propios de esta app (IA-APP-COMPLETA.md §6): compuestos (hechos con los de serie) o HTML aislado
+   * (marco sin red ni claves). Se usan con un nodo «propio». Los crea el desarrollador o la IA cuando falta algo.
+   */
+  componentes: z.lazy(() => z.record(idNodo, ComponentePropio)).optional(),
+  /** Comandos propios: secuencias de comandos con parámetros, que se usan como uno más («Comando propio»). */
+  comandos: z.lazy(() => z.record(idMayusculas, ComandoPropio)).optional(),
+  /**
+   * Lo que la IA pidió hacer en Velneo y el desarrollador aceptó (procesos con su JS, campos, índices…), hasta que
+   * el esquema dice que ya está. Formato de esbozo (ProcesoNecesario, CambioVelneo); la revisión lo junta todo.
+   */
+  pendientesVelneo: z.object({ procesos: z.array(z.unknown()).default([]), cambios: z.array(z.unknown()).default([]) }).optional(),
 });
 export type App = z.infer<typeof App>;
 
@@ -378,3 +391,87 @@ export type Pagina = z.infer<typeof Pagina>;
 export type ElementoMenu = z.infer<typeof ElementoMenu>;
 export type AccionRapida = z.infer<typeof AccionRapida>;
 export type BuscadorTabla = z.infer<typeof BuscadorTabla>;
+
+
+// ---------------------------------------------------------------- componentes y comandos propios (de la app)
+
+export const TIPOS_PROPIEDAD_PROPIA = ["texto", "numero", "booleano", "formula", "fuente", "campo", "opciones", "icono"] as const;
+
+export const PropiedadPropia = z.object({
+  tipo: z.enum(TIPOS_PROPIEDAD_PROPIA),
+  etiqueta: z.string().min(1),
+  ayuda: z.string().optional(),
+  requerida: z.boolean().default(false),
+  defecto: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  /** opciones: los valores posibles. */
+  opciones: z.array(z.string().min(1)).optional(),
+  /** campo: la propiedad (de tipo fuente) de cuya tabla sale el campo. */
+  deFuente: z.string().optional(),
+  /** fuente (componente HTML): campos que lee de sus registros. Solo esos se piden a Velneo y se le pasan. */
+  campos: z.array(z.string().regex(/^[A-Za-z0-9_]+$/)).max(60).optional(),
+});
+export type PropiedadPropia = z.infer<typeof PropiedadPropia>;
+
+export const SenalPropia = z.object({
+  id: z.string().regex(/^[a-z][a-zA-Z0-9]*$/, "Empieza por minúscula; solo letras y cifras"),
+  nombre: z.string().min(1),
+  descripcion: z.string().default(""),
+  /** Compuesto: la señal de un componente de dentro que se ofrece fuera (p. ej. { nodo: "boton", senal: "alPulsar" }). */
+  desde: z.object({ nodo: idNodo, senal: z.string().min(1) }).optional(),
+  /** HTML: variables que trae (#NOMBRE en el manejador), en MAYÚSCULAS. */
+  variables: z.array(idMayusculas).default([]),
+});
+export type SenalPropia = z.infer<typeof SenalPropia>;
+
+const BasePropio = {
+  nombre: z.string().min(1),
+  descripcion: z.string().default(""),
+  icono: z.string().optional(),
+  propiedades: z.record(z.string().regex(/^[a-z][a-zA-Z0-9]*$/), PropiedadPropia).default({}),
+  senales: z.array(SenalPropia).default([]),
+  /** Quién lo hizo y para qué (la petición a la IA, si salió de ella). */
+  origen: z.object({ tipo: z.enum(["ia", "manual"]), peticion: z.string().max(2000).optional(), fecha: z.string().optional() }).optional(),
+};
+
+export const ComponentePropio = z.discriminatedUnion("tipo", [
+  z.object({
+    tipo: z.literal("compuesto"),
+    ...BasePropio,
+    /** Lo que se pinta: componentes de serie. {{propiedad}} en un texto se cambia por su valor. */
+    contenido: Nodo,
+    /** Manejadores internos (p. ej. un botón que abre otra página) y sus conexiones a componentes de dentro. */
+    manejadores: z.record(idMayusculas, Manejador).default({}),
+    conexiones: z.array(Conexion).default([]),
+  }),
+  z.object({
+    tipo: z.literal("html"),
+    ...BasePropio,
+    /** HTML, CSS y JS del componente. Corre en un marco aislado: sin red, sin cookies ni claves, sin tocar la app. */
+    html: z.string().max(200_000).default(""),
+    css: z.string().max(100_000).default(""),
+    js: z.string().max(200_000).default(""),
+    alto: z.number().int().min(40).max(2000).default(320),
+    /** Propiedad (de tipo fuente) cuyos registros recibe en vframe.datos. */
+    datos: z.string().optional(),
+  }),
+]);
+export type ComponentePropio = z.infer<typeof ComponentePropio>;
+
+export const ParametroComando = z.object({
+  tipo: DeclaracionVariable.shape.tipo,
+  etiqueta: z.string().optional(),
+  requerido: z.boolean().default(false),
+});
+
+export const ComandoPropio = z.object({
+  nombre: z.string().min(1),
+  descripcion: z.string().default(""),
+  /** Entradas: variables locales que llegan con valor. */
+  parametros: z.record(idMayusculas, ParametroComando).default({}),
+  /** Variable local cuyo valor se devuelve a quien lo usa (opcional). */
+  salida: idMayusculas.optional(),
+  variables: z.record(idMayusculas, DeclaracionVariable).default({}),
+  instrucciones: z.array(Instruccion).default([]),
+  origen: z.object({ tipo: z.enum(["ia", "manual"]), peticion: z.string().max(2000).optional(), fecha: z.string().optional() }).optional(),
+});
+export type ComandoPropio = z.infer<typeof ComandoPropio>;

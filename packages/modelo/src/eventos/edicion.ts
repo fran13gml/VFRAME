@@ -97,7 +97,7 @@ export function alternarDesactivada(lista: readonly Instruccion[], ruta: RutaIns
 // ---------------------------------------------------------------- señales y conexiones
 
 /** Señales que puede emitir un control de la página ("" = la página), con su subcontrol si lo tienen. */
-export function senalesDe(pagina: Pagina, control: string, paginas: readonly Pagina[] = []): { senal: DeclaracionSenal; subcontrol?: string; etiquetaSub?: string }[] {
+export function senalesDe(pagina: Pagina, control: string, paginas: readonly Pagina[] = [], app?: { componentes?: Record<string, { senales: { id: string; nombre: string; descripcion: string; variables?: string[] }[] }> }): { senal: DeclaracionSenal; subcontrol?: string; etiquetaSub?: string }[] {
   if (control === "") return SENALES_PAGINA.map((senal) => ({ senal }));
   const nodo = buscar(pagina.raiz, control);
   if (!nodo) return [];
@@ -108,6 +108,11 @@ export function senalesDe(pagina: Pagina, control: string, paginas: readonly Pag
     typeof fid === "string" && fid
       ? (paginas.find((x) => x.id === fid && x.tipo === "formulario")?.senales ?? []).map((s) => ({ id: s.id, nombre: s.nombre, descripcion: s.descripcion ?? `Señal del formulario ${fid}`, registro: "ninguno" }) as DeclaracionSenal)
       : [];
+  // Un componente propio de la app: las señales que declara (app.json › componentes).
+  if (nodo.tipo === "propio") {
+    const def = app?.componentes?.[String(nodo.props?.componente ?? "")];
+    for (const s of def?.senales ?? []) propias.push({ id: s.id, nombre: s.nombre, descripcion: `${s.descripcion}${s.variables?.length ? ` Trae ${s.variables.map((v) => `#${v}`).join(", ")}.` : ""}`, registro: "ninguno" });
+  }
   return [...(decl?.senales ?? []), ...propias].flatMap((senal) => {
     if (!senal.subcontrol) return [{ senal }];
     const subs = (nodo.props?.[senal.subcontrol] as { id: string; texto?: string }[] | undefined) ?? [];

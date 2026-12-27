@@ -53,7 +53,7 @@ const OPENAPI = (() => {
   varsDisco.push({ in: "query", name: "MAXIMO", required: false, schema: { type: "number" }, description: "Variable del proceso." });
   for (const op of Object.values(disco)) if (Array.isArray(op.parameters)) op.parameters = [...varsDisco, ...op.parameters.filter((x) => !["NUM", "TXT"].includes(x.name))];
   d.paths["/data/processes/FWK_DISCO"] = disco;
-  for (const t of ["FWK_DISCO_TMP", "DOC_W"])
+  for (const t of ["FWK_DISCO_TMP", "DOC_W", "UBI_M", "NOT_W"])
     for (const suf of ["/records", "/records/{code}", "/schema"]) d.paths[`/data/tables/${t}${suf}`] = JSON.parse(JSON.stringify(d.paths[`/data/tables/FAM_M${suf}`]).replaceAll("FAM_M", t));
   return Buffer.from(JSON.stringify(d));
 })();
@@ -68,7 +68,16 @@ const VARIABLES_BUSQUEDA = new Set(["ALM", "ART", "EMP", "LOT", "PRE"]);
 
 let registros = structuredClone(INICIAL);
 /** Tablas de ficheros: registros en memoria con autonumérico. */
-const nuevasOtras = () => ({ FWK_DISCO_TMP: { filas: [], sig: 1 }, DOC_W: { filas: [], sig: 1 } });
+const UBICACIONES = [
+  { _dir: 1, ID: 1, NAME: "Almacén central", PADRE: 0 },
+  { _dir: 2, ID: 2, NAME: "Pasillo A", PADRE: 1 },
+  { _dir: 3, ID: 3, NAME: "Estantería A1", PADRE: 2 },
+  { _dir: 4, ID: 4, NAME: "Estantería A2", PADRE: 2 },
+  { _dir: 5, ID: 5, NAME: "Cámara frigorífica", PADRE: 1 },
+  { _dir: 6, ID: 6, NAME: "Tienda", PADRE: 0 },
+];
+/** Tablas en memoria: ficheros (FWK_DISCO_TMP, DOC_W), ubicaciones arboladas (UBI_M) y notas de artículos (NOT_W). */
+const nuevasOtras = () => ({ FWK_DISCO_TMP: { filas: [], sig: 1 }, DOC_W: { filas: [], sig: 1 }, UBI_M: { filas: structuredClone(UBICACIONES), sig: 7 }, NOT_W: { filas: [], sig: 1 } });
 let otras = nuevasOtras();
 /** Disco en memoria: ruta completa («VFRAME/a/b.pdf») → Buffer; carpetas aparte. */
 let disco = new Map();
@@ -207,7 +216,7 @@ async function atender(req, res) {
   }
 
   // Tablas de ficheros (FWK_DISCO_TMP, DOC_W).
-  const mo = /^data\/tables\/(FWK_DISCO_TMP|DOC_W)\/records(?:\/(\w+))?(?:\/(\w+))?$/.exec(p);
+  const mo = /^data\/tables\/(FWK_DISCO_TMP|DOC_W|UBI_M|NOT_W)\/records(?:\/(\w+))?(?:\/(\w+))?$/.exec(p);
   if (mo) return tablaFicheros(req, res, q, mo[1], mo[2], mo[3], p + url.search);
   if (p === "data/processes/FWK_DISCO" && req.method === "POST") return fwkDisco(req, res);
 

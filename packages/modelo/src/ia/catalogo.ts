@@ -161,6 +161,15 @@ export function resumenApp(c: AppCargada): string {
         .join("; ")}.`,
     );
   else l.push("Ficheros: la app no declara app.json › documentos (sin él no se pueden subir ni ver ficheros).");
+  const comps = Object.entries(a.componentes ?? {});
+  if (comps.length)
+    l.push(
+      `Componentes PROPIOS de esta app (nodo {"tipo":"propio","props":{"componente":"<id>","valores":{...}}}): ${comps
+        .map(([id, d]) => `${id} «${d.nombre}» (${d.tipo}; props ${Object.entries(d.propiedades).map(([k, x]) => `${k}:${x.tipo}${x.requerida ? "*" : ""}`).join(", ") || "—"}; señales ${d.senales.map((x) => `${x.id}${x.variables.length ? `(${x.variables.map((v) => `#${v}`).join(",")})` : ""}`).join(", ") || "—"})${d.descripcion ? `: ${d.descripcion}` : ""}`)
+        .join("; ")}.`,
+    );
+  const cmds = Object.entries(a.comandos ?? {});
+  if (cmds.length) l.push(`Comandos PROPIOS de esta app ({"cmd":"comandoPropio","comando":"<ID>","argumentos":{...},"variable":"X"}): ${cmds.map(([id, c]) => `${id} «${c.nombre}» (${Object.keys(c.parametros).join(", ") || "sin parámetros"}${c.salida ? ` → ${c.salida}` : ""})`).join("; ")}.`);
   const menu = a.navegacion?.menu ?? [];
   if (menu.length) l.push(`Menú: ${menu.map((m) => `${m.grupo ? `${m.grupo}/` : ""}${m.texto}→${m.pagina}`).join(", ")}.`);
   const acciones = a.navegacion?.acciones ?? [];

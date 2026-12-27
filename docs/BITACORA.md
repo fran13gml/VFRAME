@@ -5,6 +5,41 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-27 (noche, 3) — P3: revisión del conjunto, componentes de negocio y personalizados
+
+**Hecho**
+- Cinco componentes nuevos, decididos con Frankie tras comparar con Odoo 18, Business Central, Retool y FlutterFlow. Cumplen WCAG 2.2 AA:
+  - Calendario: mes, semana, día y agenda; arrastrar o Alt+flechas (2.5.7); solo lee el rango de la vista.
+  - Línea de estados: con confirmación y aviso al cambiar.
+  - Árbol: patrón tree de WAI-ARIA, con buscador que abre los antepasados.
+  - Actividad: cambios de la auditoría de VFRAME, con nombres de campo y sin valores, más notas en una tabla de Velneo.
+  - Firma: dedo, lápiz o ratón, o escribiendo el nombre (2.5.1).
+- Componentes y comandos propios por app (decisión de Frankie: compuestos + HTML aislado):
+  - los compuestos se expanden a definición normal;
+  - el HTML va en un iframe con sandbox sin allow-same-origin y CSP sin red; el srcdoc lleva el nonce de la página porque hereda su CSP;
+  - los comandos propios funcionan como manejadores `CMD_<ID>` autorizados por la lista blanca.
+- Pestaña «Propios» en el editor: editar en JSON con comprobación, probar el HTML en el mismo marco, ver los usos y qué hizo la IA.
+- IA:
+  - agota el catálogo antes de nada, con reglas de buenas prácticas;
+  - si falta algo, monta la página igual y crea el componente o comando en `componentesNuevos`/`comandosNuevos` con su porqué;
+  - lo aceptado en Velneo queda en `app.json › pendientesVelneo`.
+- Revisión del conjunto (botón en Plan):
+  - errores del mapa y del validador, pendientes del plan y propios sin usar;
+  - buenas prácticas con la petición para la IA: buscar y filtrar, árbol, calendario, móvil, fichas largas, estados, historial, confirmar antes de borrar, botones solo icono;
+  - todas las tareas de Velneo con un .zip (TAREAS-VELNEO.md y los .js).
+- Simulador: tablas UBI_M (arbolada) y NOT_W (notas).
+- Pruebas: 8 unitarias en el modelo (`p3.test.ts`) y el zip en el editor. Nuevas e2e: `negocio.spec.ts` (4), la IA creando un componente propio y la revisión. Suite e2e: 117.
+
+**Queda**
+- P4: importar de vClient (sondeos 10a/10b).
+- [VALIDAR] en Velneo real:
+  - el calendario con `between` sobre un campo fecha-hora con índice;
+  - la auditoría con claves compuestas;
+  - el árbol con una tabla arbolada real (¿puntero PADRE o el que da el inspector?).
+- Deuda: la vista Propios edita en JSON; un editor visual de compuestos (en el lienzo) vendrá después.
+
+---
+
 ## 2026-12-27 (noche, 2) — Plan de la app, fase P2
 
 **Hecho**

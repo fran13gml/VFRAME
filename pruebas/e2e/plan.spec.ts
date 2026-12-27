@@ -94,3 +94,21 @@ test.describe("plan de la app", () => {
     await expect(page.locator("[data-pagina-plan=resumen_catalogo] .enlace")).toBeVisible();
   });
 });
+
+test.describe("revisión del conjunto", () => {
+  test("hallazgos por grupo con la petición para la IA, y las tareas de Velneo de toda la app", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.getByRole("tab", { name: "Plan" }).click();
+    await page.getByRole("button", { name: "Revisar la app" }).click();
+    const v = page.getByRole("dialog", { name: "Revisión de la app" });
+    await expect(v.getByRole("region", { name: "Hallazgos" })).toContainText("Buenas prácticas");
+    await expect(v.getByRole("region", { name: "Tareas de Velneo de toda la app" })).toBeVisible();
+    await v.getByRole("radio", { name: /^Mejoras/ }).click();
+    const primero = v.locator("[data-hallazgo]").filter({ has: page.getByRole("button", { name: "Pedírselo a la IA" }) }).first();
+    const texto = await primero.innerText();
+    expect(texto.length).toBeGreaterThan(10);
+    await primero.getByRole("button", { name: "Pedírselo a la IA" }).click();
+    const ia = page.getByRole("dialog", { name: "Crear con IA" });
+    await expect(ia.locator(".ia-usuario").first()).toContainText("En la página");
+  });
+});

@@ -1224,3 +1224,32 @@ select.entrada { padding-right: 26px; }
 .ia-plan ul { margin: 4px 0 0 18px; padding: 0; }
 .ia-acciones { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .plan-vacio-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Propios (componentes y comandos de la app) */
+.propios { display: grid; grid-template-columns: 260px 1fr; height: 100%; min-height: 0; }
+.propios-lista { border-right: 1px solid var(--borde); padding: 10px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.propios-cabecera { display: flex; align-items: center; gap: 4px; margin: 8px 0 4px; }
+.propios-cabecera strong { flex: 1; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-2); }
+.propios-item { display: grid; grid-template-columns: 16px 1fr; gap: 2px 6px; align-items: center; text-align: left; border: 1px solid transparent; background: none; border-radius: 6px; padding: 6px 8px; cursor: pointer; font: inherit; }
+.propios-item small { grid-column: 2; color: var(--texto-2); font-size: 11px; }
+.propios-item.activo { background: var(--acento-suave); border-color: var(--acento-borde); }
+.propios-detalle { padding: 14px 18px; overflow: auto; min-width: 0; }
+.propios-editor { display: grid; gap: 10px; }
+.propios-editor-cabecera { display: flex; gap: 8px; align-items: center; }
+.propios-editor-cabecera h3 { flex: 1; margin: 0; font-size: 15px; }
+.propios-editor-cabecera small { color: var(--texto-2); font-weight: 400; }
+.propios-json { width: 100%; font-size: 12px; min-height: 360px; }
+.propios-prueba iframe { width: 100%; border: 1px dashed var(--borde-fuerte); border-radius: 8px; background: #fff; }
+.ia-nuevos { border: 1px dashed var(--acento-borde); background: var(--acento-suave); border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 13px; }
+.ia-nuevos ul { margin: 6px 0; padding-left: 18px; }
+
+/* Revisión del conjunto */
+.rev { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; min-height: 0; }
+.rev-hallazgos, .rev-velneo { min-width: 0; overflow: auto; max-height: 68vh; }
+.rev-grupo h3, .rev-velneo h3 { font-size: 13px; margin: 14px 0 6px; }
+.rev-grupo h3 small { color: var(--texto-2); font-weight: 400; }
+.rev-grupo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rev-grupo li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 6px 8px; border: 1px solid var(--borde); border-radius: 6px; font-size: 13px; }
+.rev-acciones { display: flex; gap: 12px; margin-top: 2px; }
+.rev-error { color: #b42318; } .rev-mejora { color: #b54708; } .rev-info { color: #475467; }
+.rev-velneo-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

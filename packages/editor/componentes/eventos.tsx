@@ -1263,7 +1263,7 @@ function Consola(p: { pagina: Pagina }) {
 export function GrupoEventos(p: { pagina: Pagina; control: string }) {
   const { hacer, setCentro, abrirManejador, app } = useEditor();
   // Con las señales propias del formulario reutilizable que use el componente.
-  const senales = senalesDe(p.pagina, p.control, app.paginas);
+  const senales = senalesDe(p.pagina, p.control, app.paginas, app.app);
   if (!senales.length) return null;
   const abrir = (id: string) => {
     abrirManejador(id);

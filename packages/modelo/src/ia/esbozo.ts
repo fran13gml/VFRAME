@@ -5,6 +5,7 @@
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { z } from "zod";
+import { ComandoPropio, ComponentePropio } from "../esquemas.js";
 import { Manejador, type Conexion } from "../eventos/tipos.js";
 import { Nodo, Pagina } from "../esquemas.js";
 import { navegacionPropuesta, ponerEnMenu } from "../navegacion.js";
@@ -151,6 +152,12 @@ export const Esbozo = z.object({
   /** app.json › documentos (dónde van los ficheros): se MEZCLA con lo que ya tenga la app (destinos y carpetas). */
   documentos: z.record(z.string(), z.unknown()).optional(),
   preguntas: z.array(PreguntaIA).default([]),
+  /**
+   * Lo que falta en el catálogo, creado para ESTA app (app.json › componentes y comandos). Cada uno con «porQue»:
+   * qué componentes o comandos de serie se miraron y por qué no bastan. Se valida como cualquier definición.
+   */
+  componentesNuevos: z.record(z.string(), z.object({ porQue: z.string().min(1), definicion: z.unknown() })).default({}),
+  comandosNuevos: z.record(z.string(), z.object({ porQue: z.string().min(1), definicion: z.unknown() })).default({}),
 });
 export type Esbozo = z.infer<typeof Esbozo>;
 
@@ -278,6 +285,24 @@ export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, cru
       problemas.push({ nivel: "error", donde, mensaje: e instanceof Error ? e.message : String(e) });
     }
   };
+
+  // Componentes y comandos propios: antes que las páginas, que los usan. Marcados como hechos por la IA.
+  for (const [clase, lista, Esq, re] of [
+    ["componentes", esbozo.componentesNuevos, ComponentePropio, /^[a-z][a-zA-Z0-9_]*$/],
+    ["comandos", esbozo.comandosNuevos, ComandoPropio, /^[A-Z][A-Z0-9_]*$/],
+  ] as const) {
+    for (const [id, x] of Object.entries(lista)) {
+      const donde = `esbozo › ${clase === "componentes" ? "componentesNuevos" : "comandosNuevos"} › ${id}`;
+      if (!re.test(id)) {
+        problemas.push({ nivel: "error", donde, mensaje: clase === "componentes" ? "id: minúscula inicial, letras, números y _" : "id en MAYÚSCULAS (letras, números y _)" });
+        continue;
+      }
+      const def = { ...(x.definicion as Record<string, unknown>), origen: { tipo: "ia", peticion: x.porQue.slice(0, 2000) } };
+      const r = (Esq as z.ZodType).safeParse(def);
+      if (!r.success) problemas.push(...zodAProblemas(donde, r.error));
+      else aplicar([{ op: "cambiarApp", ruta: [clase, id], valor: r.data }], donde);
+    }
+  }
 
   // Ficheros (app.json › documentos): antes que las páginas, que los usan. Se mezcla con lo que ya hay.
   if (esbozo.documentos) {

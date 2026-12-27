@@ -27,6 +27,7 @@ import { useMemo, useState } from "react";
 import { useEditor } from "./estado";
 import { pedirIA } from "./ia";
 import { ChatInicioPlan } from "./plan-inicio";
+import { BotonRevisar } from "./revision";
 
 const DISPOSITIVO: Record<(typeof DISPOSITIVOS)[number], string> = { oficina: "Oficina", movil: "Móvil", ambos: "Oficina y móvil" };
 
@@ -53,6 +54,7 @@ export function VistaPlan() {
           <button type="button" className="boton-secundario" onClick={() => guardar(planVacio(app.app), "Crear el plan")}>
             <Plus size={14} /> Plan vacío
           </button>
+          <BotonRevisar />
         </div>
       </section>
     );
@@ -82,6 +84,7 @@ export function VistaPlan() {
         <span className="plan-resumen">
           {plan.modulos.length} módulos · {hechas} de {total} páginas hechas
         </span>
+        <BotonRevisar />
         <button type="button" className="boton-secundario" onClick={() => void navigator.clipboard.writeText(planComoTexto(plan, app.paginas))} title="Copiar el plan como texto">
           <ClipboardCopy size={14} /> Copiar
         </button>

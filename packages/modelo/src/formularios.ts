@@ -103,7 +103,8 @@ export function expandirPagina(p: Pagina, formularios: Map<string, Pagina>): Pag
       const choques: string[] = [];
       for (const k of Object.keys(f.fuentes ?? {})) if (k in fuentes) choques.push(`la fuente ${k}`);
       for (const k of Object.keys(f.variables ?? {})) if (k in variables) choques.push(`la variable ${k}`);
-      for (const k of Object.keys(f.manejadores ?? {})) if (k in manejadores) choques.push(`el manejador ${k}`);
+      // CMD_<ID>: los comandos propios de la app, iguales en todas las páginas (propios.ts): no chocan.
+      for (const k of Object.keys(f.manejadores ?? {})) if (k in manejadores && !k.startsWith("CMD_")) choques.push(`el manejador ${k}`);
       for (const k of idsDe(f.raiz)) if (ids.has(k)) choques.push(`el componente ${k}`);
       if (choques.length) {
         mal(`El formulario ${f.id} y la página tienen nombres repetidos: ${choques.slice(0, 4).join(", ")}${choques.length > 4 ? "…" : ""}. Renombra en uno de los dos`);

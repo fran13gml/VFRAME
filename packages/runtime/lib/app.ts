@@ -18,7 +18,7 @@ import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { carpetaPublicada } from "./publicadas-carpeta";
-import { encajarRuta, esFormulario, expandirPagina, formulariosDe, prepararApp, validarApp, type App, type AppCargada, type Pagina, type PaginaExpandida, type Problema } from "@velneo-builder/modelo";
+import { encajarRuta, esFormulario, expandirPagina, expandirPropios, formulariosDe, prepararApp, validarApp, type App, type AppCargada, type Pagina, type PaginaExpandida, type Problema } from "@velneo-builder/modelo";
 
 export interface AppEnEjecucion {
   /** Identidad estable de la app (sesiones, preferencias). */
@@ -82,10 +82,11 @@ export function carpetaApp(): CarpetaApp | { problema: string } {
  * parte de la página que lo usa, así datos, fichas, eventos, permisos y acciones funcionan como siempre.
  */
 export function expandirApp(c: AppCargada): Pick<AppEnEjecucion, "paginas" | "entradasIncluidas"> {
-  const formularios = formulariosDe(c.paginas);
+  const formularios = formulariosDe(c.paginas.map((p) => expandirPropios(p, c.app).pagina));
   const entradasIncluidas = new Map<string, PaginaExpandida["entradas"]>();
   const paginas = c.paginas.map((p) => {
-    const e = expandirPagina(p, formularios);
+    // Primero los componentes y comandos propios (propios.ts); después, los formularios reutilizables.
+    const e = expandirPagina(expandirPropios(p, c.app).pagina, formularios);
     if (Object.keys(e.entradas).length) entradasIncluidas.set(p.id, e.entradas);
     return e.pagina;
   });

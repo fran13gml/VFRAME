@@ -263,3 +263,22 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - El validador solo da **avisos** del plan (roles, tablas, «para», páginas repetidas, inicios).
 - Las plantillas de página («Nueva página») pasan del editor al modelo (`plantillas-pagina.ts`).
 - **Migración:** ninguna.
+
+### 0.4 · añadido (2026-12-27, noche) — P3: componentes de negocio y personalizados
+
+Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` §6.
+
+- **Componentes de serie nuevos** (`componentes-negocio.ts`):
+  - `calendario` (fuente lista, campoInicio, campoFin?, titulo, detalle, color, vista, vistaMovil, horas, finDeSemana, maximoRegistros, enlace). Señales `alPulsarEvento`, `alPulsarDia` (#FECHA, #HORA) y `alMover` (#FECHA_NUEVA, #FIN_NUEVA). Lee de Velneo solo el rango de la vista (`between`).
+  - `lineaEstados` (campo de la ficha o fórmula, estados «valor:texto» o los de la tabla estática, aparte, pulsar, confirmar). Señal `alElegirEstado` (#ESTADO_NUEVO, #ESTADO_ANTERIOR).
+  - `arbol` (fuente lista, campoPadre o el puntero a sí misma, titulo, detalle, icono, abiertos, buscador). Señal `alElegir`.
+  - `actividad` (cambios de la auditoría de VFRAME de la ficha, sin valores; notas de una fuente con campoTexto/Fecha/Autor). Señal `alEnviarNota` (#TEXTO).
+  - `firma` (etiqueta, pedirNombre, texto legal, campoImagen). Señal `alFirmar` (#FIRMA en PNG, #FIRMANTE, #FECHA_FIRMA).
+- **Añadido en `app.json`:**
+  - `componentes`: componentes propios de la app. `compuesto` (contenido con componentes de serie, `{{prop}}` en sus textos, manejadores y conexiones internos, señales `desde` un componente de dentro) o `html` (html, css, js, alto; corre en un marco aislado sin red). Propiedades tipadas (texto, numero, booleano, formula, fuente con `campos`, campo, opciones, icono).
+  - `comandos`: comandos propios (parámetros, variables, salida, instrucciones).
+  - `pendientesVelneo`: procesos y cambios que pidió la IA y aceptó el desarrollador.
+- **Nodo `propio`** (`componente`, `valores`) y **comando `comandoPropio`** (`comando`, `argumentos`, `variable`).
+- Al cargar, los compuestos se expanden a componentes de serie y los comandos pasan a ser manejadores `CMD_<ID>` en cada página. La lista blanca del servidor los sigue.
+- **Esbozo de la IA:** `componentesNuevos` y `comandosNuevos` (`porQue` + `definicion`). Las preguntas pueden traer opciones.
+- **Migración:** ninguna.

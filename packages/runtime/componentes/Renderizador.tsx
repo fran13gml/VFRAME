@@ -45,6 +45,7 @@ import { datosGrafico } from "@/lib/graficos/datos";
 import { formateador } from "@/lib/graficos/opcion";
 import { valoresKpi } from "@/lib/kpi";
 import { Pulsable } from "./Pulsable";
+import { Actividad, Arbol, Calendario, Firma, LineaEstados, Propio } from "./NegocioServidor";
 
 export interface ContextoRender {
   app: AppEnEjecucion;
@@ -116,6 +117,12 @@ const componentes: Record<string, ComponenteRuntime> = {
   etiquetaValor: EtiquetaValor,
   icono: Icono,
   imagen: Imagen,
+  calendario: Calendario,
+  lineaEstados: LineaEstados,
+  arbol: Arbol,
+  actividad: Actividad,
+  firma: Firma,
+  propio: Propio,
 };
 
 /**
@@ -126,7 +133,7 @@ const componentes: Record<string, ComponenteRuntime> = {
  * Componentes que piden datos propios a Velneo al pintarse. Los combos no: van dentro de las fichas y su texto
  * tiene que estar al enviar el formulario.
  */
-const DIFERIBLES = new Set(["kpi", "grafico", "subrejilla"]);
+const DIFERIBLES = new Set(["kpi", "grafico", "subrejilla", "calendario", "arbol", "actividad"]);
 
 export function Renderizar({ nodo: original, ctx }: { nodo: Nodo; ctx: ContextoRender }) {
   let nodo = original;
