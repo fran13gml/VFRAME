@@ -112,7 +112,7 @@ export async function diagnosticarConexion(op: OpcionesDiagnostico): Promise<Res
     const e = errorDeRed("GET", "data/tables", causa);
     if (e.tipo === "certificado") {
       paso("servidor", "ok", `Se llega a ${u.host}`);
-      paso("certificado", "error", `El certificado del vServer no se acepta (${e.codigo ?? "certificado"}). Si es el de pruebas de Velneo, marca «Certificado propio del vServer»; en producción, instala uno válido o indica su autoridad con NODE_EXTRA_CA_CERTS`, { detalle: e.mensaje });
+      paso("certificado", "error", `El certificado del vServer no se acepta (${e.codigo ?? "certificado"}). Si es el de pruebas de Velneo: al crear la app, marca «Certificado propio del vServer»; en una app ya creada, añade NODE_TLS_REJECT_UNAUTHORIZED=0 a su .env y reinicia el editor (solo para pruebas). En producción, instala uno válido o indica su autoridad con NODE_EXTRA_CA_CERTS`, { detalle: e.mensaje });
     } else if (e.tipo === "timeout") paso("servidor", "error", `${u.host} no contesta en ${Math.round(timeoutMs / 1000)} s: ¿servidor apagado, cortafuegos o VPN?`, { ms: Date.now() - t0 });
     else paso("servidor", "error", e.mensaje, { detalle: e.codigo });
     return terminar();
