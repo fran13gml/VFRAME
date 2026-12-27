@@ -8,7 +8,7 @@ El proceso va en **JavaScript** (§9.2): se pega el script y listo. La versión 
 | Campo | Tipo | Notas |
 |---|---|---|
 | `ID` | Numérico, clave, autonumérico | |
-| `TOKEN` | **Alfa 256**, longitud 40 | Índice **TOKEN**, clave única. No uses Alfa 40/64: pasan a mayúsculas y el token no casaría |
+| `TOKEN` | **Alfa 256**, longitud 40 | Índice **TOKEN** (identificador `TOKEN`, clave única) — **imprescindible**. No uses Alfa 40/64: pasan a mayúsculas y el token no casaría |
 | `NAME` | **Alfa UTF-8**, longitud 255 | Nombre del fichero (guiones bajos, acentos…). Alfa 128 no admite «_» (sondeo 9) |
 | `FICHERO` | Objeto binario | |
 | `ALT_TIM` | Fecha/hora | Contenido inicial: ahora |

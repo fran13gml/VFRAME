@@ -78,6 +78,14 @@ function indicesTmp() {
   } catch (e) { return "no disponible: " + e.message; }
 }
 
+// Bytes de un VByteArray. En Velneo 38 no tiene size() (sondeo 9); se prueba length() y count(). [VALIDAR] cuál existe.
+function tamano(ba) {
+  var nombres = ["length", "size", "count"];
+  for (var i = 0; i < nombres.length; i++) if (typeof ba[nombres[i]] === "function") return Number(ba[nombres[i]]());
+  if (typeof ba.length === "number") return ba.length;
+  return -1;
+}
+
 function padreDe(fisica) { return fisica.substring(0, fisica.lastIndexOf("/")); }
 function nombreDe(ruta) { return ruta.substring(ruta.lastIndexOf("/") + 1); }
 
@@ -195,7 +203,7 @@ var OPERACIONES = {
     var ok = reg.addRegister();
     if (ok) theRoot.commitTrans(); else theRoot.rollbackTrans();
     if (!ok) fallo("No se pudo dar de alta en " + TABLA_TMP_ID);
-    return { token: token, nombre: nombreDe(r.ruta), bytes: Number(datos.size()) };
+    return { token: token, nombre: nombreDe(r.ruta), bytes: tamano(datos) };
   },
 
   subir: function () {
@@ -210,7 +218,8 @@ var OPERACIONES = {
     if (!f.open(VFile.OpenModeWriteOnly | VFile.OpenModeTruncate)) fallo("No se pudo escribir: " + r.ruta + " (¿permisos del usuario de vServer?)");
     var escritos = f.write(datos);
     f.close();
-    if (escritos < Number(datos.size())) { f.remove(); fallo("Escritura incompleta: " + r.ruta); }
+    var esperados = tamano(datos);
+    if (esperados >= 0 && escritos < esperados) { f.remove(); fallo("Escritura incompleta: " + r.ruta); }
 
     theRoot.beginTrans("VFRAME subir");
     if (reg.deleteRegister()) theRoot.commitTrans(); else theRoot.rollbackTrans(); // si falla, la purga de FWK_DISCO_TMP lo recoge
@@ -258,7 +267,8 @@ var OPERACIONES = {
       constantes: { OpenModeReadOnly: VFile.OpenModeReadOnly, OpenModeWriteOnly: VFile.OpenModeWriteOnly, OpenModeTruncate: VFile.OpenModeTruncate, FilterDirs: VDir.FilterDirs, FilterFiles: VDir.FilterFiles, FilterNoDotAndDotDot: VDir.FilterNoDotAndDotDot, SortDirsFirst: VDir.SortDirsFirst },
       tablaTmp: idRefTablaTmp(),
       indicesTmp: indicesTmp(),
-      VRegisterListExtra: tiene(new VRegisterList(theRoot), ["readLockingAt", "listSize"])
+      VRegisterListExtra: tiene(new VRegisterList(theRoot), ["readLockingAt", "listSize"]),
+      VByteArray: (function () { try { importClass("VByteArray"); return tiene(new VByteArray(), ["length", "size", "count", "toBase64"]); } catch (e) { return "no disponible: " + e.message; } })()
     };
   },
 

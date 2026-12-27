@@ -13,8 +13,9 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 - Sondeo 9 lanza `entorno` primero. Guía `velneo/FWK_DISCO-montaje.md` reescrita; la versión en lenguaje Velneo queda en el anexo.
 - Documento: `claude/DISCO-VIRTUAL.md` §8.4 y §9.
 
+- Sondeo 9 validado: ida y vuelta de 1 y 7 MB con la misma huella; mover, listar y borrar correctos. Hallazgos: Alfa 128 no admite «_»; hace falta el índice `TOKEN`; `VByteArray` no tiene `size()` (corregido).
+
 **Queda**
-- Frankie monta el proceso y lanza el sondeo 9; se confirman los nombres [VALIDAR] del script.
 - Después, la parte de VFRAME: comandos de disco, explorador, componente «Documentos», `app.json › documentos` y validador.
 
 ---
