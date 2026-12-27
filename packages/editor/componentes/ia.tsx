@@ -7,11 +7,19 @@
 import { AlertTriangle, BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Download, Hand, Loader2, Network, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { aplicarOperaciones, estadoTareas, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
+import { aplicarOperaciones, estadoTareas, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaConOpciones, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
 import { accionActualizarEsquema, enviarBorrador } from "@/app/acciones";
 import { useEditor } from "./estado";
 import { descargarTexto } from "@/lib/descargar";
 import { Ventana } from "./ventana";
+import { PreguntasChat, respuestasComoMensaje, type PreguntaChat } from "./opciones-chat";
+
+/** Otras partes del editor (la vista Plan) abren el chat con una petición: `pedirIA("…")`. */
+export const EVENTO_PEDIR_IA = "vframe:pedir-ia";
+export function pedirIA(texto: string) {
+  window.dispatchEvent(new CustomEvent(EVENTO_PEDIR_IA, { detail: texto }));
+}
+const comoPreguntasChat = (ps: PreguntaConOpciones[]): PreguntaChat[] => ps.map((p) => ({ pregunta: p.pregunta, opciones: p.opciones.map((o) => ({ valor: o, texto: o })), varias: p.varias }));
 
 interface Propuesta {
   resumen: string;
@@ -29,7 +37,8 @@ interface Propuesta {
 type Entrada =
   | { rol: "usuario"; texto: string }
   | { rol: "asistente"; tipo: "propuesta"; propuesta: Propuesta; estado: "pendiente" | "aceptada" | "descartada" }
-  | { rol: "asistente"; tipo: "preguntas"; resumen: string; preguntas: string[] }
+  | { rol: "asistente"; tipo: "preguntas"; resumen: string; preguntas: PreguntaConOpciones[]; respondida?: boolean }
+  | { rol: "asistente"; tipo: "plan"; resumen: string; plan: PlanApp; avisos: string[]; estado: "pendiente" | "aceptada" | "descartada" }
   | { rol: "asistente"; tipo: "texto"; texto: string }
   | { rol: "asistente"; tipo: "error"; texto: string };
 
@@ -45,7 +54,8 @@ function historialParaIA(chat: Entrada[]): { rol: "usuario" | "asistente"; texto
     if (e.rol === "usuario") return [{ rol: "usuario" as const, texto: e.texto }];
     if (e.tipo === "propuesta")
       return [{ rol: "asistente" as const, texto: `${e.propuesta.resumen}\n(Propuesta ${e.estado === "aceptada" ? "ACEPTADA: ya está en la app" : e.estado === "descartada" ? "DESCARTADA" : "sin aceptar todavía; si piden cambios, entrega el esbozo completo corregido"})\nEsbozo: ${JSON.stringify(e.propuesta.esbozo)}` }];
-    if (e.tipo === "preguntas") return [{ rol: "asistente" as const, texto: `${e.resumen}\n${e.preguntas.join("\n")}` }];
+    if (e.tipo === "preguntas") return [{ rol: "asistente" as const, texto: `${e.resumen}\n${e.preguntas.map((p) => `${p.pregunta}${p.opciones.length ? ` (opciones: ${p.opciones.join(" | ")})` : ""}`).join("\n")}` }];
+    if (e.tipo === "plan") return [{ rol: "asistente" as const, texto: `${e.resumen}\n(Plan ${e.estado === "aceptada" ? "ACEPTADO: ya está en la app" : e.estado === "descartada" ? "DESCARTADO" : "sin aceptar todavía; si piden cambios, entrega el plan completo corregido con proponer_plan"})\nPlan: ${JSON.stringify(e.plan)}` }];
     if (e.tipo === "texto") return [{ rol: "asistente" as const, texto: e.texto }];
     return [];
   });
@@ -55,17 +65,26 @@ export function BotonIA() {
   const [abierto, setAbierto] = useState(false);
   // La conversación vive mientras el editor esté abierto (cerrar la ventana no la pierde).
   const [chat, setChat] = useState<Entrada[]>([]);
+  const [inicial, setInicial] = useState<{ texto: string; n: number } | null>(null);
+  useEffect(() => {
+    const f = (ev: Event) => {
+      setInicial((x) => ({ texto: String((ev as CustomEvent).detail ?? ""), n: (x?.n ?? 0) + 1 }));
+      setAbierto(true);
+    };
+    window.addEventListener(EVENTO_PEDIR_IA, f);
+    return () => window.removeEventListener(EVENTO_PEDIR_IA, f);
+  }, []);
   return (
     <>
       <button type="button" className="boton boton-ia" onClick={() => setAbierto(true)} title="Crear o cambiar pantallas pidiéndolo con tus palabras">
         <Sparkles size={15} /> IA
       </button>
-      {abierto && <VentanaIA chat={chat} setChat={setChat} alCerrar={() => setAbierto(false)} />}
+      {abierto && <VentanaIA chat={chat} setChat={setChat} inicial={inicial} alCerrar={() => setAbierto(false)} />}
     </>
   );
 }
 
-function VentanaIA({ chat, setChat, alCerrar }: { chat: Entrada[]; setChat: React.Dispatch<React.SetStateAction<Entrada[]>>; alCerrar: () => void }) {
+function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setChat: React.Dispatch<React.SetStateAction<Entrada[]>>; inicial: { texto: string; n: number } | null; alCerrar: () => void }) {
   const ed = useEditor();
   const [disponible, setDisponible] = useState<{ disponible: boolean; nombre?: string; motivo?: string } | null>(null);
   const [texto, setTexto] = useState("");
@@ -88,6 +107,15 @@ function VentanaIA({ chat, setChat, alCerrar }: { chat: Entrada[]; setChat: Reac
     },
     [],
   );
+
+  // Petición que llega de fuera (p. ej. «Pedir a la IA» en el plan): se envía en cuanto se sepa que hay IA.
+  const enviadaInicial = useRef(0);
+  useEffect(() => {
+    if (!inicial || !disponible?.disponible || enviadaInicial.current === inicial.n || estado) return;
+    enviadaInicial.current = inicial.n;
+    void enviar(inicial.texto);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inicial, disponible]);
 
   const pendiente = [...chat].reverse().find((e): e is Extract<Entrada, { tipo: "propuesta" }> => e.rol === "asistente" && e.tipo === "propuesta" && e.estado === "pendiente");
 
@@ -123,10 +151,11 @@ function VentanaIA({ chat, setChat, alCerrar }: { chat: Entrada[]; setChat: Reac
         resto = lineas.pop() ?? "";
         for (const l of lineas) {
           if (!l.trim()) continue;
-          const ev = JSON.parse(l) as { tipo: string; texto?: string; mensaje?: string; propuesta?: Propuesta; resumen?: string; preguntas?: string[] };
+          const ev = JSON.parse(l) as { tipo: string; texto?: string; mensaje?: string; propuesta?: Propuesta; resumen?: string; preguntas?: PreguntaConOpciones[]; plan?: PlanApp; avisos?: string[] };
           if (ev.tipo === "estado") setEstado(ev.texto ?? "");
           else if (ev.tipo === "propuesta") setChat((c) => [...c.map((e) => (e.rol === "asistente" && e.tipo === "propuesta" && e.estado === "pendiente" ? { ...e, estado: "descartada" as const } : e)), { rol: "asistente", tipo: "propuesta", propuesta: ev.propuesta!, estado: "pendiente" }]);
           else if (ev.tipo === "preguntas") setChat((c) => [...c, { rol: "asistente", tipo: "preguntas", resumen: ev.resumen ?? "", preguntas: ev.preguntas ?? [] }]);
+          else if (ev.tipo === "plan") setChat((c) => [...c.map((e) => (e.rol === "asistente" && e.tipo === "plan" && e.estado === "pendiente" ? { ...e, estado: "descartada" as const } : e)), { rol: "asistente", tipo: "plan", resumen: ev.resumen ?? "", plan: ev.plan!, avisos: ev.avisos ?? [], estado: "pendiente" }]);
           else if (ev.tipo === "texto") setChat((c) => [...c, { rol: "asistente", tipo: "texto", texto: ev.texto ?? "" }]);
           else if (ev.tipo === "error") setChat((c) => [...c, { rol: "asistente", tipo: "error", texto: ev.mensaje ?? "Error" }]);
         }
@@ -140,6 +169,16 @@ function VentanaIA({ chat, setChat, alCerrar }: { chat: Entrada[]; setChat: Reac
   };
 
   const marcar = (p: Propuesta, estado: "aceptada" | "descartada") => setChat((c) => c.map((e) => (e.rol === "asistente" && e.tipo === "propuesta" && e.propuesta === p ? { ...e, estado } : e)));
+
+  const marcarPlan = (plan: PlanApp, estado: "aceptada" | "descartada") => setChat((c) => c.map((e) => (e.rol === "asistente" && e.tipo === "plan" && e.plan === plan ? { ...e, estado } : e)));
+  const aceptarPlan = (plan: PlanApp) => {
+    ed.hacer([{ op: "cambiarApp", ruta: ["plan"], valor: plan }], "IA: plan de la app");
+    marcarPlan(plan, "aceptada");
+  };
+  const responder = (i: number, texto: string) => {
+    setChat((c) => c.map((e, j) => (j === i && e.rol === "asistente" && e.tipo === "preguntas" ? { ...e, respondida: true } : e)));
+    void enviar(texto);
+  };
 
   const aceptar = (p: Propuesta) => {
     // Comprobar antes que encaja en la app actual (pudo cambiar mientras la IA pensaba).
@@ -178,7 +217,7 @@ function VentanaIA({ chat, setChat, alCerrar }: { chat: Entrada[]; setChat: Reac
               </div>
             )}
             {chat.map((e, i) => (
-              <MensajeChat key={i} e={e} alAceptar={aceptar} alDescartar={(p) => marcar(p, "descartada")} alResponder={(t) => setTexto(t)} alPedir={(t) => void enviar(t)} ocupado={!!estado} />
+              <MensajeChat key={i} e={e} alAceptar={aceptar} alDescartar={(p) => marcar(p, "descartada")} alResponder={(t) => responder(i, t)} alPedir={(t) => void enviar(t)} alAceptarPlan={aceptarPlan} alDescartarPlan={(p) => marcarPlan(p, "descartada")} ocupado={!!estado} />
             ))}
             {estado && (
               <div className="ia-estado">
@@ -234,7 +273,7 @@ function PieIA({ ocupado, alCancelar }: { ocupado: boolean; alCancelar: () => vo
   );
 }
 
-function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, ocupado }: { e: Entrada; alAceptar: (p: Propuesta) => void; alDescartar: (p: Propuesta) => void; alResponder: (t: string) => void; alPedir: (t: string) => void; ocupado: boolean }) {
+function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, alAceptarPlan, alDescartarPlan, ocupado }: { e: Entrada; alAceptar: (p: Propuesta) => void; alDescartar: (p: Propuesta) => void; alResponder: (t: string) => void; alPedir: (t: string) => void; alAceptarPlan: (p: PlanApp) => void; alDescartarPlan: (p: PlanApp) => void; ocupado: boolean }) {
   if (e.rol === "usuario") return <div className="ia-msg ia-usuario">{e.texto}</div>;
   if (e.tipo === "error")
     return (
@@ -243,21 +282,24 @@ function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, ocupado 
       </div>
     );
   if (e.tipo === "texto") return <div className="ia-msg ia-asistente">{e.texto}</div>;
-  if (e.tipo === "preguntas")
+  if (e.tipo === "preguntas") {
+    const ps = comoPreguntasChat(e.preguntas);
     return (
       <div className="ia-msg ia-asistente">
         {e.resumen && <p>{e.resumen}</p>}
-        <ul className="ia-preguntas">
-          {e.preguntas.map((q) => (
-            <li key={q}>
-              <button type="button" className="enlace" onClick={() => alResponder(`${q} → `)}>
-                {q}
-              </button>
-            </li>
-          ))}
-        </ul>
+        {e.respondida ? (
+          <ul className="ia-preguntas">
+            {e.preguntas.map((q) => (
+              <li key={q.pregunta}>{q.pregunta}</li>
+            ))}
+          </ul>
+        ) : (
+          <PreguntasChat preguntas={ps} ocupado={ocupado} alResponder={(r) => alResponder(respuestasComoMensaje(ps, r))} />
+        )}
       </div>
     );
+  }
+  if (e.tipo === "plan") return <PlanPropuesto e={e} alAceptar={alAceptarPlan} alDescartar={alDescartarPlan} />;
   const p = e.propuesta;
   const errores = p.problemas.filter((x) => x.nivel === "error");
   const avisos = p.problemas.filter((x) => x.nivel === "aviso");
@@ -496,6 +538,64 @@ function VistaPropuesta({ propuesta }: { propuesta: Propuesta | null }) {
       {error ? <div className="ia-aviso">{error}</div> : t && pagina ? <div className="ia-vista-scroll">
           <iframe ref={marco} key={`${token}|${pagina}`} className="ia-marco" style={{ height: alto }} title="Vista previa de la propuesta" src={`${ed.runtimeUrl}/vf-diseno/${t}/${encodeURIComponent(pagina)}?datos=muestra`} />
         </div> : <div className="ia-vista-vacia"><Loader2 size={16} className="gira" /></div>}
+    </div>
+  );
+}
+
+function PlanPropuesto({ e, alAceptar, alDescartar }: { e: Extract<Entrada, { tipo: "plan" }>; alAceptar: (p: PlanApp) => void; alDescartar: (p: PlanApp) => void }) {
+  const p = e.plan;
+  return (
+    <div className="ia-msg ia-asistente ia-plan" aria-label="Plan propuesto">
+      {e.resumen && <p>{e.resumen}</p>}
+      {p.objetivo && (
+        <p>
+          <strong>Objetivo:</strong> {p.objetivo}
+        </p>
+      )}
+      {p.personas.length > 0 && (
+        <ul className="ia-plan-personas">
+          {p.personas.map((x) => (
+            <li key={x.rol}>
+              <strong>{x.rol}</strong>
+              {x.dispositivo ? ` (${x.dispositivo})` : ""}: {x.tareas.join("; ") || "—"}
+            </li>
+          ))}
+        </ul>
+      )}
+      {p.modulos.map((m) => (
+        <div key={m.id} className="ia-plan-modulo">
+          <strong>{m.titulo}</strong>
+          {m.roles.length > 0 && <span className="prop-ayuda"> · {m.roles.join(", ")}</span>}
+          <ul>
+            {m.paginas.map((x) => (
+              <li key={x.id}>
+                {x.titulo} <span className="prop-ayuda">· {NOMBRES_TIPO_PAGINA[x.tipo]}{x.tabla ? ` de ${x.tabla}` : ""}{x.para ? ` · ${x.para}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {e.avisos.length > 0 && (
+        <Plegable titulo={`${e.avisos.length} aviso${e.avisos.length === 1 ? "" : "s"}`} clase="ia-problemas">
+          <ul>
+            {e.avisos.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </Plegable>
+      )}
+      {e.estado === "pendiente" ? (
+        <div className="ia-acciones">
+          <button type="button" className="boton" onClick={() => alAceptar(p)}>
+            <Check size={14} /> Usar este plan
+          </button>
+          <button type="button" className="boton boton-secundario" onClick={() => alDescartar(p)}>
+            Descartar
+          </button>
+        </div>
+      ) : (
+        <p className="prop-ayuda">{e.estado === "aceptada" ? "Plan guardado: míralo y genera los módulos en la pestaña Plan." : "Descartado."}</p>
+      )}
     </div>
   );
 }

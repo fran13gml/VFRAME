@@ -12,6 +12,7 @@ import {
   idLibre,
   leerPlan,
   NOMBRES_TIPO_PAGINA,
+  peticionIAModulo,
   planComoTexto,
   planVacio,
   TIPOS_PAGINA_PLAN,
@@ -21,9 +22,11 @@ import {
   type PlanApp,
   type TipoPaginaPlan,
 } from "@velneo-builder/modelo";
-import { CheckCircle2, CircleDashed, ClipboardCopy, Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { CheckCircle2, CircleDashed, ClipboardCopy, MessagesSquare, Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useEditor } from "./estado";
+import { pedirIA } from "./ia";
+import { ChatInicioPlan } from "./plan-inicio";
 
 const DISPOSITIVO: Record<(typeof DISPOSITIVOS)[number], string> = { oficina: "Oficina", movil: "Móvil", ambos: "Oficina y móvil" };
 
@@ -33,17 +36,24 @@ export function VistaPlan() {
   const plan = useMemo(() => leerPlan(app.app), [app.app]);
   const estado = useMemo(() => (plan ? estadoPlan(plan, app.paginas) : []), [plan, app.paginas]);
   const [avisos, setAvisos] = useState<Record<string, string[]>>({});
+  const [conChat, setConChat] = useState(false);
 
   const guardar = (nuevo: PlanApp | null, etiqueta: string) => hacer([{ op: "cambiarApp", ruta: ["plan"], valor: nuevo ?? undefined }], etiqueta);
 
+  if (!plan && conChat) return <ChatInicioPlan alCancelar={() => setConChat(false)} alUsar={(p) => (guardar(p, "Empezar el plan"), setConChat(false))} />;
   if (!plan)
     return (
       <section className="plan plan-vacio">
         <h2>Plan de la app</h2>
         <p>El plan es el guion de la app: para quién es, qué hace cada uno, qué módulos tiene y qué páginas lleva cada módulo. Las listas y fichas del plan se generan solas; el resto, con la IA.</p>
-        <button type="button" className="boton-primario" onClick={() => guardar(planVacio(app.app), "Crear el plan")}>
-          <Plus size={14} /> Crear el plan
-        </button>
+        <div className="plan-vacio-botones">
+          <button type="button" className="boton-primario" onClick={() => setConChat(true)}>
+            <MessagesSquare size={14} /> Empezar con unas preguntas
+          </button>
+          <button type="button" className="boton-secundario" onClick={() => guardar(planVacio(app.app), "Crear el plan")}>
+            <Plus size={14} /> Plan vacío
+          </button>
+        </div>
       </section>
     );
 
@@ -53,6 +63,11 @@ export function VistaPlan() {
     guardar({ ...plan, modulos: plan.modulos.flatMap((m) => (m.id === id ? (f(m) ?? []) : [m])) }, etiqueta);
   const idsPlan = plan.modulos.flatMap((m) => m.paginas.flatMap((p) => [p.id, `ficha_${p.id}`]));
   const paginasParaInicio = [...new Set([...app.paginas.map((p) => p.id), ...plan.modulos.flatMap((m) => m.paginas.map((p) => p.id))])].sort();
+
+  const pedirPagina = (modulo: string, pagina?: string) => {
+    const t = peticionIAModulo(plan, app.paginas, modulo, pagina);
+    if (t) pedirIA(t);
+  };
 
   const generar = (m: ModuloPlan) => {
     const g = generarModulo(app, esquema, m.id);
@@ -182,6 +197,11 @@ export function VistaPlan() {
                           {p.plan.para ? ` · ${p.plan.para}` : ""}
                         </small>
                       </div>
+                      {p.estado === "paraIA" && (
+                        <button type="button" className="boton-icono" aria-label={`Pedir ${p.plan.titulo} a la IA`} title="Pedir esta página a la IA" onClick={() => pedirPagina(m.id, p.plan.id)}>
+                          <Sparkles size={13} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="boton-icono"
@@ -203,7 +223,11 @@ export function VistaPlan() {
                   <button type="button" className="boton-primario" disabled={!e.generables} onClick={() => generar(m)} title="Crea las listas y fichas pendientes, sin IA">
                     <Wand2 size={14} /> {e.generables ? `Generar ${e.generables === 1 ? "1 página" : `${e.generables} páginas`}` : "Nada que generar"}
                   </button>
-                  {e.paraIA > 0 && <span className="plan-nota">{e.paraIA === 1 ? "1 página es" : `${e.paraIA} páginas son`} para la IA</span>}
+                  {e.paraIA > 0 && (
+                    <button type="button" className="boton-secundario" onClick={() => pedirPagina(m.id)} title="Abre el chat de la IA con estas páginas, su «para» y dónde van">
+                      <Sparkles size={14} /> Pedir {e.paraIA === 1 ? "1 página" : `${e.paraIA} páginas`} a la IA
+                    </button>
+                  )}
                 </footer>
                 {avisos[m.id]?.length ? (
                   <ul className="plan-avisos" role="alert">

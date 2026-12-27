@@ -209,3 +209,43 @@ export function planComoTexto(plan: PlanApp, paginas: readonly Pick<Pagina, "id"
   for (const [rol, pag] of Object.entries(plan.inicios ?? {})) l.push(`Inicio de ${rol}: ${pag}`);
   return l.join("\n");
 }
+
+// ---------------------------------------------------------------- plan propuesto (IA o propuesta automática)
+
+export interface PlanRevisado {
+  plan: PlanApp | null;
+  /** El formato no vale (la IA corrige con esto). */
+  errores: string[];
+  /** Avisos del validador del plan (no impiden aceptarlo). */
+  avisos: string[];
+}
+
+/** Comprueba un plan que llega de fuera (la IA): formato con Zod y luego los avisos de siempre. */
+export function revisarPlan(app: App, paginas: readonly Pick<Pagina, "id">[], esquema: EsquemaLock | null, crudo: unknown): PlanRevisado {
+  const r = PlanApp.safeParse(crudo);
+  if (!r.success) return { plan: null, errores: r.error.issues.slice(0, 20).map((i) => `${i.path.join(".") || "plan"}: ${i.message}`), avisos: [] };
+  const avisos = validarPlan({ ...app, plan: r.data }, paginas, esquema).map((p) => `${p.donde.replace("app.json › plan › ", "")}: ${p.mensaje}`);
+  return { plan: r.data, errores: [], avisos };
+}
+
+/**
+ * Petición para la IA de las páginas pendientes de un módulo que no son plantilla (paneles, inicios, libres): lleva
+ * el id, el título, el «para» y dónde va (carpeta, roles, menú) para que la página quede «hecha» en el plan.
+ */
+export function peticionIAModulo(plan: PlanApp, paginas: readonly Pick<Pagina, "id">[], idModulo: string, soloPagina?: string): string | null {
+  const e = estadoPlan(plan, paginas).find((x) => x.modulo.id === idModulo);
+  if (!e) return null;
+  const pend = e.paginas.filter((p) => p.estado === "paraIA" && (!soloPagina || p.plan.id === soloPagina));
+  if (!pend.length) return null;
+  const m = e.modulo;
+  const inicioDe = (id: string) => Object.entries(plan.inicios ?? {}).filter(([, p]) => p === id).map(([r]) => r);
+  const lineas = pend.map((p) => {
+    const ini = inicioDe(p.plan.id);
+    return `- «${p.plan.titulo}» (id ${p.plan.id}, ${NOMBRES_TIPO_PAGINA[p.plan.tipo]}${p.plan.tabla ? `, tabla principal ${p.plan.tabla}` : ""}): ${p.plan.para ?? ""}${ini.length ? ` Es el inicio de ${ini.join(", ")}.` : ""}`;
+  });
+  return [
+    `Crea ${pend.length === 1 ? "esta página" : `estas ${pend.length} páginas`} del plan, módulo «${m.titulo}» (carpeta «${m.titulo}»${m.roles.length ? `, roles ${m.roles.join(", ")}` : ""}, en el menú en el grupo «${m.titulo}»${m.icono ? ` con el icono ${m.icono}` : ""}):`,
+    ...lineas,
+    "Usa exactamente esos ids. Enlaza con las listas y fichas del módulo que ya existan cuando tenga sentido.",
+  ].join("\n");
+}

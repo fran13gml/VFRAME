@@ -111,6 +111,37 @@ export const CambioVelneo = z.object({
 });
 export type CambioVelneo = z.infer<typeof CambioVelneo>;
 
+/**
+ * Pregunta de la IA al desarrollador: texto libre o con opciones para elegir (botones o casillas en el chat). Siempre
+ * se puede contestar escribiendo.
+ */
+export const PreguntaIA = z.union([
+  z.string(),
+  z.object({
+    pregunta: z.string().min(1),
+    opciones: z.array(z.string().min(1).max(120)).max(12).default([]),
+    /** Se pueden elegir varias (casillas). */
+    varias: z.boolean().default(false),
+  }),
+]);
+export type PreguntaIA = z.infer<typeof PreguntaIA>;
+export interface PreguntaConOpciones {
+  pregunta: string;
+  opciones: string[];
+  varias: boolean;
+}
+/** Normaliza lo que mande la IA (tolerante: lo que no se entienda se descarta). */
+export function leerPreguntas(v: unknown, max = 5): PreguntaConOpciones[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .flatMap((x) => {
+      const r = PreguntaIA.safeParse(x);
+      if (!r.success) return [];
+      return typeof r.data === "string" ? [{ pregunta: r.data, opciones: [], varias: false }] : [r.data];
+    })
+    .slice(0, max);
+}
+
 export const Esbozo = z.object({
   resumen: z.string(),
   paginas: z.array(PaginaEsbozo).default([]),
@@ -119,7 +150,7 @@ export const Esbozo = z.object({
   cambiosVelneo: z.array(CambioVelneo).default([]),
   /** app.json › documentos (dónde van los ficheros): se MEZCLA con lo que ya tenga la app (destinos y carpetas). */
   documentos: z.record(z.string(), z.unknown()).optional(),
-  preguntas: z.array(z.string()).default([]),
+  preguntas: z.array(PreguntaIA).default([]),
 });
 export type Esbozo = z.infer<typeof Esbozo>;
 

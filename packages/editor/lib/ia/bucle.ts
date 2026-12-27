@@ -5,7 +5,7 @@
  */
 import "server-only";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { compilarEsbozo, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, sistemaIA, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo } from "@velneo-builder/modelo";
+import { compilarEsbozo, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, leerPreguntas, revisarPlan, sistemaIA, type PlanApp, type PreguntaConOpciones, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo } from "@velneo-builder/modelo";
 import { buscarDocVelneo, docVelneoActiva, leerDocVelneo } from "./doc-velneo";
 import { ErrorProveedor, type BloqueIA, type MensajeIA, type ProveedorIA, type UsoIA } from "./proveedor";
 
@@ -37,7 +37,8 @@ export interface PropuestaIA {
 export type EventoIA =
   | { tipo: "estado"; texto: string }
   | { tipo: "propuesta"; propuesta: PropuestaIA; uso: UsoIA }
-  | { tipo: "preguntas"; resumen: string; preguntas: string[]; uso: UsoIA }
+  | { tipo: "preguntas"; resumen: string; preguntas: PreguntaConOpciones[]; uso: UsoIA }
+  | { tipo: "plan"; resumen: string; plan: PlanApp; avisos: string[]; uso: UsoIA }
   | { tipo: "texto"; texto: string; uso: UsoIA }
   | { tipo: "error"; mensaje: string };
 
@@ -51,7 +52,9 @@ const describirConsulta = (nombre: string, e: Record<string, unknown>) =>
       ? `Leyendo la documentación de Velneo: ${String(e.url ?? "").replace(/^https:\/\/doc\.velneo\.com\//, "").replace(/\.md$/, "")}`
       : nombre === "ver_relaciones"
         ? `Mirando qué usa ${String(e.objeto ?? "")} en la app`
-        : nombre === "ver_tablas" ? `Mirando las tablas ${(e.tablas as string[] | undefined)?.join(", ") ?? ""}` : nombre === "ver_procesos" ? `Mirando los procesos ${(e.ids as string[] | undefined)?.join(", ") ?? ""}` : nombre === "ver_pagina" ? `Leyendo la página ${String(e.id ?? "")}` : nombre;
+        : nombre === "ver_dominio"
+          ? `Mirando el área de ${String(e.tabla ?? "")}`
+          : nombre === "ver_tablas" ? `Mirando las tablas ${(e.tablas as string[] | undefined)?.join(", ") ?? ""}` : nombre === "ver_procesos" ? `Mirando los procesos ${(e.ids as string[] | undefined)?.join(", ") ?? ""}` : nombre === "ver_pagina" ? `Leyendo la página ${String(e.id ?? "")}` : nombre;
 
 const listaProblemas = (ps: Problema[]) =>
   ps
@@ -101,6 +104,21 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
     }
     const resultados: BloqueIA[] = [];
     for (const h of llamadas) {
+      if (h.nombre === "proponer_plan") {
+        yield { tipo: "estado", texto: "Comprobando el plan…" };
+        const rp = revisarPlan(o.app.app, o.app.paginas, o.esquema, h.entrada.plan);
+        if (!rp.plan && correcciones < MAX_CORRECCIONES) {
+          correcciones++;
+          resultados.push({ tipo: "resultado", id: h.id, error: true, contenido: `El plan no tiene el formato bueno. Corrígelo y vuelve a llamar a «proponer_plan» con el plan COMPLETO:\n${rp.errores.join("\n")}` });
+          continue;
+        }
+        if (!rp.plan) {
+          yield { tipo: "error", mensaje: `La IA no ha llegado a un plan válido: ${rp.errores.slice(0, 3).join("; ")}` };
+          return;
+        }
+        yield { tipo: "plan", resumen: String(h.entrada.resumen ?? ""), plan: rp.plan, avisos: rp.avisos, uso };
+        return;
+      }
       if (h.nombre !== "proponer") {
         yield { tipo: "estado", texto: describirConsulta(h.nombre, h.entrada) };
         const contenido =
@@ -111,10 +129,11 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
       yield { tipo: "estado", texto: "Comprobando la propuesta con el validador…" };
       const esbozo = h.entrada.esbozo;
       const c = compilarEsbozo(o.app, o.esquema, esbozo);
-      const e = (esbozo ?? {}) as { resumen?: string; preguntas?: string[]; procesosNecesarios?: ProcesoNecesario[]; cambiosVelneo?: CambioVelneo[] };
+      const e = (esbozo ?? {}) as { resumen?: string; preguntas?: unknown; procesosNecesarios?: ProcesoNecesario[]; cambiosVelneo?: CambioVelneo[] };
       const sinCambios = !c.ops.length && !c.problemas.length;
-      if (sinCambios && e.preguntas?.length) {
-        yield { tipo: "preguntas", resumen: String(e.resumen ?? ""), preguntas: e.preguntas.slice(0, 5).map(String), uso };
+      const preguntas = leerPreguntas(e.preguntas);
+      if (sinCambios && preguntas.length) {
+        yield { tipo: "preguntas", resumen: String(e.resumen ?? ""), preguntas, uso };
         return;
       }
       const errores = c.problemas.filter((p) => p.nivel === "error");

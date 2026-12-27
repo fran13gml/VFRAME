@@ -5,6 +5,9 @@
  *  - «…mal…» → primera propuesta con un campo que no existe; corrige al recibir el problema.
  *  - «botón…» con página abierta → retoque: inserta un botón en la página abierta.
  *  - «proceso…» → página que usa un proceso que falta y lo describe en procesosNecesarios.
+ *  - «opciones…» → preguntas con opciones para elegir.
+ *  - «proponer_plan…» → mira el área de FAM_M (ver_dominio) y propone un plan; con «mal», primero uno sin formato.
+ *  - «crea esta página del plan / estas N páginas del plan» → una página por id pedido, en su carpeta y menú.
  *  - lo demás → página nueva con rejilla de artículos y menú. Al recibir el impacto (la ficha de artículo ya existe
  *    y la lista no la abre), la conecta; con «sola» explica por qué no.
  */
@@ -59,6 +62,30 @@ export class ProveedorSimulado implements ProveedorIA {
     }
 
     if (peticion.includes("pregunta")) return llamar("proponer", { esbozo: { resumen: "Necesito saber más", preguntas: ["¿De qué tabla salen los datos?", "¿Quién la usa?"] } });
+    if (peticion.includes("opciones")) return llamar("proponer", { esbozo: { resumen: "Antes de seguir:", preguntas: [{ pregunta: "¿Quién la usa?", opciones: ["Administración", "Almacén"], varias: true }, "¿Algo más?"] } });
+    if (peticion.includes("proponer_plan")) {
+      if (!resultados.length) return llamar("ver_dominio", { tabla: "FAM_M" });
+      if (peticion.includes("mal") && !resultados[0]!.error) return llamar("proponer_plan", { resumen: "x", plan: { modulos: [{ id: "Mal", titulo: "" }] } });
+      return llamar("proponer_plan", {
+        resumen: "Un módulo de catálogo con familias y un resumen para el administrador.",
+        plan: {
+          objetivo: "Mantener el catálogo",
+          personas: [{ rol: "admin", tareas: ["Mantener familias"], dispositivo: "oficina" }],
+          modulos: [{ id: "catalogo", titulo: "Catálogo", icono: "package", roles: ["admin"], paginas: [{ id: "familias_plan", titulo: "Familias", tipo: "listaFicha", tabla: "FAM_M" }, { id: "resumen_catalogo", titulo: "Resumen del catálogo", tipo: "panel", para: "Cuántos artículos hay por familia" }] }],
+        },
+      });
+    }
+    if (/crea (esta página|estas \d+ páginas) del plan/.test(peticion)) {
+      if (resultados.length) return { bloques: [{ tipo: "texto", texto: "Hecho." }], parada: "fin", uso };
+      const carpeta = /carpeta «([^»]+)»/.exec(texto([...p.mensajes].reverse().find((m) => m.rol === "usuario")!))?.[1] ?? "IA";
+      const ids = [...peticion.matchAll(/\(id ([a-z][a-z0-9_]*)/g)].map((m) => m[1]!);
+      return llamar("proponer", {
+        esbozo: {
+          resumen: `Creo ${ids.join(", ")}.`,
+          paginas: ids.map((id) => ({ id, ruta: `/${id.replace(/_/g, "-")}`, titulo: id, carpeta, fuentes: {}, contenido: [{ tipo: "texto", id: `t_${id}`, props: { texto: "Resumen" } }], navegacion: { menu: { grupo: carpeta } } })),
+        },
+      });
+    }
     // Primer paso: mirar la tabla (como haría Claude).
     if (!resultados.length) return llamar("ver_tablas", { tablas: ["ART_M"] });
     const r = resultados[0]!;

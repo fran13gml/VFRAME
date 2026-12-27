@@ -8,6 +8,8 @@ import type { AppCargada } from "../validar.js";
 import { Fuente } from "../esquemas.js";
 import { VariablePagina } from "../eventos/tipos.js";
 import { verRelaciones } from "./relaciones.js";
+import { verDominio } from "./dominio.js";
+import { leerPlan } from "../plan.js";
 import { catalogoComandos, catalogoComponentes, catalogoSenalesPagina, formaDe, resumenApp, resumenEsquema, TIPOS_VARIABLE_IA, verPagina, verProcesos, verTablas } from "./catalogo.js";
 
 export interface BloqueSistema {
@@ -57,6 +59,19 @@ Principios:
 - Permisos: si el desarrollador habla de roles, pon «roles» en la página o en los controles.
 - Si la petición es ambigua de verdad (falta saber qué tabla o qué debe pasar), devuelve en «preguntas» lo
   imprescindible (1–3 preguntas) y no inventes. Si solo faltan detalles menores, decide tú y dilo en «resumen».
+  Cuando la respuesta sea elegir entre cosas concretas (roles, tablas, módulos, dispositivo, sí/no), da opciones:
+  {"pregunta":"¿Quién la usa?","opciones":["admin","almacen"],"varias":true}. El desarrollador elige con un clic
+  o escribe lo que quiera.
+- PLAN DE LA APP: si te piden planificar, empezar una app desde cero, o «qué módulos/páginas debería tener», NO
+  hagas páginas: entrega el plan con «proponer_plan» (objetivo, personas con sus tareas y dispositivo, módulos con
+  sus páginas e inicios por rol). Antes, si no sabes para qué es la app, quién la usa o qué áreas le interesan,
+  pregúntalo con opciones (con «proponer» y solo «preguntas»). Usa los roles que ya existen en la app; si hace
+  falta otro, dilo en el resumen. Páginas de tipo lista/ficha/listaFicha con su tabla para lo que sea mantener
+  datos (VFRAME las genera solo); panel/inicio/libre con un «para» claro para lo demás. Las tablas de líneas
+  (plurales) van dentro de la ficha de su padre, no como página. Con muchas tablas, entiende cada área con
+  ver_dominio antes de decidir. Si ya hay plan, entrégalo COMPLETO con tus cambios.
+- PÁGINAS DEL PLAN: si te piden crear una página que está en el plan, usa exactamente su id, su título, la carpeta
+  (= título del módulo), los roles del módulo y, en navegacion.menu, el grupo y el icono del módulo.
 - FICHEROS (subir, ver, adjuntar, documentos, fotos que se guardan, explorar carpetas): van al DISCO DEL SERVIDOR
   de Velneo o al gestor documental de la solución, nunca a un servicio externo desde la página.
   · Documentos de una ficha (adjuntos de un artículo, de un pedido…) → componente «documentos» DENTRO del
@@ -113,10 +128,16 @@ Fórmulas: sintaxis de Velneo. #CAMPO = campo del registro en curso; variables l
 sin #; $VAR = variable de sesión; textos entre comillas simples; funciones de Velneo (isEmpty, currentDate,
 jsonGet, listCount…). Tipos de variable: ${TIPOS_VARIABLE_IA.join(", ")}.`;
 
+/** Palabras del plan (objetivo y tareas) para ordenar las tablas por cercanía. */
+const textoPlan = (app: AppCargada) => {
+  const p = leerPlan(app.app);
+  return p ? [p.objetivo ?? "", ...p.personas.flatMap((x) => x.tareas), ...p.modulos.map((m) => m.titulo)].join(" ") : "";
+};
+
 /** Bloques del sistema: reglas + catálogo (cacheable) y la app con su esquema. */
 export function sistemaIA(app: AppCargada, esquema: EsquemaLock | null, paginaAbierta?: string): BloqueSistema[] {
   const catalogo = `${REGLAS}\n\n# FUENTES DE DATOS (fuentes de la página: id → una de estas)\n${formaDe(Fuente)}\n\n# VARIABLE DE PÁGINA\n${formaDe(VariablePagina)}\n\n# COMPONENTES\n${catalogoComponentes()}\n\n# SEÑALES DE LA PÁGINA\n${catalogoSenalesPagina()}\n\n# COMANDOS (instrucciones de eventos)\n${catalogoComandos()}`;
-  const contexto = [`# LA APP\n${resumenApp(app)}`, `# ESQUEMA DE VELNEO (estructura)\n${resumenEsquema(esquema)}`, paginaAbierta ? `# PÁGINA ABIERTA EN EL EDITOR: ${paginaAbierta}\n${verPagina(app, paginaAbierta)}` : ""].filter(Boolean).join("\n\n");
+  const contexto = [`# LA APP\n${resumenApp(app)}`, `# ESQUEMA DE VELNEO (estructura)\n${resumenEsquema(esquema, { texto: textoPlan(app) })}`, paginaAbierta ? `# PÁGINA ABIERTA EN EL EDITOR: ${paginaAbierta}\n${verPagina(app, paginaAbierta)}` : ""].filter(Boolean).join("\n\n");
   return [
     { texto: catalogo, cachear: true },
     { texto: contexto, cachear: true },
@@ -145,6 +166,27 @@ export const HERRAMIENTAS_IA: HerramientaIA[] = [
     entrada: { type: "object", properties: { objeto: { type: "string", description: "id de tabla, proceso, búsqueda, página o formulario" } }, required: ["objeto"] },
   },
   {
+    nombre: "ver_dominio",
+    descripcion: "Vecindad de una tabla en el esquema: sus maestros (punteros), sus plurales (líneas), de quién es líneas y qué tablas apuntan a ella. Para entender un área de negocio sin ver todas las tablas.",
+    entrada: { type: "object", properties: { tabla: { type: "string" } }, required: ["tabla"] },
+  },
+  {
+    nombre: "proponer_plan",
+    descripcion: "Entrega el PLAN de la app (no páginas). VFRAME lo valida y se lo enseña al desarrollador para que lo acepte o lo cambie.",
+    entrada: {
+      type: "object",
+      properties: {
+        resumen: { type: "string", description: "Qué propones y por qué, en dos o tres frases" },
+        plan: {
+          type: "object",
+          description:
+            'Formato: {"objetivo":"…","personas":[{"rol":"<id de rol>","tareas":["…"],"dispositivo":"oficina|movil|ambos"}],"modulos":[{"id":"compras","titulo":"Compras","icono":"shopping-cart","roles":["<rol>"],"paginas":[{"id":"pedidos_compra","titulo":"Pedidos de compra","tipo":"lista|ficha|listaFicha|panel|inicio|libre","tabla":"<TABLA>","para":"…"}]}],"inicios":{"<rol>":"<id de página>"}}. Ids: minúscula inicial, letras, números y _.',
+        },
+      },
+      required: ["resumen", "plan"],
+    },
+  },
+  {
     nombre: "proponer",
     descripcion: "Entrega el esbozo (formato del sistema). VFRAME lo compila y lo valida: si hay problemas te los devuelve para que corrijas; si no, se lo enseña al desarrollador.",
     entrada: { type: "object", properties: { esbozo: { type: "object" } }, required: ["esbozo"] },
@@ -163,6 +205,8 @@ export function ejecutarHerramientaConsulta(nombre: string, entrada: Record<stri
       return verPagina(app, String(entrada.id ?? ""));
     case "ver_relaciones":
       return verRelaciones(app, String(entrada.objeto ?? ""));
+    case "ver_dominio":
+      return verDominio(esquema, String(entrada.tabla ?? ""));
     default:
       return `Herramienta desconocida: ${nombre}`;
   }

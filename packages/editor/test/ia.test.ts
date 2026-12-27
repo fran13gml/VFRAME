@@ -43,6 +43,16 @@ describe("bucle del generador", () => {
     expect(f.tipo === "propuesta" && f.propuesta.impactos.map((i) => i.clave)).toEqual(["enlazar:ia_articulos->ficha_articulo"]);
   });
 
+  it("plan de la app: mira el dominio, el formato malo vuelve a la IA y el bueno llega con sus avisos", async () => {
+    const ev = await todo("proponer_plan mal");
+    expect(ev.some((e) => e.tipo === "estado" && e.texto.startsWith("Mirando el área de FAM_M"))).toBe(true);
+    const f = ev.at(-1)!;
+    expect(f.tipo).toBe("plan");
+    if (f.tipo !== "plan") return;
+    expect(f.plan.modulos[0]!.paginas.map((p) => p.id)).toEqual(["familias_plan", "resumen_catalogo"]);
+    expect(f.avisos.join(" ")).toContain("FAM_M no está en el esquema"); // el esquema de esta prueba no la tiene: aviso, no error
+  });
+
   it("si el validador rechaza, la IA recibe los problemas y corrige", async () => {
     const ev = await todo("una pantalla mal hecha");
     expect(ev.some((e) => e.tipo === "estado" && e.texto.startsWith("Corrigiendo 1 problema"))).toBe(true);
@@ -51,7 +61,7 @@ describe("bucle del generador", () => {
   });
 
   it("preguntas cuando falta información; retoque de la página abierta; procesos que faltan en Velneo", async () => {
-    expect((await todo("hazme una pregunta")).at(-1)).toMatchObject({ tipo: "preguntas", preguntas: ["¿De qué tabla salen los datos?", "¿Quién la usa?"] });
+    expect((await todo("hazme una pregunta")).at(-1)).toMatchObject({ tipo: "preguntas", preguntas: [{ pregunta: "¿De qué tabla salen los datos?", opciones: [], varias: false }, { pregunta: "¿Quién la usa?", opciones: [], varias: false }] });
     const r = (await todo("añade un botón", "articulos")).at(-1)!;
     expect(r).toMatchObject({ tipo: "propuesta", propuesta: { tocadas: ["articulos"], creadas: [] } });
     const p = (await todo("con un proceso de recálculo")).at(-1)!;

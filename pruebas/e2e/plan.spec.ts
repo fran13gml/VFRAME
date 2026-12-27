@@ -5,7 +5,7 @@ test.describe("plan de la app", () => {
   test("crear el plan, tareas de un rol, un módulo con Lista + ficha y una página para la IA; generar y deshacer", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
     await page.getByRole("tab", { name: "Plan" }).click();
-    await page.getByRole("button", { name: "Crear el plan" }).click();
+    await page.getByRole("button", { name: "Plan vacío" }).click();
 
     const plan = page.getByRole("region", { name: "Plan de la app" });
     await plan.getByLabel("Objetivo").fill("Catálogo de artículos y familias");
@@ -31,7 +31,7 @@ test.describe("plan de la app", () => {
     await modulo.getByRole("button", { name: "Añadir", exact: true }).click();
 
     await expect(modulo.locator("[data-pagina-plan]")).toHaveCount(2);
-    await expect(modulo).toContainText("1 página es para la IA");
+    await expect(modulo).toContainText("Pedir 1 página a la IA");
     await expect(plan).toContainText("0 de 2 páginas hechas");
 
     // Generar: lista y ficha de familias, sin IA, en un paso.
@@ -44,5 +44,53 @@ test.describe("plan de la app", () => {
     await page.getByRole("button", { name: /^Deshacer: Generar el módulo Catálogo/ }).click();
     await page.getByRole("tab", { name: "Plan" }).click();
     await expect(plan).toContainText("0 de 2 páginas hechas");
+  });
+
+  test("empezar con preguntas (sin IA): objetivo, rol, dispositivo, tareas y tablas → propuesta automática", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.getByRole("tab", { name: "Plan" }).click();
+    await page.getByRole("button", { name: "Empezar con unas preguntas" }).click();
+    const chat = page.getByRole("region", { name: "Empezar el plan" });
+    await chat.getByRole("radio", { name: "Controlar el almacén y el stock" }).click();
+    await chat.getByRole("button", { name: "Siguiente" }).click();
+    await chat.getByRole("checkbox").first().click();
+    await chat.getByRole("button", { name: "Siguiente" }).click();
+    await chat.getByRole("radio", { name: "En el móvil o la tablet" }).click();
+    await chat.getByLabel(/Qué tiene que poder hacer .* \(texto\)/).fill("Consultar artículos\nMantener familias");
+    await chat.getByRole("button", { name: "Siguiente" }).click();
+    await chat.getByRole("checkbox", { name: /Familias \(FAM_M\)/ }).click();
+    await chat.getByRole("button", { name: "Siguiente" }).click();
+    const propuesta = chat.getByLabel("Propuesta del plan");
+    await expect(propuesta).toContainText("Familias");
+    await propuesta.getByRole("button", { name: "Usar este plan" }).click();
+    const plan = page.getByRole("region", { name: "Plan de la app" });
+    await expect(plan.getByLabel("Objetivo")).toHaveValue("Controlar el almacén y el stock");
+    await expect(plan.locator("[data-pagina-plan]")).toHaveCount(1);
+    await expect(plan.getByLabel(/^Tareas de /).first()).toHaveValue("Consultar artículos\nMantener familias");
+  });
+
+  test("la IA propone el plan (proponer_plan), se acepta y las páginas «para la IA» se le piden desde el plan", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.getByRole("button", { name: "IA", exact: true }).click();
+    const v = page.getByRole("dialog", { name: "Crear con IA" });
+    await expect(v.getByText("IA simulada (pruebas)")).toBeVisible();
+    await v.getByLabel("Petición a la IA").fill("proponer_plan mal, por favor");
+    await v.getByLabel("Petición a la IA").press("Control+Enter");
+    const card = v.getByLabel("Plan propuesto");
+    await expect(card).toContainText("Resumen del catálogo");
+    await card.getByRole("button", { name: "Usar este plan" }).click();
+    await expect(card).toContainText("Plan guardado");
+    await v.getByRole("button", { name: /^Cerrar/ }).click();
+
+    await page.getByRole("tab", { name: "Plan" }).click();
+    const modulo = page.locator("[data-modulo=catalogo]");
+    await expect(modulo.locator("[data-pagina-plan]")).toHaveCount(2);
+    await modulo.getByRole("button", { name: "Pedir 1 página a la IA" }).click();
+    const v2 = page.getByRole("dialog", { name: "Crear con IA" });
+    await expect(v2.locator(".ia-usuario").last()).toContainText("id resumen_catalogo");
+    await v2.locator("[data-propuesta]").last().getByRole("button", { name: /Aceptar/ }).click();
+    await v2.getByRole("button", { name: /^Cerrar/ }).click();
+    await page.getByRole("tab", { name: "Plan" }).click();
+    await expect(page.locator("[data-pagina-plan=resumen_catalogo] .enlace")).toBeVisible();
   });
 });

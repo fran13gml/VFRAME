@@ -1209,3 +1209,18 @@ select.entrada { padding-right: 26px; }
 .plan-modulo-pie { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .plan-avisos { margin: 0; padding: 6px 10px 6px 22px; background: var(--aviso-suave); border-radius: 6px; font-size: 12.5px; color: #7a4b00; }
 .plan-ayuda { color: var(--texto-2); font-size: 13px; margin: 0; }
+
+/* Chat con opciones (preguntas de la IA y guion para empezar el plan) */
+.chat-opciones { display: grid; gap: 10px; margin-top: 6px; }
+.chat-pregunta { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.chat-pregunta legend { font-weight: 600; margin-bottom: 4px; }
+.chat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip.chip-activo { background: var(--acento-suave); border-color: var(--acento); color: var(--acento); }
+.chip-casilla { display: inline-grid; place-items: center; width: 13px; height: 13px; border: 1px solid currentColor; border-radius: 3px; margin-right: 5px; vertical-align: -2px; }
+.chat-acciones { display: flex; gap: 8px; justify-content: flex-end; }
+.plan-chat .chat-plan { display: flex; flex-direction: column; gap: 8px; max-width: 760px; padding: 16px; overflow: auto; }
+.chat-turno { display: flex; flex-direction: column; gap: 6px; }
+.ia-plan .ia-plan-modulo { margin-top: 8px; }
+.ia-plan ul { margin: 4px 0 0 18px; padding: 0; }
+.ia-acciones { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.plan-vacio-botones { display: flex; gap: 8px; flex-wrap: wrap; }

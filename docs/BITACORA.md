@@ -5,6 +5,23 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-27 (noche, 2) — Plan de la app, fase P2
+
+**Hecho**
+- Ranking de tablas y dominio (`modelo/src/ia/dominio.ts`), sin IA y siempre igual: maestras y centrales primero (punteros entrantes, plurales, NAME), las líneas abajo y las palabras del plan cuentan. Con más de 60 tablas la IA ve solo las 60 primeras y pide el resto con la herramienta nueva `ver_dominio` (maestros, plurales, de quién es líneas, quién apunta).
+- Propuesta de plan sin IA (`propuestaPlan`): un módulo por grupo de tablas relacionadas; los maestros comunes (empresa…) van a «Maestros»; las líneas no son página (van en la ficha del padre).
+- Chat con opciones: la IA puede preguntar con opciones (botones o casillas; texto libre siempre) y se responde a todas juntas. Sin IA, el mismo estilo en un guion fijo (`plan-inicio.ts`): objetivo, roles, dispositivo y tareas por rol, tablas centrales → propuesta automática, o «Que lo proponga la IA».
+- `proponer_plan`: la IA entrega el plan; si el formato no vale, se le devuelve para que corrija; el bueno llega con sus avisos y «Usar este plan».
+- Páginas para la IA desde el plan: «Pedir N páginas a la IA» por módulo y por página; la petición lleva id, título, «para», carpeta, roles, menú e inicio, así la página queda «hecha» en el plan.
+- Sin cambios en el formato de las apps.
+- Pruebas: 9 unitarias en el modelo (`dominio.test.ts`), 1 más en el editor, 2 e2e nuevas en `plan.spec.ts` y opciones en `ia.spec.ts`. Suite e2e completa: 111.
+
+**Queda**
+- P3: revisión del conjunto y tareas de Velneo de toda la app con los JS juntos.
+- P4: importar de vClient (sondeos 10a/10b).
+
+---
+
 ## 2026-12-27 (noche) — Plan de la app, fase P1
 
 **Hecho**

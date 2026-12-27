@@ -14,6 +14,7 @@ import { TIPOS_VARIABLE } from "../eventos/variables.js";
 import { propiedadesDe, type Control, type MetaProp } from "../props.js";
 import type { AppCargada } from "../validar.js";
 import { relacionesComoTexto } from "./relaciones.js";
+import { resumenTablas } from "./dominio.js";
 
 // ---------------------------------------------------------------- forma compacta de un Zod (tipo tipo TS)
 
@@ -169,10 +170,10 @@ export function resumenApp(c: AppCargada): string {
 }
 
 /** Lista corta de tablas, procesos y búsquedas (el detalle se pide con las herramientas). */
-export function resumenEsquema(e: EsquemaLock | null): string {
+export function resumenEsquema(e: EsquemaLock | null, contexto: { texto?: string } = {}): string {
   if (!e) return "Sin esquema importado: no hay tablas ni procesos que usar.";
   return [
-    `Tablas (${e.tablas.length}): ${e.tablas.map((t) => `${t.id} «${t.nombre}»`).join(", ")}`,
+    resumenTablas(e, contexto),
     e.tablasEstaticas.length ? `Tablas estáticas: ${e.tablasEstaticas.map((t) => `${t.id} (${t.items.map((i) => `${i.id}=${i.nombre}`).join(", ")})`).join("; ")}` : "",
     `Procesos: ${e.procesos.map((p) => p.id).join(", ") || "ninguno"}`,
     `Búsquedas: ${e.busquedas.map((b) => b.id).join(", ") || "ninguna"}`,

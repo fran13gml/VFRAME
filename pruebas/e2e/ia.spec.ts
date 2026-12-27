@@ -53,7 +53,14 @@ test.describe("generador por intención (IA)", () => {
     await expect(v.locator("[data-propuesta]").first()).toContainText("Descartada");
     await entrada.fill("hazme una pregunta");
     await entrada.press("Control+Enter");
-    await expect(v.getByRole("button", { name: "¿De qué tabla salen los datos?" })).toBeVisible();
+    await expect(v.getByRole("group", { name: "¿De qué tabla salen los datos?" })).toBeVisible();
+    // Preguntas con opciones: se eligen con clic y se responde a todas juntas.
+    await entrada.fill("dame opciones");
+    await entrada.press("Control+Enter");
+    await v.getByRole("checkbox", { name: "Almacén" }).click();
+    await v.getByLabel("¿Algo más? (texto)").fill("Nada");
+    await v.getByRole("button", { name: "Responder" }).last().click();
+    await expect(v.locator(".ia-usuario").last()).toHaveText("¿Quién la usa? → Almacén\n¿Algo más? → Nada");
   });
 
   test("la app como un todo: lo que afecta a otras páginas se ve, y «Hazlo también» lo pide", async ({ page }) => {
