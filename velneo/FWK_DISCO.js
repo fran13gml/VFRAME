@@ -32,6 +32,7 @@ var CARPETAS = {
 };
 var TABLA_TMP_ID = "FWK_DISCO_TMP";   // se busca en los proyectos que ve el proceso
 var MAXIMO_LISTAR = 500;
+var INDICE_TOKEN = "TOKEN";         // id del índice único por TOKEN en FWK_DISCO_TMP
 var MAXIMO_BYTES = 32 * 1024 * 1024;  // lo que la API sirve de un campo objeto
 
 // ---------------------------------------------------------------- utilidades
@@ -66,6 +67,17 @@ function resolver(ruta, permitirRaiz) {
   return { carpeta: carpeta, relativa: relativa, ruta: carpeta + (relativa ? "/" + relativa : ""), fisica: base + (relativa ? "/" + relativa : ""), base: base };
 }
 
+function indicesTmp() {
+  try {
+    importClass("VTableInfo");
+    var lista = new VRegisterList(theRoot); lista.setTable(idRefTablaTmp());
+    var info = lista.tableInfo();
+    var out = [];
+    for (var i = 0; i < info.indexCount(); i++) out.push(String(info.indexId(i)));
+    return out;
+  } catch (e) { return "no disponible: " + e.message; }
+}
+
 function padreDe(fisica) { return fisica.substring(0, fisica.lastIndexOf("/")); }
 function nombreDe(ruta) { return ruta.substring(ruta.lastIndexOf("/") + 1); }
 
@@ -90,6 +102,35 @@ function idRefTablaTmp() {
     }
   }
   fallo("No encuentro la tabla " + TABLA_TMP_ID + " desde el proyecto del proceso");
+}
+
+// Ficha de FWK_DISCO_TMP con ese TOKEN, leída con bloqueo para poder borrarla. Primero por el índice TOKEN; si no
+// aparece (índice con otro id, o sin regenerar), recorre la tabla por la clave ID: es pequeña, solo hay transferencias
+// en curso. Si tampoco aparece, el error dice qué se intentó.
+function fichaPorToken(token) {
+  var idRef = idRefTablaTmp();
+  var pistas = [];
+  var lista = new VRegisterList(theRoot);
+  var ok = lista.setTable(idRef);
+  try {
+    var cargo = lista.load(INDICE_TOKEN, [token]);
+    pistas.push("índice " + INDICE_TOKEN + ": " + (cargo ? lista.size() : "no carga"));
+    if (cargo && lista.size() > 0) return leerBloqueando(lista, 0);
+  } catch (e) { pistas.push("índice " + INDICE_TOKEN + ": " + e.message); }
+  try {
+    var todas = new VRegisterList(theRoot);
+    todas.setTable(idRef);
+    var cargoTodas = todas.load("ID", []);
+    var n = cargoTodas ? todas.size() : 0;
+    pistas.push("recorrido por ID: " + (cargoTodas ? n + " fichas" : "no carga"));
+    for (var i = 0; i < n; i++) {
+      if (String(todas.readAt(i).fieldToString("TOKEN")) === token) return leerBloqueando(todas, i);
+    }
+  } catch (e2) { pistas.push("recorrido: " + e2.message); }
+  fallo("No hay fichero con ese TOKEN en " + TABLA_TMP_ID + " (" + (ok ? "" : "setTable falló; ") + pistas.join("; ") + ")");
+}
+function leerBloqueando(lista, i) {
+  return typeof lista.readLockingAt === "function" ? lista.readLockingAt(i) : lista.readAt(i); // [VALIDAR] readLockingAt
 }
 
 function entrada(ruta, info) {
@@ -161,11 +202,7 @@ var OPERACIONES = {
     var r = resolver(texto("RUTA"));
     var token = texto("TOKEN");
     if (!/^[A-Za-z0-9_-]{8,40}$/.test(token)) fallo("TOKEN no válido");
-    var lista = new VRegisterList(theRoot);
-    lista.setTable(idRefTablaTmp());
-    lista.load("TOKEN", [token]); // índice único TOKEN [VALIDAR] id del índice
-    if (lista.size() < 1) fallo("No hay fichero con ese TOKEN en " + TABLA_TMP_ID);
-    var reg = lista.readAt(0);
+    var reg = fichaPorToken(token);
     var datos = reg.fieldToByteArray("FICHERO"); // [VALIDAR] nombre exacto de la función en v38
 
     asegurarPadre(r);
@@ -219,7 +256,9 @@ var OPERACIONES = {
       VRegisterList: tiene(new VRegisterList(theRoot), ["setTable", "load", "size", "readAt"]),
       raiz: tiene(theRoot, ["beginTrans", "commitTrans", "rollbackTrans", "existTrans"]),
       constantes: { OpenModeReadOnly: VFile.OpenModeReadOnly, OpenModeWriteOnly: VFile.OpenModeWriteOnly, OpenModeTruncate: VFile.OpenModeTruncate, FilterDirs: VDir.FilterDirs, FilterFiles: VDir.FilterFiles, FilterNoDotAndDotDot: VDir.FilterNoDotAndDotDot, SortDirsFirst: VDir.SortDirsFirst },
-      tablaTmp: idRefTablaTmp()
+      tablaTmp: idRefTablaTmp(),
+      indicesTmp: indicesTmp(),
+      VRegisterListExtra: tiene(new VRegisterList(theRoot), ["readLockingAt", "listSize"])
     };
   },
 
