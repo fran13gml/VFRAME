@@ -29,25 +29,49 @@ async function comoJson(r: Response): Promise<Respuesta> {
   return j;
 }
 
+/**
+ * Tiempo máximo de una petición de ficheros. El servidor espera a Velneo hasta 2 minutos por proceso: aquí un poco
+ * más, para que llegue su mensaje; si ni así, se dice claramente en vez de quedarse en «Subiendo…».
+ */
+const PLAZO_MS = 150_000;
+const PLAZO_JSON_MS = 60_000;
+
+async function conPlazo(url: string, init: RequestInit, ms: number): Promise<Response> {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: c.signal });
+  } catch (e) {
+    if (c.signal.aborted) throw new ErrorFichero(`Velneo no ha contestado en ${Math.round(ms / 1000)} s. Puede que el servidor esté ocupado: revisa en vAdmin si hay un proceso FWK_DISCO colgado y vuelve a probar`, "plazo");
+    throw new ErrorFichero(e instanceof Error ? `Sin conexión con la app: ${e.message}` : "Sin conexión con la app", "red");
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 /** POST JSON → JSON (con ok). */
 export async function pedirJson(url: string, cuerpo: unknown): Promise<Respuesta> {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
+  const r = await conPlazo(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) }, PLAZO_JSON_MS);
   return comoJson(r);
 }
 
 /** Sube un fichero como bytes; los datos de la petición van en la cabecera x-vframe-ficheros. */
 export async function enviarFichero(url: string, datos: Record<string, unknown>, fichero: Blob): Promise<Respuesta> {
-  const r = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/octet-stream", "x-vframe-ficheros": encodeURIComponent(JSON.stringify(datos)) },
-    body: fichero,
-  });
+  const r = await conPlazo(
+    url,
+    {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream", "x-vframe-ficheros": encodeURIComponent(JSON.stringify(datos)) },
+      body: fichero,
+    },
+    PLAZO_MS,
+  );
   return comoJson(r);
 }
 
 /** POST JSON → fichero (Blob) con su nombre y tipo. */
 export async function traerFichero(url: string, cuerpo: unknown): Promise<{ blob: Blob; nombre: string; tipo: string }> {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
+  const r = await conPlazo(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) }, PLAZO_MS);
   if (!r.ok || (r.headers.get("content-type") ?? "").startsWith("application/json")) await comoJson(r);
   const blob = await r.blob();
   const nombre = decodeURIComponent(r.headers.get("x-vframe-nombre") ?? "fichero");

@@ -238,7 +238,7 @@ export async function subirDocumento(x: ContextoDocumentos, bytes: Uint8Array, n
   const plantilla = rutaDePlantilla(x.pr.plantillaRuta, { tabla: x.tablaFicha, clave: x.valorClave, nombre });
   if (!plantilla.ok) throw new ErrorFicheros(plantilla.motivo, "definicion");
   const relativa = await rutaLibre(x, plantilla.texto);
-  const final = await disco.subir(x.velneo, x.sitio, relativa, bytes, { nombre, sobrescribir: false });
+  const final = await disco.subir(x.velneo, x.sitio, relativa, bytes, { nombre, sobrescribir: false, zona: x.app.app.zonaHoraria });
   const def = (k: string) => x.tabla?.campos.find((c) => c.id === k);
   const valores: Record<string, string | number | boolean | null> = {};
   for (const [k, v] of Object.entries(x.pr.valoresAlta)) {
@@ -270,7 +270,7 @@ export async function reemplazarDocumento(x: ContextoDocumentos, clave: unknown,
   const r = await documentoPropio(x, clave);
   const relativa = rutaDeDocumento(x, r);
   const nombre = sanearNombreFichero(nombreOriginal);
-  await disco.subir(x.velneo, x.sitio, relativa, bytes, { nombre, sobrescribir: true });
+  await disco.subir(x.velneo, x.sitio, relativa, bytes, { nombre, sobrescribir: true, zona: x.app.app.zonaHoraria });
   const def = (k: string) => x.tabla?.campos.find((c) => c.id === k);
   const cambios: Record<string, string | number> = {
     ...(x.pr.campoNombre ? { [x.pr.campoNombre]: nombre } : {}),

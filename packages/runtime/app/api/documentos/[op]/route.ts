@@ -55,7 +55,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
       const p = limites.escrituras.intentar(`${x.app.app.id}|${x.sesion.usuario.id || `rol:${x.rol}`}`);
       if (!p.ok) return no(`Demasiadas grabaciones seguidas. Espera ${textoEspera(p.esperaSegundos)}`, "limite", 429);
     }
-    if (op === "subir" || op === "reemplazar" || op === "ver") disco.purgarTemporal(x.velneo, x.sitio.documentos, x.app.app.zonaHoraria);
     switch (op) {
       case "listar": {
         const l = await listarDocumentos(x);
@@ -78,7 +77,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
       case "ver": {
         if (!permisos.ver) return no("No puedes ver estos documentos", "permiso", 403);
         const r = await documentoPropio(x, entrada.clave);
-        const f = await disco.bajar(x.velneo, x.sitio, rutaDeDocumento(x, r));
+        const f = await disco.bajar(x.velneo, x.sitio, rutaDeDocumento(x, r), x.app.app.zonaHoraria);
         return new Response(f.cuerpo, { status: 200, headers: cabecerasFichero(f, entrada.descargar !== true && seVeEnNavegador(f.tipo)) });
       }
     }

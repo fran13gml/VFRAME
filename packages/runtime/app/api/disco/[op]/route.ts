@@ -58,7 +58,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
     const permiso = limites.escrituras.intentar(`${a.app.app.id}|${a.sesion.usuario.id || `rol:${a.rol}`}`);
     if (!permiso.ok) return no(`Demasiadas grabaciones seguidas. Espera ${textoEspera(permiso.esperaSegundos)}`, "limite", 429);
   }
-  if (op === "subir" || op === "bajar") disco.purgarTemporal(a.velneo, a.sitio.documentos, a.app.app.zonaHoraria);
 
   try {
     switch (op) {
@@ -87,11 +86,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
       case "subir": {
         const nombre = sanearNombreFichero(entrada.nombre ?? r.partes.at(-1));
         const sobrescribir = a.instruccion ? a.instruccion.sobrescribir === true : entrada.sobrescribir === true;
-        const final = await disco.subir(a.velneo, a.sitio, r.texto, bytes!, { nombre, sobrescribir });
+        const final = await disco.subir(a.velneo, a.sitio, r.texto, bytes!, { nombre, sobrescribir, zona: a.app.app.zonaHoraria });
         return json({ ok: true, resultado: quitarBase(final), bytes: bytes!.length });
       }
       case "bajar": {
-        const f = await disco.bajar(a.velneo, a.sitio, r.texto);
+        const f = await disco.bajar(a.velneo, a.sitio, r.texto, a.app.app.zonaHoraria);
         return new Response(f.cuerpo, { status: 200, headers: cabecerasFichero(f, false) });
       }
     }

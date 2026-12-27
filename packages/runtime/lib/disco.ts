@@ -48,6 +48,22 @@ export interface FicheroBajado {
 
 const nuevoToken = () => randomBytes(16).toString("hex");
 
+/**
+ * Transferencias en curso en este proceso. La purga de la tabla de paso solo corre cuando no hay ninguna: un borrado
+ * por la API a la vez que FWK_DISCO trabaja con la misma tabla dejó colgado el vServer (prueba real, 2026-12-27).
+ */
+let enCurso = 0;
+/** La purga que esté corriendo: una transferencia nueva espera a que acabe (como mucho unos segundos). */
+let purga: Promise<void> | null = null;
+async function empezar() {
+  enCurso++;
+  if (purga) await purga.catch(() => undefined);
+}
+function terminar(velneo: ClienteVelneo, documentos: Documentos, zona: string) {
+  enCurso = Math.max(0, enCurso - 1);
+  if (enCurso === 0) purgarTemporal(velneo, documentos, zona);
+}
+
 /** Ruta completa del disco virtual («CARPETA/ART_M/4/plano.pdf») o la del gestor (tal cual). */
 export function rutaCompleta(sitio: SitioFicheros, relativa: string): string {
   return sitio.destino.tipo === "disco" ? `${sitio.carpeta}/${relativa}`.replace(/\/+$/, "") : relativa;
@@ -155,10 +171,20 @@ export async function borrar(velneo: ClienteVelneo, sitio: SitioFicheros, relati
  * Sube un fichero a la ruta (relativa a la carpeta del sitio, o la del gestor). Devuelve la ruta final relativa
  * (la del gestor puede cambiar: RUTA_FINAL).
  */
-export async function subir(velneo: ClienteVelneo, sitio: SitioFicheros, relativa: string, bytes: Uint8Array, o: { nombre: string; sobrescribir?: boolean }): Promise<string> {
+export async function subir(velneo: ClienteVelneo, sitio: SitioFicheros, relativa: string, bytes: Uint8Array, o: { nombre: string; sobrescribir?: boolean; zona?: string }): Promise<string> {
   const max = sitio.documentos.maximoMB * 1024 * 1024;
   if (bytes.length > max) throw new ErrorFicheros(`El fichero pesa ${(bytes.length / 1048576).toFixed(1)} MB; el máximo es ${sitio.documentos.maximoMB} MB`, "tamano");
   if (sitio.destino.tipo === "disco" && !o.sobrescribir && (await existe(velneo, sitio, relativa))) throw new ErrorFicheros(`Ya existe: ${relativa}`, "existe");
+  await empezar();
+  try {
+    return await subirYa(velneo, sitio, relativa, bytes, o.nombre);
+  } finally {
+    terminar(velneo, sitio.documentos, o.zona ?? "Europe/Madrid");
+  }
+}
+
+async function subirYa(velneo: ClienteVelneo, sitio: SitioFicheros, relativa: string, bytes: Uint8Array, nombreFichero: string): Promise<string> {
+  const o = { nombre: nombreFichero };
   const token = nuevoToken();
   const tabla = sitio.documentos.tablaTemporal;
   let alta: { clave: Record<string, string | number>; dir: number } | null = null;
@@ -184,7 +210,19 @@ export async function subir(velneo: ClienteVelneo, sitio: SitioFicheros, relativ
 }
 
 /** Trae un fichero. El cuerpo es un stream: al terminar (o al cancelarse) se borra la ficha de paso. */
-export async function bajar(velneo: ClienteVelneo, sitio: SitioFicheros, relativa: string): Promise<FicheroBajado> {
+export async function bajar(velneo: ClienteVelneo, sitio: SitioFicheros, relativa: string, zona = "Europe/Madrid"): Promise<FicheroBajado> {
+  await empezar();
+  let entregado = false;
+  try {
+    const f = await bajarYa(velneo, sitio, relativa, () => terminar(velneo, sitio.documentos, zona));
+    entregado = true;
+    return f;
+  } finally {
+    if (!entregado) terminar(velneo, sitio.documentos, zona);
+  }
+}
+
+async function bajarYa(velneo: ClienteVelneo, sitio: SitioFicheros, relativa: string, alTerminar: () => void): Promise<FicheroBajado> {
   const token = nuevoToken();
   const tabla = sitio.documentos.tablaTemporal;
   if (sitio.destino.tipo === "disco") await fwkDisco(velneo, sitio, "bajar", { RUTA: rutaCompleta(sitio, relativa), TOKEN: token });
@@ -207,7 +245,7 @@ export async function bajar(velneo: ClienteVelneo, sitio: SitioFicheros, relativ
   const limpiar = () => {
     if (hecho) return;
     hecho = true;
-    void borrarFicha(velneo, tabla, clave);
+    void borrarFicha(velneo, tabla, clave).finally(alTerminar);
   };
   const cuerpo = new ReadableStream<Uint8Array>({
     async pull(c) {
@@ -250,15 +288,17 @@ const VIEJA_MS = 60 * 60_000;
 
 /**
  * Borra las fichas de paso de más de una hora (transferencias cortadas). Como mucho una vez cada 10 minutos por
- * tabla y proceso del servidor, sin hacer esperar a nadie (se lanza y no se espera). ALT_TIM lo pone Velneo al dar
+ * tabla y proceso del servidor, sin hacer esperar a nadie (se lanza y no se espera), y nunca mientras haya una
+ * transferencia en curso (se lanza al terminar la última). ALT_TIM lo pone Velneo al dar
  * de alta; sin él, se miran las más antiguas por ID y se dejan en paz las que no se sabe cuándo son.
  */
 export function purgarTemporal(velneo: ClienteVelneo, documentos: Documentos, zona = "Europe/Madrid") {
+  if (enCurso > 0) return;
   const tabla = documentos.tablaTemporal;
   const ahora = Date.now();
   if ((ultimaPurga.get(tabla) ?? 0) > ahora - CADA_MS) return;
   ultimaPurga.set(tabla, ahora);
-  void (async () => {
+  purga = (async () => {
     try {
       const p = await velneo.tablas.listar(tabla, { campos: ["ID", "ALT_TIM"], orden: ["ID"], limite: 50 });
       for (const r of p.registros) {
@@ -267,6 +307,8 @@ export function purgarTemporal(velneo: ClienteVelneo, documentos: Documentos, zo
       }
     } catch {
       /* la purga nunca molesta */
+    } finally {
+      purga = null;
     }
   })();
 }

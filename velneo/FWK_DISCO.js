@@ -129,9 +129,9 @@ function idRefTablaTmp() {
   fallo("No encuentro la tabla " + TABLA_TMP_ID + " desde el proyecto del proceso");
 }
 
-// Ficha de FWK_DISCO_TMP con ese TOKEN, leída con bloqueo para poder borrarla. Primero por el índice TOKEN; si no
-// aparece (índice con otro id, o sin regenerar), recorre la tabla por la clave ID: es pequeña, solo hay transferencias
-// en curso. Si tampoco aparece, el error dice qué se intentó.
+// Fichas de FWK_DISCO_TMP con ese TOKEN (lista cargada; vacía si no hay). Primero por el índice TOKEN; si no aparece
+// (índice con otro id, o sin regenerar), recorre la tabla por la clave ID: es pequeña, solo hay transferencias en
+// curso. Lee SIN bloquear: para borrar, borrarPorToken vuelve a leer bloqueando dentro de su transacción.
 function fichaPorToken(token) {
   var idRef = idRefTablaTmp();
   var pistas = [];
@@ -140,7 +140,7 @@ function fichaPorToken(token) {
   try {
     var cargo = lista.load(INDICE_TOKEN, [token]);
     pistas.push("índice " + INDICE_TOKEN + ": " + (cargo ? lista.size() : "no carga"));
-    if (cargo && lista.size() > 0) return leerBloqueando(lista, 0);
+    if (cargo && lista.size() > 0) return lista.readAt(0);
   } catch (e) { pistas.push("índice " + INDICE_TOKEN + ": " + e.message); }
   try {
     var todas = new VRegisterList(theRoot);
@@ -149,13 +149,31 @@ function fichaPorToken(token) {
     var n = cargoTodas ? todas.size() : 0;
     pistas.push("recorrido por ID: " + (cargoTodas ? n + " fichas" : "no carga"));
     for (var i = 0; i < n; i++) {
-      if (String(todas.readAt(i).fieldToString("TOKEN")) === token) return leerBloqueando(todas, i);
+      var r = todas.readAt(i);
+      if (String(r.fieldToString("TOKEN")) === token) return r;
     }
   } catch (e2) { pistas.push("recorrido: " + e2.message); }
   fallo("No hay fichero con ese TOKEN en " + TABLA_TMP_ID + " (" + (ok ? "" : "setTable falló; ") + pistas.join("; ") + ")");
 }
-function leerBloqueando(lista, i) {
-  return typeof lista.readLockingAt === "function" ? lista.readLockingAt(i) : lista.readAt(i); // [VALIDAR] readLockingAt
+
+// Borra la ficha de paso: transacción corta que se abre, bloquea, borra y se cierra aquí mismo (nunca un bloqueo
+// que quede abierto mientras se escribe el disco). Si no se puede, la purga de VFRAME la recoge.
+function borrarPorToken(token) {
+  try {
+    theRoot.beginTrans("VFRAME borrar ficha de paso");
+    var lista = new VRegisterList(theRoot);
+    lista.setTable(idRefTablaTmp());
+    var ok = false;
+    if (lista.load(INDICE_TOKEN, [token]) && lista.size() > 0) {
+      var reg = typeof lista.readLockingAt === "function" ? lista.readLockingAt(0) : lista.readAt(0); // [VALIDAR] readLockingAt
+      ok = !!reg.deleteRegister();
+    }
+    if (ok) theRoot.commitTrans(); else theRoot.rollbackTrans();
+    return ok;
+  } catch (e) {
+    try { if (theRoot.existTrans()) theRoot.rollbackTrans(); } catch (e2) { /* sin transacción */ }
+    return false;
+  }
 }
 
 function entrada(ruta, info) {
@@ -242,9 +260,8 @@ var OPERACIONES = {
     var esperados = tamano(datos);
     if (esperados >= 0 && escritos < esperados) { f.remove(); fallo("Escritura incompleta: " + r.ruta); }
 
-    theRoot.beginTrans("VFRAME subir");
-    if (reg.deleteRegister()) theRoot.commitTrans(); else theRoot.rollbackTrans(); // si falla, la purga de FWK_DISCO_TMP lo recoge
-    return { ruta: r.ruta, bytes: escritos };
+    var borrada = borrarPorToken(token);
+    return { ruta: r.ruta, bytes: escritos, fichaBorrada: borrada };
   },
 
   mover: function () {
