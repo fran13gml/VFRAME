@@ -127,7 +127,7 @@ describe("empezar el plan sin IA (guion de opciones)", () => {
 
   it("en las tablas, las que casan con lo contado salen antes", () => {
     const c = cargar();
-    const p = siguientePreguntaInicio(c.app, ERP, { objetivo: "Compras a proveedores", roles: [], tablas: undefined });
+    const p = siguientePreguntaInicio(c.app, ERP, { objetivo: "Compras a proveedores", roles: [] });
     expect(p!.clave).toBe("tablas");
     expect(p!.opciones.slice(0, 3).map((o) => o.valor)).toContain("PRV_M");
   });
