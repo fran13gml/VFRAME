@@ -99,7 +99,11 @@ foreach ($mb in $TamanosMB) {
   $alta = @{ fields = @{ TOKEN = $token; NAME = $nombre; FICHERO = [Convert]::ToBase64String($datos) } } | ConvertTo-Json -Compress
   Anotar ("      cuerpo JSON: {0:N1} MiB" -f ($alta.Length / 1MB))
   $r = Pedir "alta_tmp_$mb" "POST" ("data/tables/" + $TablaTmp + "/records") $alta
-  if ($r.status -ge 300) { Anotar "      (alta rechazada: con $mb MB es lo esperado si pasa de 10 MiB)"; continue }
+  if ($r.status -ge 300) {
+    $det = ""; try { $det = ($r.texto | ConvertFrom-Json).detail } catch {}
+    if ($r.status -eq 413) { Anotar "      (413: el cuerpo pasa del limite del perfil; esperado con $mb MB)" } else { Anotar "      alta rechazada: $det" }
+    continue
+  }
   $v = Disco "subir_$mb" @{ OPERACION = "subir"; TOKEN = $token; RUTA = $ruta }
   Disco "atributos_$mb" @{ OPERACION = "atributos"; RUTA = $ruta } | Out-Null
 
