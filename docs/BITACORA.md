@@ -5,6 +5,20 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-27 — FWK_DISCO en JavaScript
+
+**Hecho**
+- Decisión: el proceso `FWK_DISCO` va en JavaScript (`velneo/FWK_DISCO.js`); el desarrollador pega el script. Trabaja sobre la senda física de las carpetas de una lista blanca escrita en el script, con rechazo de rutas absolutas, `..` y `\\`.
+- Operaciones: `entorno`, `carpetas`, `listar`, `atributos`, `bajar`, `subir`, `mover`, `borrar`, `crearDirectorio`. Probado contra un Velneo simulado (incluidos los rechazos de seguridad).
+- Sondeo 9 lanza `entorno` primero. Guía `velneo/FWK_DISCO-montaje.md` reescrita; la versión en lenguaje Velneo queda en el anexo.
+- Documento: `claude/DISCO-VIRTUAL.md` §8.4 y §9.
+
+**Queda**
+- Frankie monta el proceso y lanza el sondeo 9; se confirman los nombres [VALIDAR] del script.
+- Después, la parte de VFRAME: comandos de disco, explorador, componente «Documentos», `app.json › documentos` y validador.
+
+---
+
 ## 2026-12-21 — Campos de maestros (inspector en uso)
 
 **Hecho**

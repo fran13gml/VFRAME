@@ -1,0 +1,243 @@
+// FWK_DISCO — disco del servidor para VFRAME (claude/DISCO-VIRTUAL.md).
+//
+// Proceso JavaScript de Velneo 38 que corre en el vServer (3.er plano, lanzado por la API de instancia). Lee y escribe
+// en la SENDA FÍSICA de las carpetas compartidas declaradas abajo, y pasa los ficheros a/desde la tabla FWK_DISCO_TMP,
+// que la API sí sabe leer y escribir (campo objeto binario FICHERO).
+//
+// Instalación:
+//   - Proceso JavaScript FWK_DISCO con «Acceso web», sin estilo privado y sin origen, en un proyecto que vea la tabla
+//     FWK_DISCO_TMP.
+//   - Variables locales (no privadas):
+//       OPERACION, RUTA, DESTINO, TOKEN, RESULTADO, ERROR  (alfanuméricas)
+//       MAXIMO                                              (numérica: máximo de entradas al listar; 0 = 500)
+//   - Rellenar CARPETAS con las carpetas compartidas que VFRAME puede usar y su senda física (la de vAdmin).
+//   - Permitido solo en el perfil de la ruta que usa VFRAME.
+//
+// OPERACION: carpetas · listar · atributos · bajar · subir · mover · borrar · crearDirectorio · entorno
+// RUTA:      «CARPETA/sub/fichero.pdf» (empieza por el nombre de la carpeta compartida, como en el SDV)
+// RESULTADO: JSON. ERROR: vacío si va bien.
+//
+// Seguridad: solo se toca lo que hay dentro de las carpetas de CARPETAS. Nunca rutas absolutas, «..», «\» ni
+// caracteres de control: lo que pida quien llama no puede salirse de ellas. Los permisos por rol los pone VFRAME.
+// Escrito en ES5 (motor de scripts de Velneo). Lo marcado [VALIDAR] se comprueba con el sondeo 9.
+
+importClass("VFile");
+importClass("VDir");
+importClass("VRegister");
+importClass("VRegisterList");
+
+// ---------------------------------------------------------------- configuración
+var CARPETAS = {
+  VFRAME: "/opt/velneo/VFRAME"
+};
+var TABLA_TMP_ID = "FWK_DISCO_TMP";   // se busca en los proyectos que ve el proceso
+var MAXIMO_LISTAR = 500;
+var MAXIMO_BYTES = 32 * 1024 * 1024;  // lo que la API sirve de un campo objeto
+
+// ---------------------------------------------------------------- utilidades
+function texto(id) { return String(theRoot.varToString(id) || ""); }
+function numero(id) { try { return Number(theRoot.varToDouble(id) || 0); } catch (e) { return 0; } }
+function fallo(msg) { var e = new Error(msg); e.vframe = true; throw e; }
+function fecha(d) {
+  if (!d) return null;
+  if (typeof d.toISOString === "function") { try { return d.toISOString(); } catch (e) { /* fecha no válida */ } }
+  return String(d);
+}
+
+// «VFRAME/a/b.pdf» → { carpeta, relativa: "a/b.pdf", fisica: "/opt/velneo/VFRAME/a/b.pdf" }
+function resolver(ruta, permitirRaiz) {
+  var r = String(ruta || "");
+  if (!r) fallo("Falta RUTA");
+  if (/[\x00-\x1f\\]/.test(r)) fallo("Ruta no válida");
+  if (r.charAt(0) === "/" || /^[A-Za-z]:/.test(r)) fallo("La ruta empieza por el nombre de la carpeta compartida, no por /");
+  var partes = r.split("/");
+  var carpeta = partes.shift();
+  if (!CARPETAS.hasOwnProperty(carpeta)) fallo("Carpeta no permitida: " + carpeta);
+  var limpias = [];
+  for (var i = 0; i < partes.length; i++) {
+    var p = partes[i];
+    if (p === "") continue;
+    if (p === "." || p === "..") fallo("Ruta no válida");
+    limpias.push(p);
+  }
+  if (!limpias.length && !permitirRaiz) fallo("La ruta apunta a la carpeta, no a un fichero");
+  var base = CARPETAS[carpeta].replace(/\/+$/, "");
+  var relativa = limpias.join("/");
+  return { carpeta: carpeta, relativa: relativa, ruta: carpeta + (relativa ? "/" + relativa : ""), fisica: base + (relativa ? "/" + relativa : ""), base: base };
+}
+
+function padreDe(fisica) { return fisica.substring(0, fisica.lastIndexOf("/")); }
+function nombreDe(ruta) { return ruta.substring(ruta.lastIndexOf("/") + 1); }
+
+function asegurarPadre(destino) {
+  var padre = padreDe(destino.fisica);
+  if (padre.length <= destino.base.length) return;
+  var d = new VDir(destino.base);
+  if (!d.mkpath(padre.substring(destino.base.length + 1))) fallo("No se pudo crear la carpeta " + padre.substring(destino.base.length + 1));
+}
+
+var tablaTmp = null;
+function idRefTablaTmp() {
+  if (tablaTmp) return tablaTmp;
+  var p = theRoot.objectInfo().projectInfo();
+  var vistos = [p];
+  try { var s = p.solutionInfo().projectsInfos(); for (var a = 0; a < s.length; a++) vistos.push(s[a]); } catch (e) { /* sin solución */ }
+  for (var i = 0; i < vistos.length; i++) {
+    var n = vistos[i].allTableCount();
+    for (var j = 0; j < n; j++) {
+      var t = vistos[i].allTableInfo(j);
+      if (String(t.id()) === TABLA_TMP_ID) return (tablaTmp = String(t.idRef()));
+    }
+  }
+  fallo("No encuentro la tabla " + TABLA_TMP_ID + " desde el proyecto del proceso");
+}
+
+function entrada(ruta, info) {
+  return {
+    ruta: ruta,
+    nombre: nombreDe(ruta),
+    directorio: !!info.isDir(),
+    soloLectura: !info.isWritable(),
+    bytes: info.isDir() ? 0 : Number(info.size()),
+    modificado: fecha(info.lastModified())
+  };
+}
+
+// ---------------------------------------------------------------- operaciones
+var OPERACIONES = {
+  carpetas: function () {
+    var out = [];
+    for (var c in CARPETAS) if (CARPETAS.hasOwnProperty(c)) out.push({ nombre: c, existe: !!new VDir(CARPETAS[c]).exists() });
+    return out;
+  },
+
+  listar: function () {
+    var r = resolver(texto("RUTA"), true);
+    var d = new VDir(r.fisica);
+    if (!d.exists()) fallo("No existe: " + r.ruta);
+    var maximo = numero("MAXIMO") > 0 ? Math.min(numero("MAXIMO"), 5000) : MAXIMO_LISTAR;
+    d.load(VDir.FilterDirs | VDir.FilterFiles | VDir.FilterNoDotAndDotDot, VDir.SortDirsFirst | VDir.SortName | (VDir.SortIgnoreCase || 0));
+    var out = [];
+    var n = d.count();
+    for (var i = 0; i < n && out.length < maximo; i++) {
+      var info = d.entryAt(i);
+      out.push(entrada(r.ruta + "/" + String(info.fileName()), info));
+    }
+    return { ruta: r.ruta, entradas: out, cortado: n > out.length, total: n };
+  },
+
+  atributos: function () {
+    var r = resolver(texto("RUTA"), true);
+    var f = new VFile(r.fisica);
+    var d = new VDir(r.fisica);
+    if (!f.exists() && !d.exists()) fallo("No existe: " + r.ruta);
+    return entrada(r.ruta, f.info());
+  },
+
+  bajar: function () {
+    var r = resolver(texto("RUTA"));
+    var token = texto("TOKEN");
+    if (!/^[A-Za-z0-9_-]{8,40}$/.test(token)) fallo("TOKEN no válido");
+    var f = new VFile(r.fisica);
+    if (!f.exists()) fallo("No existe: " + r.ruta);
+    if (f.size() > MAXIMO_BYTES) fallo("El fichero pesa " + Math.round(f.size() / 1048576) + " MB; el máximo es " + MAXIMO_BYTES / 1048576 + " MB");
+    if (!f.open(VFile.OpenModeReadOnly)) fallo("No se pudo abrir: " + r.ruta);
+    var datos = f.readAll();
+    f.close();
+
+    var reg = new VRegister(theRoot);
+    reg.setTable(idRefTablaTmp(), true);
+    reg.setField("TOKEN", token);
+    reg.setField("NAME", nombreDe(r.ruta));
+    reg.setFieldByteArray("FICHERO", datos); // [VALIDAR] nombre exacto de la función en v38
+    theRoot.beginTrans("VFRAME bajar");
+    var ok = reg.addRegister();
+    if (ok) theRoot.commitTrans(); else theRoot.rollbackTrans();
+    if (!ok) fallo("No se pudo dar de alta en " + TABLA_TMP_ID);
+    return { token: token, nombre: nombreDe(r.ruta), bytes: Number(datos.size()) };
+  },
+
+  subir: function () {
+    var r = resolver(texto("RUTA"));
+    var token = texto("TOKEN");
+    if (!/^[A-Za-z0-9_-]{8,40}$/.test(token)) fallo("TOKEN no válido");
+    var lista = new VRegisterList(theRoot);
+    lista.setTable(idRefTablaTmp());
+    lista.load("TOKEN", [token]); // índice único TOKEN [VALIDAR] id del índice
+    if (lista.size() < 1) fallo("No hay fichero con ese TOKEN en " + TABLA_TMP_ID);
+    var reg = lista.readAt(0);
+    var datos = reg.fieldToByteArray("FICHERO"); // [VALIDAR] nombre exacto de la función en v38
+
+    asegurarPadre(r);
+    var f = new VFile(r.fisica);
+    if (!f.open(VFile.OpenModeWriteOnly | VFile.OpenModeTruncate)) fallo("No se pudo escribir: " + r.ruta + " (¿permisos del usuario de vServer?)");
+    var escritos = f.write(datos);
+    f.close();
+    if (escritos < Number(datos.size())) { f.remove(); fallo("Escritura incompleta: " + r.ruta); }
+
+    theRoot.beginTrans("VFRAME subir");
+    if (reg.deleteRegister()) theRoot.commitTrans(); else theRoot.rollbackTrans(); // si falla, la purga de FWK_DISCO_TMP lo recoge
+    return { ruta: r.ruta, bytes: escritos };
+  },
+
+  mover: function () {
+    var origen = resolver(texto("RUTA"));
+    var destino = resolver(texto("DESTINO"));
+    var f = new VFile(origen.fisica);
+    if (!f.exists()) fallo("No existe: " + origen.ruta);
+    if (new VFile(destino.fisica).exists()) fallo("Ya existe: " + destino.ruta);
+    asegurarPadre(destino);
+    if (!f.rename(destino.fisica)) fallo("No se pudo mover a " + destino.ruta);
+    return { ruta: destino.ruta };
+  },
+
+  borrar: function () {
+    var r = resolver(texto("RUTA"));
+    var f = new VFile(r.fisica);
+    if (f.exists() && !f.info().isDir()) {
+      if (!f.remove()) fallo("No se pudo borrar: " + r.ruta);
+      return { ruta: r.ruta };
+    }
+    var padre = new VDir(padreDe(r.fisica));
+    if (new VDir(r.fisica).exists()) {
+      if (!padre.rmdir(nombreDe(r.fisica))) fallo("La carpeta no está vacía o no se puede borrar: " + r.ruta);
+      return { ruta: r.ruta };
+    }
+    fallo("No existe: " + r.ruta);
+  },
+
+  // Diagnóstico para el sondeo 9: qué funciones existen de verdad en este vServer.
+  entorno: function () {
+    function tiene(o, nombres) { var r = {}; for (var i = 0; i < nombres.length; i++) r[nombres[i]] = typeof o[nombres[i]] === "function"; return r; }
+    var c = null; for (var k in CARPETAS) if (CARPETAS.hasOwnProperty(k)) { c = CARPETAS[k]; break; }
+    var f = new VFile(c + "/.vframe-sonda");
+    return {
+      VFile: tiene(f, ["exists", "open", "readAll", "write", "close", "remove", "rename", "size", "info"]),
+      VDir: tiene(new VDir(c), ["exists", "load", "count", "entryAt", "mkpath", "rmdir"]),
+      VFileInfo: tiene(new VDir(c).exists() ? f.info() : {}, ["fileName", "isDir", "isWritable", "size", "lastModified"]),
+      VRegister: tiene(new VRegister(theRoot), ["setTable", "setField", "setFieldByteArray", "fieldToByteArray", "addRegister", "deleteRegister"]),
+      VRegisterList: tiene(new VRegisterList(theRoot), ["setTable", "load", "size", "readAt"]),
+      raiz: tiene(theRoot, ["beginTrans", "commitTrans", "rollbackTrans", "existTrans"]),
+      constantes: { OpenModeReadOnly: VFile.OpenModeReadOnly, OpenModeWriteOnly: VFile.OpenModeWriteOnly, OpenModeTruncate: VFile.OpenModeTruncate, FilterDirs: VDir.FilterDirs, FilterFiles: VDir.FilterFiles, FilterNoDotAndDotDot: VDir.FilterNoDotAndDotDot, SortDirsFirst: VDir.SortDirsFirst },
+      tablaTmp: idRefTablaTmp()
+    };
+  },
+
+  crearDirectorio: function () {
+    var r = resolver(texto("RUTA"));
+    if (!new VDir(r.base).mkpath(r.relativa)) fallo("No se pudo crear: " + r.ruta);
+    return { ruta: r.ruta };
+  }
+};
+
+// ---------------------------------------------------------------- entrada y salida
+theRoot.setVar("ERROR", "");
+theRoot.setVar("RESULTADO", "");
+try {
+  var op = OPERACIONES[texto("OPERACION")];
+  if (!op) fallo("OPERACION desconocida: " + texto("OPERACION"));
+  theRoot.setVar("RESULTADO", JSON.stringify(op()));
+} catch (e) {
+  try { if (theRoot.existTrans()) theRoot.rollbackTrans(); } catch (e2) { /* sin transacción abierta */ }
+  theRoot.setVar("ERROR", String(e && e.message ? e.message : e));
+}

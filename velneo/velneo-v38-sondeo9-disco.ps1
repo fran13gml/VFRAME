@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Prueba, contra la API de instancia:
-    1. carpetas y listar (FWK_DISCO en 3er plano, con el usuario de la API)
+    1. entorno (que funciones JS existen), carpetas y listar (FWK_DISCO en 3er plano, con el usuario de la API)
     2. subir: alta en FWK_DISCO_TMP con el fichero en base64 + FWK_DISCO subir -> disco virtual
     3. atributos, bajar (FWK_DISCO -> FWK_DISCO_TMP) y leer el binario por la API; compara la huella SHA-256
     4. mover y borrar
@@ -80,6 +80,7 @@ function Disco([string]$nombre, [hashtable]$vars) {
 
 Anotar "Sondeo 9 (disco virtual) -> $Base  carpeta $Carpeta"
 Anotar "== 1. Carpetas y listado"
+Disco "entorno" @{ OPERACION = "entorno" } | Out-Null
 Disco "carpetas" @{ OPERACION = "carpetas" } | Out-Null
 Disco "listar_raiz" @{ OPERACION = "listar"; RUTA = $Carpeta; MAXIMO = 200 } | Out-Null
 Disco "listar_no_existe" @{ OPERACION = "listar"; RUTA = "NO_EXISTE_VFRAME"; MAXIMO = 10 } | Out-Null

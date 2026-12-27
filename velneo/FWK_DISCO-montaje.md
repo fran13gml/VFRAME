@@ -1,7 +1,7 @@
 # FWK_DISCO y FWK_DISCO_TMP — montaje para el sondeo 9
 
 
-Los nombres de comando son los de Velneo 38 tal como los conocemos; si alguno se llama distinto en tu versión, usa el equivalente.
+El proceso va en **JavaScript** (§9.2): se pega el script y listo. La versión en lenguaje Velneo queda en el anexo por si hiciera falta.
 
 ### 9.1 Tabla `FWK_DISCO_TMP` (proyecto de datos, no en memoria)
 
@@ -15,7 +15,32 @@ Los nombres de comando son los de Velneo 38 tal como los conocemos; si alguno se
 
 Perfil de la ruta `/fwk_api`: permitir la tabla con alta, lectura y borrado.
 
-### 9.2 Proceso `FWK_DISCO` (lenguaje Velneo, sin origen, acceso web, no privado)
+### 9.2 Proceso `FWK_DISCO` (JavaScript, sin origen, acceso web, no privado)
+
+1. En el proyecto que ve `FWK_DISCO_TMP`, añade el fichero de script `FWK_DISCO.js` (está en `velneo/FWK_DISCO.js` del repo) y pega su contenido tal cual.
+2. Crea el proceso **`FWK_DISCO`** de tipo JavaScript apuntando a ese fichero: sin origen, sin salida, **Acceso web** marcado y **sin** estilo privado.
+3. Variables locales del proceso, todas **no privadas**:
+   - alfanuméricas: `OPERACION`, `RUTA`, `DESTINO`, `TOKEN`, `RESULTADO`, `ERROR`;
+   - numérica: `MAXIMO`.
+4. Revisa arriba del script la lista `CARPETAS`: cada carpeta compartida que VFRAME puede usar, con la **senda física** que tiene en vAdmin. Ahora: `VFRAME: "/opt/velneo/VFRAME"`. Nunca pongas ahí la carpeta de datos de las instancias.
+5. Perfil de la ruta `/fwk_api`: permite ejecutar `FWK_DISCO`.
+
+Operaciones (`OPERACION`): `entorno`, `carpetas`, `listar`, `atributos`, `bajar`, `subir`, `mover`, `borrar`, `crearDirectorio`. `RUTA` y `DESTINO` empiezan por el nombre de la carpeta compartida (`VFRAME/ART_M/4/factura.pdf`). `RESULTADO` es JSON y `ERROR` queda vacío si todo va bien.
+
+Qué cambia frente al lenguaje Velneo:
+- El script lee y escribe en la senda física de la carpeta, no por los comandos `Sdv:`. Por eso **los grupos de vAdmin de la carpeta no se aplican**: lo que se puede tocar lo deciden la lista `CARPETAS` del script (rutas absolutas, `..` y `\` se rechazan) y los roles de VFRAME.
+- El usuario del sistema con el que corre vServer necesita permiso de lectura y escritura en `/opt/velneo/VFRAME`.
+- `entorno` dice qué funciones de VFile, VDir, VRegister y VRegisterList existen en tu vServer. Es lo primero que lanza el sondeo, para confirmar los nombres marcados **[VALIDAR]** en el script.
+
+## 9.3 Lanzar el sondeo
+
+```
+.\velneo-v38-sondeo9-disco.ps1 -BaseUrl https://77.216.204.2/fwk_api -ApiKey TU_CLAVE -SkipCertificateCheck -Carpeta VFRAME -OutDir C:\sondeos\disco
+```
+
+## Anexo
+
+### Proceso en lenguaje Velneo (alternativa, sin usar)
 
 Variables locales, todas no privadas:
 - alfa: `OPERACION`, `RUTA`, `DESTINO`, `TOKEN`, `RESULTADO`, `ERROR`, `TMP`, `CUR`, `OBJ`;
@@ -115,8 +140,3 @@ Else
   - formato de `FCH`/`HOR`;
   - que `Sdv: recorrer carpetas` acepta el tipo «Normales» y «Datos instancias» por separado.
 
-## 9.3 Lanzar el sondeo
-
-```
-.\velneo-v38-sondeo9-disco.ps1 -BaseUrl https://77.216.204.2/fwk_api -ApiKey TU_CLAVE -SkipCertificateCheck -Carpeta VFRAME -OutDir C:\sondeos\disco
-```
