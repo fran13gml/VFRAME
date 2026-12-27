@@ -10,6 +10,7 @@ import { TemaApp } from "./tema.js";
 import { Posicion, Tamano } from "./maquetacion.js";
 import { Conexion, idMayusculas, Manejador, VariablePagina } from "./eventos/tipos.js";
 import { VERSION_MODELO } from "./migraciones.js";
+import { Documentos } from "./documentos.js";
 
 const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, "id: minúscula inicial, letras, números y _");
 const idVelneo = z.string().regex(/^[A-Za-z0-9_]+$/, "identificador Velneo: letras, números y _");
@@ -189,6 +190,8 @@ export const App = z.object({
     .optional(),
   /** Reglas de datos por tabla: aislamiento que ninguna página se puede saltar (ver ReglaDatos). */
   reglasDatos: z.record(idVelneo, ReglaDatos).optional(),
+  /** Ficheros: disco del servidor y gestor documental (documentos.ts, DISCO-VIRTUAL.md). */
+  documentos: Documentos.optional(),
 });
 export type App = z.infer<typeof App>;
 

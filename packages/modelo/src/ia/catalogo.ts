@@ -149,6 +149,14 @@ export function resumenApp(c: AppCargada): string {
   if (vs.length) l.push(`Variables de sesión ($NOMBRE en fórmulas): ${vs.map(([k, v]) => `${k}:${(v as { tipo?: string }).tipo ?? "texto"}`).join(", ")}.`);
   l.push("Páginas:");
   for (const p of c.paginas) l.push(`- ${p.id} ${p.tipo === "formulario" ? "[formulario reutilizable]" : p.ruta}${p.titulo ? ` «${p.titulo}»` : ""}${p.carpeta ? ` carpeta ${p.carpeta}` : ""}${p.roles ? ` roles ${p.roles.join(",")}` : ""}`);
+  const doc = a.documentos;
+  if (doc)
+    l.push(
+      `Ficheros (app.json › documentos): máximo ${doc.maximoMB ?? 7} MB, destino por defecto ${doc.porDefecto}. ${Object.entries(doc.destinos)
+        .map(([id, d]) => (d.tipo === "disco" ? `${id}: disco, carpetas ${Object.entries(d.carpetas).map(([c, p]) => `${c} (escriben ${(p.escribir ?? []).join(",") || "nadie"}; borran ${(p.borrar ?? []).join(",") || "nadie"})`).join(", ")}` : `${id}: gestor documental (procesos ${d.subir}/${d.bajar})`))
+        .join("; ")}.`,
+    );
+  else l.push("Ficheros: la app no declara app.json › documentos (sin él no se pueden subir ni ver ficheros).");
   const menu = a.navegacion?.menu ?? [];
   if (menu.length) l.push(`Menú: ${menu.map((m) => `${m.grupo ? `${m.grupo}/` : ""}${m.texto}→${m.pagina}`).join(", ")}.`);
   const acciones = a.navegacion?.acciones ?? [];

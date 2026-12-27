@@ -220,3 +220,13 @@ describe("referencias de Velneo", () => {
     expect(idDeRef("ART_M")).toBe("ART_M");
   });
 });
+
+describe("disco del servidor al importar (FWK_DISCO carpetas)", () => {
+  it("lee las carpetas de la lista blanca; un resultado que no se entiende es null; un ERROR lanza", async () => {
+    const { leerDisco } = await import("../src/index.js");
+    const cliente = (variables: Record<string, unknown>) => ({ procesos: { ejecutar: async () => ({ variables }) } }) as never;
+    expect(await leerDisco(cliente({ RESULTADO: JSON.stringify([{ nombre: "VFRAME", existe: true, instancias: false }, { x: 1 }]), ERROR: "" }))).toEqual({ proceso: "FWK_DISCO", carpetas: [{ nombre: "VFRAME", existe: true, instancias: false }] });
+    expect(await leerDisco(cliente({ RESULTADO: "no es json", ERROR: "" }))).toBeNull();
+    await expect(leerDisco(cliente({ RESULTADO: "", ERROR: "sin permiso" }))).rejects.toThrow("FWK_DISCO: sin permiso");
+  });
+});

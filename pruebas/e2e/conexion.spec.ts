@@ -22,6 +22,21 @@ test.describe("probar conexión (editor)", () => {
     expect(await page.content()).not.toContain("clave-de-pruebas");
   });
 
+  test("piezas de Velneo: estado y scripts para pegar, con las carpetas de la app", async ({ page }) => {
+    const d = await probar(page);
+    await expect(d.locator("[data-pieza=tablaTemporal]")).toHaveClass(/diag-ok/);
+    await expect(d.locator("[data-pieza=fwkDisco]")).toHaveClass(/diag-ok/);
+    await expect(d.locator("[data-pieza=fwkDisco]")).toContainText("con las carpetas VFRAME");
+    const descarga = page.waitForEvent("download");
+    await d.locator("[data-pieza=fwkDisco]").getByRole("button", { name: "Descargar FWK_DISCO.js" }).click();
+    const f = await descarga;
+    expect(f.suggestedFilename()).toBe("FWK_DISCO.js");
+    const { readFileSync } = await import("node:fs");
+    const texto = readFileSync((await f.path())!, "utf8");
+    expect(texto).toContain('VFRAME: "/opt/velneo/VFRAME"');
+    expect(texto).toContain("OPERACIONES");
+  });
+
   test("lo de la licencia sin HTTPS: dice que la ruta no responde como API y qué revisar", async ({ page }) => {
     const d = await probar(page);
     await expect(d.locator(".diag-resumen")).toHaveText("Todo correcto");

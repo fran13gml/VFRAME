@@ -14,7 +14,7 @@ import {
 } from "@velneo-builder/modelo";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { validar, type PeticionValidar, type RespuestaValidar } from "@/lib/validar";
-import { ubicarProblemas, type ProblemaUbicado, type Seleccion, registrarPaginas } from "@/lib/contexto";
+import { ubicarProblemas, type ProblemaUbicado, type Seleccion, registrarPaginas, registrarContextoFicheros } from "@/lib/contexto";
 
 interface Estado {
   app: AppCargada;
@@ -254,6 +254,7 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
 
   // Ids de los formularios relacionados (al añadir componentes no se repiten): siempre con la app al día.
   registrarPaginas(s.app.paginas);
+  registrarContextoFicheros({ esquema: props.esquema, documentos: s.app.app.documentos, variablesSesion: Object.keys(s.app.app.sesion?.variables ?? {}) });
   const validacion = useValidacion(s.app, props.esquema);
   const problemas = useMemo(() => ubicarProblemas(s.app, validacion.problemas), [s.app, validacion.problemas]);
   const pagina = s.seleccion.tipo === "app" ? null : (s.app.paginas.find((p) => p.id === (s.seleccion as { pagina: string }).pagina) ?? null);

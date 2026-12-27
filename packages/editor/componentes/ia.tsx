@@ -4,12 +4,13 @@
  * se ve en la vista previa (un borrador aparte en el runtime) y «Aceptar» lo aplica en un solo paso de deshacer.
  * Nada se aplica sin que el desarrollador lo acepte.
  */
-import { AlertTriangle, BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Hand, Loader2, Network, RefreshCw, Send, Sparkles, X } from "lucide-react";
+import { AlertTriangle, BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Download, Hand, Loader2, Network, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { aplicarOperaciones, estadoTareas, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
 import { accionActualizarEsquema, enviarBorrador } from "@/app/acciones";
 import { useEditor } from "./estado";
+import { descargarTexto } from "@/lib/descargar";
 import { Ventana } from "./ventana";
 
 interface Propuesta {
@@ -398,6 +399,11 @@ function TareasVelneo({ propuesta, aceptada }: { propuesta: Propuesta; aceptada:
                   </li>
                 ))}
               </ul>
+              {t.fichero && (
+                <button type="button" className="boton-secundario ia-fichero" onClick={() => descargarTexto(t.fichero!.nombre, t.fichero!.contenido)}>
+                  <Download size={12} /> Descargar {t.fichero.nombre}
+                </button>
+              )}
               {t.porque && <div className="prop-ayuda">Porque: {t.porque}</div>}
               {t.doc?.map((u) => (
                 <a key={u} className="ia-doc" href={u.replace(/\.md$/, "")} target="_blank" rel="noopener noreferrer">

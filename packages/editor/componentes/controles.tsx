@@ -230,6 +230,38 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
           {!esquema && <div className="prop-ayuda">Sin esquema no se pueden listar los procesos.</div>}
         </Fila>
       );
+    case "destinoFicheros": {
+      const doc = app.app.documentos;
+      const destinos = Object.entries(doc?.destinos ?? {}).filter(([, d]) => !ed.solo || d.tipo === ed.solo);
+      return (
+        <Fila {...comun}>
+          <Selector
+            opciones={destinos.map(([id, d]) => ({ valor: id, etiqueta: `${id} · ${d.tipo === "disco" ? "disco del servidor" : "gestor documental"}${id === doc?.porDefecto ? " (por defecto)" : ""}` }))}
+            valor={(valor as string | undefined) || undefined}
+            vacio={doc ? `Por defecto (${doc.porDefecto})` : "Por defecto"}
+            alCambiar={(v) => alCambiar(v ?? "")}
+          />
+          {!doc && <div className="prop-ayuda">La app no declara dónde van los ficheros (app.json › documentos).</div>}
+        </Fila>
+      );
+    }
+    case "carpetaDisco": {
+      const doc = app.app.documentos;
+      const idDestino = (entorno.hermanas[ed.propDestino] as string | undefined) || doc?.porDefecto;
+      const destino = idDestino ? doc?.destinos[idDestino] : undefined;
+      const carpetas = destino?.tipo === "disco" ? Object.entries(destino.carpetas) : [];
+      return (
+        <Fila {...comun}>
+          <Selector
+            opciones={carpetas.map(([id, c]) => ({ valor: id, etiqueta: c.descripcion ? `${id} · ${c.descripcion}` : id }))}
+            valor={(valor as string | undefined) || undefined}
+            vacio={destino?.tipo === "proceso" ? "Sin carpeta (gestor documental)" : "Elige una carpeta…"}
+            alCambiar={(v) => alCambiar(v ?? "")}
+          />
+          {!doc && <div className="prop-ayuda">Declara las carpetas en app.json › documentos.</div>}
+        </Fila>
+      );
+    }
     case "tabla":
       return (
         <Fila {...comun}>

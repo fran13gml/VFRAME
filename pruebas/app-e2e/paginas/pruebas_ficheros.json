@@ -1,0 +1,169 @@
+{
+  "id": "pruebas_ficheros",
+  "ruta": "/pruebas-ficheros/:clave?",
+  "titulo": "Documentos",
+  "fuentes": {
+    "articulo": {
+      "tipo": "registro",
+      "tabla": "ART_M",
+      "clave": "param.clave",
+      "campoClave": "ID"
+    }
+  },
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "props": {
+      "titulo": "Documentos"
+    },
+    "hijos": [
+      {
+        "id": "dp_ficha",
+        "tipo": "formulario",
+        "props": {
+          "fuente": "articulo"
+        },
+        "hijos": [
+          {
+            "id": "dp_name",
+            "tipo": "campo",
+            "props": {
+              "campo": "NAME"
+            }
+          },
+          {
+            "id": "dp_docs",
+            "tipo": "documentos",
+            "props": {
+              "titulo": "Documentos del artículo",
+              "tabla": "DOC_W",
+              "campoTabla": "TAB",
+              "campoClave": "CLV",
+              "valorClave": "#ID",
+              "campoRuta": "FIC_URL",
+              "campoNombre": "FIC_NOM",
+              "campoTamano": "FIC_TAM",
+              "campoFecha": "FCH_HOR",
+              "campoTitulo": "NAME",
+              "campoOrigen": "FIC_SND",
+              "carpeta": "VFRAME",
+              "plantillaRuta": "{tabla}/{clave}/{nombre}"
+            }
+          }
+        ]
+      },
+      {
+        "id": "dp_explorador",
+        "tipo": "exploradorDisco",
+        "props": {
+          "titulo": "Disco",
+          "carpeta": "VFRAME",
+          "permitirEliminar": true
+        }
+      },
+      {
+        "id": "dp_comandos",
+        "tipo": "boton",
+        "props": {
+          "texto": "Probar comandos de disco"
+        }
+      }
+    ]
+  },
+  "manejadores": {
+    "COMANDOS": {
+      "lenguaje": "velneo",
+      "variables": {
+        "RUTA": {
+          "tipo": "texto"
+        },
+        "L": {
+          "tipo": "lista"
+        },
+        "A": {
+          "tipo": "objeto"
+        },
+        "B": {
+          "tipo": "objeto"
+        }
+      },
+      "instrucciones": [
+        {
+          "cmd": "crearDirectorioDisco",
+          "carpeta": "VFRAME",
+          "ruta": "'cmd'"
+        },
+        {
+          "cmd": "subirAlDisco",
+          "fichero": "'data:text/plain;base64,aG9sYQ=='",
+          "carpeta": "VFRAME",
+          "ruta": "'cmd/hola.txt'",
+          "variable": "RUTA"
+        },
+        {
+          "cmd": "subirAlDisco",
+          "fichero": "'data:text/plain;base64,aG9sYQ=='",
+          "carpeta": "VFRAME",
+          "ruta": "'cmd/hola.txt'",
+          "siError": [
+            {
+              "cmd": "set",
+              "variable": "RUTA",
+              "valor": "RUTA + ' (repetido rechazado)'"
+            }
+          ]
+        },
+        {
+          "cmd": "listarDisco",
+          "carpeta": "VFRAME",
+          "ruta": "'cmd'",
+          "variable": "L"
+        },
+        {
+          "cmd": "atributosDisco",
+          "carpeta": "VFRAME",
+          "ruta": "'cmd/hola.txt'",
+          "variable": "A"
+        },
+        {
+          "cmd": "moverEnDisco",
+          "carpeta": "VFRAME",
+          "ruta": "'cmd/hola.txt'",
+          "nueva": "'cmd/adios.txt'"
+        },
+        {
+          "cmd": "bajarDelDisco",
+          "carpeta": "VFRAME",
+          "ruta": "'cmd/adios.txt'",
+          "accion": "variable",
+          "variable": "B"
+        },
+        {
+          "cmd": "eliminarDelDisco",
+          "carpeta": "VFRAME",
+          "ruta": "'cmd/adios.txt'"
+        },
+        {
+          "cmd": "bajarDelDisco",
+          "carpeta": "VFRAME",
+          "ruta": "'cmd/adios.txt'",
+          "accion": "variable",
+          "siNoExiste": [
+            {
+              "cmd": "notificar",
+              "texto": "'DISCO ' + RUTA + ' · ' + listCount(L) + ' · ' + jsonGet(A, 'bytes') + ' · ' + jsonGet(B, 'tamano') + ' · ya no existe'"
+            }
+          ],
+          "variable": "B"
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "dp_comandos",
+      "senal": "alPulsar",
+      "manejador": "COMANDOS"
+    }
+  ]
+}

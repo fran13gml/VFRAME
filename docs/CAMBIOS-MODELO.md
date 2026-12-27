@@ -241,3 +241,15 @@ Cambio menor (solo añade).
 - **Añadido (declaración de comando):** `completar(i, {esquema, tabla})`. El editor rellena la tabla del maestro o del plural al elegir el puntero o el plural, y así lo que se pide a Velneo queda en la definición.
 - **Añadido (asistente):** `PlanAsistente.lineas` (plurales elegidos), `lineasPropuestas` y `nodoLineas`. Las líneas son subrejillas enlazadas por la primera parte del índice del plural.
 - **Migración:** ninguna.
+
+### 0.4 · añadido (2026-12-27) — ficheros: disco del servidor y documentos
+
+Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/DISCO-VIRTUAL.md`.
+
+- **Añadido en `app.json`:** `documentos` = `{ maximoMB (7), tablaTemporal ("FWK_DISCO_TMP"), destinos, porDefecto }`. Destinos: `{ tipo: "disco", proceso ("FWK_DISCO"), carpetas: { NOMBRE: { leer, escribir, borrar, descripcion? } } }` o `{ tipo: "proceso", subir, bajar, borrar?, permisos }` (gestor documental de la solución). Roles por id; `"*"` = todos.
+- **Componentes:** `exploradorDisco` (carpeta, subcarpeta, navegar, permitir subir/crear/renombrar/eliminar, tipos, máximo; señales `alElegirFichero` y `alSubir` con #RUTA, #NOMBRE, #BYTES, #MODIFICADO, #DIRECTORIO) y `documentos` (tabla de documentos y sus campos, valores al añadir, destino, carpeta, `plantillaRuta` con {tabla}, {clave}, {nombre}, {base}, {ext}, {fecha}, {hora}, {aleatorio}; señal `alCambiarDocumentos`).
+- **Comandos (carpeta «Velneo › Disco del servidor»):** `subirAlDisco`, `bajarDelDisco`, `listarDisco`, `atributosDisco`, `moverEnDisco`, `eliminarDelDisco`, `crearDirectorioDisco`. Rutas relativas a la carpeta. Subrama `siNoExiste` donde aplica.
+- **Props del editor:** `prop.destinoFicheros`, `prop.carpetaDisco`.
+- **Esquema (`esquema.lock.json`):** `disco` (carpetas de FWK_DISCO.js: existe, instancias) y `idRef` por tabla (del inspector).
+- **Esbozo de la IA:** `documentos` (se mezcla con lo que haya) y `js` en cada proceso necesario (el proceso como script JavaScript para pegar).
+- **Migración:** ninguna.

@@ -11,6 +11,10 @@ import type { z } from "zod";
 import { COMPONENTES_CAMPO, declaracion, motivoNoContiene, PLANTILLAS_TARJETA } from "./componentes.js";
 import type { ColumnaLinea } from "./props.js";
 import { TABLA_PUNTO_GRAFICO, tipoGrafico, validarDatosGrafico } from "./graficos.js";
+import { TABLA_ENTRADA_DISCO } from "./componentes-ficheros.js";
+import { HUECOS_PLANTILLA } from "./documentos.js";
+import { usosDocumentos, validarDocumentosApp, validarUsoFicheros, valorTablaDocumento } from "./validar-documentos.js";
+import { COMANDOS_CON_GESTOR, esComandoDisco } from "./eventos/serie8.js";
 import { App, Pagina, type Fuente, type Nodo } from "./esquemas.js";
 import { buscarComando, subramasDe } from "./eventos/catalogo.js";
 import { interfazObjeto, manejadoresObjeto, objetoDe, propAplica, SALIDAS_ESPECIALES } from "./eventos/objetos.js";
@@ -259,6 +263,17 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   /** Formularios que graban: tabla, si borran y qué roles los ven. */
   const escrituras: { tabla: string; eliminar: boolean; roles: string[] | undefined; donde: string; verbos?: readonly ("POST" | "PATCH" | "DELETE")[] }[] = [];
 
+  // Ficheros (DISCO-VIRTUAL.md): destinos, carpetas, procesos y tabla temporal. Lo que piden a Velneo, a los permisos.
+  out.push(...validarDocumentosApp(c.app, esquema));
+  {
+    const ud = usosDocumentos(c.app.documentos);
+    for (const pr of ud.procesos) if (procesos.has(pr)) usos.procesos.add(pr);
+    if (ud.tablaTemporal && tablas.has(ud.tablaTemporal)) {
+      usos.tablas.add(ud.tablaTemporal);
+      escrituras.push({ tabla: ud.tablaTemporal, eliminar: true, roles: undefined, donde: "app.json › documentos › tablaTemporal", verbos: ["POST", "DELETE"] });
+    }
+  }
+
   for (const pOriginal of c.paginas) {
     const base = `${esFormulario(pOriginal) ? "formularios" : "paginas"}/${pOriginal.id}.json`;
     comprobarRoles(pOriginal.roles, `${base} › roles`);
@@ -445,6 +460,14 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         validarKpi(props.data as Record<string, unknown>, donde, ctx);
       } else if (n.tipo === "subrejilla") {
         validarSubrejilla(props.data as PropsSubrejilla, donde, ctx);
+      } else if (n.tipo === "exploradorDisco") {
+        const pr = props.data as { destino?: string; carpeta?: string; subcarpeta?: string };
+        validarUsoFicheros(c.app, { ...pr, soloDisco: true, que: "El explorador de disco" }, `${donde} › props`, err);
+        if (pr.subcarpeta) validarValor(pr.subcarpeta, `${donde} › props › subcarpeta`, null, new Set());
+        // Sus señales traen la entrada pulsada o subida: #RUTA, #NOMBRE, #BYTES…
+        info.tabla = TABLA_ENTRADA_DISCO;
+      } else if (n.tipo === "documentos") {
+        validarDocumentos(props.data as PropsDocumentos, donde, ctx, roles);
       }
       if (n.hijos?.length && !decl.hijos) err(donde, `"${n.tipo}" no admite hijos`);
       // Componentes compuestos (pestañas → pestaña): quién va dentro de quién.
@@ -869,6 +892,76 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         if (!campo(k)) err(`${d} › valoresAlta › ${k}`, `${t.id}.${k} no existe`);
         validarValor(v, `${d} › valoresAlta › ${k}`, tablaFicha, new Set());
       }
+    }
+
+    interface PropsDocumentos {
+      tabla: string;
+      campoTabla: string;
+      valorTabla?: string;
+      campoClave: string;
+      valorClave: string;
+      campoRuta: string;
+      campoNombre?: string;
+      campoTamano?: string;
+      campoFecha?: string;
+      campoTitulo?: string;
+      campoOrigen?: string;
+      valoresAlta?: Record<string, unknown>;
+      destino?: string;
+      carpeta?: string;
+      plantillaRuta: string;
+      permitirSubir: boolean;
+      permitirReemplazar: boolean;
+      permitirEliminar: boolean;
+    }
+    /** Documentos de la ficha (DISCO-VIRTUAL.md §7): tabla de documentos, sus campos, el destino y la carpeta. */
+    function validarDocumentos(pr: PropsDocumentos, donde: string, ctx: Contexto, roles: string[] | undefined) {
+      const d = `${donde} › props`;
+      if (!ctx.formulario) return err(donde, "Los documentos van dentro de una ficha (son los de su registro)");
+      const tablaFicha = ctx.formulario.tabla ?? null;
+      validarUsoFicheros(c.app, { destino: pr.destino, carpeta: pr.carpeta, que: "El componente «Documentos»" }, d, err);
+      validarValor(pr.valorClave || "#ID", `${d} › valorClave`, tablaFicha, new Set());
+      if (pr.valorTabla) validarValor(pr.valorTabla, `${d} › valorTabla`, tablaFicha, new Set());
+      else if (tablaFicha && esquema && !tablaFicha.idRef) aviso(`${d} › valorTabla`, `Sin inspector de esquema se guarda «${valorTablaDocumento(tablaFicha, tablaFicha.id)}» como tabla; vERP guarda proyecto/ID (p. ej. velneo_verp_2_dat/${tablaFicha.id}). Instala FWK_INSPECTOR o escribe el valor`);
+      const huecos = [...(pr.plantillaRuta ?? "").matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).filter((h) => !(HUECOS_PLANTILLA as readonly string[]).includes(h));
+      if (huecos.length) err(`${d} › plantillaRuta`, `Hueco desconocido: {${huecos[0]}}. Valen ${HUECOS_PLANTILLA.map((h) => `{${h}}`).join(", ")}`);
+      else if (!/\{(nombre|base|ext|aleatorio)\}/.test(pr.plantillaRuta ?? "")) aviso(`${d} › plantillaRuta`, "La ruta no lleva el nombre del fichero ({nombre}): todos los documentos de la ficha irían al mismo fichero");
+      if (!pr.tabla) return err(`${d} › tabla`, "Elige la tabla de documentos (en vERP, DOC_W)");
+      if (!esquema) return;
+      const t = esquema.tablas.find((x) => x.id === pr.tabla);
+      if (!t) return err(`${d} › tabla`, `La tabla ${pr.tabla} no existe o no tiene acceso web`);
+      usos.tablas.add(t.id);
+      const campo = (k: string | undefined) => (k ? t.campos.find((x) => x.id === k) : undefined);
+      const debeSer = (prop: keyof PropsDocumentos, tipos: readonly string[], que: string, requerido = false) => {
+        const k = pr[prop] as string | undefined;
+        if (!k) {
+          if (requerido) err(`${d} › ${prop}`, `Elige el campo de ${que}`);
+          return;
+        }
+        const def = campo(k);
+        if (!def) return err(`${d} › ${prop}`, `${t.id}.${k} no existe`);
+        if (!tipos.includes(def.tipo)) err(`${d} › ${prop}`, `${t.id}.${k} es de tipo ${def.tipo}: aquí va ${que}`);
+        else if (def.calculado) err(`${d} › ${prop}`, `${t.id}.${k} es calculado: no se puede grabar`);
+      };
+      debeSer("campoTabla", ["texto"], "la tabla (texto)", true);
+      debeSer("campoClave", ["texto", "numero"], "la clave del registro", true);
+      debeSer("campoRuta", ["texto", "textoLargo"], "la ruta del fichero (texto)", true);
+      debeSer("campoNombre", ["texto", "textoLargo"], "el nombre del fichero (texto)");
+      debeSer("campoTamano", ["numero"], "el tamaño en bytes (número)");
+      debeSer("campoFecha", ["fechaHora", "fecha", "texto"], "la fecha de subida");
+      debeSer("campoTitulo", ["texto", "textoLargo"], "el título (texto)");
+      debeSer("campoOrigen", ["texto", "textoLargo"], "el nombre original (texto)");
+      const ruta = campo(pr.campoRuta);
+      if (ruta?.tipo === "texto" && ruta.velneo.longitud && ruta.velneo.longitud < 128) aviso(`${d} › campoRuta`, `${t.id}.${pr.campoRuta} tiene ${ruta.velneo.longitud} caracteres: una ruta larga no cabría`);
+      for (const [k, v] of Object.entries(pr.valoresAlta ?? {})) {
+        const def = campo(k);
+        if (!def) err(`${d} › valoresAlta › ${k}`, `${t.id}.${k} no existe`);
+        else if (def.calculado) err(`${d} › valoresAlta › ${k}`, `${t.id}.${k} es calculado: no se puede grabar`);
+        validarValor(v, `${d} › valoresAlta › ${k}`, tablaFicha, new Set());
+      }
+      if (!campoClaveDurable(t)) err(`${d} › tabla`, `${t.id} no tiene clave durable (ID): sus documentos no se pueden reemplazar ni quitar por clave`);
+      const verbos: ("POST" | "PATCH" | "DELETE")[] = [...(pr.permitirSubir ? (["POST"] as const) : []), ...(pr.permitirReemplazar ? (["PATCH"] as const) : []), ...(pr.permitirEliminar ? (["DELETE"] as const) : [])];
+      if (verbos.length) escrituras.push({ tabla: t.id, eliminar: pr.permitirEliminar, roles, donde, verbos });
     }
 
     interface RejillaProps {
@@ -1331,6 +1424,18 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       if (i.cmd === "modificarFilasRejilla" && !Object.keys((i.valores as object) ?? {}).length) err(`${d} › valores`, "Indica al menos un campo");
     }
 
+    /** Disco del servidor: destino, carpeta y tipo de las variables de destino. */
+    function comprobarDisco(i: Instruccion, d: string, e: Estado) {
+      if (!esComandoDisco(i.cmd)) return;
+      const decl0 = buscarComando(i.cmd);
+      validarUsoFicheros(c.app, { destino: i.destino, carpeta: i.carpeta, soloDisco: !COMANDOS_CON_GESTOR.includes(i.cmd), que: `«${decl0?.nombre ?? i.cmd}»` }, d, err);
+      const x = typeof i.variable === "string" && i.variable ? e.decls[i.variable] : undefined;
+      const que = { subirAlDisco: ["un texto (la ruta)", ["texto"]], bajarDelDisco: ["un objeto (fichero)", ["objeto"]], listarDisco: ["una lista", ["lista"]], atributosDisco: ["un objeto", ["objeto", "registro"]] } as Record<string, [string, string[]]>;
+      const q = que[i.cmd];
+      if (x && q && !q[1].includes(x.tipo)) err(`${d} › variable`, `${String(i.variable)} es ${describirTipo(x)} y aquí va ${q[0]}`);
+      if (i.cmd === "bajarDelDisco" && i.accion === "variable" && !i.variable) err(`${d} › variable`, "Con «Solo guardar en una variable», indica la variable");
+    }
+
     /** Lectores y ficheros: tipo de las variables de destino; guardar fichero en un campo objeto que exista. */
     function comprobarLectores(i: Instruccion, d: string, e: Estado) {
       const decl = (k: string) => (typeof i[k] === "string" && i[k] ? e.decls[i[k] as string] : undefined);
@@ -1554,6 +1659,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         comprobarTanda2(i, d, e);
         comprobarMaestros(i, d, e);
         comprobarLectores(i, d, e);
+        comprobarDisco(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);
         if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) {

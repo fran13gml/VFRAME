@@ -147,6 +147,7 @@ export function enriquecerConInspector(tablas: TablaEsquema[], ins: EsquemaInspe
       continue;
     }
     if (it.nombreSingular) t.singular = it.nombreSingular;
+    if (it.idRef) t.idRef = it.idRef;
     if (TIPOS_TABLA.has(it.tipo)) t.tipoTabla = it.tipo as TipoTabla;
 
     const camposIns = new Map(it.campos.map((c) => [c.id, c]));

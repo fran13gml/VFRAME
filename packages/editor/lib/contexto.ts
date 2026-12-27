@@ -18,6 +18,7 @@ import {
   type Operacion,
   type Pagina,
   type Problema,
+  propsSugeridasFicheros,
 } from "@velneo-builder/modelo";
 
 export type Seleccion = { tipo: "app" } | { tipo: "pagina"; pagina: string } | { tipo: "nodo"; pagina: string; nodo: string };
@@ -163,6 +164,11 @@ let paginasApp: readonly Pagina[] = [];
 export const registrarPaginas = (p: readonly Pagina[]) => {
   paginasApp = p;
 };
+// Esquema y ficheros de la app abierta: valores de partida de los componentes de ficheros (concepto «Documentos vERP»).
+let contextoFicheros: Parameters<typeof propsSugeridasFicheros>[1] = { esquema: null };
+export const registrarContextoFicheros = (c: Parameters<typeof propsSugeridasFicheros>[1]) => {
+  contextoFicheros = c;
+};
 /** Ids ocupados al añadir algo en esta página (los suyos y los de las que se juntan con ella). */
 export function idsOcupados(pagina: Pagina): string[] {
   const r = idsReservados(paginasApp.some((x) => x.id === pagina.id) ? paginasApp.map((x) => (x.id === pagina.id ? pagina : x)) : [...paginasApp, pagina], pagina.id);
@@ -177,7 +183,7 @@ export function operacionAnadir(pagina: Pagina, tipo: string, seleccionado: stri
   const usados = idsOcupados(pagina);
   const id = idLibre(tipo, usados);
   const destino = destinoInsercion(pagina, seleccionado, tipo);
-  const nodo: Nodo = { id, tipo, props: { ...(d.plantilla?.() ?? {}), ...extra } };
+  const nodo: Nodo = { id, tipo, props: { ...(d.plantilla?.() ?? {}), ...propsSugeridasFicheros(tipo, contextoFicheros), ...extra } };
   // Compuestos: nacen con sus hijos (unas pestañas, con dos pestañas).
   const iniciales = d.hijosIniciales?.() ?? [];
   if (iniciales.length) {

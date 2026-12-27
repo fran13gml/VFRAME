@@ -79,6 +79,8 @@ export interface TablaEsquema {
   /** Inspector: nombre en singular, tipo de tabla y plurales. */
   singular?: string;
   tipoTabla?: TipoTabla;
+  /** Inspector: «proyecto/ID» (p. ej. velneo_verp_2_dat/ART_M), como lo guarda Velneo en DOC_W.TAB. */
+  idRef?: string;
   plurales?: PluralEsquema[];
 }
 
@@ -141,4 +143,9 @@ export interface EsquemaLock {
   avisos: AvisoEsquema[];
   /** Datos del inspector usado; null o ausente si no estaba instalado. No entra en la huella del lock. */
   inspector?: { contrato: string; huella: string; generado: string } | null;
+  /**
+   * Disco del servidor (FWK_DISCO «carpetas»): carpetas de la lista blanca del script, si existen y si son de
+   * instancias. null o ausente si el proceso no está. No entra en la huella del lock.
+   */
+  disco?: { proceso: string; carpetas: { nombre: string; existe: boolean; instancias: boolean }[] } | null;
 }

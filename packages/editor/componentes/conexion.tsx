@@ -10,6 +10,7 @@ import { accionActualizarEsquema, accionDiagnosticarApp } from "@/app/acciones";
 import { useRouter } from "next/navigation";
 import type { DiagnosticoApp } from "@/lib/conexion";
 import { Ventana } from "./ventana";
+import { PiezasVelneo } from "./piezas-velneo";
 
 type Estado = "ok" | "aviso" | "error" | "omitido";
 
@@ -144,6 +145,7 @@ function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => vo
           </ul>
         </>
       )}
+      <PiezasVelneo />
       {r?.login && (
         <>
           <div className="arbol-subtitulo">Login</div>

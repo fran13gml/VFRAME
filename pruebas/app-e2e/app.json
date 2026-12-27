@@ -73,5 +73,28 @@
     "base": "claro",
     "colorPrincipal": "#185FA5",
     "densidad": "comoda"
+  },
+  "documentos": {
+    "maximoMB": 7,
+    "destinos": {
+      "disco": {
+        "tipo": "disco",
+        "carpetas": {
+          "VFRAME": {
+            "leer": [
+              "*"
+            ],
+            "escribir": [
+              "admin"
+            ],
+            "borrar": [
+              "admin"
+            ],
+            "descripcion": "Documentos de prueba"
+          }
+        }
+      }
+    },
+    "porDefecto": "disco"
   }
 }

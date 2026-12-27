@@ -17,6 +17,10 @@
  *        { retrasoMs?, estado?, cuerpoVacio?, ruta? }  — `ruta`: solo las peticiones que la contienen;
  *        `estado`: responde ese código (503, 401, 404…); `cuerpoVacio`: sin cuerpo (como una ruta inexistente).
  *
+ * Ficheros (DISCO-VIRTUAL.md): tablas FWK_DISCO_TMP y DOC_W (en memoria) y el proceso FWK_DISCO sobre un disco
+ * en memoria con la carpeta compartida VFRAME (mismas reglas y mensajes que velneo/FWK_DISCO.js).
+ *   GET /__simulador/disco → { ruta: bytes } de lo que hay en el disco
+ *
  * Uso: node simulador.mjs  (VELNEO_SIM_PUERTO=8766, VELNEO_SIM_CLAVE=clave-de-pruebas)
  */
 import { createServer } from "node:http";
@@ -43,6 +47,14 @@ const OPENAPI = (() => {
   const informe = JSON.parse(base.replaceAll("FWK_PRUEBA", "FWK_INFORME"));
   for (const op of Object.values(informe)) if (Array.isArray(op.parameters)) op.parameters = [...vars, ...op.parameters.filter((x) => !["NUM", "TXT"].includes(x.name))];
   d.paths["/data/processes/FWK_INFORME"] = informe;
+  // Ficheros: proceso FWK_DISCO y tablas FWK_DISCO_TMP y DOC_W (como FAM_M, con todos los verbos).
+  const disco = JSON.parse(base.replaceAll("FWK_PRUEBA", "FWK_DISCO"));
+  const varsDisco = ["OPERACION", "RUTA", "DESTINO", "TOKEN", "RESULTADO", "ERROR"].map((name) => ({ in: "query", name, required: false, schema: { type: "string" }, description: "Variable del proceso." }));
+  varsDisco.push({ in: "query", name: "MAXIMO", required: false, schema: { type: "number" }, description: "Variable del proceso." });
+  for (const op of Object.values(disco)) if (Array.isArray(op.parameters)) op.parameters = [...varsDisco, ...op.parameters.filter((x) => !["NUM", "TXT"].includes(x.name))];
+  d.paths["/data/processes/FWK_DISCO"] = disco;
+  for (const t of ["FWK_DISCO_TMP", "DOC_W"])
+    for (const suf of ["/records", "/records/{code}", "/schema"]) d.paths[`/data/tables/${t}${suf}`] = JSON.parse(JSON.stringify(d.paths[`/data/tables/FAM_M${suf}`]).replaceAll("FAM_M", t));
   return Buffer.from(JSON.stringify(d));
 })();
 const IMAGEN = readFileSync(aqui("./imagen.jpg"));
@@ -55,6 +67,12 @@ const FAMILIAS = [
 const VARIABLES_BUSQUEDA = new Set(["ALM", "ART", "EMP", "LOT", "PRE"]);
 
 let registros = structuredClone(INICIAL);
+/** Tablas de ficheros: registros en memoria con autonumérico. */
+const nuevasOtras = () => ({ FWK_DISCO_TMP: { filas: [], sig: 1 }, DOC_W: { filas: [], sig: 1 } });
+let otras = nuevasOtras();
+/** Disco en memoria: ruta completa («VFRAME/a/b.pdf») → Buffer; carpetas aparte. */
+let disco = new Map();
+let carpetasDisco = new Set(["VFRAME"]);
 let escrituras = [];
 let peticiones = [];
 let fallos = null;
@@ -135,6 +153,9 @@ async function atender(req, res) {
   if (p.startsWith("/__simulador/")) {
     if (p === "/__simulador/reiniciar" && req.method === "POST") {
       registros = structuredClone(INICIAL);
+      otras = nuevasOtras();
+      disco = new Map();
+      carpetasDisco = new Set(["VFRAME"]);
       escrituras = [];
       peticiones = [];
       fallos = null;
@@ -146,6 +167,8 @@ async function atender(req, res) {
     }
     if (p === "/__simulador/escrituras") return responder(res, 200, escrituras);
     if (p === "/__simulador/peticiones") return responder(res, 200, peticiones);
+    if (p === "/__simulador/disco") return responder(res, 200, Object.fromEntries([...disco].map(([k, v]) => [k, v.length])));
+    if (p === "/__simulador/tabla" && req.method === "GET") return responder(res, 200, otras[q.id]?.filas ?? []);
     return problema(res, 404, "Ruta del simulador desconocida");
   }
 
@@ -182,6 +205,11 @@ async function atender(req, res) {
     const pag = rs.slice(off, off + lim);
     return responder(res, 200, { count: pag.length, hasMore: off + lim < rs.length, limit: lim, offset: off, totalRecords: rs.length, queryId: mq[1], queryName: "x", records: pag });
   }
+
+  // Tablas de ficheros (FWK_DISCO_TMP, DOC_W).
+  const mo = /^data\/tables\/(FWK_DISCO_TMP|DOC_W)\/records(?:\/(\w+))?(?:\/(\w+))?$/.exec(p);
+  if (mo) return tablaFicheros(req, res, q, mo[1], mo[2], mo[3], p + url.search);
+  if (p === "data/processes/FWK_DISCO" && req.method === "POST") return fwkDisco(req, res);
 
   // Maestro de familias: ficha por clave (lo que hace VFRAME para #FAM.NAME).
   const mf = /^data\/tables\/FAM_M\/records\/(\w+)$/.exec(p);
@@ -254,6 +282,170 @@ async function atender(req, res) {
     return responder(res, 200, { processId: "FWK_PRUEBA", processName: "Prueba framework", resolvedScope: "data", returnValue: null, status: "success", variables: { NUM: (a.NUM || 0) * 2, TXT: `RECIBIDO${a.TXT ?? ""}` } });
   }
   return problema(res, 404, `no accesible con este perfil: no existe en la instancia o el perfil de acceso no lo concede (${p})`);
+}
+
+// ---------------------------------------------------------------- ficheros
+
+const LIMITE_CUERPO = 10 * 1024 * 1024;
+
+async function cuerpoGrande(req) {
+  const trozos = [];
+  let total = 0;
+  for await (const t of req) {
+    total += t.length;
+    if (total > LIMITE_CUERPO) return null;
+    trozos.push(t);
+  }
+  const s = Buffer.concat(trozos).toString("utf8");
+  return s ? JSON.parse(s) : {};
+}
+
+const urlObjeto = (tabla, r) => `/fwk_api/data/tables/${tabla}/records/${r._dir}/FICHERO`;
+function verFila(tabla, r, fields) {
+  const v = { ...r };
+  if ("FICHERO" in v) v.FICHERO = v.FICHERO ? urlObjeto(tabla, r) : "";
+  return proyectar(v, fields);
+}
+
+async function tablaFicheros(req, res, q, tabla, idDir, campo, ruta) {
+  const t = otras[tabla];
+  const buscar = () => (q["key[ID]"] ? t.filas.find((x) => String(x.ID) === q["key[ID]"]) : t.filas.find((x) => String(x._dir) === idDir));
+  if (req.method === "GET") {
+    if (campo) {
+      const r = buscar();
+      if (!r) return problema(res, 404, "Registro no encontrado");
+      return responder(res, 200, Buffer.from(r[campo] || "", "base64"), "application/octet-stream", { "cache-control": "no-store" });
+    }
+    if (idDir) {
+      const r = buscar();
+      if (!r) return problema(res, 404, `No existe el registro con clave ${q["key[ID]"] ?? idDir} en ${tabla}`);
+      return responder(res, 200, verFila(tabla, r, q.fields));
+    }
+    let rs = t.filas;
+    for (const [k, v] of Object.entries(q)) {
+      const m = /^filter\[(\w+)\](?:\[eq\])?$/.exec(k);
+      if (m) rs = rs.filter((r) => String(r[m[1]]) === v);
+    }
+    rs = ordenar(rs, q.sort);
+    const lim = Number(q.limit ?? 50), off = Number(q.offset ?? 0);
+    const pag = rs.slice(off, off + lim);
+    return responder(res, 200, { count: pag.length, hasMore: off + lim < rs.length, limit: lim, offset: off, records: pag.map((r) => verFila(tabla, r, q.fields)), totalRecords: rs.length });
+  }
+  const cuerpo = await cuerpoGrande(req);
+  if (cuerpo === null) return problema(res, 413, "Body too large");
+  escrituras.push({ metodo: req.method, ruta, cuerpo: { campos: Object.keys(cuerpo.fields ?? {}) } });
+  if (req.method === "POST" && !idDir) {
+    const f = cuerpo.fields ?? {};
+    if (tabla === "FWK_DISCO_TMP" && t.filas.some((x) => x.TOKEN === f.TOKEN)) return problema(res, 409, "Clave duplicada en el índice TOKEN");
+    if (typeof f.NAME === "string" && tabla === "FWK_DISCO_TMP" && /[^\x20-\x7e\u00a0-\uffff]/.test(f.NAME)) return problema(res, 400, "NAME no válido");
+    const rec = { _dir: t.sig, ID: t.sig, ...f, ...(tabla === "FWK_DISCO_TMP" ? { ALT_TIM: new Date().toISOString().slice(0, 19) } : {}) };
+    t.sig++;
+    t.filas.push(rec);
+    return responder(res, 201, { _dir: rec._dir, key: { ID: rec.ID }, record: verFila(tabla, rec) });
+  }
+  const r = buscar();
+  if (!r) return problema(res, 404, "Registro no encontrado");
+  if (req.method === "PATCH") {
+    Object.assign(r, cuerpo.fields ?? {});
+    return responder(res, 200, { _dir: r._dir });
+  }
+  t.filas = t.filas.filter((x) => x !== r);
+  return responder(res, 204);
+}
+
+/** FWK_DISCO sobre el disco en memoria: mismas operaciones y mensajes que velneo/FWK_DISCO.js. */
+async function fwkDisco(req, res) {
+  const a = (await cuerpoJson(req)).arguments ?? {};
+  const salida = (resultado, error = "") =>
+    responder(res, 200, { processId: "FWK_DISCO", processName: "Disco", resolvedScope: "data", returnValue: null, status: "success", variables: { ...a, RESULTADO: resultado === null ? "" : JSON.stringify(resultado), ERROR: error } });
+  const resolver = (ruta, raiz = false) => {
+    const r = String(ruta ?? "");
+    if (!r) throw new Error("Falta RUTA");
+    if (/[\x00-\x1f\\]/.test(r)) throw new Error("Ruta no válida");
+    if (r.startsWith("/")) throw new Error("La ruta empieza por el nombre de la carpeta compartida, no por /");
+    const partes = r.split("/").filter(Boolean);
+    const carpeta = partes.shift();
+    if (carpeta !== "VFRAME") throw new Error("Carpeta no permitida: " + carpeta);
+    if (partes.some((x) => x === "." || x === "..")) throw new Error("Ruta no válida");
+    if (!partes.length && !raiz) throw new Error("La ruta apunta a la carpeta, no a un fichero");
+    return [carpeta, ...partes].join("/");
+  };
+  const esDir = (r) => carpetasDisco.has(r);
+  const crearPadres = (r) => {
+    const ps = r.split("/");
+    for (let k = 2; k < ps.length; k++) carpetasDisco.add(ps.slice(0, k).join("/"));
+  };
+  const entrada = (r) => ({ ruta: r, nombre: r.split("/").pop(), directorio: esDir(r), soloLectura: false, bytes: esDir(r) ? 0 : disco.get(r).length, modificado: "2026-12-27T12:00:00.000Z" });
+  try {
+    switch (a.OPERACION) {
+      case "carpetas":
+        return salida([{ nombre: "VFRAME", existe: true, instancias: false }]);
+      case "listar": {
+        const r = resolver(a.RUTA, true);
+        if (!esDir(r)) throw new Error("No existe: " + r);
+        const hijos = [...new Set([...carpetasDisco, ...disco.keys()])].filter((x) => x.startsWith(r + "/") && !x.slice(r.length + 1).includes("/"));
+        hijos.sort((x, y) => Number(esDir(y)) - Number(esDir(x)) || x.localeCompare(y));
+        const max = Number(a.MAXIMO) > 0 ? Number(a.MAXIMO) : 500;
+        return salida({ ruta: r, entradas: hijos.slice(0, max).map(entrada), cortado: hijos.length > max, total: hijos.length });
+      }
+      case "atributos": {
+        const r = resolver(a.RUTA, true);
+        if (!disco.has(r) && !esDir(r)) throw new Error("No existe: " + r);
+        return salida(entrada(r));
+      }
+      case "bajar": {
+        const r = resolver(a.RUTA);
+        if (!/^[A-Za-z0-9_-]{8,40}$/.test(a.TOKEN ?? "")) throw new Error("TOKEN no válido");
+        if (!disco.has(r)) throw new Error("No existe: " + r);
+        const t = otras.FWK_DISCO_TMP;
+        const rec = { _dir: t.sig, ID: t.sig, TOKEN: a.TOKEN, NAME: r.split("/").pop(), FICHERO: disco.get(r).toString("base64"), ALT_TIM: new Date().toISOString().slice(0, 19) };
+        t.sig++;
+        t.filas.push(rec);
+        return salida({ token: a.TOKEN, nombre: rec.NAME, bytes: disco.get(r).length });
+      }
+      case "subir": {
+        const r = resolver(a.RUTA);
+        const t = otras.FWK_DISCO_TMP;
+        const rec = t.filas.find((x) => x.TOKEN === a.TOKEN);
+        if (!rec) throw new Error("No hay fichero con ese TOKEN en FWK_DISCO_TMP (índice TOKEN: 0)");
+        crearPadres(r);
+        disco.set(r, Buffer.from(rec.FICHERO || "", "base64"));
+        t.filas = t.filas.filter((x) => x !== rec);
+        return salida({ ruta: r, bytes: disco.get(r).length });
+      }
+      case "mover": {
+        const o = resolver(a.RUTA), d = resolver(a.DESTINO);
+        if (!disco.has(o)) throw new Error("No existe: " + o);
+        if (disco.has(d)) throw new Error("Ya existe: " + d);
+        crearPadres(d);
+        disco.set(d, disco.get(o));
+        disco.delete(o);
+        return salida({ ruta: d });
+      }
+      case "borrar": {
+        const r = resolver(a.RUTA);
+        if (disco.has(r)) {
+          disco.delete(r);
+          return salida({ ruta: r });
+        }
+        if (esDir(r)) {
+          if ([...disco.keys(), ...carpetasDisco].some((x) => x.startsWith(r + "/"))) throw new Error("La carpeta no está vacía o no se puede borrar: " + r);
+          carpetasDisco.delete(r);
+          return salida({ ruta: r });
+        }
+        throw new Error("No existe: " + r);
+      }
+      case "crearDirectorio": {
+        const r = resolver(a.RUTA);
+        crearPadres(r + "/x");
+        return salida({ ruta: r });
+      }
+      default:
+        throw new Error("OPERACION desconocida: " + a.OPERACION);
+    }
+  } catch (e) {
+    return salida(null, e.message);
+  }
 }
 
 createServer((req, res) => {

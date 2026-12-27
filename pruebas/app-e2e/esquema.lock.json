@@ -872,7 +872,8 @@
             "WEB_VIS"
           ]
         }
-      ]
+      ],
+      "idRef": "art_dat/ART_M"
     },
     {
       "id": "FAM_M",
@@ -929,7 +930,261 @@
           "tabla": "ART_M",
           "indice": "FAM"
         }
-      ]
+      ],
+      "idRef": "art_dat/FAM_M"
+    },
+    {
+      "id": "FWK_DISCO_TMP",
+      "nombre": "Ficheros en tránsito",
+      "indiceLista": "ID",
+      "tieneIndiceId": true,
+      "tipoTabla": "maestra",
+      "idRef": "art_dat/FWK_DISCO_TMP",
+      "campos": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "TOKEN",
+          "nombre": "Token",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 40,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NAME",
+          "nombre": "Nombre",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 255,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "FICHERO",
+          "nombre": "Fichero",
+          "tipo": "objeto",
+          "velneo": {
+            "tipo": 10,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ALT_TIM",
+          "nombre": "Alta",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 9,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        }
+      ],
+      "indices": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          },
+          "partes": [
+            "ID"
+          ]
+        },
+        {
+          "id": "TOKEN",
+          "nombre": "Token",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          },
+          "partes": [
+            "TOKEN"
+          ]
+        }
+      ],
+      "plurales": []
+    },
+    {
+      "id": "DOC_W",
+      "nombre": "Documentos",
+      "indiceLista": "ID",
+      "tieneIndiceId": true,
+      "tipoTabla": "maestra",
+      "idRef": "art_dat/DOC_W",
+      "campos": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "TAB",
+          "nombre": "Tabla",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 128,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "CLV",
+          "nombre": "Claves",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 128,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "NAME",
+          "nombre": "Nombre",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 128,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "FIC_URL",
+          "nombre": "URL",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 512,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "FIC_NOM",
+          "nombre": "Nombre del fichero",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 255,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "FIC_SND",
+          "nombre": "Senda",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 512,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "FIC_TAM",
+          "nombre": "Tamaño",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "FCH_HOR",
+          "nombre": "Fecha y hora",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 9,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        }
+      ],
+      "indices": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          },
+          "partes": [
+            "ID"
+          ]
+        },
+        {
+          "id": "TAB_CLV",
+          "nombre": "Tabla y claves",
+          "tipo": "multiple",
+          "velneo": {
+            "tipo": 1
+          },
+          "partes": [
+            "TAB",
+            "CLV"
+          ]
+        }
+      ],
+      "plurales": []
     }
   ],
   "tablasEstaticas": [
@@ -980,6 +1235,39 @@
         {
           "id": "PDF",
           "tipo": "string"
+        }
+      ]
+    },
+    {
+      "id": "FWK_DISCO",
+      "variables": [
+        {
+          "id": "OPERACION",
+          "tipo": "string"
+        },
+        {
+          "id": "RUTA",
+          "tipo": "string"
+        },
+        {
+          "id": "DESTINO",
+          "tipo": "string"
+        },
+        {
+          "id": "TOKEN",
+          "tipo": "string"
+        },
+        {
+          "id": "RESULTADO",
+          "tipo": "string"
+        },
+        {
+          "id": "ERROR",
+          "tipo": "string"
+        },
+        {
+          "id": "MAXIMO",
+          "tipo": "number"
         }
       ]
     }
@@ -1055,11 +1343,28 @@
           "PUT",
           "PATCH",
           "DELETE"
+        ],
+        "FWK_DISCO_TMP": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "DOC_W": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
         ]
       },
       "procesos": [
         "FWK_PRUEBA",
-        "FWK_INFORME"
+        "FWK_INFORME",
+        "FWK_DISCO"
       ],
       "busquedas": [
         "EXS_ALT",
@@ -1088,11 +1393,28 @@
           "PUT",
           "PATCH",
           "DELETE"
+        ],
+        "FWK_DISCO_TMP": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "DOC_W": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
         ]
       },
       "procesos": [
         "FWK_PRUEBA",
-        "FWK_INFORME"
+        "FWK_INFORME",
+        "FWK_DISCO"
       ],
       "busquedas": [
         "EXS_ALT",
@@ -1117,5 +1439,15 @@
     "contrato": "1.0",
     "huella": "sha256:pruebas",
     "generado": "2026-12-21T09:30:31.047Z"
+  },
+  "disco": {
+    "proceso": "FWK_DISCO",
+    "carpetas": [
+      {
+        "nombre": "VFRAME",
+        "existe": true,
+        "instancias": false
+      }
+    ]
   }
 }

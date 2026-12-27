@@ -9,6 +9,8 @@ import "./serie4.js";
 import "./serie5.js";
 import "./serie6.js";
 import "./serie7.js";
+import "./serie8.js";
+export { ACCIONES_BAJAR, COMANDOS_CON_GESTOR, COMANDOS_DISCO, esComandoDisco, OPERACIONES_DISCO, type ComandoDisco } from "./serie8.js";
 export { ESTILOS_DESTACAR, OPERACIONES_FICHA_REJILLA } from "./serie6.js";
 export { ACCIONES_INFORME, extraerPatron, IDIOMAS_OCR, LIMITE_LOCALIZADOR, TIPOS_NFC } from "./serie5.js";
 export { MODOS_ESCANER, ORIGENES_ESCANER, PATRONES_RFID, SALIDAS_CODIGO } from "./serie4.js";

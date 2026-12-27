@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { VelneoError } from "../errores.js";
 import type { ClienteVelneo } from "../index.js";
 import { enriquecerConInspector, leerInspector } from "./inspector.js";
+import { leerDisco } from "./disco.js";
 import { leerOpenApi, traducirTabla, type OpenApiInstancia } from "./traducir.js";
 import { FORMATO_ESQUEMA, type AvisoEsquema, type EsquemaLock, type PermisosRol, type TablaEsquema, type TablaEstaticaEsquema } from "./tipos.js";
 
@@ -30,6 +31,8 @@ export interface OpcionesImportar {
   ahora?: () => Date;
   /** Usar el inspector de esquema si está instalado. Por defecto sí; false para importaciones rápidas. */
   inspector?: boolean;
+  /** Proceso del disco del servidor a consultar si está en el esquema (DISCO-VIRTUAL.md). Por defecto FWK_DISCO. */
+  procesoDisco?: string;
 }
 
 export const ROL_DISENO = "diseno";
@@ -168,6 +171,18 @@ export async function importarEsquema(op: OpcionesImportar): Promise<EsquemaLock
     }
   }
 
+  // 6. Disco del servidor (opcional): carpetas de la lista blanca de FWK_DISCO.js.
+  let disco: EsquemaLock["disco"] = null;
+  const procesoDisco = op.procesoDisco ?? "FWK_DISCO";
+  if (procesos.some((p) => p.id === procesoDisco)) {
+    try {
+      disco = await leerDisco(diseno, procesoDisco);
+      if (!disco) avisos.push({ codigo: "DISCO_ANTIGUO", objeto: procesoDisco, mensaje: "El proceso no devuelve sus carpetas: pega la versión actual de FWK_DISCO.js" });
+    } catch (e) {
+      avisos.push({ codigo: "DISCO_FALLO", objeto: procesoDisco, mensaje: textoError(e) });
+    }
+  }
+
   // Coherencia: tablas que el OpenAPI de diseño ve pero schema no pudo leer
   for (const t of Object.keys(roles[ROL_DISENO]?.tablas ?? {})) {
     if (!tablas.some((x) => x.id === t) && !avisos.some((a) => a.objeto === t)) {
@@ -185,5 +200,5 @@ export async function importarEsquema(op: OpcionesImportar): Promise<EsquemaLock
     roles,
     avisos: avisos.sort((a, b) => a.objeto.localeCompare(b.objeto)),
   };
-  return { ...base, generado: (op.ahora?.() ?? new Date()).toISOString(), huella: calcularHuella(base), inspector };
+  return { ...base, generado: (op.ahora?.() ?? new Date()).toISOString(), huella: calcularHuella(base), inspector, disco };
 }

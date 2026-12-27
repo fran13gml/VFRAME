@@ -13,6 +13,7 @@ import {
   ejecutarManejador,
   ErrorManejador,
   evaluarValor,
+  OPERACIONES_DISCO,
   type Anfitrion,
   type Conexion,
   type ContextoValores,
@@ -36,6 +37,8 @@ import * as t2 from "./tanda2";
 import { rejillaEnPantalla } from "../FocoRejilla";
 import * as lec from "./lectores";
 import * as lec2 from "./lectores2";
+import { blobAFichero, enviarFichero, ErrorFichero, ficheroABlob, pedirJson, traerFichero } from "../ficheros-cliente";
+import { Visor } from "../Visor";
 
 export interface Senal {
   control: string;
@@ -102,6 +105,7 @@ export function AnfitrionEventos(p: Props) {
     | { tipo: "escaner"; spec: EspecEscaner; fin: (r: lec.Leido[] | null) => void }
     | { tipo: "rfid"; spec: { con: "teclado" | "serie"; baudios: number; segundos: number; patron: string; titulo?: string }; fin: (r: string[] | null) => void }
     | { tipo: "pdf"; spec: Fichero; fin: (r: null) => void }
+    | { tipo: "visor"; spec: Fichero; fin: (r: null) => void }
     | { tipo: "localizar"; spec: { titulo?: string; inicial: string; columnas: string[] }; buscar: (t: string) => Promise<Record<string, unknown>[]>; fin: (r: Record<string, unknown> | null) => void }
     | { tipo: "nfc"; spec: { modo: "leer" | "escribir"; titulo?: string; contenido?: string; tipo?: string }; fin: (r: unknown) => void; fallar: (e: Error) => void }
     | { tipo: "ocr"; spec: { titulo?: string; idioma: string }; fin: (r: string | null) => void }
@@ -328,6 +332,29 @@ export function AnfitrionEventos(p: Props) {
             throw new ErrorManejador(j.mensaje ?? "No se pudo guardar el fichero", j.codigo);
           }
         },
+        // Disco del servidor (DISCO-VIRTUAL.md): el servidor comprueba instrucción, carpeta y rol.
+        disco: async (q, op) => {
+          const origen = { pagina: p.pagina, conexion: s, cadena: q.cadena, ruta: q.ruta };
+          const nombreOp = OPERACIONES_DISCO[op.cmd].op;
+          try {
+            if (op.cmd === "subirAlDisco") {
+              const r = await enviarFichero("/api/disco/subir", { ...origen, rutaFichero: op.ruta, nombre: op.fichero!.nombre }, ficheroABlob(op.fichero!));
+              return { resultado: r.resultado };
+            }
+            if (op.cmd === "bajarDelDisco") {
+              const f = await traerFichero("/api/disco/bajar", { ...origen, rutaFichero: op.ruta });
+              return { fichero: await blobAFichero(f.blob, f.nombre, f.tipo) };
+            }
+            const r = await pedirJson(`/api/disco/${nombreOp}`, { ...origen, rutaFichero: op.ruta, nueva: op.nueva, maximo: op.maximo });
+            return { resultado: r.resultado };
+          } catch (e) {
+            if (e instanceof ErrorFichero) throw new ErrorManejador(e.message, e.codigo);
+            throw e;
+          }
+        },
+        verImagen: async (f) => {
+          await abrirLector<null>({ tipo: "visor", spec: f });
+        },
         // Informes, localizador, NFC y OCR (LECTORES.md §8-§11).
         informe: async (q, argumentos) => {
           const r = await servidor(q.cadena, q.ruta, { argumentos });
@@ -538,6 +565,7 @@ export function AnfitrionEventos(p: Props) {
           {lector.tipo === "ficheros" && <lec.DialogoFicheros spec={lector.spec} terminar={lector.fin} />}
           {lector.tipo === "foto" && <lec.DialogoFoto spec={lector.spec} terminar={lector.fin} />}
           {lector.tipo === "pdf" && <lec2.DialogoPdf fichero={lector.spec} cerrar={() => lector.fin(null)} />}
+          {lector.tipo === "visor" && <Visor blob={ficheroABlob(lector.spec)} nombre={lector.spec.nombre} cerrar={() => lector.fin(null)} sinFondo />}
           {lector.tipo === "localizar" && <lec2.DialogoLocalizador spec={lector.spec} buscar={lector.buscar} terminar={lector.fin} />}
           {lector.tipo === "nfc" && <lec2.DialogoNfc {...lector.spec} terminar={lector.fin} fallar={lector.fallar} />}
           {lector.tipo === "ocr" && <lec2.DialogoOcr spec={lector.spec} terminar={lector.fin} />}

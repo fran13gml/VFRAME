@@ -16,6 +16,7 @@ import { codigoError, mensajeError } from "@/lib/errores";
 import { limites, textoEspera } from "@/lib/limites";
 import { sesionActual } from "@/lib/sesion";
 import { clienteVelneo, tablaEsquema } from "@/lib/velneo";
+import { json, leerCuerpoLimitado, origenValido } from "@/lib/origen";
 
 export const dynamic = "force-dynamic";
 
@@ -24,45 +25,11 @@ const MAX_FICHERO = 10 * 1024 * 1024;
 const MAX_CUERPO = Math.ceil((MAX_FICHERO * 4) / 3) + 64 * 1024;
 const TIPOS_FICHERO = new Set(["objeto", "imagen", "binario"]);
 
-const json = (cuerpo: unknown, status = 200) => Response.json(cuerpo, { status, headers: { "cache-control": "no-store" } });
 const no = (mensaje: string, codigo: string | number, status = 400) => json({ ok: false, mensaje, codigo }, status);
 
-function origenValido(req: Request): boolean {
-  const origen = req.headers.get("origin");
-  if (!origen) return false;
-  let host: string;
-  try {
-    host = new URL(origen).host;
-  } catch {
-    return false;
-  }
-  const propio = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || req.headers.get("host");
-  const extra = (process.env.VFRAME_ORIGENES_PERMITIDOS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return host === propio || extra.includes(host);
-}
-
-/** Lee el cuerpo cortando en cuanto pasa del máximo (no se fía de content-length). */
 async function leerCuerpo(req: Request): Promise<string | null> {
-  const largo = Number(req.headers.get("content-length") ?? 0);
-  if (largo > MAX_CUERPO) return null;
-  const lector = req.body?.getReader();
-  if (!lector) return "";
-  const trozos: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await lector.read();
-    if (done) break;
-    total += value.length;
-    if (total > MAX_CUERPO) {
-      await lector.cancel();
-      return null;
-    }
-    trozos.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(trozos));
+  const b = await leerCuerpoLimitado(req, MAX_CUERPO);
+  return b === null ? null : new TextDecoder().decode(b);
 }
 
 export async function POST(req: Request) {

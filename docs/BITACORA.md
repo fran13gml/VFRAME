@@ -5,6 +5,26 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-27 (tarde) — Ficheros: disco del servidor y documentos en VFRAME
+
+**Hecho**
+- Modelo: `app.json › documentos` (destinos de disco con carpetas y roles, o gestor documental con procesos), reglas puras (`documentos.ts`: rutas relativas sin escapar de la carpeta, plantilla de ruta, nombres seguros, permisos) y validador (`validar-documentos.ts`): destinos, roles, procesos y sus variables, tabla temporal con su índice TOKEN, carpetas que no están en `FWK_DISCO.js` o que son de instancias (con el esquema), tipos de los campos de la tabla de documentos y permisos de cada rol.
+- Componentes `exploradorDisco` y `documentos`; siete comandos de disco con los nombres SDV de Velneo.
+- Runtime: `/api/disco/[op]` y `/api/documentos/[op]`. El fichero sube como bytes (sin base64 en JSON) y baja en streaming; la ficha de paso se borra al terminar y una purga quita las de más de una hora. Origen, sesión, instrucción o componente, carpeta y rol se comprueban en cada petición. Visor de PDF e imágenes.
+- Conector: al actualizar el esquema pregunta a FWK_DISCO por sus carpetas (`esquema.disco`) y guarda el `idRef` de cada tabla (inspector).
+- FWK_DISCO.js: no trabaja en una carpeta con proyectos de Velneo (instancias) y lo dice en `carpetas`.
+- Piezas de Velneo: los scripts van embebidos en el modelo (`scripts/piezas-velneo.mjs`, con test de que están al día); el editor descarga FWK_DISCO.js con las carpetas de la app y FWK_INSPECTOR.js, con la guía de FWK_DISCO_TMP campo a campo (Probar conexión › Piezas de Velneo).
+- IA: reglas de ficheros, `documentos` en el esbozo, procesos nuevos en JavaScript (`js`) entregados como fichero en «Qué hacer en Velneo»; las piezas de ficheros que faltan salen como tareas con su script.
+- Concepto «Documentos vERP»: al añadir «Documentos» con DOC_W en el esquema se rellenan sus campos (y la carpeta si solo hay una).
+- Pruebas: 17 unitarias del modelo, 1 del conector, 7 e2e (`ficheros.spec.ts`, piezas en `conexion.spec.ts`); simulador con FWK_DISCO, FWK_DISCO_TMP y DOC_W.
+
+**Queda**
+- Probar contra el Velneo real (DOC_W de vERP y la carpeta VFRAME).
+- Destino «proceso» (gestor documental de vERP): escribir FWK_DOC_SUBIR / FWK_DOC_BAJAR en JavaScript cuando haya una plataforma configurada.
+- Deuda: avisar en el editor al ligar un valor libre a un campo Alfa 40/64/128.
+
+---
+
 ## 2026-12-27 — FWK_DISCO en JavaScript
 
 **Hecho**

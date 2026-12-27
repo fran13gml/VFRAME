@@ -45,6 +45,22 @@ function fecha(d) {
   return String(d);
 }
 
+// ¿Es la carpeta de datos de las instancias? Allí están los proyectos (.vca, .vcd) y las bases de datos: un error de
+// ruta o un borrado tocaría la solución. Se mira la senda y si hay proyectos en la raíz. [VALIDAR] con más vServers.
+var instanciasVistas = {};
+function esDeInstancias(senda) {
+  if (instanciasVistas.hasOwnProperty(senda)) return instanciasVistas[senda];
+  var si = /\/Velneo-vServer\/DataBase(\/|$)/i.test(senda);
+  if (!si) {
+    try {
+      var d = new VDir(senda);
+      if (d.exists() && d.load(["*.vca", "*.vcd", "*.vin"], VDir.FilterFiles | VDir.FilterDirs, 0)) si = d.count() > 0;
+    } catch (e) { /* sin permiso para listar: lo decidirá la operación */ }
+  }
+  instanciasVistas[senda] = si;
+  return si;
+}
+
 // «VFRAME/a/b.pdf» → { carpeta, relativa: "a/b.pdf", fisica: "/opt/velneo/VFRAME/a/b.pdf" }
 function resolver(ruta, permitirRaiz) {
   var r = String(ruta || "");
@@ -63,6 +79,7 @@ function resolver(ruta, permitirRaiz) {
   }
   if (!limpias.length && !permitirRaiz) fallo("La ruta apunta a la carpeta, no a un fichero");
   var base = CARPETAS[carpeta].replace(/\/+$/, "");
+  if (esDeInstancias(base)) fallo("La carpeta " + carpeta + " tiene ficheros de instancias de Velneo: VFRAME no la usa (DISCO-VIRTUAL.md §8.3)");
   var relativa = limpias.join("/");
   return { carpeta: carpeta, relativa: relativa, ruta: carpeta + (relativa ? "/" + relativa : ""), fisica: base + (relativa ? "/" + relativa : ""), base: base };
 }
@@ -156,7 +173,11 @@ function entrada(ruta, info) {
 var OPERACIONES = {
   carpetas: function () {
     var out = [];
-    for (var c in CARPETAS) if (CARPETAS.hasOwnProperty(c)) out.push({ nombre: c, existe: !!new VDir(CARPETAS[c]).exists() });
+    for (var c in CARPETAS) {
+      if (!CARPETAS.hasOwnProperty(c)) continue;
+      var existe = !!new VDir(CARPETAS[c]).exists();
+      out.push({ nombre: c, existe: existe, instancias: existe && esDeInstancias(CARPETAS[c]) });
+    }
     return out;
   },
 

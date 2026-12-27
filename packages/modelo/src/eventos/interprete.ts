@@ -21,6 +21,7 @@ import { esComandoDatos, filtrosDe, LIMITE_PROCESAR, LOTE_PROCESAR, origenDe, ty
 import { GS, interpretarGs1 } from "../codigos/gs1.js";
 import { decodificarEpc } from "../codigos/epc.js";
 import { extraerPatron } from "./serie5.js";
+import { esComandoDisco, type ComandoDisco } from "./serie8.js";
 
 export type TipoAviso = "info" | "exito" | "aviso" | "error";
 type Primitivo = string | number | boolean | null;
@@ -121,6 +122,14 @@ export interface Anfitrion {
   /** Guarda en un campo objeto: el servidor comprueba instrucción, campo, tamaño, perfil y reglas. */
   guardarFichero?(p: PeticionServidor, valores: { clave: unknown; fichero: Fichero }): Promise<void>;
   descargarDatos?(nombre: string, datos: string): void;
+  /**
+   * Disco del servidor (DISCO-VIRTUAL.md): el servidor de VFRAME comprueba la instrucción, la carpeta y el rol, y
+   * habla con FWK_DISCO. `ruta` (y `nueva`) relativas a la carpeta de la instrucción. Un fichero que no existe sale
+   * como ErrorManejador con código «noExiste».
+   */
+  disco?(p: PeticionServidor, op: { cmd: ComandoDisco; ruta: string; nueva?: string; fichero?: Fichero; sobrescribir?: boolean; maximo?: number }): Promise<{ resultado?: unknown; fichero?: Fichero }>;
+  /** Enseña una imagen (visor de la app). Sin él, se descarga. */
+  verImagen?(f: Fichero): Promise<void>;
   /** Imprimir informe: el servidor ejecuta el proceso de la definición y devuelve el PDF (base64) como fichero. */
   informe?(p: PeticionServidor, argumentos: Record<string, Primitivo>): Promise<Fichero>;
   /** Vista previa de un PDF (espera a que se cierre) e imprimir un PDF directamente. */
@@ -1425,6 +1434,7 @@ async function uno(
     }
     default:
       if (esComandoDatos(i.cmd)) return comandoDatos(i, ruta, m, e, sub);
+      if (esComandoDisco(i.cmd)) return comandoDisco(i.cmd, i, ruta, m, e, sub);
       throw new ErrorManejador(`El comando ${i.cmd} aún no se puede ejecutar aquí`);
   }
 }
@@ -1525,6 +1535,46 @@ async function conSiError(x: unknown, i: Instruccion, m: Marco, _e: EntornoEjecu
   } finally {
     m.error = anterior;
   }
+}
+
+/** Disco del servidor: la ruta se calcula aquí; carpeta, destino y permisos los decide el servidor (serie8.ts). */
+async function comandoDisco(cmd: ComandoDisco, i: Instruccion, ruta: RutaInstruccion, m: Marco, e: EntornoEjecucion, sub: (clave: string, bucle?: boolean) => Promise<void>): Promise<void> {
+  const a = e.anfitrion;
+  const s = (k: string) => (typeof i[k] === "string" ? (i[k] as string) : "");
+  try {
+    if (!a.disco) throw new ErrorManejador("Aquí no se puede hablar con el disco del servidor");
+    const op: Parameters<NonNullable<Anfitrion["disco"]>>[1] = { cmd, ruta: i.ruta === undefined || i.ruta === "" ? "" : texto(i.ruta, m, e) };
+    if (cmd === "moverEnDisco") op.nueva = texto(i.nueva, m, e);
+    if (cmd === "listarDisco") op.maximo = Math.max(1, Math.min(5000, Math.trunc(Number(i.maximo ?? 500)) || 500));
+    if (cmd === "subirAlDisco") {
+      const f = comoFichero(valor(i.fichero, m, e));
+      if (!f) throw new ErrorManejador("Eso no es un fichero (usa la variable de «Elegir ficheros», «Hacer foto» o «Generar código»)", "valor");
+      op.fichero = f;
+      op.sobrescribir = i.sobrescribir === true;
+    }
+    const r = await a.disco({ cadena: m.cadena, ruta }, op);
+    if (cmd === "bajarDelDisco") {
+      const f = r.fichero;
+      if (!f) throw new ErrorManejador("No ha llegado el fichero");
+      const nombre = (i.nombre ? texto(i.nombre, m, e) : "") || f.nombre;
+      const fichero = { ...f, nombre };
+      if (s("variable")) asignar(s("variable"), fichero, m, e);
+      const accion = s("accion") || "ver";
+      if (accion === "ver" && fichero.tipo === "application/pdf" && a.verPdf) await a.verPdf(fichero);
+      else if (accion === "ver" && /^image\//.test(fichero.tipo) && a.verImagen) await a.verImagen(fichero);
+      else if (accion !== "variable") {
+        if (!a.descargarDatos) throw new ErrorManejador("Aquí no se pueden descargar ficheros");
+        a.descargarDatos(fichero.nombre, fichero.datos);
+      }
+    } else if (s("variable")) asignar(s("variable"), r.resultado ?? null, m, e);
+  } catch (x) {
+    if (x instanceof ErrorManejador && x.codigo === "noExiste" && buscarComando(cmd)?.subramas?.some((y) => y.clave === "siNoExiste")) {
+      await sub("siNoExiste");
+      return;
+    }
+    return conSiError(x, i, m, e, sub);
+  }
+  await sub("siOk");
 }
 
 /** Cargar lista, Leer, Alta, Modificar, Eliminar y ¿Ya existe?: valores aquí, el resto lo pone el servidor. */

@@ -11,6 +11,7 @@ import { navegacionPropuesta, ponerEnMenu } from "../navegacion.js";
 import { aplicarOperaciones, idLibre, type Operacion } from "../operaciones.js";
 import { validarApp, type AppCargada, type Problema } from "../validar.js";
 import { tareasVelneo, type TareaVelneo } from "./tareas-velneo.js";
+import { Documentos } from "../documentos.js";
 
 // ---------------------------------------------------------------- formato
 
@@ -90,6 +91,11 @@ export const ProcesoNecesario = z.object({
   entradas: z.array(z.object({ nombre: z.string(), tipo: z.string(), descripcion: z.string().optional() })).default([]),
   salidas: z.array(z.object({ nombre: z.string(), tipo: z.string(), descripcion: z.string().optional() })).default([]),
   pasos: z.array(z.string()).default([]),
+  /**
+   * El proceso como script JavaScript de Velneo (ES5), listo para pegar en un proceso JavaScript con acceso web.
+   * VFRAME lo entrega como fichero <ID>.js en las tareas de Velneo.
+   */
+  js: z.string().max(60_000).optional(),
   /** Páginas de la documentación de Velneo en que se apoya. */
   doc: z.array(z.string()).optional(),
 });
@@ -111,6 +117,8 @@ export const Esbozo = z.object({
   retoques: z.array(RetoqueEsbozo).default([]),
   procesosNecesarios: z.array(ProcesoNecesario).default([]),
   cambiosVelneo: z.array(CambioVelneo).default([]),
+  /** app.json › documentos (dónde van los ficheros): se MEZCLA con lo que ya tenga la app (destinos y carpetas). */
+  documentos: z.record(z.string(), z.unknown()).optional(),
   preguntas: z.array(z.string()).default([]),
 });
 export type Esbozo = z.infer<typeof Esbozo>;
@@ -239,6 +247,20 @@ export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, cru
       problemas.push({ nivel: "error", donde, mensaje: e instanceof Error ? e.message : String(e) });
     }
   };
+
+  // Ficheros (app.json › documentos): antes que las páginas, que los usan. Se mezcla con lo que ya hay.
+  if (esbozo.documentos) {
+    const previo = actual.app.documentos;
+    const nuevo = esbozo.documentos as { destinos?: Record<string, Record<string, unknown>> } & Record<string, unknown>;
+    const destinos: Record<string, unknown> = { ...(previo?.destinos ?? {}) };
+    for (const [id, d] of Object.entries(nuevo.destinos ?? {})) {
+      const antes = destinos[id] as { tipo?: string; carpetas?: Record<string, unknown> } | undefined;
+      destinos[id] = antes?.tipo === "disco" && d.tipo === "disco" ? { ...antes, ...d, carpetas: { ...(antes.carpetas ?? {}), ...((d.carpetas as Record<string, unknown>) ?? {}) } } : d;
+    }
+    const r = Documentos.safeParse({ ...(previo ?? {}), ...nuevo, destinos, porDefecto: nuevo.porDefecto ?? previo?.porDefecto ?? Object.keys(destinos)[0] });
+    if (!r.success) problemas.push(...zodAProblemas("esbozo › documentos", r.error));
+    else aplicar([{ op: "cambiarApp", ruta: ["documentos"], valor: r.data }], "esbozo › documentos");
+  }
 
   // Páginas nuevas.
   esbozo.paginas.forEach((pe, i) => {

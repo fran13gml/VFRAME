@@ -38,6 +38,7 @@ import { ComboCliente, InterruptorCliente, OpcionesCliente, type OpcionCliente }
 import { buscarOpciones, dependenciasOpciones, opcionesFijas, propsBuscador, propsOpciones } from "@/lib/opciones";
 import { cargarLineas, propsLineas } from "@/lib/lineas";
 import { LineasCliente } from "./Lineas";
+import { DocumentosCliente, ExploradorDiscoCliente } from "./Ficheros";
 import { GraficoCliente } from "./Grafico";
 import { EsqueletoComponente } from "./Esqueleto";
 import { datosGrafico } from "@/lib/graficos/datos";
@@ -93,6 +94,8 @@ const componentes: Record<string, ComponenteRuntime> = {
   combo: Combo,
   buscadorMaestro: Combo,
   subrejilla: Subrejilla,
+  exploradorDisco: ExploradorDisco,
+  documentos: Documentos,
   grafico: Grafico,
   kpi: Kpi,
   tarjetas: Tarjetas,
@@ -1305,6 +1308,55 @@ async function Subrejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRend
         diseno={!!ctx.diseno}
       />
     </section>
+  );
+}
+
+/** Explorador de disco: lo que puede hacer lo vuelve a decidir el servidor en cada petición (lib/ficheros-peticion.ts). */
+function ExploradorDisco({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  const p = (nodo.props ?? {}) as Record<string, unknown>;
+  const escribe = estado.activo && !estado.soloLectura;
+  const doc = ctx.app.app.documentos;
+  const destino = doc?.destinos[typeof p.destino === "string" && p.destino ? p.destino : doc.porDefecto];
+  const carpeta = destino?.tipo === "disco" && typeof p.carpeta === "string" ? destino.carpetas[p.carpeta] : undefined;
+  const rol = ctx.valores.usuario.rol;
+  const puede = (l: string[] | undefined) => !!l && (l.includes("*") || l.includes(rol));
+  return (
+    <div className={clases("vf-bloque-ficheros", estado)} data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
+      <ExploradorDiscoCliente
+        pagina={ctx.pagina.id}
+        nodo={nodo.id}
+        camino={ctx.camino}
+        titulo={typeof p.titulo === "string" ? p.titulo : ""}
+        tipos={typeof p.tipos === "string" ? p.tipos : ""}
+        diseno={!!ctx.diseno}
+        navegar={p.navegar !== false}
+        permitirSubir={escribe && p.permitirSubir !== false && puede(carpeta?.escribir)}
+        permitirCrearCarpetas={escribe && p.permitirCrearCarpetas !== false && puede(carpeta?.escribir)}
+        permitirRenombrar={escribe && p.permitirRenombrar !== false && puede(carpeta?.escribir)}
+        permitirEliminar={escribe && p.permitirEliminar === true && puede(carpeta?.borrar)}
+        conElegir={ctx.pagina.conexiones.some((c) => c.control === nodo.id && c.senal === "alElegirFichero")}
+      />
+    </div>
+  );
+}
+
+/** Documentos de la ficha: se cargan desde el navegador (no retrasan la ficha); en un alta, aún no hay. */
+function Documentos({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
+  if (!ctx.formulario) return <div className="aviso aviso-error">Los documentos van dentro de una ficha</div>;
+  const p = (nodo.props ?? {}) as Record<string, unknown>;
+  return (
+    <div className={clases("vf-bloque-ficheros", estado)} data-nodo={nodo.id} aria-disabled={!estado.activo || undefined}>
+      <DocumentosCliente
+        pagina={ctx.pagina.id}
+        nodo={nodo.id}
+        camino={ctx.camino}
+        titulo={typeof p.titulo === "string" ? p.titulo : ""}
+        tipos={typeof p.tipos === "string" ? p.tipos : ""}
+        diseno={!!ctx.diseno}
+        alta={!ctx.formulario.registro}
+        confirmarEliminar={typeof p.confirmarEliminar === "string" && p.confirmarEliminar ? p.confirmarEliminar : "¿Quitar este documento?"}
+      />
+    </div>
   );
 }
 

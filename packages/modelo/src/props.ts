@@ -44,6 +44,10 @@ export type Control =
   | { control: "control"; tipos?: readonly string[]; propPadre?: string }
   | { control: "variable"; ambito: "local" | "sesion" }
   | { control: "proceso" }
+  /** Destino de ficheros de app.json › documentos (vacío = el de por defecto). */
+  | { control: "destinoFicheros"; solo?: "disco" }
+  /** Carpeta compartida del destino de disco de la prop hermana `propDestino` (app.json › documentos). */
+  | { control: "carpetaDisco"; propDestino: string }
   | { control: "busqueda" }
   /** Una tabla de Velneo (del esquema). */
   | { control: "tabla" }
@@ -281,6 +285,14 @@ export const prop = {
   },
   proceso(o: Base & { requerida?: boolean }) {
     return cerrar(z.union([idVelneo, z.literal("")]), o, { control: "proceso" });
+  },
+  /** Destino de ficheros de app.json › documentos; vacío = el de por defecto. `solo: "disco"` = solo carpetas del disco. */
+  destinoFicheros(o: Base & { solo?: "disco" }) {
+    return cerrar(z.union([idNodo, z.literal("")]), o, { control: "destinoFicheros", ...(o.solo ? { solo: o.solo } : {}) });
+  },
+  /** Carpeta compartida del destino de la prop hermana (solo destinos de disco). */
+  carpetaDisco(o: Base & { requerida?: boolean; propDestino: string }) {
+    return cerrar(z.union([z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/), z.literal("")]), o, { control: "carpetaDisco", propDestino: o.propDestino });
   },
   /** Búsqueda de Velneo (id del esquema). */
   busqueda(o: Base & { requerida?: boolean }) {

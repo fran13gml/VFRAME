@@ -912,3 +912,40 @@ html.vf-modo-diseno .vf-espaciador { min-height: 12px; min-width: 12px; backgrou
 .controlado[data-vf-estilo="apagado"] > * { opacity: 0.5; filter: grayscale(1); }
 .barra-seleccion .modificar-bloque { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .barra-seleccion .modificar-bloque :is(select, input) { min-width: 120px; }
+
+/* ---------------------------------------------------------------- ficheros: explorador de disco y documentos */
+.vf-bloque-ficheros { grid-column: 1 / -1; min-width: 0; }
+.vf-ficheros { border: 1px solid var(--borde); border-radius: calc(var(--radio) + 2px); background: var(--superficie); padding: 10px 12px; transition: box-shadow .15s, border-color .15s; }
+.vf-ficheros-encima { border-color: var(--principal); box-shadow: 0 0 0 3px var(--principal-suave); }
+.vf-ficheros-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.vf-ficheros-cabecera h3 { margin: 0; font-size: 15px; }
+.vf-ficheros-cuenta { font-size: 12px; color: var(--suave); background: var(--superficie-2); border-radius: 999px; padding: 1px 8px; }
+.vf-ficheros-acciones { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.vf-ficheros-boton { display: inline-flex; align-items: center; gap: 6px; }
+.vf-migas { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 13px; }
+.vf-migas span { display: inline-flex; align-items: center; gap: 2px; color: var(--suave); }
+.vf-migas .enlace { font-size: 13px; text-decoration: none; }
+.vf-migas .enlace:disabled { color: var(--texto); cursor: default; font-weight: 600; }
+.vf-ficheros-lista { list-style: none; margin: 0; padding: 0; }
+.vf-fichero { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px 12px; padding: 6px 4px; border-top: 1px solid var(--superficie-2); font-size: 14px; }
+.vf-fichero:first-child { border-top: 0; }
+.vf-fichero:hover { background: var(--superficie-2); }
+.vf-fichero-icono { display: inline-flex; color: var(--suave); }
+.vf-fichero-texto { display: flex; flex-direction: column; min-width: 0; }
+.vf-fichero-texto small { color: var(--suave); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-fichero-nombre { text-align: left; font-size: 14px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; color: var(--texto); }
+button.vf-fichero-nombre { color: var(--principal); }
+button.vf-fichero-nombre:hover:not(:disabled) { text-decoration: underline; }
+.vf-fichero-dato { color: var(--suave); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vf-fichero-botones { display: inline-flex; gap: 2px; justify-content: flex-end; }
+.vf-fichero-botones .icono-boton, .vf-fichero-botones .vf-ficheros-boton { min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--radio-p); background: transparent; color: var(--suave); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.vf-fichero-botones .icono-boton:hover, .vf-fichero-botones .vf-ficheros-boton:hover { background: var(--superficie); color: var(--texto); border-color: var(--borde); }
+.vf-fichero-botones .peligro:hover { color: var(--error); }
+.vf-fichero-confirmar { font-size: 13px; white-space: nowrap; }
+.vf-fichero-renombrar { padding: 4px 8px; border: 1px solid var(--borde-fuerte); border-radius: var(--radio-p); font: inherit; }
+.vf-ficheros-vacio, .vf-ficheros-cargando { color: var(--suave); font-size: 13px; margin: 8px 2px; }
+.vf-visor-imagen { max-width: 100%; max-height: calc(100vh - 140px); object-fit: contain; margin: 0 auto; display: block; background: var(--superficie-2); }
+@media (max-width: 640px) {
+  .vf-fichero { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .vf-fichero .vf-fichero-dato { display: none; }
+}
