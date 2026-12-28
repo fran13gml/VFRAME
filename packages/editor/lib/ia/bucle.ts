@@ -40,6 +40,8 @@ export type EventoIA =
   | { tipo: "preguntas"; resumen: string; preguntas: PreguntaConOpciones[]; uso: UsoIA }
   | { tipo: "plan"; resumen: string; plan: PlanApp; avisos: string[]; uso: UsoIA }
   | { tipo: "texto"; texto: string; uso: UsoIA }
+  /** Lo gastado en toda la petición (lo manda la ruta al final, haya ido bien o no). */
+  | { tipo: "uso"; uso: UsoIA; ms: number }
   | { tipo: "error"; mensaje: string };
 
 const MAX_LLAMADAS = 12;
@@ -62,7 +64,7 @@ const listaProblemas = (ps: Problema[]) =>
     .map((p) => `- [${p.nivel}] ${p.donde}: ${p.mensaje}`)
     .join("\n") + (ps.length > 25 ? `\n… y ${ps.length - 25} más` : "");
 
-export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fetch; app: AppCargada; esquema: EsquemaLock | null; paginaAbierta?: string; historial: TurnoChat[]; peticion: string; senal?: AbortSignal }): AsyncGenerator<EventoIA> {
+export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fetch; app: AppCargada; esquema: EsquemaLock | null; paginaAbierta?: string; historial: TurnoChat[]; peticion: string; senal?: AbortSignal; /** Se va sumando aquí lo gastado (también si la petición acaba en error). */ uso?: UsoIA }): AsyncGenerator<EventoIA> {
   const sistema = sistemaIA(o.app, o.esquema, o.paginaAbierta && o.app.paginas.some((p) => p.id === o.paginaAbierta) ? o.paginaAbierta : undefined);
   // El historial se pasa como texto; los turnos seguidos del mismo rol se juntan (la API pide alternarlos).
   const mensajes: MensajeIA[] = [];
@@ -72,7 +74,9 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
     else mensajes.push({ rol: t.rol, bloques: [{ tipo: "texto", texto: t.texto }] });
   }
   if (mensajes[0]?.rol === "asistente") mensajes.shift();
-  const uso: UsoIA = { entrada: 0, salida: 0, cache: 0 };
+  const uso: UsoIA = o.uso ?? { entrada: 0, salida: 0, cache: 0 };
+  uso.cacheEscrita ??= 0;
+  uso.llamadas ??= 0;
   let correcciones = 0;
   let ultima: PropuestaIA | null = null;
   let impactoOfrecido = false;
@@ -90,6 +94,8 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
     uso.entrada += r.uso.entrada;
     uso.salida += r.uso.salida;
     uso.cache += r.uso.cache;
+    uso.cacheEscrita = (uso.cacheEscrita ?? 0) + (r.uso.cacheEscrita ?? 0);
+    uso.llamadas = (uso.llamadas ?? 0) + 1;
     mensajes.push({ rol: "asistente", bloques: r.bloques });
     const llamadas = r.bloques.filter((b): b is Extract<BloqueIA, { tipo: "herramienta" }> => b.tipo === "herramienta");
     if (!llamadas.length) {

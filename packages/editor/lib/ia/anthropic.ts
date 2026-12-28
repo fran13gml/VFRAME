@@ -59,11 +59,11 @@ export class ProveedorAnthropic implements ProveedorIA {
         throw new ErrorProveedor(`No se puede hablar con la IA (${this.o.url}): ${(e as Error)?.message ?? e}`, true);
       }
       if (r.ok) {
-        const d = (await r.json()) as { content: BloqueApi[]; stop_reason: string; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number } };
+        const d = (await r.json()) as { content: BloqueApi[]; stop_reason: string; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } };
         return {
           bloques: d.content.map(deApi).filter((b): b is BloqueIA => !!b),
           parada: d.stop_reason === "tool_use" ? "herramienta" : d.stop_reason === "max_tokens" ? "limite" : "fin",
-          uso: { entrada: d.usage?.input_tokens ?? 0, salida: d.usage?.output_tokens ?? 0, cache: d.usage?.cache_read_input_tokens ?? 0 },
+          uso: { entrada: d.usage?.input_tokens ?? 0, salida: d.usage?.output_tokens ?? 0, cache: d.usage?.cache_read_input_tokens ?? 0, cacheEscrita: d.usage?.cache_creation_input_tokens ?? 0 },
         };
       }
       const err = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;

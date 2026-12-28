@@ -97,7 +97,7 @@ describe("proveedor Claude (API de mensajes)", () => {
     expect(r).toEqual({
       bloques: [{ tipo: "texto", texto: "Miro" }, { tipo: "herramienta", id: "tu1", nombre: "ver_tablas", entrada: { tablas: ["ART_M"] } }],
       parada: "herramienta",
-      uso: { entrada: 10, salida: 5, cache: 900 },
+      uso: { entrada: 10, salida: 5, cache: 900, cacheEscrita: 0 },
     });
   });
 

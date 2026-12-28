@@ -1253,3 +1253,4 @@ select.entrada { padding-right: 26px; }
 .rev-acciones { display: flex; gap: 12px; margin-top: 2px; }
 .rev-error { color: #b42318; } .rev-mejora { color: #b54708; } .rev-info { color: #475467; }
 .rev-velneo-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ia-uso { align-self: flex-end; font-size: 11px; color: var(--texto-2); font-variant-numeric: tabular-nums; padding: 0 4px; }

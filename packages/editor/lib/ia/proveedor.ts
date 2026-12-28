@@ -23,6 +23,10 @@ export interface UsoIA {
   salida: number;
   /** Tokens leídos de la caché del prompt (el catálogo). */
   cache: number;
+  /** Tokens escritos en la caché (la primera vez, o cuando caduca a los 5 minutos). */
+  cacheEscrita?: number;
+  /** Llamadas a la API en esta petición (herramientas, correcciones…). */
+  llamadas?: number;
 }
 
 export interface RespuestaIA {

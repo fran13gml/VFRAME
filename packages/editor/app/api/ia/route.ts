@@ -4,6 +4,7 @@
  */
 import { validarEstructura, ficheroDe } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
+import type { UsoIA } from "@/lib/ia/proveedor";
 import { generar, type TurnoChat } from "@/lib/ia/bucle";
 import { proveedorConfigurado } from "@/lib/ia/proveedor";
 import { iaPermitida as permitido, mismoOrigen } from "@/lib/ia/acceso";
@@ -48,13 +49,23 @@ export async function POST(req: Request) {
   const codificar = new TextEncoder();
   const cuerpoRespuesta = new ReadableStream<Uint8Array>({
     async start(c) {
+      const uso: UsoIA = { entrada: 0, salida: 0, cache: 0, cacheEscrita: 0, llamadas: 0 };
+      const t0 = Date.now();
       try {
-        for await (const ev of generar({ proveedor, app: r.cargada!, esquema, ...(typeof cuerpo.paginaAbierta === "string" ? { paginaAbierta: cuerpo.paginaAbierta } : {}), historial, peticion, senal: req.signal })) {
+        for await (const ev of generar({ proveedor, app: r.cargada!, esquema, ...(typeof cuerpo.paginaAbierta === "string" ? { paginaAbierta: cuerpo.paginaAbierta } : {}), historial, peticion, senal: req.signal, uso })) {
           c.enqueue(codificar.encode(`${JSON.stringify(ev)}\n`));
         }
       } catch (e) {
         c.enqueue(codificar.encode(`${JSON.stringify({ tipo: "error", mensaje: e instanceof Error ? e.message : String(e) })}\n`));
       } finally {
+        const ms = Date.now() - t0;
+        // Para medir lo que gasta la IA: una línea por petición en la consola del editor (sin la petición ni datos).
+        console.log(`[vframe] IA ${proveedor.nombre}: ${uso.llamadas} llamadas, entrada ${uso.entrada} (+${uso.cache} de caché leída, +${uso.cacheEscrita} escrita), salida ${uso.salida}, ${(ms / 1000).toFixed(1)} s`);
+        try {
+          c.enqueue(codificar.encode(`${JSON.stringify({ tipo: "uso", uso, ms })}\n`));
+        } catch {
+          /* el navegador ya cortó */
+        }
         c.close();
       }
     },

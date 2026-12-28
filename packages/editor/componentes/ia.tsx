@@ -40,7 +40,33 @@ type Entrada =
   | { rol: "asistente"; tipo: "preguntas"; resumen: string; preguntas: PreguntaConOpciones[]; respondida?: boolean }
   | { rol: "asistente"; tipo: "plan"; resumen: string; plan: PlanApp; avisos: string[]; estado: "pendiente" | "aceptada" | "descartada" }
   | { rol: "asistente"; tipo: "texto"; texto: string }
-  | { rol: "asistente"; tipo: "error"; texto: string };
+  | { rol: "asistente"; tipo: "error"; texto: string }
+  /** Lo que gastó la petición anterior (no se le cuenta a la IA). */
+  | { rol: "asistente"; tipo: "uso"; uso: UsoIA; ms: number };
+
+export interface UsoIA {
+  entrada: number;
+  salida: number;
+  cache: number;
+  cacheEscrita?: number;
+  llamadas?: number;
+}
+const num = (n: number) => n.toLocaleString("es-ES");
+/** Total de lo gastado en este chat (para medir cuánto cuesta una app). */
+function totalUso(chat: Entrada[]) {
+  const t = { peticiones: 0, entrada: 0, salida: 0, cache: 0, cacheEscrita: 0, llamadas: 0, ms: 0 };
+  for (const e of chat)
+    if (e.rol === "asistente" && e.tipo === "uso") {
+      t.peticiones++;
+      t.entrada += e.uso.entrada;
+      t.salida += e.uso.salida;
+      t.cache += e.uso.cache;
+      t.cacheEscrita += e.uso.cacheEscrita ?? 0;
+      t.llamadas += e.uso.llamadas ?? 0;
+      t.ms += e.ms;
+    }
+  return t;
+}
 
 const EJEMPLOS = [
   "Una pantalla de artículos con filtros por familia y un botón para recalcular precios",
@@ -151,12 +177,13 @@ function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setC
         resto = lineas.pop() ?? "";
         for (const l of lineas) {
           if (!l.trim()) continue;
-          const ev = JSON.parse(l) as { tipo: string; texto?: string; mensaje?: string; propuesta?: Propuesta; resumen?: string; preguntas?: PreguntaConOpciones[]; plan?: PlanApp; avisos?: string[] };
+          const ev = JSON.parse(l) as { tipo: string; texto?: string; mensaje?: string; propuesta?: Propuesta; resumen?: string; preguntas?: PreguntaConOpciones[]; plan?: PlanApp; avisos?: string[]; uso?: UsoIA; ms?: number };
           if (ev.tipo === "estado") setEstado(ev.texto ?? "");
           else if (ev.tipo === "propuesta") setChat((c) => [...c.map((e) => (e.rol === "asistente" && e.tipo === "propuesta" && e.estado === "pendiente" ? { ...e, estado: "descartada" as const } : e)), { rol: "asistente", tipo: "propuesta", propuesta: ev.propuesta!, estado: "pendiente" }]);
           else if (ev.tipo === "preguntas") setChat((c) => [...c, { rol: "asistente", tipo: "preguntas", resumen: ev.resumen ?? "", preguntas: ev.preguntas ?? [] }]);
           else if (ev.tipo === "plan") setChat((c) => [...c.map((e) => (e.rol === "asistente" && e.tipo === "plan" && e.estado === "pendiente" ? { ...e, estado: "descartada" as const } : e)), { rol: "asistente", tipo: "plan", resumen: ev.resumen ?? "", plan: ev.plan!, avisos: ev.avisos ?? [], estado: "pendiente" }]);
           else if (ev.tipo === "texto") setChat((c) => [...c, { rol: "asistente", tipo: "texto", texto: ev.texto ?? "" }]);
+          else if (ev.tipo === "uso" && ev.uso) setChat((c) => [...c, { rol: "asistente", tipo: "uso", uso: ev.uso!, ms: ev.ms ?? 0 }]);
           else if (ev.tipo === "error") setChat((c) => [...c, { rol: "asistente", tipo: "error", texto: ev.mensaje ?? "Error" }]);
         }
       }
@@ -197,7 +224,7 @@ function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setC
   };
 
   return (
-    <Ventana titulo="Crear con IA" sub={disponible?.disponible ? `${disponible.nombre} · solo ve la estructura (tablas, campos, páginas), nunca tus datos` : "Pide pantallas o cambios con tus palabras"} alCerrar={alCerrar} ancho={1180} pie={<PieIA ocupado={!!estado} alCancelar={() => cancelar.current?.abort()} />}>
+    <Ventana titulo="Crear con IA" sub={disponible?.disponible ? `${disponible.nombre} · solo ve la estructura (tablas, campos, páginas), nunca tus datos${(() => { const t = totalUso(chat); return t.peticiones ? ` · en este chat: ${t.peticiones} peticiones, ${num(t.entrada + t.cache + t.cacheEscrita)} tokens de entrada (${num(t.cache)} de caché), ${num(t.salida)} de salida` : ""; })()}` : "Pide pantallas o cambios con tus palabras"} alCerrar={alCerrar} ancho={1180} pie={<PieIA ocupado={!!estado} alCancelar={() => cancelar.current?.abort()} />}>
       <div className="ia-cuerpo">
         <div className="ia-chat">
           <div className="ia-mensajes" aria-live="polite">
@@ -278,6 +305,12 @@ function PieIA({ ocupado, alCancelar }: { ocupado: boolean; alCancelar: () => vo
 
 function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, alAceptarPlan, alDescartarPlan, ocupado }: { e: Entrada; alAceptar: (p: Propuesta) => void; alDescartar: (p: Propuesta) => void; alResponder: (t: string) => void; alPedir: (t: string) => void; alAceptarPlan: (p: PlanApp) => void; alDescartarPlan: (p: PlanApp) => void; ocupado: boolean }) {
   if (e.rol === "usuario") return <div className="ia-msg ia-usuario">{e.texto}</div>;
+  if (e.tipo === "uso")
+    return (
+      <div className="ia-uso" title="Tokens de la API de Anthropic en esta petición. La caché leída cuesta una décima parte; la escrita, un 25 % más.">
+        {e.uso.llamadas ?? 0} llamada{e.uso.llamadas === 1 ? "" : "s"} · entrada {num(e.uso.entrada)} + caché {num(e.uso.cache)} leída{e.uso.cacheEscrita ? ` / ${num(e.uso.cacheEscrita)} escrita` : ""} · salida {num(e.uso.salida)} · {(e.ms / 1000).toFixed(1)} s
+      </div>
+    );
   if (e.tipo === "error")
     return (
       <div className="ia-msg ia-error" role="alert">
