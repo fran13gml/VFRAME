@@ -9,7 +9,7 @@
  */
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { Pagina, type App, type ElementoMenu } from "./esquemas.js";
-import { idLibre, type Operacion } from "./operaciones.js";
+import { aplicarOperaciones, idLibre, type Operacion } from "./operaciones.js";
 import { paginasDePlantilla, rutaDeId, rutasChocan, type TipoPlantilla } from "./plantillas-pagina.js";
 import type { AppCargada } from "./validar.js";
 
@@ -248,4 +248,30 @@ export function peticionIAModulo(plan: PlanApp, paginas: readonly Pick<Pagina, "
     ...lineas,
     "Usa exactamente esos ids. Enlaza con las listas y fichas del módulo que ya existan cuando tenga sentido.",
   ].join("\n");
+}
+
+/**
+ * Genera las listas y fichas pendientes de TODOS los módulos (sin IA), encadenando: cada módulo ve lo que crearon los
+ * anteriores (rutas, menú). Un solo paso para deshacer en el editor.
+ */
+export function generarTodo(c: AppCargada, esquema: EsquemaLock | null): ModuloGenerado {
+  const plan = leerPlan(c.app);
+  const res: ModuloGenerado = { operaciones: [], creadas: [], paraIA: [], avisos: [] };
+  if (!plan) return { ...res, avisos: ["La app no tiene plan"] };
+  let actual = c;
+  for (const m of plan.modulos) {
+    const g = generarModulo(actual, esquema, m.id);
+    res.avisos.push(...g.avisos.map((a) => `${m.titulo}: ${a}`));
+    res.paraIA.push(...g.paraIA);
+    if (!g.operaciones.length) continue;
+    try {
+      actual = aplicarOperaciones(actual, g.operaciones).app;
+    } catch (e) {
+      res.avisos.push(`${m.titulo}: ${e instanceof Error ? e.message : String(e)}`);
+      continue;
+    }
+    res.operaciones.push(...g.operaciones);
+    res.creadas.push(...g.creadas);
+  }
+  return res;
 }

@@ -7,7 +7,7 @@
 import { AlertTriangle, BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Download, Hand, Loader2, Network, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { aplicarOperaciones, declaradoDeApp, estadoTareas, mezclarDeclarado, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaConOpciones, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
+import { aplicarOperaciones, declaradoDeApp, estadoTareas, generarTodo, mezclarDeclarado, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaConOpciones, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
 import { accionActualizarEsquema, enviarBorrador } from "@/app/acciones";
 import { useEditor } from "./estado";
 import { descargarTexto } from "@/lib/descargar";
@@ -202,6 +202,15 @@ function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setC
     ed.hacer([{ op: "cambiarApp", ruta: ["plan"], valor: plan }], "IA: plan de la app");
     marcarPlan(plan, "aceptada");
   };
+  const generarPlan = () => {
+    const g = generarTodo(ed.app, ed.esquema);
+    if (g.operaciones.length) ed.hacer(g.operaciones, "Generar todos los módulos", g.creadas[0] ? { tipo: "pagina", pagina: g.creadas[0] } : undefined);
+    setChat((c) => [...c, { rol: "asistente", tipo: "texto", texto: g.operaciones.length ? `Hechas ${g.creadas.length} páginas (listas y fichas)${g.paraIA.length ? `; ${g.paraIA.length} son para la IA: pídelas desde la pestaña Plan` : ""}.${g.avisos.length ? ` Avisos: ${g.avisos.join("; ")}` : ""}` : `No había listas ni fichas pendientes.${g.avisos.length ? ` ${g.avisos.join("; ")}` : ""}` }]);
+  };
+  const verPlan = () => {
+    ed.setCentro("plan");
+    alCerrar();
+  };
   const responder = (i: number, texto: string) => {
     setChat((c) => c.map((e, j) => (j === i && e.rol === "asistente" && e.tipo === "preguntas" ? { ...e, respondida: true } : e)));
     void enviar(texto);
@@ -247,7 +256,7 @@ function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setC
               </div>
             )}
             {chat.map((e, i) => (
-              <MensajeChat key={i} e={e} alAceptar={aceptar} alDescartar={(p) => marcar(p, "descartada")} alResponder={(t) => responder(i, t)} alPedir={(t) => void enviar(t)} alAceptarPlan={aceptarPlan} alDescartarPlan={(p) => marcarPlan(p, "descartada")} ocupado={!!estado} />
+              <MensajeChat key={i} e={e} alAceptar={aceptar} alDescartar={(p) => marcar(p, "descartada")} alResponder={(t) => responder(i, t)} alPedir={(t) => void enviar(t)} alAceptarPlan={aceptarPlan} alDescartarPlan={(p) => marcarPlan(p, "descartada")} alGenerarPlan={generarPlan} alVerPlan={verPlan} ocupado={!!estado} />
             ))}
             {estado && (
               <div className="ia-estado">
@@ -303,7 +312,7 @@ function PieIA({ ocupado, alCancelar }: { ocupado: boolean; alCancelar: () => vo
   );
 }
 
-function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, alAceptarPlan, alDescartarPlan, ocupado }: { e: Entrada; alAceptar: (p: Propuesta) => void; alDescartar: (p: Propuesta) => void; alResponder: (t: string) => void; alPedir: (t: string) => void; alAceptarPlan: (p: PlanApp) => void; alDescartarPlan: (p: PlanApp) => void; ocupado: boolean }) {
+function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, alAceptarPlan, alDescartarPlan, alGenerarPlan, alVerPlan, ocupado }: { e: Entrada; alAceptar: (p: Propuesta) => void; alDescartar: (p: Propuesta) => void; alResponder: (t: string) => void; alPedir: (t: string) => void; alAceptarPlan: (p: PlanApp) => void; alDescartarPlan: (p: PlanApp) => void; alGenerarPlan: () => void; alVerPlan: () => void; ocupado: boolean }) {
   if (e.rol === "usuario") return <div className="ia-msg ia-usuario">{e.texto}</div>;
   if (e.tipo === "uso")
     return (
@@ -335,7 +344,7 @@ function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, alAcepta
       </div>
     );
   }
-  if (e.tipo === "plan") return <PlanPropuesto e={e} alAceptar={alAceptarPlan} alDescartar={alDescartarPlan} />;
+  if (e.tipo === "plan") return <PlanPropuesto e={e} alAceptar={alAceptarPlan} alDescartar={alDescartarPlan} alGenerar={alGenerarPlan} alVerPlan={alVerPlan} />;
   const p = e.propuesta;
   const errores = p.problemas.filter((x) => x.nivel === "error");
   const avisos = p.problemas.filter((x) => x.nivel === "aviso");
@@ -579,7 +588,7 @@ function VistaPropuesta({ propuesta }: { propuesta: Propuesta | null }) {
   );
 }
 
-function PlanPropuesto({ e, alAceptar, alDescartar }: { e: Extract<Entrada, { tipo: "plan" }>; alAceptar: (p: PlanApp) => void; alDescartar: (p: PlanApp) => void }) {
+function PlanPropuesto({ e, alAceptar, alDescartar, alGenerar, alVerPlan }: { e: Extract<Entrada, { tipo: "plan" }>; alAceptar: (p: PlanApp) => void; alDescartar: (p: PlanApp) => void; alGenerar: () => void; alVerPlan: () => void }) {
   const p = e.plan;
   return (
     <div className="ia-msg ia-asistente ia-plan" aria-label="Plan propuesto">
@@ -631,7 +640,19 @@ function PlanPropuesto({ e, alAceptar, alDescartar }: { e: Extract<Entrada, { ti
           </button>
         </div>
       ) : (
-        <p className="prop-ayuda">{e.estado === "aceptada" ? "Plan guardado: míralo y genera los módulos en la pestaña Plan." : "Descartado."}</p>
+        e.estado === "aceptada" ? (
+          <div className="ia-acciones">
+            <span className="prop-ayuda">Plan guardado.</span>
+            <button type="button" className="boton" onClick={alGenerar} title="Listas y fichas de todos los módulos, sin IA; los paneles e inicios se piden luego desde el plan">
+              <Check size={14} /> Generar ahora las listas y fichas
+            </button>
+            <button type="button" className="boton boton-secundario" onClick={alVerPlan}>
+              Ver el plan
+            </button>
+          </div>
+        ) : (
+          <p className="prop-ayuda">Descartado.</p>
+        )
       )}
     </div>
   );

@@ -4,7 +4,7 @@
  * trabaja, qué hace y con qué datos. Sin IA es un guion fijo (modelo › plan-inicio) y acaba en la propuesta
  * automática; con IA, lo contestado se le pasa para que proponga el plan (proponer_plan).
  */
-import { planDeRespuestas, responderInicio, respuestasComoTexto, siguientePreguntaInicio, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaInicio, type RespuestasInicio } from "@velneo-builder/modelo";
+import { planDeRespuestas, responderInicio, respuestasComoTexto, rolesNuevosComoApp, siguientePreguntaInicio, NOMBRES_TIPO_PAGINA, type App, type PlanApp, type PreguntaInicio, type RespuestasInicio } from "@velneo-builder/modelo";
 import { Check, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor } from "./estado";
@@ -16,8 +16,8 @@ interface Turno {
   respuesta: string;
 }
 
-export function ChatInicioPlan({ alUsar, alCancelar }: { alUsar: (p: PlanApp) => void; alCancelar: () => void }) {
-  const { app, esquema } = useEditor();
+export function ChatInicioPlan({ alUsar, alCancelar }: { alUsar: (p: PlanApp, roles: App["roles"] | null) => void; alCancelar: () => void }) {
+  const { app, esquema, hacer } = useEditor();
   const [r, setR] = useState<RespuestasInicio>({});
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [hayIA, setHayIA] = useState(false);
@@ -39,7 +39,7 @@ export function ChatInicioPlan({ alUsar, alCancelar }: { alUsar: (p: PlanApp) =>
     const textos = elegidas.map((v) => p.opciones.find((o) => o.valor === v)?.texto ?? v);
     const dicho = [...textos, texto.trim()].filter(Boolean).join(", ");
     setTurnos((t) => [...t, { pregunta: p, respuesta: dicho || "(saltado)" }]);
-    setR((x) => responderInicio(x, p, elegidas, texto));
+    setR((x) => responderInicio(x, p, elegidas, texto, { app: app.app, esquema }));
   };
 
   return (
@@ -84,7 +84,7 @@ export function ChatInicioPlan({ alUsar, alCancelar }: { alUsar: (p: PlanApp) =>
               ]}
               saltable={pregunta.saltable}
               etiqueta="Siguiente"
-              alResponder={([x]) => responder(pregunta, x!.elegidas, pregunta.libre ? x!.texto : "")}
+              alResponder={([x]) => responder(pregunta, x!.elegidas, x!.texto)}
             />
           </div>
         )}
@@ -104,15 +104,29 @@ export function ChatInicioPlan({ alUsar, alCancelar }: { alUsar: (p: PlanApp) =>
               </div>
             ))}
             <div className="ia-acciones">
-              <button type="button" className="boton" onClick={() => alUsar(propuesta)}>
+              <button type="button" className="boton" onClick={() => alUsar(propuesta, rolesNuevosComoApp(app.app, r))}>
                 <Check size={14} /> Usar este plan
               </button>
               {hayIA && (
-                <button type="button" className="boton boton-secundario" onClick={() => pedirIA(`Propón el plan de la app con proponer_plan. Esto es lo que me han contado:\n${respuestasComoTexto(app.app, r)}`)} title="La IA propone módulos, paneles e inicios con lo que has contado">
+                <button type="button" className="boton boton-secundario" onClick={() => {
+                    // Los roles nuevos se crean ya, para que el plan de la IA pueda usarlos.
+                    const roles = rolesNuevosComoApp(app.app, r);
+                    if (roles) hacer([{ op: "cambiarApp", ruta: ["roles"], valor: roles }], "Roles nuevos del plan");
+                    pedirIA(`Propón el plan de la app con proponer_plan. Esto es lo que me han contado:\n${respuestasComoTexto(app.app, r)}`);
+                  }} title="La IA propone módulos, paneles e inicios con lo que has contado">
                   <Sparkles size={14} /> Que lo proponga la IA
                 </button>
               )}
             </div>
+            {(() => {
+              const roles = rolesNuevosComoApp(app.app, r);
+              const nuevos = roles?.slice(app.app.roles.length) ?? [];
+              return nuevos.length ? (
+                <p className="prop-ayuda">
+                  Se crean los roles {nuevos.map((x) => `«${x.nombre}»`).join(", ")}. Pon su clave de Velneo en el .env de la app ({nuevos.map((x) => `${x.apiKeyEnv}=…`).join(", ")}); para probar, puede ser la misma que la de admin.
+                </p>
+              ) : null;
+            })()}
             <p className="prop-ayuda">Después lo cambias a mano en la pestaña Plan: módulos, páginas, roles e inicios.</p>
           </div>
         )}

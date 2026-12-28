@@ -12,6 +12,7 @@ import {
   idLibre,
   leerPlan,
   NOMBRES_TIPO_PAGINA,
+  generarTodo,
   peticionIAModulo,
   planComoTexto,
   planVacio,
@@ -41,7 +42,7 @@ export function VistaPlan() {
 
   const guardar = (nuevo: PlanApp | null, etiqueta: string) => hacer([{ op: "cambiarApp", ruta: ["plan"], valor: nuevo ?? undefined }], etiqueta);
 
-  if (!plan && conChat) return <ChatInicioPlan alCancelar={() => setConChat(false)} alUsar={(p) => (guardar(p, "Empezar el plan"), setConChat(false))} />;
+  if (!plan && conChat) return <ChatInicioPlan alCancelar={() => setConChat(false)} alUsar={(p, roles) => (hacer([...(roles ? [{ op: "cambiarApp" as const, ruta: ["roles"], valor: roles }] : []), { op: "cambiarApp", ruta: ["plan"], valor: p }], "Empezar el plan"), setConChat(false))} />;
   if (!plan)
     return (
       <section className="plan plan-vacio">
@@ -71,6 +72,12 @@ export function VistaPlan() {
     if (t) pedirIA(t);
   };
 
+  const generarTodoAhora = () => {
+    const g = generarTodo(app, esquema);
+    setAvisos({ _todo: g.avisos });
+    if (g.operaciones.length) hacer(g.operaciones, "Generar todos los módulos", g.creadas[0] ? { tipo: "pagina", pagina: g.creadas[0] } : undefined);
+  };
+
   const generar = (m: ModuloPlan) => {
     const g = generarModulo(app, esquema, m.id);
     setAvisos((a) => ({ ...a, [m.id]: g.avisos }));
@@ -84,6 +91,9 @@ export function VistaPlan() {
         <span className="plan-resumen">
           {plan.modulos.length} módulos · {hechas} de {total} páginas hechas
         </span>
+        <button type="button" className="boton-primario" onClick={generarTodoAhora} title="Crea las listas y fichas pendientes de todos los módulos, sin IA (un solo paso para deshacer)">
+          <Wand2 size={14} /> Generar todo
+        </button>
         <BotonRevisar />
         <button type="button" className="boton-secundario" onClick={() => void navigator.clipboard.writeText(planComoTexto(plan, app.paginas))} title="Copiar el plan como texto">
           <ClipboardCopy size={14} /> Copiar
@@ -99,6 +109,23 @@ export function VistaPlan() {
           <Plus size={14} /> Módulo
         </button>
       </header>
+      <SiguientePaso
+        generables={estado.reduce((n, e) => n + e.generables, 0)}
+        paraIA={estado.reduce((n, e) => n + e.paraIA, 0)}
+        modulos={plan.modulos.length}
+        alGenerar={generarTodoAhora}
+        alPedirIA={() => {
+          const primero = estado.find((e) => e.paraIA > 0);
+          if (primero) pedirPagina(primero.modulo.id);
+        }}
+      />
+      {avisos._todo?.length ? (
+        <ul className="plan-avisos" aria-label="Avisos al generar">
+          {avisos._todo.map((a, k) => (
+            <li key={k}>{a}</li>
+          ))}
+        </ul>
+      ) : null}
 
       <div className="plan-cuerpo">
         <section className="plan-bloque">
@@ -185,25 +212,27 @@ export function VistaPlan() {
                 <ul className="plan-paginas">
                   {e.paginas.map((p) => (
                     <li key={p.plan.id} className={`plan-pagina plan-${p.estado}`} data-pagina-plan={p.plan.id}>
-                      {p.estado === "hecha" ? <CheckCircle2 size={15} className="plan-i-hecha" aria-label="Hecha" /> : p.estado === "paraIA" ? <Sparkles size={15} className="plan-i-ia" aria-label="Para la IA" /> : <CircleDashed size={15} aria-label="Pendiente" />}
+                      {p.estado === "hecha" ? <CheckCircle2 size={15} className="plan-i-hecha" aria-hidden /> : p.estado === "paraIA" ? <Sparkles size={15} className="plan-i-ia" aria-hidden /> : <CircleDashed size={15} aria-hidden />}
                       <div className="plan-pagina-texto">
-                        {p.estado === "hecha" ? (
-                          <button type="button" className="enlace" onClick={() => seleccionar({ tipo: "pagina", pagina: p.paginas[0]! })}>
-                            {p.plan.titulo}
-                          </button>
-                        ) : (
-                          <span>{p.plan.titulo}</span>
-                        )}
+                        <span>{p.plan.titulo}</span>
                         <small>
                           {NOMBRES_TIPO_PAGINA[p.plan.tipo]}
                           {p.plan.tabla ? ` · ${p.plan.tabla}` : ""}
                           {p.plan.para ? ` · ${p.plan.para}` : ""}
                         </small>
                       </div>
-                      {p.estado === "paraIA" && (
-                        <button type="button" className="boton-icono" aria-label={`Pedir ${p.plan.titulo} a la IA`} title="Pedir esta página a la IA" onClick={() => pedirPagina(m.id, p.plan.id)}>
-                          <Sparkles size={13} />
+                      {p.estado === "hecha" ? (
+                        <button type="button" className="plan-accion plan-accion-hecha" onClick={() => seleccionar({ tipo: "pagina", pagina: p.paginas[0]! })} title="Abrir la página en el editor">
+                          Hecha · Abrir
                         </button>
+                      ) : p.estado === "paraIA" ? (
+                        <button type="button" className="plan-accion plan-accion-ia" aria-label={`Pedir ${p.plan.titulo} a la IA`} onClick={() => pedirPagina(m.id, p.plan.id)} title="La hace la IA con lo que dice «para qué es»">
+                          <Sparkles size={12} /> Pedir a la IA
+                        </button>
+                      ) : (
+                        <span className="plan-accion plan-accion-pendiente" title="VFRAME la crea sola, sin IA, al pulsar «Generar»">
+                          Pendiente · se crea sola
+                        </span>
                       )}
                       <button
                         type="button"
@@ -223,9 +252,12 @@ export function VistaPlan() {
                   alAnadir={(p) => cambiarModulo(m.id, (x) => ({ ...x, paginas: [...x.paginas, p] }), `Añadir ${p.titulo} al plan`)}
                 />
                 <footer className="plan-modulo-pie">
-                  <button type="button" className="boton-primario" disabled={!e.generables} onClick={() => generar(m)} title="Crea las listas y fichas pendientes, sin IA">
-                    <Wand2 size={14} /> {e.generables ? `Generar ${e.generables === 1 ? "1 página" : `${e.generables} páginas`}` : "Nada que generar"}
-                  </button>
+                  {e.generables > 0 && (
+                    <button type="button" className="boton-primario" onClick={() => generar(m)} title="Crea las listas y fichas pendientes, sin IA">
+                      <Wand2 size={14} /> Generar {e.generables === 1 ? "1 página" : `${e.generables} páginas`}
+                    </button>
+                  )}
+                  {!e.generables && !e.paraIA && e.paginas.length > 0 && <span className="plan-nota">✓ Todas las páginas del módulo están hechas</span>}
                   {e.paraIA > 0 && (
                     <button type="button" className="boton-secundario" onClick={() => pedirPagina(m.id)} title="Abre el chat de la IA con estas páginas, su «para» y dónde van">
                       <Sparkles size={14} /> Pedir {e.paraIA === 1 ? "1 página" : `${e.paraIA} páginas`} a la IA
@@ -245,6 +277,56 @@ export function VistaPlan() {
         </div>
       </div>
     </section>
+  );
+}
+
+const AYUDA_TIPO: Record<TipoPaginaPlan, string> = {
+  lista: "Una rejilla de la tabla con búsqueda y filtros. VFRAME la crea sola, sin IA, al pulsar «Generar».",
+  ficha: "La ficha de un registro con sus campos. VFRAME la crea sola, sin IA, al pulsar «Generar».",
+  listaFicha: "La rejilla y la ficha de la tabla, enlazadas (pulsar una fila abre su ficha). VFRAME las crea solas, sin IA, al pulsar «Generar».",
+  panel: "Indicadores, gráficos y filtros. La hace la IA con lo que escribas en «Para qué es».",
+  inicio: "La primera página que ve un rol al entrar. La hace la IA con lo que escribas en «Para qué es».",
+  libre: "Cualquier otra pantalla. La hace la IA con lo que escribas en «Para qué es».",
+};
+
+/** Lo que toca hacer ahora con el plan, en un solo sitio y con su botón. */
+function SiguientePaso(p: { generables: number; paraIA: number; modulos: number; alGenerar: () => void; alPedirIA: () => void }) {
+  const paso = !p.modulos ? 1 : p.generables ? 2 : p.paraIA ? 3 : 4;
+  const PASOS = ["Revisa el plan", "Genera las listas y fichas", "Pide a la IA el resto", "Revisa la app"];
+  return (
+    <div className="plan-pasos" aria-label="Siguiente paso">
+      <ol>
+        {PASOS.map((t, i) => (
+          <li key={t} className={i + 1 < paso ? "hecho" : i + 1 === paso ? "actual" : ""} aria-current={i + 1 === paso ? "step" : undefined}>
+            <span>{i + 1}</span> {t}
+          </li>
+        ))}
+      </ol>
+      <div className="plan-pasos-ahora">
+        {paso === 1 && <span>Añade módulos y páginas (o empieza otra vez con las preguntas).</span>}
+        {paso === 2 && (
+          <>
+            <span>
+              Hay <strong>{p.generables}</strong> listas y fichas que VFRAME crea solas, sin IA ni coste.
+            </span>
+            <button type="button" className="boton-primario" onClick={p.alGenerar}>
+              <Wand2 size={14} /> Generar las {p.generables}
+            </button>
+          </>
+        )}
+        {paso === 3 && (
+          <>
+            <span>
+              Quedan <strong>{p.paraIA}</strong> páginas (paneles, inicios…) que hace la IA con su «para qué es». Se piden por módulo: revisa cada propuesta y acéptala.
+            </span>
+            <button type="button" className="boton-primario" onClick={p.alPedirIA}>
+              <Sparkles size={14} /> Pedir las del primer módulo
+            </button>
+          </>
+        )}
+        {paso === 4 && <span>Todo el plan está hecho. Pulsa «Revisar la app» para ver mejoras y lo que falta en Velneo.</span>}
+      </div>
+    </div>
   );
 }
 
@@ -274,7 +356,12 @@ function NuevaPaginaPlan(p: { tablas: { id: string; nombre: string }[]; ocupados
   };
   return (
     <div className="plan-nueva" role="group" aria-label="Nueva página del plan" onKeyDown={(e) => e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && anadir()}>
-      <input autoFocus placeholder="Título (p. ej. Pedidos de compra)" aria-label="Título de la página" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+      <label className="plan-campo">
+        <span>Título de la página</span>
+        <input autoFocus placeholder="p. ej. Pedidos de compra" aria-label="Título de la página" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+      </label>
+      <label className="plan-campo">
+        <span>Qué tipo de página es</span>
       <select aria-label="Tipo de página" value={tipo} onChange={(e) => setTipo(e.target.value as TipoPaginaPlan)}>
         {TIPOS_PAGINA_PLAN.map((t) => (
           <option key={t} value={t}>
@@ -282,6 +369,10 @@ function NuevaPaginaPlan(p: { tablas: { id: string; nombre: string }[]; ocupados
           </option>
         ))}
       </select>
+      </label>
+      <p className="plan-ayuda-tipo">{AYUDA_TIPO[tipo]}</p>
+      <label className="plan-campo">
+        <span>{conTabla ? "De qué tabla de Velneo" : "Tabla principal (opcional)"}</span>
       <select aria-label="Tabla" value={tabla} onChange={(e) => setTabla(e.target.value)}>
         <option value="">{conTabla ? "Tabla…" : "Tabla principal (opcional)"}</option>
         {p.tablas.map((t) => (
@@ -290,7 +381,13 @@ function NuevaPaginaPlan(p: { tablas: { id: string; nombre: string }[]; ocupados
           </option>
         ))}
       </select>
-      {!conTabla && <textarea placeholder="Para qué es: lo que hará la IA con esta página" aria-label="Para qué es" value={para} onChange={(e) => setPara(e.target.value)} rows={2} />}
+      </label>
+      {!conTabla && (
+        <label className="plan-campo">
+          <span>Para qué es (la IA la hará con esto)</span>
+          <textarea placeholder="p. ej. Pedidos pendientes de servir esta semana, ventas del mes y accesos a nuevo pedido" aria-label="Para qué es" value={para} onChange={(e) => setPara(e.target.value)} rows={3} />
+        </label>
+      )}
       <div className="plan-nueva-botones">
         <button type="button" className="boton-primario" disabled={!listo} onClick={anadir}>
           Añadir

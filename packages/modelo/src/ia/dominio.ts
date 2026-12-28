@@ -73,7 +73,9 @@ export function rankingTablas(e: EsquemaLock, contexto: { texto?: string } = {})
       const esLineas = g.lineas.has(t.id);
       const propias = new Set(palabras(`${t.nombre} ${t.singular ?? ""} ${t.id.replace(/_[A-Z]$/, "")}`));
       const coincidencias = buscadas.filter((p) => propias.has(p) || [...propias].some((q) => q.length >= 4 && p.length >= 4 && (q.startsWith(p) || p.startsWith(q))));
-      let puntos = Math.min(entrantes, 15) * 2 + plurales * 3 + (tieneNombre(t) ? 2 : 0) + coincidencias.length * 8;
+      // Lo que dice el desarrollador manda: una palabra suya que casa pesa más que ser una tabla muy enlazada
+      // (en un vERP, las más enlazadas son empresa, usuario, configuración… que no son el centro de ninguna app).
+      let puntos = Math.min(entrantes, 15) * 2 + plurales * 3 + (tieneNombre(t) ? 2 : 0) + coincidencias.length * 30;
       if (t.tipoTabla === "maestra") puntos += 3;
       if (t.tipoTabla === "historica" || t.tipoTabla === "extension") puntos -= 2;
       if (esLineas) puntos -= 1;
@@ -144,7 +146,9 @@ export function propuestaPlan(e: EsquemaLock, o: OpcionesPropuesta = {}): PlanAp
   const personas = o.personas ?? [];
   const texto = [o.objetivo ?? "", ...personas.flatMap((p) => p.tareas)].join(" ");
   const ranking = rankingTablas(e, { texto });
-  const elegidas = (o.tablas?.length ? o.tablas.filter((id) => e.tablas.some((t) => t.id === id)) : ranking.filter((t) => !t.esLineas && t.puntos > 0).slice(0, 18).map((t) => t.id)).slice(0, 30);
+  // Sin tablas elegidas: las que casan con lo contado (objetivo, tareas); si no casa ninguna, las más centrales.
+  const casan = ranking.filter((t) => !t.esLineas && t.coincidencias.length > 0);
+  const elegidas = (o.tablas?.length ? o.tablas.filter((id) => e.tablas.some((t) => t.id === id)) : (casan.length ? casan.slice(0, 12) : ranking.filter((t) => !t.esLineas && t.puntos > 0).slice(0, 18)).map((t) => t.id)).slice(0, 30);
   const g = grafo(e);
   // Maestros comunes: los apuntan más de un tercio de las elegidas (o de las tablas, si hay pocas elegidas).
   const umbral = Math.max(3, Math.ceil(elegidas.length / 3));

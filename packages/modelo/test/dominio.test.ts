@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import {
+  type PreguntaInicio,
   leerPreguntas,
   peticionIAModulo,
   planDeRespuestas,
@@ -9,6 +10,8 @@ import {
   rankingTablas,
   responderInicio,
   resumenEsquema,
+  rolesNuevosComoApp,
+  generarTodo,
   revisarPlan,
   siguientePreguntaInicio,
   validarEstructura,
@@ -46,6 +49,7 @@ const ERP = {
 } as unknown as EsquemaLock;
 
 const DIR = new URL("../../../pruebas/app-e2e/", import.meta.url);
+const leerLock = () => JSON.parse(readFileSync(new URL("esquema.lock.json", DIR), "utf8")) as EsquemaLock;
 const leer = (f: string) => JSON.parse(readFileSync(new URL(f, DIR), "utf8"));
 function cargar() {
   const r = validarEstructura(leer("app.json"), [{ fichero: "paginas/inicio.json", datos: { id: "inicio", ruta: "/", titulo: "Inicio", fuentes: {}, raiz: { id: "principal", tipo: "seccion", props: {} } } }]);
@@ -125,11 +129,45 @@ describe("empezar el plan sin IA (guion de opciones)", () => {
     expect(plan.modulos.flatMap((m) => m.paginas.map((p) => p.tabla)).sort()).toEqual(["CMP_M", "PRV_M"]);
   });
 
+  it("lo escrito cuenta: roles nuevos (se crean con su variable de clave), dispositivo y tablas por nombre", () => {
+    const c = cargar();
+    const roles = siguientePreguntaInicio(c.app, ERP, { objetivo: "x" })!;
+    let r = responderInicio({ objetivo: "x" }, roles, [], "Administración, Almacén", { app: c.app, esquema: ERP });
+    expect(r.roles).toEqual([c.app.roles[0]!.id, "almacen"]);
+    expect(rolesNuevosComoApp(c.app, r)!.at(-1)).toEqual({ id: "almacen", nombre: "Almacén", apiKeyEnv: "VELNEO_KEY_ALMACEN" });
+    const disp = siguientePreguntaInicio(c.app, ERP, r)!;
+    r = responderInicio(r, disp, [], "en la tablet", { app: c.app, esquema: ERP });
+    expect(r.dispositivos?.[c.app.roles[0]!.id]).toBe("movil");
+    const tablas: PreguntaInicio = { clave: "tablas", pregunta: "", opciones: [], varias: true, libre: true, saltable: true };
+    expect(responderInicio({}, tablas, [], "pedidos de compra, proveedores", { esquema: ERP }).tablas).toEqual(["CMP_M", "PRV_M"]);
+  });
+
+  it("sin tablas elegidas, la propuesta usa las que casan con lo contado", () => {
+    const p = propuestaPlan(ERP, { objetivo: "Compras a proveedores" });
+    expect(p.modulos.flatMap((m) => m.paginas.map((x) => x.tabla)).sort()).toEqual(["CMP_M", "PRV_M"]);
+  });
+
   it("en las tablas, las que casan con lo contado salen antes", () => {
     const c = cargar();
     const p = siguientePreguntaInicio(c.app, ERP, { objetivo: "Compras a proveedores", roles: [] });
     expect(p!.clave).toBe("tablas");
     expect(p!.opciones.slice(0, 3).map((o) => o.valor)).toContain("PRV_M");
+  });
+});
+
+describe("generar todo el plan", () => {
+  it("crea las listas y fichas de todos los módulos encadenadas y deja lo demás para la IA", () => {
+    const c = cargar();
+    const plan = {
+      personas: [],
+      modulos: [
+        { id: "uno", titulo: "Uno", roles: [], paginas: [{ id: "arts", titulo: "Artículos", tipo: "listaFicha" as const, tabla: "ART_M" }] },
+        { id: "dos", titulo: "Dos", roles: [], paginas: [{ id: "fams", titulo: "Familias", tipo: "listaFicha" as const, tabla: "FAM_M" }, { id: "panel", titulo: "Panel", tipo: "panel" as const, para: "x" }] },
+      ],
+    };
+    const g = generarTodo({ ...c, app: { ...c.app, plan } }, leerLock());
+    expect(g.creadas.sort()).toEqual(["arts", "fams", "ficha_arts", "ficha_fams"]);
+    expect(g.paraIA.length).toBe(1);
   });
 });
 

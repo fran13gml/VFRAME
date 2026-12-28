@@ -37,8 +37,8 @@ test.describe("plan de la app", () => {
     // Generar: lista y ficha de familias, sin IA, en un paso.
     await modulo.getByRole("button", { name: "Generar 1 página" }).click();
     await expect(plan).toContainText("1 de 2 páginas hechas");
-    await expect(modulo.locator("[data-pagina-plan=familias] .enlace")).toBeVisible();
-    await expect(modulo.getByRole("button", { name: "Nada que generar" })).toBeDisabled();
+    await expect(modulo.locator("[data-pagina-plan=familias] .plan-accion-hecha")).toBeVisible();
+    await expect(modulo.getByRole("button", { name: /^Generar/ })).toHaveCount(0);
 
     // Deshacer: las páginas desaparecen y el plan vuelve a «pendiente».
     await page.getByRole("button", { name: /^Deshacer: Generar el módulo Catálogo/ }).click();
@@ -54,14 +54,21 @@ test.describe("plan de la app", () => {
     await chat.getByRole("radio", { name: "Controlar el almacén y el stock" }).click();
     await chat.getByRole("button", { name: "Siguiente" }).click();
     await chat.getByRole("checkbox").first().click();
+    // Un rol que la app no tiene, escrito a mano: se crea al usar el plan.
+    await chat.getByLabel("¿Quién la va a usar? (texto)").fill("Almacén");
     await chat.getByRole("button", { name: "Siguiente" }).click();
     await chat.getByRole("radio", { name: "En el móvil o la tablet" }).click();
+    // El rol nuevo: dónde trabaja, escrito con sus palabras.
+    await chat.getByLabel("¿Dónde trabaja Almacén? (texto)").fill("en la tablet");
+    await chat.getByRole("button", { name: "Siguiente" }).click();
     await chat.getByLabel(/Qué tiene que poder hacer .* \(texto\)/).fill("Consultar artículos\nMantener familias");
     await chat.getByRole("button", { name: "Siguiente" }).click();
+    await chat.getByRole("button", { name: "Saltar" }).click();
     await chat.getByRole("checkbox", { name: /Familias \(FAM_M\)/ }).click();
     await chat.getByRole("button", { name: "Siguiente" }).click();
     const propuesta = chat.getByLabel("Propuesta del plan");
     await expect(propuesta).toContainText("Familias");
+    await expect(propuesta).toContainText("VELNEO_KEY_ALMACEN");
     await propuesta.getByRole("button", { name: "Usar este plan" }).click();
     const plan = page.getByRole("region", { name: "Plan de la app" });
     await expect(plan.getByLabel("Objetivo")).toHaveValue("Controlar el almacén y el stock");
@@ -80,6 +87,8 @@ test.describe("plan de la app", () => {
     await expect(card).toContainText("Resumen del catálogo");
     await card.getByRole("button", { name: "Usar este plan" }).click();
     await expect(card).toContainText("Plan guardado");
+    await card.getByRole("button", { name: "Generar ahora las listas y fichas" }).click();
+    await expect(v.locator(".ia-asistente").last()).toContainText("Hechas 2 páginas");
     await v.getByRole("button", { name: /^Cerrar/ }).click();
 
     await page.getByRole("tab", { name: "Plan" }).click();
@@ -91,7 +100,7 @@ test.describe("plan de la app", () => {
     await v2.locator("[data-propuesta]").last().getByRole("button", { name: /Aceptar/ }).click();
     await v2.getByRole("button", { name: /^Cerrar/ }).click();
     await page.getByRole("tab", { name: "Plan" }).click();
-    await expect(page.locator("[data-pagina-plan=resumen_catalogo] .enlace")).toBeVisible();
+    await expect(page.locator("[data-pagina-plan=resumen_catalogo] .plan-accion-hecha")).toBeVisible();
   });
 });
 

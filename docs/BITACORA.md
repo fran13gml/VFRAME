@@ -5,6 +5,15 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-28 — Plan: escribir a mano, roles nuevos, «Generar todo» y vista más clara
+
+Tras la primera prueba real de Frankie:
+- **Preguntas iniciales**: lo escrito ya no se toma como «saltado». Roles escritos que no existen se crean (con `VELNEO_KEY_<ID>` en el `.env`); tablas escritas se buscan por id o por palabras del nombre; el dispositivo se entiende de texto («en la tablet»).
+- **Propuesta sin IA**: puntúa mucho más las tablas que casan con lo contado (peso 30) y, si hay coincidencias, solo propone esas.
+- **Aceptar el plan de la IA** ya no se queda parado: botón «Generar ahora las listas y fichas» y «Ver el plan». `generarTodo` encadena todos los módulos.
+- **Vista Plan**: barra de pasos (revisar → generar → pedir a la IA → revisar la app) con el botón del paso actual; cada página dice qué es y su acción («Hecha · Abrir», «Pendiente · se crea sola», «Pedir a la IA»); fuera «Nada que generar»; el formulario de página nueva lleva etiquetas y explica cada tipo.
+- Deuda: la petición de plan con IA gastó ~188k tokens de entrada (114k en caché). Optimizar el prompt del plan más adelante.
+
 ## 2026-12-27 (noche, 3) — P3: revisión del conjunto, componentes de negocio y personalizados
 
 **Hecho**
