@@ -104,7 +104,13 @@ foreach ($mb in $TamanosMB) {
     if ($r.status -eq 413) { Anotar "      (413: el cuerpo pasa del limite del perfil; esperado con $mb MB)" } else { Anotar "      alta rechazada: $det" }
     continue
   }
+  $t0 = Get-Date
   $v = Disco "subir_$mb" @{ OPERACION = "subir"; TOKEN = $token; RUTA = $ruta }
+  Anotar ("      subir tardo {0:N1} s" -f ((Get-Date) - $t0).TotalSeconds)
+  # El FWK_DISCO nuevo borra el registro temporal de subida en su propia transaccion: no debe quedar.
+  $q = Pedir "tmp_tras_subir_$mb" "GET" ("data/tables/" + $TablaTmp + "/records?fields=ID,TOKEN&filter[TOKEN]=" + $token)
+  $quedan = -1; try { $quedan = @(($q.texto | ConvertFrom-Json).records).Count } catch {}
+  Anotar ("      registro temporal tras subir: {0}" -f $(if ($quedan -eq 0) { "BORRADO (bien)" } elseif ($quedan -gt 0) { "SIGUE AHI ($quedan)" } else { "no se pudo comprobar" }))
   Disco "atributos_$mb" @{ OPERACION = "atributos"; RUTA = $ruta } | Out-Null
 
   # Bajar: proceso -> tabla intermedia -> binario por la API.
