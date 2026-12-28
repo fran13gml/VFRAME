@@ -96,8 +96,11 @@ function indicesTmp() {
 }
 
 // Bytes de un VByteArray. En Velneo 38 no tiene size() (sondeo 9); se prueba length() y count(). [VALIDAR] cuál existe.
+// Tamaño de un VByteArray. En v38 no tiene length() ni size(), y count() es el de Qt, que CUENTA APARICIONES y pide
+// un argumento (sondeo 9, 2026-12-28): llamarlo sin argumento lanza «Unable to determine callable overload». Nunca se
+// usa count(). Si no hay forma de saberlo, -1 y quien llama mira el tamaño del fichero en disco.
 function tamano(ba) {
-  var nombres = ["length", "size", "count"];
+  var nombres = ["length", "size"];
   for (var i = 0; i < nombres.length; i++) if (typeof ba[nombres[i]] === "function") return Number(ba[nombres[i]]());
   if (typeof ba.length === "number") return ba.length;
   return -1;
@@ -230,6 +233,7 @@ var OPERACIONES = {
     if (!f.exists()) fallo("No existe: " + r.ruta);
     if (f.size() > MAXIMO_BYTES) fallo("El fichero pesa " + Math.round(f.size() / 1048576) + " MB; el máximo es " + MAXIMO_BYTES / 1048576 + " MB");
     if (!f.open(VFile.OpenModeReadOnly)) fallo("No se pudo abrir: " + r.ruta);
+    var bytes = f.size();
     var datos = f.readAll();
     f.close();
 
@@ -242,7 +246,7 @@ var OPERACIONES = {
     var ok = reg.addRegister();
     if (ok) theRoot.commitTrans(); else theRoot.rollbackTrans();
     if (!ok) fallo("No se pudo dar de alta en " + TABLA_TMP_ID);
-    return { token: token, nombre: nombreDe(r.ruta), bytes: tamano(datos) };
+    return { token: token, nombre: nombreDe(r.ruta), bytes: bytes };
   },
 
   subir: function () {
@@ -255,13 +259,16 @@ var OPERACIONES = {
     asegurarPadre(r);
     var f = new VFile(r.fisica);
     if (!f.open(VFile.OpenModeWriteOnly | VFile.OpenModeTruncate)) fallo("No se pudo escribir: " + r.ruta + " (¿permisos del usuario de vServer?)");
-    var escritos = f.write(datos);
+    var escritos = Number(f.write(datos));
     f.close();
     var esperados = tamano(datos);
     if (esperados >= 0 && escritos < esperados) { f.remove(); fallo("Escritura incompleta: " + r.ruta); }
+    // Lo que hay de verdad en disco (write puede devolver -1 en algunas versiones).
+    var enDisco = new VFile(r.fisica).size();
+    if (escritos < 0 && enDisco <= 0) { f.remove(); fallo("Escritura incompleta: " + r.ruta); }
 
     var borrada = borrarPorToken(token);
-    return { ruta: r.ruta, bytes: escritos, fichaBorrada: borrada };
+    return { ruta: r.ruta, bytes: enDisco, fichaBorrada: borrada };
   },
 
   mover: function () {
