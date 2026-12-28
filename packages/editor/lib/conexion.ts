@@ -181,7 +181,15 @@ export async function actualizarEsquema(id: string, f?: typeof fetch): Promise<R
   // Escritura atómica: un esquema a medias rompería la validación de todo.
   writeFileSync(`${ruta}.tmp`, `${JSON.stringify(esquema, null, 2)}\n`, "utf8");
   renameSync(`${ruta}.tmp`, ruta);
-  return { ok: true, esquema, cambios: diferenciasEsquema(anterior, esquema) };
+  // Lo que no se pudo leer esta vez (se conserva lo de antes): se dice, para que no parezca que la tabla se ha ido.
+  const porMotivo = new Map<string, string[]>();
+  for (const a of esquema.avisos)
+    if (a.codigo === "SCHEMA_ILEGIBLE" || a.codigo === "ESTATICA_ILEGIBLE") {
+      const motivo = a.mensaje.replace(/ \(se conserva[^)]*\)$/, "");
+      porMotivo.set(motivo, [...(porMotivo.get(motivo) ?? []), a.objeto]);
+    }
+  const aviso = [...porMotivo].map(([motivo, ids]) => `No se pudieron leer ${ids.length === 1 ? "esta tabla" : `estas ${ids.length} tablas`} («${motivo}»); se conserva lo anterior y se reintentará la próxima vez: ${ids.join(", ")}`);
+  return { ok: true, esquema, cambios: [...aviso, ...diferenciasEsquema(anterior, esquema)] };
 }
 
 /** Lo que ha cambiado entre dos esquemas, en frases cortas. */

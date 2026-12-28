@@ -92,6 +92,19 @@ export function calcularHuella(e: Omit<EsquemaLock, "huella" | "generado">): str
   return `sha256:${createHash("sha256").update(canonico).digest("hex")}`;
 }
 
+/** Reintenta una lectura que falla por algo pasajero (2 reintentos, 0,6 s y 1,8 s). Los errores de permisos no. */
+async function conReintentos<T>(f: () => Promise<T>, esperas: readonly number[] = [600, 1800]): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await f();
+    } catch (e) {
+      const estado = (e as { estado?: number; status?: number }).estado ?? (e as { status?: number }).status;
+      if (i >= esperas.length || estado === 401 || estado === 403 || estado === 404) throw e;
+      await new Promise((r) => setTimeout(r, esperas[i]));
+    }
+  }
+}
+
 export async function importarEsquema(op: OpcionesImportar): Promise<EsquemaLock> {
   const { diseno } = op;
   const n = op.concurrencia ?? 8;
@@ -104,11 +117,15 @@ export async function importarEsquema(op: OpcionesImportar): Promise<EsquemaLock
   let hechas = 0;
   const tablasLeidas = await enParalelo(catalogo, n, async (t): Promise<TablaEsquema | null> => {
     try {
-      const s = await diseno.tablas.esquema(t.id);
+      const s = await conReintentos(() => diseno.tablas.esquema(t.id));
       return traducirTabla(s, t.nombre);
     } catch (e) {
-      avisos.push({ codigo: "SCHEMA_ILEGIBLE", objeto: t.id, mensaje: textoError(e) });
-      return null;
+      // Una tabla que está en el catálogo pero no se pudo leer (tiempo de espera, vServer ocupado) NO desaparece del
+      // esquema: se conserva la del lock anterior. Si no, un fallo pasajero «borraba» tablas que siguen existiendo
+      // (visto en Velneo real, 2026-12-28) y rompía la validación de las páginas que las usan.
+      const previa = op.anterior?.tablas.find((x) => x.id === t.id);
+      avisos.push({ codigo: "SCHEMA_ILEGIBLE", objeto: t.id, mensaje: `${textoError(e)}${previa ? " (se conserva la estructura anterior)" : ""}` });
+      return previa ?? null;
     } finally {
       if (++hechas % 50 === 0) progreso(`  ${hechas}/${catalogo.length} tablas`);
     }
@@ -120,10 +137,11 @@ export async function importarEsquema(op: OpcionesImportar): Promise<EsquemaLock
   progreso(`${estaticasCat.length} tablas estáticas…`);
   const estaticasLeidas = await enParalelo(estaticasCat, n, async (t): Promise<TablaEstaticaEsquema | null> => {
     try {
-      return { id: t.id, nombre: t.nombre, items: await diseno.estaticas.items(t.id) };
+      return { id: t.id, nombre: t.nombre, items: await conReintentos(() => diseno.estaticas.items(t.id)) };
     } catch (e) {
-      avisos.push({ codigo: "ESTATICA_ILEGIBLE", objeto: t.id, mensaje: textoError(e) });
-      return null;
+      const previa = op.anterior?.tablasEstaticas.find((x) => x.id === t.id);
+      avisos.push({ codigo: "ESTATICA_ILEGIBLE", objeto: t.id, mensaje: `${textoError(e)}${previa ? " (se conserva la anterior)" : ""}` });
+      return previa ?? null;
     }
   });
   const tablasEstaticas = estaticasLeidas.filter((t): t is TablaEstaticaEsquema => t !== null).sort((a, b) => a.id.localeCompare(b.id));

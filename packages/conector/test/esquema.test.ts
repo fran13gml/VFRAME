@@ -109,6 +109,40 @@ describe("importarEsquema", () => {
   });
 });
 
+describe("importarEsquema: tablas que no se pueden leer", () => {
+  it("una tabla que falla (403, tiempo de espera…) no desaparece: se conserva la del lock anterior y se avisa", async () => {
+    const { cliente } = instancia();
+    const primero = await importarEsquema({ diseno: cliente(), ahora: reloj });
+    expect(primero.tablas.some((t) => t.id === "FPG_M")).toBe(false);
+    // Como si antes se hubiera podido leer.
+    const anterior = JSON.parse(JSON.stringify(primero)) as EsquemaLock;
+    anterior.tablas.push({ ...anterior.tablas[0]!, id: "FPG_M", nombre: "Formas de pago" });
+    const segundo = await importarEsquema({ diseno: cliente(), anterior, ahora: reloj });
+    expect(segundo.tablas.find((t) => t.id === "FPG_M")?.nombre).toBe("Formas de pago");
+    expect(segundo.avisos.find((a) => a.objeto === "FPG_M")?.mensaje).toContain("se conserva la estructura anterior");
+  });
+
+  it("un fallo pasajero se reintenta", async () => {
+    let fallos = 0;
+    const fetchFalso: typeof fetch = async (entrada) => {
+      const ruta = new URL(String(entrada)).pathname.replace("/fwk_api/", "");
+      const ok = (c: string) => new Response(c, { status: 200, headers: { "content-type": "application/json" } });
+      if (ruta === "data/tables") return ok(JSON.stringify({ data: [{ id: "ART_M", name: "Artículos" }] }));
+      if (ruta === "data/tables/ART_M/schema") {
+        if (fallos++ < 1) return new Response('{"status":503,"detail":"ocupado"}', { status: 503, headers: { "content-type": "application/problem+json" } });
+        return ok(fixture("schema-art-m.json"));
+      }
+      if (ruta === "data/static-tables") return ok(JSON.stringify({ data: [] }));
+      if (ruta === "openapi.json") return ok(fixture("openapi-recortado.json"));
+      return new Response('{"status":404,"detail":"no"}', { status: 404, headers: { "content-type": "application/problem+json" } });
+    };
+    const c = crearCliente({ url: "https://77.216.204.2/fwk_api", credencial: "k", fetch: fetchFalso, reintentos: 0 });
+    const e = await importarEsquema({ diseno: c, ahora: reloj });
+    expect(e.tablas.map((t) => t.id)).toContain("ART_M");
+    expect(fallos).toBe(2);
+  }, 10_000);
+});
+
 describe("compararEsquemas", () => {
   async function base(): Promise<EsquemaLock> {
     const { cliente } = instancia();
