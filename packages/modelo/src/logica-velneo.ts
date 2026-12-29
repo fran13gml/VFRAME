@@ -3,6 +3,8 @@
  * Para la IA (resumen corto), para el editor y para no editar desde la web lo que calcula Velneo.
  */
 import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
+import type { ValorFormula } from "./formulas/funciones.js";
+import { evaluarValor, type ContextoValores } from "./valores.js";
 
 const MOMENTO: Record<string, string> = { antes: "antes de", interno: "al grabar (antes de las actualizaciones)", despues: "después de" };
 const OPERACION: Record<string, string> = { alta: "alta", modificacion: "modificación", baja: "baja" };
@@ -32,4 +34,25 @@ export function resumenLogica(e: EsquemaLock | null, t: TablaEsquema): string {
   const entrantes = actualizacionesHacia(e, t.id);
   if (entrantes.length) l.push(`  la actualizan: ${[...new Set(entrantes.map((a) => a.desde))].slice(0, 8).join(", ")}`);
   return l.length ? `  al grabar, Velneo hace solo:\n${l.slice(0, 14).join("\n")}` : "";
+}
+
+/**
+ * Valores de una ficha nueva sacados del CONTENIDO INICIAL de cada campo en Velneo (p. ej. FCH = currentDate()).
+ * Se evalúan con el lenguaje de fórmulas de VFRAME (sintaxis de Velneo); los textos "entre comillas dobles" de
+ * Velneo se pasan a comillas simples. Lo que no se sabe evaluar (variables globales con proyecto, fun:…) se deja
+ * vacío: lo pondrá Velneo si lo aplica al dar de alta. Nunca tumba la ficha.
+ */
+export function valoresIniciales(t: TablaEsquema | undefined, ctx: ContextoValores): Record<string, ValorFormula> {
+  const r: Record<string, ValorFormula> = {};
+  for (const c of t?.campos ?? []) {
+    if (!c.contenidoInicial || c.calculado || c.rellenaVelneo) continue;
+    const f = c.contenidoInicial.replace(/"([^"']*)"/g, "'$1'");
+    try {
+      const v = evaluarValor(f, ctx);
+      if (v !== null && v !== "" && typeof v !== "object") r[c.id] = v;
+    } catch {
+      /* fórmula que VFRAME no sabe evaluar: se deja a Velneo */
+    }
+  }
+  return r;
 }

@@ -204,7 +204,8 @@ export function verTablas(e: EsquemaLock | null, ids: readonly string[]): string
       const campos = t.campos.map((c) => `${c.id}:${c.tipo}${c.calculado ? "(calc)" : c.rellenaVelneo ? "(velneo)" : ""}${c.enlace ? `→${c.enlace.tabla}` : ""} «${c.nombre}»`).join(", ");
       const indices = t.indices.map((i) => `${i.id}(${i.tipo})`).join(", ");
       const logica = resumenLogica(e, t);
-      return `${t.id} «${t.nombre}»${t.tieneIndiceId ? "" : " [sin índice ID]"}\n  campos: ${campos}\n  índices: ${indices}${logica ? `\n${logica}` : ""}`;
+      const plurales = (t.plurales ?? []).map((p) => `${p.id}→${p.tabla} «${p.nombre}»`).join(", ");
+      return `${t.id} «${t.nombre}»${t.tieneIndiceId ? "" : " [sin índice ID]"}\n  campos: ${campos}\n  índices: ${indices}${plurales ? `\n  plurales: ${plurales}` : ""}${logica ? `\n${logica}` : ""}`;
     })
     .join("\n");
 }

@@ -5,10 +5,13 @@
  *
  *   · En blanco: una sección con el título.
  *   · Lista de una tabla: fuente lista + rejilla con las columnas principales.
- *   · Ficha de una tabla: fuente registro (clave en la ruta, vacía = alta) + formulario con sus campos.
+ *   · Ficha de una tabla: fuente registro (clave en la ruta, vacía = alta) + formulario con sus campos. Como en
+ *     vDevelop: los punteros a maestro son buscadores de maestro, los enlaces a tabla estática combos, y los
+ *     plurales de la tabla (líneas del pedido…) van debajo como líneas, cuando el registro ya existe.
  *   · Lista + ficha: las dos páginas enlazadas (nuevo, editar, volver, guardar, eliminar).
  */
-import type { CampoEsquema, TablaEsquema } from "@velneo-builder/conector";
+import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
+import { nodoParaCampo } from "./asistente.js";
 import { encajarRuta } from "./rutas.js";
 import { idLibre } from "./operaciones.js";
 import type { Nodo, Pagina } from "./esquemas.js";
@@ -24,6 +27,8 @@ export interface DatosNuevaPagina {
   carpeta?: string;
   roles?: string[];
   tabla?: TablaEsquema;
+  /** Para saber qué es cada puntero (maestro o estática) y las tablas de los plurales. */
+  esquema?: EsquemaLock | null;
 }
 
 /** "Clientes activos" → "clientes_activos" (identificador) y "/clientes-activos" (ruta). */
@@ -160,11 +165,13 @@ function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: s
     instrucciones: [{ cmd: "notificar", texto: "'Eliminado'", tipo: "exito" }, ...(lista ? [{ cmd: "navegar", pagina: lista.id, reemplazar: true }] : [])],
   };
   ev.conexiones.push({ control: "ficha", senal: "alGuardar", manejador: "FICHA_AL_GUARDAR" }, { control: "ficha", senal: "alEliminar", manejador: "FICHA_AL_ELIMINAR" });
+  const esquema = d.esquema ?? null;
   const campos: Nodo[] = camposFicha(t).map((c) =>
     c === clave
       ? ({ id: `campo_${c.toLowerCase()}`, tipo: "campo", visibleSi: `!isEmpty(#${c})`, soloLecturaSi: "true", props: { campo: c } } as Nodo)
-      : ({ id: `campo_${c.toLowerCase()}`, tipo: "campo", props: { campo: c } } as Nodo),
+      : ({ id: `campo_${c.toLowerCase()}`, ...nodoParaCampo(esquema, t, c) } as Nodo),
   );
+  campos.push(...lineasDe(t, esquema, clave));
   hijos.push({
     id: "ficha",
     tipo: "formulario",
@@ -177,6 +184,51 @@ function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: s
     hijos: campos,
   } as Nodo);
   return base(d, { registro: { tipo: "registro", tabla: t.id, clave: "param.clave", campoClave: clave } } as unknown as Pagina["fuentes"], hijos, ev);
+}
+
+/** Peso para elegir los plurales que son «líneas» (pedido → líneas de pedido) antes que otros (lotes, históricos…). */
+function pesoPlural(p: { nombre: string; tabla: string }): number {
+  return (/l[ií]nea/i.test(p.nombre) ? 2 : 0) + (/(^|_)LIN(_|$)/.test(p.tabla) ? 1 : 0);
+}
+
+/**
+ * Las líneas de la ficha (plural de Velneo): hasta 2 plurales de la tabla, primero los de «líneas». Cada una es una
+ * subrejilla con sus columnas principales (los punteros con buscador), que se ve cuando el registro ya existe.
+ */
+export function lineasDe(t: TablaEsquema, esquema: EsquemaLock | null, clave = campoClave(t)): Nodo[] {
+  if (!esquema) return [];
+  const plurales = [...(t.plurales ?? [])].filter((p) => esquema.tablas.some((x) => x.id === p.tabla)).sort((a, b) => pesoPlural(b) - pesoPlural(a)).slice(0, 2);
+  return plurales.flatMap((p) => {
+    const tl = esquema.tablas.find((x) => x.id === p.tabla)!;
+    // El campo de la línea que apunta a la cabecera: el puntero a esta tabla; si no, la primera parte del índice del plural.
+    const enlace = tl.campos.find((c) => c.enlace?.tabla === t.id && c.enlace.tipo === "maestro")?.id ?? tl.indices.find((i) => i.id === p.indice)?.partes?.[0];
+    if (!enlace) return [];
+    const claveLinea = campoClave(tl);
+    const columnas = columnasPrincipales(tl)
+      .filter((c) => c !== enlace && c !== claveLinea)
+      .concat(tl.campos.filter((c) => /^(CAN|IMP|PRE|PVP|TOT)/.test(c.id) && !c.calculado && c.tipo === "numero").map((c) => c.id))
+      .filter((c, i, l) => l.indexOf(c) === i)
+      .slice(0, 7)
+      .map((c) => {
+        const def = tl.campos.find((x) => x.id === c)!;
+        const n = nodoParaCampo(esquema, tl, c);
+        const escribible = !def.calculado && !def.rellenaVelneo && def.tipo !== "objeto";
+        return {
+          campo: c,
+          ...(escribible ? { editable: true } : {}),
+          ...(n.tipo === "buscadorMaestro" ? { buscarEn: { tabla: String(n.props.tabla) } } : {}),
+          ...(def.tipo === "numero" && /^(IMP|TOT)/.test(c) ? { total: "suma" as const } : {}),
+        };
+      });
+    return [
+      {
+        id: `lineas_${p.id.toLowerCase()}`,
+        tipo: "subrejilla",
+        visibleSi: `!isEmpty(#${clave})`,
+        props: { titulo: p.nombre || tl.nombre, tabla: tl.id, campoEnlace: enlace, valorEnlace: `#${clave}`, columnas, orden: [claveLinea] },
+      } as Nodo,
+    ];
+  });
 }
 
 /**

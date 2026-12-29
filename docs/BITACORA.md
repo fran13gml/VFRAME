@@ -5,6 +5,22 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-29 — Fichas como en Velneo: buscadores de maestro, líneas (plurales) y contenido inicial
+
+Tras la prueba de Frankie con un plan de gestión de pedidos (el cliente del pedido salía como un número a teclear):
+- **Plantilla de ficha** (plan «Generar» y «Nueva página»): cada campo con `nodoParaCampo`. Puntero a maestro → `buscadorMaestro`; tabla estática → `combo`/`opciones`.
+- **Plurales**: `lineasDe` añade bajo el formulario hasta 2 `subrejilla`, primero las de «líneas». Para cada una:
+  - el enlace es el puntero de la línea a la cabecera (o la 1.ª parte del índice del plural);
+  - columnas principales, con buscador en los punteros y suma en importes;
+  - editables salvo los calculados o los que escribe Velneo;
+  - `visibleSi !isEmpty(#ID)`: se ven cuando el registro existe.
+- **Contenido inicial**:
+  - FWK_INSPECTOR (1.1) lee la propiedad del campo [VALIDAR nombre «Contenido inicial»];
+  - el lock la guarda en `CampoEsquema.contenidoInicial`;
+  - `valoresIniciales` la evalúa (comillas dobles → simples) y la ficha nueva empieza rellena;
+  - lo que VFRAME no sabe evaluar (`$VAR@proyecto`, `fun:`) se deja a Velneo.
+- **IA**: `ver_tablas` enseña los plurales; regla «fichas como en Velneo» (buscador de maestro siempre, subrejilla por plural). Validador: aviso si un puntero va con «campo».
+
 ## 2026-12-29 — Inspector 1.1: triggers y actualizaciones de Velneo
 
 Sondeos 11 y 11b (HALLAZGOS-TRIGGERS.md): 291 triggers y 109 actualizaciones (574 componentes) en vERP_2.

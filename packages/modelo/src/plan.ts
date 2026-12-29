@@ -156,7 +156,7 @@ export function generarModulo(c: AppCargada, esquema: EsquemaLock | null, idModu
     }
     const tipo = p.tipo as TipoPlantilla;
     const ruta = tipo === "ficha" ? `${rutaDeId(p.id)}/:clave?` : rutaDeId(p.id);
-    const nuevas = paginasDePlantilla({ tipo, titulo: p.titulo, id: p.id, ruta, carpeta, ...(m.roles.length ? { roles: m.roles } : {}), tabla: t }, ids());
+    const nuevas = paginasDePlantilla({ tipo, titulo: p.titulo, id: p.id, ruta, carpeta, ...(m.roles.length ? { roles: m.roles } : {}), tabla: t, esquema }, ids());
     const choca = nuevas.flatMap((n) => existentes.filter((x) => rutasChocan(x.ruta, n.ruta)).map((x) => `${n.ruta} coincide con la de ${x.id}`));
     if (choca.length) {
       res.avisos.push(`«${p.titulo}»: ${choca.join("; ")}`);

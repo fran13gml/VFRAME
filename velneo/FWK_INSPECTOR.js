@@ -1,5 +1,6 @@
 // FWK_INSPECTOR — inspector de esquema de VFRAME (contrato 1.1, claude/INSPECTOR-ESQUEMA-CONTRATO.md).
-// 1.1 (2026-12-29): cada tabla trae sus triggers y sus actualizaciones (sondeo 11, HALLAZGOS-TRIGGERS.md).
+// 1.1 (2026-12-29): cada tabla trae sus triggers y sus actualizaciones (sondeo 11, HALLAZGOS-TRIGGERS.md),
+//     y cada campo su contenido inicial (fórmula de Velneo).
 //
 // Proceso JavaScript de Velneo 38. Devuelve la ESTRUCTURA de la solución (nunca datos de negocio,
 // salvo los ítems de las tablas estáticas): tablas, campos con su enlace (tabla maestra), plurales,
@@ -338,10 +339,20 @@ function describirTabla(t, heredada) {
         }
       }
       var privado = false;
-      if (oTabla) privado = !!intenta("PRIVADO_CAMPO", idRef + "." + id, function () {
+      var contenidoInicial = null;
+      if (oTabla) intenta("PRIVADO_CAMPO", idRef + "." + id, function () {
         var of = oTabla.subObjectInfo(VObjectInfo.TypeField, id);
-        return of && !of.isNull() && of.isPrivate();
-      }, false);
+        if (!of || of.isNull()) return;
+        privado = !!of.isPrivate();
+        // Contenido inicial del campo (fórmula, p. ej. currentDate()). [VALIDAR] nombre exacto de la propiedad.
+        for (var k = 0; k < of.propertyCount(); k++) {
+          if (/contenido inicial|initial/i.test(String(of.propertyName(k)))) {
+            var v = String(of.propertyData(k) || "");
+            if (v.replace(/\s/g, "")) contenidoInicial = v.length > 300 ? v.substring(0, 300) : v;
+            break;
+          }
+        }
+      });
       // fieldBufferLen da BYTES (sondeo 8: NAME de Alfa256 = 160); la longitud en caracteres sale del schema de la API.
       var buffer = tipo >= 0 && tipo <= 5 ? intenta("LONGITUD", idRef + "." + id, function () { return t.fieldBufferLen(n); }, null) : null;
       campos.push({
@@ -357,6 +368,7 @@ function describirTabla(t, heredada) {
         max: tipo === 6 ? intenta("MAX", idRef + "." + id, function () { return t.fieldMaximumValue(n); }, null) : null,
         calculado: (tipo >= 12 && tipo <= 15) || tipo === 18 || (tipo === 11 && subtipo === 4),
         privado: privado,
+        contenidoInicial: contenidoInicial,
         enlace: enlace,
         campoPadre: intenta("CAMPO_PADRE", idRef + "." + id, function () { var p = String(t.fieldParentFieldId(n)); return p || null; }, null)
       });

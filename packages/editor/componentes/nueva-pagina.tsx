@@ -49,9 +49,9 @@ export function NuevaPagina(p: { carpeta: string; alCerrar: () => void }) {
 
   const paginas = useMemo(() => {
     if (!titulo.trim() || !ID_VALIDO.test(id) || (conTabla && !tabla)) return [];
-    return paginasDePlantilla({ tipo, titulo: titulo.trim(), id, ruta, ...(carpeta ? { carpeta } : {}), ...(roles.length ? { roles } : {}), ...(tabla ? { tabla } : {}) }, ids);
+    return paginasDePlantilla({ tipo, titulo: titulo.trim(), id, ruta, ...(carpeta ? { carpeta } : {}), ...(roles.length ? { roles } : {}), ...(tabla ? { tabla } : {}), esquema }, ids);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tipo, titulo, id, ruta, carpeta, roles, tabla, ids.join("|")]);
+  }, [tipo, titulo, id, ruta, carpeta, roles, tabla, esquema, ids.join("|")]);
 
   // Problemas antes de crear: se explican en la propia ventana.
   const problemas: string[] = [];

@@ -31,6 +31,8 @@ export interface CampoInspector {
   velneo: { tipo: number; subtipoObjeto: number | null; enlace: number; buffer?: number | null };
   calculado: boolean;
   privado: boolean;
+  /** Contrato 1.1: fórmula del contenido inicial (p. ej. currentDate()). */
+  contenidoInicial?: string | null;
   enlace: { tipo: string; tabla: string | null } | null;
 }
 
@@ -162,6 +164,7 @@ export function enriquecerConInspector(tablas: TablaEsquema[], ins: EsquemaInspe
         if (ci.tipo === "formula") c.calculado = true;
       }
       if (ci.velneo.subtipoObjeto !== null && ci.velneo.subtipoObjeto !== undefined) c.velneo.subtipoObjeto = ci.velneo.subtipoObjeto;
+      if (ci.contenidoInicial?.trim()) c.contenidoInicial = ci.contenidoInicial.trim();
       if (ci.enlace) {
         if (ci.enlace.tabla) {
           const destino = idDeRef(ci.enlace.tabla);

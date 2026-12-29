@@ -583,6 +583,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       else if ((tipo === "combo" || tipo === "opciones") && (c.tipo === "objeto" || c.tipo === "imagen")) err(`${donde} › props › campo`, `${t.id}.${pr.campo} es de tipo ${c.tipo}: no se elige de una lista`);
       else if (c.calculado) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} es calculado: se muestra pero no se graba`);
       else if (c.rellenaVelneo) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} lo escribe Velneo (${c.rellenaVelneo}): se muestra pero no se edita`);
+      else if (tipo === "campo" && c.enlace?.tipo === "maestro") aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} es un puntero a ${c.enlace.tabla}: mejor un buscador de maestro (se elige por código o nombre, no escribiendo el número)`);
       else if (TIPOS_SOLO_LECTURA.has(c.tipo)) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} es de tipo ${c.tipo}: de momento se muestra sin editar`);
     }
 

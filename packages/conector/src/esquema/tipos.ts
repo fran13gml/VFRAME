@@ -49,6 +49,8 @@ export interface CampoEsquema {
    * que lo rellena siempre). Se muestra pero no se edita desde la web: se pisaría o descuadraría el acumulado.
    */
   rellenaVelneo?: string;
+  /** Inspector 1.1: contenido inicial del campo en Velneo (fórmula), para rellenar la ficha nueva. */
+  contenidoInicial?: string;
 }
 
 /** Inspector 1.1: un trigger (evento de tabla) de Velneo. */

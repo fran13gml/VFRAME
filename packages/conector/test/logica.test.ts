@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { enriquecerConInspector, momentoTrigger } from "../src/esquema/inspector.js";
+import { enriquecerConInspector, momentoTrigger, type CampoInspector } from "../src/esquema/inspector.js";
 import type { AvisoEsquema, TablaEsquema } from "../src/index.js";
 
 const campo = (id: string) => ({ id, nombre: id, tipo: "numero" as const, velneo: { tipo: 6, longitud: 0, decimales: 0 }, calculado: false, punteroCompuesto: null, enlace: null });
 const tabla = (id: string, campos: string[]): TablaEsquema => ({ id, nombre: id, indiceLista: "ID", tieneIndiceId: true, campos: campos.map(campo), indices: [] });
-const campoIns = (id: string, enlace?: string) => ({ id, nombre: id, tipo: "numero", velneo: { tipo: 6, subtipoObjeto: null, enlace: enlace ? 1 : 0 }, calculado: false, privado: false, enlace: enlace ? { tipo: "maestro", tabla: `dat/${enlace}` } : null });
+const campoIns = (id: string, enlace?: string): CampoInspector => ({ id, nombre: id, tipo: "numero", velneo: { tipo: 6, subtipoObjeto: null, enlace: enlace ? 1 : 0 }, calculado: false, privado: false, enlace: enlace ? { tipo: "maestro", tabla: `dat/${enlace}` } : null });
 const tablaIns = (id: string, campos: ReturnType<typeof campoIns>[], extra: object = {}) => ({ idRef: `dat/${id}`, id, proyecto: "dat", nombre: id, nombreSingular: id, tipo: "maestra", privada: false, clave: ["ID"], campos, indices: [], plurales: [], ...extra });
 
 describe("lógica de Velneo del inspector 1.1 (sondeo 11)", () => {
@@ -26,7 +26,7 @@ describe("lógica de Velneo del inspector 1.1 (sondeo 11)", () => {
         huella: "",
         avisos: [],
         tablas: [
-          tablaIns("MOV_G", [campoIns("ID"), campoIns("EXS", "EXS_G"), campoIns("CAN_EXS"), campoIns("MOD_TIM"), campoIns("OBS_FCH"), campoIns("NOTA")], {
+          tablaIns("MOV_G", [campoIns("ID"), campoIns("EXS", "EXS_G"), campoIns("CAN_EXS"), campoIns("MOD_TIM"), campoIns("OBS_FCH"), { ...campoIns("NOTA"), contenidoInicial: " currentDate() " }], {
             triggers: [
               {
                 id: "M1",
@@ -66,5 +66,7 @@ describe("lógica de Velneo del inspector 1.1 (sondeo 11)", () => {
     expect(c(mov, "OBS_FCH")).toBeUndefined(); // dentro de un If: valor por defecto, se puede editar
     expect(c(tablas[1]!, "EXS")).toBe("acumula la actualización desde MOV_G (si (#NO_INV = 0))");
     expect(c(tablas[1]!, "PDT_SRV")).toBe("lo pone la actualización desde MOV_G");
+    expect(mov.campos.find((x) => x.id === "NOTA")!.contenidoInicial).toBe("currentDate()");
+    expect(mov.campos.find((x) => x.id === "OBS_FCH")!.contenidoInicial).toBeUndefined();
   });
 });

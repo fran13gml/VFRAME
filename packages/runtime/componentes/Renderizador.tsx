@@ -27,7 +27,7 @@ import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
-import { rutaMaestro, COMPONENTES_CAMPO, construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
+import { rutaMaestro, valoresIniciales, COMPONENTES_CAMPO, construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
 import { FiltrosPanelCliente, type FiltroCliente } from "./FiltrosPanel";
 import { AcordeonCliente, PasosCliente, PilaCliente, type ElementoPilaCliente, type PasoCliente, type SeccionCliente } from "./Contenedores";
 import { BarraAccionesCliente, type ElementoBarra } from "./BarraAcciones";
@@ -68,7 +68,7 @@ export interface ContextoRender {
   /** Lienzo del editor (modo diseño): enseñar también lo oculto por «visible si», marcado. */
   diseno?: { ocultos: boolean };
   /** Dentro de un formulario: su tabla y el registro (null en un alta). */
-  formulario?: { tabla: TablaEsquema | undefined; registro: Registro | null; clave?: string | number | null };
+  formulario?: { tabla: TablaEsquema | undefined; registro: Registro | null; clave?: string | number | null; iniciales?: Record<string, unknown> };
   /** Pestaña abierta de cada componente Pestañas (id → id de la pestaña), calculada al cargar los datos. */
   pestanas?: Map<string, string>;
   /** Tipo del layout que contiene al nodo (el espaciador lo necesita para saber en qué dirección ocupa). */
@@ -574,7 +574,9 @@ function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; es
   const tabla = datos.tabla ? tablaEsquema(ctx.app, datos.tabla) : undefined;
   // Los hijos ven el registro en sus fórmulas (#CAMPO) y saben que están en una ficha.
   const clave = registro && datos.campoClave ? (registro[datos.campoClave] as string | number | null) : null;
-  const hijo: ContextoRender = { ...ctx, valores: { ...ctx.valores, fila: registro ?? {} }, formulario: { tabla, registro, clave } };
+  // Ficha nueva: los campos empiezan con su contenido inicial de Velneo (p. ej. la fecha de hoy).
+  const iniciales = registro ? undefined : valoresIniciales(tabla, ctx.valores);
+  const hijo: ContextoRender = { ...ctx, valores: { ...ctx.valores, fila: registro ?? iniciales ?? {} }, formulario: { tabla, registro, clave, ...(iniciales ? { iniciales } : {}) } };
   return (
     <FormularioCliente
       // Al cambiar el registro (tras guardar) se vuelven a montar los controles con los valores nuevos.
@@ -603,7 +605,7 @@ function Campo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado:
   const def: CampoEsquema | undefined = f.tabla?.campos.find((c) => c.id === campo);
   const etiqueta = (nodo.props?.etiqueta as string | undefined) || def?.nombre || campo;
   const ayuda = nodo.props?.ayuda as string | undefined;
-  const valor = f.registro ? f.registro[campo] : undefined;
+  const valor = f.registro ? f.registro[campo] : f.iniciales?.[campo];
   const editable = !!def && !def.calculado && !def.rellenaVelneo && TIPOS_EDITABLES.has(def.tipo) && estado.activo && !estado.soloLectura;
   const id = `c-${nodo.id}`;
   const comun = { id, name: `c:${campo}`, required: editable && estado.obligatorio, "aria-describedby": ayuda ? `${id}-ayuda` : undefined };
@@ -662,7 +664,7 @@ function baseControl(nodo: Nodo, ctx: ContextoRender, estado: EstadoNodo) {
   const def: CampoEsquema | undefined = f?.tabla?.campos.find((c) => c.id === campo);
   const etiqueta = (nodo.props?.etiqueta as string | undefined) || def?.nombre || campo;
   const ayuda = nodo.props?.ayuda as string | undefined;
-  const valor = f?.registro ? f.registro[campo] : undefined;
+  const valor = f?.registro ? f.registro[campo] : f?.iniciales?.[campo];
   const editable = !!def && !def.calculado && !def.rellenaVelneo && TIPOS_EDITABLES.has(def.tipo) && estado.activo && !estado.soloLectura;
   return { f, campo, def, etiqueta, ayuda, valor, editable, id: `c-${nodo.id}` };
 }
@@ -694,7 +696,7 @@ function EnvolturaCampo(p: { nodo: Nodo; tipo: string; estado: EstadoNodo; id: s
 /** Opciones iniciales (en el servidor) y el texto de lo elegido, aunque no esté entre las primeras. */
 async function opcionesIniciales(nodo: Nodo, ctx: ContextoRender, valor: string) {
   const pr = nodo.tipo === "buscadorMaestro" ? propsBuscador(ctx.app, nodo) : propsOpciones(ctx.app, nodo);
-  const fila = (ctx.formulario?.registro ?? {}) as Record<string, unknown>;
+  const fila = (ctx.formulario?.registro ?? ctx.formulario?.iniciales ?? {}) as Record<string, unknown>;
   const cx = { ...ctx.valores, fila };
   const fijas = opcionesFijas(ctx.app, pr, ctx.valores.usuario.rol);
   let opciones: OpcionCliente[] = fijas ?? [];
