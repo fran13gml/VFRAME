@@ -107,6 +107,7 @@ main { flex: 1; padding: 24px; max-width: 1200px; width: 100%; margin: 0 auto; }
 .rejilla td { padding: calc(8px * var(--espacio, 1)) 10px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
 .rejilla tbody tr:hover { background: var(--superficie-2); }
 .rejilla .vacio { text-align: center; color: var(--suave); padding: 24px; }
+.rejilla .vf-mostrando { margin: 0 0 6px; font-size: 12px; color: var(--suave); }
 .miniatura { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radio-p); background: var(--superficie-2); display: inline-block; }
 .acciones { white-space: nowrap; width: 1%; }
 

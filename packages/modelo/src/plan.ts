@@ -10,7 +10,7 @@
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { Pagina, type App, type ElementoMenu } from "./esquemas.js";
 import { aplicarOperaciones, idLibre, type Operacion } from "./operaciones.js";
-import { paginasDePlantilla, rutaDeId, rutasChocan, type TipoPlantilla } from "./plantillas-pagina.js";
+import { plantilla, rutaDeId, rutasChocan, type TipoPlantilla } from "./plantillas-pagina.js";
 import type { AppCargada } from "./validar.js";
 
 import { NOMBRES_TIPO_PAGINA, PlanApp, TIPOS_SIN_IA, type ModuloPlan, type PaginaPlan } from "./plan-esquema.js";
@@ -158,6 +158,8 @@ export function generarModulo(c: AppCargada, esquema: EsquemaLock | null, idModu
   const inicios: Record<string, string> = { ...(c.app.navegacion?.inicioPorRol ?? {}) };
   let tocaMenu = false;
   let tocaInicios = false;
+  const listas: Record<string, unknown> = { ...(c.app.listas ?? {}) };
+  let tocaListas = false;
 
   for (const p of m.paginas) {
     if (ids().includes(p.id)) continue;
@@ -172,11 +174,16 @@ export function generarModulo(c: AppCargada, esquema: EsquemaLock | null, idModu
     }
     const tipo = p.tipo as TipoPlantilla;
     const ruta = tipo === "ficha" ? `${rutaDeId(p.id)}/:clave?` : rutaDeId(p.id);
-    const nuevas = paginasDePlantilla({ tipo, titulo: p.titulo, id: p.id, ruta, carpeta, ...(m.roles.length ? { roles: m.roles } : {}), tabla: t, esquema }, ids());
+    const hecho = plantilla({ tipo, titulo: p.titulo, id: p.id, ruta, carpeta, ...(m.roles.length ? { roles: m.roles } : {}), tabla: t, esquema }, ids(), Object.keys(listas));
+    const nuevas = hecho.paginas;
     const choca = nuevas.flatMap((n) => existentes.filter((x) => rutasChocan(x.ruta, n.ruta)).map((x) => `${n.ruta} coincide con la de ${x.id}`));
     if (choca.length) {
       res.avisos.push(`«${p.titulo}»: ${choca.join("; ")}`);
       continue;
+    }
+    for (const [k, l] of Object.entries(hecho.listas)) {
+      listas[k] = l;
+      tocaListas = true;
     }
     for (const cruda of nuevas) {
       // Con los valores por defecto del formato aplicados: lo que se crea ya es definición completa.
@@ -208,6 +215,7 @@ export function generarModulo(c: AppCargada, esquema: EsquemaLock | null, idModu
     const carpetas = [...new Set([...(c.app.carpetas ?? []), carpeta])].sort();
     if (carpetas.length !== (c.app.carpetas ?? []).length) res.operaciones.unshift({ op: "cambiarApp", ruta: ["carpetas"], valor: carpetas });
   }
+  if (tocaListas) res.operaciones.unshift({ op: "cambiarApp", ruta: ["listas"], valor: listas });
   if (tocaMenu) res.operaciones.push({ op: "cambiarApp", ruta: ["navegacion", "menu"], valor: menu });
   if (tocaInicios) res.operaciones.push({ op: "cambiarApp", ruta: ["navegacion", "inicioPorRol"], valor: inicios });
   return res;

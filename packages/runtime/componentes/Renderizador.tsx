@@ -227,6 +227,8 @@ interface PropsRejilla {
   filtrosUsuario?: ConfigFiltrosRejilla["filtrosUsuario"];
   ordenUsuario?: string[];
   textoVistaPrincipal?: string;
+  /** Qué carga la rejilla al abrirse, en palabras («Últimos 30 días»). Lo pone la lista reutilizable. */
+  mostrando?: string;
   vistas?: VistaDecl[];
   seleccion?: "ninguna" | "una" | "varias";
   variableSeleccion?: string;
@@ -375,6 +377,11 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
     <div className={clases("rejilla", estado) + densidad + (nodo.props?.rayas === true ? " vf-rejilla-rayas" : "") + (nodo.props?.densa === true ? " vf-rejilla-densa" : "")} data-nodo={nodo.id}>
       {pestanas}
       {formBusqueda}
+      {(vista.id ? vista.mostrando : p.mostrando) && (
+        <p className="vf-mostrando" title="Lo que trae la lista al abrirse; busca o filtra para ver otros registros">
+          Mostrando: {vista.id ? vista.mostrando : p.mostrando}
+        </p>
+      )}
       <div className="herramientas-rejilla">
         {(busqueda.length > 0 || filtros.length > 0) && (
           <Suspense>
@@ -464,7 +471,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
           {pagina.registros.length === 0 && (
             <tr>
               <td colSpan={cols.length + 1 + (conSeleccion ? 1 : 0)} className="vacio">
-                {usuario?.activos.length ? "Ningún registro cumple los filtros" : "Sin registros"}
+                {datos?.esperando ? "Busca o filtra para ver resultados" : usuario?.activos.length ? "Ningún registro cumple los filtros" : "Sin registros"}
               </td>
             </tr>
           )}

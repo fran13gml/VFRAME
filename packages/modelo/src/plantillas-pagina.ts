@@ -12,6 +12,8 @@
  */
 import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { nodoParaCampo } from "./asistente.js";
+import { listaDeTabla } from "./listas-negocio.js";
+import type { Lista } from "./esquemas.js";
 import { encajarRuta } from "./rutas.js";
 import { idLibre } from "./operaciones.js";
 import type { Nodo, Pagina } from "./esquemas.js";
@@ -118,27 +120,17 @@ function base(d: { id: string; ruta: string; titulo: string; carpeta?: string | 
   } as Pagina;
 }
 
-function paginaLista(d: DatosNuevaPagina, t: TablaEsquema, ficha: { id: string } | null): Pagina {
-  const clave = campoClave(t);
+function paginaLista(d: DatosNuevaPagina, t: TablaEsquema, ficha: { id: string } | null, lista: string): Pagina {
   const hijos: Nodo[] = [];
   const ev = sinEventos();
   if (ficha) {
     hijos.push({ id: "nuevo", tipo: "boton", props: { texto: "+ Nuevo" } } as Nodo);
     ev.manejadores.NUEVO_AL_PULSAR = { lenguaje: "velneo", variables: {}, instrucciones: [{ cmd: "navegar", pagina: ficha.id }] };
-    ev.manejadores.EDITAR = { lenguaje: "velneo", variables: {}, instrucciones: [{ cmd: "navegar", pagina: ficha.id, parametros: { clave: `#${clave}` } }] };
-    ev.conexiones.push({ control: "nuevo", senal: "alPulsar", manejador: "NUEVO_AL_PULSAR" }, { control: "rejilla", subcontrol: "editar", senal: "alPulsar", manejador: "EDITAR" });
+    ev.conexiones.push({ control: "nuevo", senal: "alPulsar", manejador: "NUEVO_AL_PULSAR" });
   }
-  hijos.push({
-    id: "rejilla",
-    tipo: "rejilla",
-    props: {
-      fuente: "lista",
-      columnas: columnasPrincipales(t),
-      ...(ficha ? { accionesFila: [{ id: "editar", texto: "Editar" }] } : {}),
-    },
-  } as Nodo);
-  const orden = t.campos.some((c) => c.id === "NAME") ? { orden: ["NAME"] } : {};
-  return base(d, { lista: { tipo: "lista", tabla: t.id, ...orden, pagina: 20 } } as unknown as Pagina["fuentes"], hijos, ev);
+  // La lista es un objeto reutilizable (LISTAS-OBJETO.md): columnas, carga inicial y «Abrir» van en ella.
+  hijos.push({ id: "rejilla", tipo: "lista", props: { lista, entradas: {} } } as Nodo);
+  return base(d, {} as Pagina["fuentes"], hijos, ev);
 }
 
 function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: string }, t: TablaEsquema, lista: { id: string } | null): Pagina {
@@ -232,17 +224,28 @@ export function lineasDe(t: TablaEsquema, esquema: EsquemaLock | null, clave = c
 }
 
 /**
- * Páginas que crea la plantilla. «Lista + ficha» crea dos: la lista con el id elegido y la ficha
+ * Lo que crea la plantilla: páginas y, en las de lista, su objeto Lista reutilizable (con columnas y carga inicial de
+ * sentido común: listas-negocio.ts). «Lista + ficha» crea dos páginas: la lista con el id elegido y la ficha
  * `ficha_<id>` en `/ficha-<id>/:clave?` (no `/<id>/:clave?`, que encajaría también con la lista).
+ * `listasExistentes`: ids de las listas que ya tiene la app (la nueva no los repite).
  */
-export function paginasDePlantilla(d: DatosNuevaPagina, idsExistentes: readonly string[]): Pagina[] {
-  if (d.tipo === "blanco" || !d.tabla) return [base(d, {}, [])];
+export function plantilla(d: DatosNuevaPagina, idsExistentes: readonly string[], listasExistentes: readonly string[] = []): { paginas: Pagina[]; listas: Record<string, Lista> } {
+  if (d.tipo === "blanco" || !d.tabla) return { paginas: [base(d, {}, [])], listas: {} };
   const t = d.tabla;
-  if (d.tipo === "lista") return [paginaLista(d, t, null)];
-  if (d.tipo === "ficha") return [paginaFicha(d, t, null)];
+  if (d.tipo === "ficha") return { paginas: [paginaFicha(d, t, null)], listas: {} };
+  const idLista = idLibre(d.id, [...listasExistentes]);
+  if (d.tipo === "lista") return { paginas: [paginaLista(d, t, null, idLista)], listas: { [idLista]: listaDeTabla(t, d.esquema ?? null, { nombre: d.titulo }) } };
   const fichaId = idLibre(`ficha_${d.id}`, [...idsExistentes, d.id]);
   const ficha = { ...d, id: fichaId, ruta: `${rutaDeId(fichaId)}/:clave?`, titulo: `Ficha de ${d.titulo}` };
-  return [paginaLista(d, t, ficha), paginaFicha(ficha, t, d)];
+  return {
+    paginas: [paginaLista(d, t, ficha, idLista), paginaFicha(ficha, t, d)],
+    listas: { [idLista]: listaDeTabla(t, d.esquema ?? null, { nombre: d.titulo, abrir: fichaId }) },
+  };
+}
+
+/** Solo las páginas de la plantilla (las listas que creen, aparte: usa `plantilla`). */
+export function paginasDePlantilla(d: DatosNuevaPagina, idsExistentes: readonly string[]): Pagina[] {
+  return plantilla(d, idsExistentes).paginas;
 }
 
 /** Caminos de ejemplo de una ruta: "/cliente/:clave?" → ["/cliente/x", "/cliente"]. */

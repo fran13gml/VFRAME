@@ -8,7 +8,7 @@ import { BotonEstilo } from "./estilo";
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle, Users, Menu as MenuIcono } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle, Users, Menu as MenuIcono, Rows3 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
@@ -20,6 +20,7 @@ import { Icono } from "./iconos";
 import { MapaApp } from "./mapa";
 import { VistaPlan } from "./plan";
 import { VistaPropios } from "./propios";
+import { VistaListas } from "./listas";
 import { VistaMenu } from "./menu";
 import { VistaRoles } from "./roles";
 import { VigilanteEsquema } from "./vigilante-esquema";
@@ -75,6 +76,9 @@ function Marco(p: { origen: string; avisos: string[] }) {
             <button type="button" role="tab" aria-selected={centro === "propios"} className={centro === "propios" ? "activa" : ""} onClick={() => setCentro("propios")} title="Componentes y comandos propios de esta app">
               <Puzzle size={14} /> Propios
             </button>
+            <button type="button" role="tab" aria-selected={centro === "listas"} className={centro === "listas" ? "activa" : ""} onClick={() => setCentro("listas")} title="Listas reutilizables: columnas, qué traen al abrirse, búsqueda, filtros y vistas">
+              <Rows3 size={14} /> Listas
+            </button>
             <button type="button" role="tab" aria-selected={centro === "menu"} className={centro === "menu" ? "activa" : ""} onClick={() => setCentro("menu")} title="El menú de la app: grupos, orden, iconos y quién ve cada opción">
               <MenuIcono size={14} /> Menú
             </button>
@@ -97,6 +101,7 @@ function Marco(p: { origen: string; avisos: string[] }) {
           {centro === "plan" && <VistaPlan />}
           {centro === "propios" && <VistaPropios />}
           {centro === "menu" && <VistaMenu />}
+          {centro === "listas" && <VistaListas />}
           {centro === "roles" && <VistaRoles />}
           {centro === "eventos" &&
             (dividir ? (

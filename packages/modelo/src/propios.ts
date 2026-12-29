@@ -13,6 +13,7 @@ import { z } from "zod";
 import { definirComponente } from "./componentes.js";
 import { definirComando } from "./eventos/catalogo.js";
 import { prop } from "./props.js";
+import { expandirListas } from "./listas.js";
 import { ComandoPropio, ComponentePropio, type App, type Nodo, type Pagina } from "./esquemas.js";
 import type { Instruccion, Manejador } from "./eventos/tipos.js";
 
@@ -98,8 +99,11 @@ const MAX_ANIDADOS = 5;
  * comandos propios como manejadores CMD_<ID>. Puro. Los HTML se quedan como nodo «propio» (los pinta el runtime).
  * Ids: el compuesto conserva el id de la instancia en su raíz; lo de dentro pasa a <instancia>_<id>.
  */
-export function expandirPropios(p: Pagina, app: App): { pagina: Pagina; problemas: ProblemaPropio[] } {
-  const problemas: ProblemaPropio[] = [];
+export function expandirPropios(p0: Pagina, app: App): { pagina: Pagina; problemas: ProblemaPropio[] } {
+  // Primero las listas reutilizables (también las que haya dentro de un compuesto se expanden en su página).
+  const el = expandirListas(p0, app.listas as Record<string, unknown> | undefined);
+  const p = el.pagina;
+  const problemas: ProblemaPropio[] = [...el.problemas];
   const defs = app.componentes ?? {};
   const comandos = app.comandos ?? {};
   if (!Object.keys(defs).length && !Object.keys(comandos).length) return { pagina: p, problemas };

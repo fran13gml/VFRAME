@@ -46,3 +46,6 @@ export * from "./revision.js";
 export * from "./logica-velneo.js";
 export * from "./roles.js";
 export * from "./tablas-nuevas.js";
+export * from "./listas.js";
+export * from "./listas-negocio.js";
+export * from "./listas-convertir.js";

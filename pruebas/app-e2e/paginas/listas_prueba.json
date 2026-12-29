@@ -1,0 +1,25 @@
+{
+  "id": "listas_prueba",
+  "ruta": "/listas-prueba",
+  "titulo": "Listas reutilizables",
+  "fuentes": {},
+  "manejadores": {},
+  "conexiones": [],
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "hijos": [
+      {
+        "id": "buscador",
+        "tipo": "lista",
+        "props": {
+          "lista": "articulos_buscar",
+          "entradas": {
+            "MINIMO": "50"
+          },
+          "titulo": "Artículos"
+        }
+      }
+    ]
+  }
+}

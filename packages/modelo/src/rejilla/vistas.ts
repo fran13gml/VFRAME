@@ -11,6 +11,7 @@ export interface VistaDecl {
   texto: string;
   fuente: string;
   roles?: string[];
+  mostrando?: string;
 }
 export interface PropsVistas {
   fuente: string;
@@ -22,6 +23,8 @@ export interface VistaResuelta {
   id: string;
   texto: string;
   fuente: string;
+  /** «Mostrando: …» de la vista (listas reutilizables). */
+  mostrando?: string;
 }
 
 export const paramVista = (fuentePrincipal: string) => `${fuentePrincipal}.v`;
@@ -30,7 +33,7 @@ export const paramVista = (fuentePrincipal: string) => `${fuentePrincipal}.v`;
 export function vistasVisibles(p: PropsVistas, rol: string | null): VistaResuelta[] {
   const principal: VistaResuelta = { id: "", texto: p.textoVistaPrincipal || "Todos", fuente: p.fuente };
   const extra = (p.vistas ?? []).filter((v) => !v.roles?.length || (rol !== null && v.roles.includes(rol)));
-  return [principal, ...extra.map((v) => ({ id: v.id, texto: v.texto, fuente: v.fuente }))];
+  return [principal, ...extra.map((v) => ({ id: v.id, texto: v.texto, fuente: v.fuente, ...(v.mostrando ? { mostrando: v.mostrando } : {}) }))];
 }
 
 /** Vista elegida en la URL (la principal si no hay o no es válida para el rol). */

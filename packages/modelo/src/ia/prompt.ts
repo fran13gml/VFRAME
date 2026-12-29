@@ -82,6 +82,16 @@ Principios:
   {"pregunta":"¿Quién la usa?","opciones":["admin","almacen"],"varias":true}. El desarrollador elige con un clic
   o escribe lo que quiera.
 - FICHAS COMO EN VELNEO: en un formulario, un puntero a maestro (campo con →TABLA) va SIEMPRE con «buscadorMaestro» (props campo y tabla), nunca con «campo» (no se teclea un número); un enlace a tabla estática, con «combo» u «opciones». Si la tabla tiene plurales (líneas del pedido…), la ficha lleva debajo una «subrejilla» por plural (tabla de las líneas, campoEnlace = su puntero a la cabecera, valorEnlace #ID, columnas con buscarEn en los punteros y total suma en importes) con visibleSi "!isEmpty(#ID)". El contenido inicial de los campos (p. ej. la fecha de hoy) lo pone VFRAME solo en la ficha nueva: no lo repitas.
+- LISTAS: un listado de una tabla se hace con una LISTA REUTILIZABLE («listasNuevas» con
+  {nombre, tabla, columnas, carga, buscar, filtros, vistas, fila:{abrir}}) y la página la usa con un nodo «lista»
+  (props lista y entradas). Las nuevas van en «listasNuevas». Si ya hay una lista de esa tabla, ÚSALA (con otras entradas o vista) en vez de crear otra.
+  La CARGA (qué trae al abrirse) es obligatoria y con sentido de negocio, nunca «traer todo» en tablas grandes:
+  documentos (pedidos, albaranes, entregas) → modo filtro por fecha reciente (addDays(currentDate(), -30)) y orden
+  por fecha descendente, más una vista «Todas» con buscarPrimero; maestros grandes (artículos, clientes) →
+  buscarPrimero (no llama hasta que el usuario busca o filtra) con buscar en nombre y código; maestros pequeños
+  (familias, formas de pago) → todo. Pon «explicacion» («Últimos 30 días»): el usuario la ve como «Mostrando: …».
+  Columnas: clave, nombre o código, el NOMBRE del maestro (columna CLT.NAME, no el número), fecha, estado e importe;
+  entre 4 y 7. Lo que depende de la página (el cliente de la ficha) va como entrada: filtro CLT = entradas.CLIENTE.
 - LO QUE HACE VELNEO SOLO: «ver_tablas» dice, por tabla, sus triggers y actualizaciones («al grabar, Velneo hace solo») y marca con (velneo) los campos que escribe él (acumulados como existencias o servidos, fechas y usuario de modificación…). Esos campos se muestran pero NUNCA se editan ni se graban desde la web. Para mover existencias, servir o acumular, se crea o modifica la ficha ORIGEN (la línea, el movimiento) y Velneo actualiza el resto. No propongas procesos ni comandos que repitan lo que ya hace un trigger o una actualización; en las tareas para Velneo di qué triggers y actualizaciones van a saltar.
 - TABLAS QUE NO EXISTEN: usa antes las tablas que ya hay (ver_dominio). Si el plan necesita una que no existe, NO la inventes solo en una página: defínela COMPLETA en «tablasNuevas» (id en mayúsculas con el estilo de la solución, campos con su tipo, longitud o decimales, punteros a las tablas existentes —empleados, artículos…—, contenido inicial si lo hay, índices para buscar y los plurales para las líneas). VFRAME la convierte en una tarea paso a paso para vDevelop; cuando exista, sus listas y fichas se generan solas. El ID (código autonumérico) lo pone VFRAME si no lo pones.
 - PLAN DE LA APP: si te piden planificar, empezar una app desde cero, o «qué módulos/páginas debería tener», NO
@@ -134,6 +144,11 @@ FORMATO DEL ESBOZO (entrada de «proponer»):
       "propiedades": { "<prop>": { "tipo": "texto|numero|booleano|formula|fuente|campo|opciones|icono", "etiqueta": "…", "requerida": false, "defecto": …, "campos": ["NAME"] } },
       "senales": [ { "id": "alElegir", "nombre": "Al elegir", "descripcion": "…", "desde": {"nodo":"boton","senal":"alPulsar"} /* compuesto */, "variables": ["HUECO"] /* html */ } ],
       "contenido": NODO /* compuesto */, "html": "…", "css": "…", "js": "…", "alto": 320 /* html */ } } },
+  "listasNuevas": { "<idLista>": { "nombre": "Pedidos", "tabla": "VTA_PED_G", "columnas": ["ID", {"campo":"CLT.NAME","titulo":"Cliente"}, "FCH", "TOT"],
+      "carga": { "modo": "filtro", "filtros": [{"campo":"FCH","op":"gte","valor":"addDays(currentDate(), -30)"}], "orden": ["-FCH"], "explicacion": "Últimos 30 días" },
+      "buscar": ["REF"], "filtros": ["FCH","CLT"], "vistas": [{"id":"todas","nombre":"Todas","carga":{"modo":"buscarPrimero"}}],
+      "entradas": { "CLIENTE": {"tipo":"numero"} }, "fila": { "abrir": "ficha_pedido", "exportar": true } } },
+       // modos de carga: filtro{filtros,orden} | busqueda{busqueda,variables} | indice{indice,desde,hasta} | buscarPrimero{orden} | todo{orden}
   "comandosNuevos": { "<ID>": { "porQue": "…", "definicion": { "nombre": "…", "parametros": { "P": { "tipo": "texto" } }, "variables": { "R": { "tipo": "texto" } }, "salida": "R", "instrucciones": [ INSTRUCCION ] } } },
   "preguntas": []
 }

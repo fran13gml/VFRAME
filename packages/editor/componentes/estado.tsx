@@ -112,9 +112,12 @@ export interface ContextoEditor {
   /** Rol con el que se ve la app en el lienzo y en el menú («Ver como»); "" = el primero. */
   rolVista: string;
   setRolVista(r: string): void;
+  /** Lista reutilizable abierta en la pestaña «Listas». */
+  listaAbierta: string | null;
+  abrirLista(id: string | null): void;
 }
 
-export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu";
+export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas";
 
 export interface LineaConsola {
   n: number;
@@ -268,6 +271,7 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
   const [manejador, abrirManejador] = useState<string | null>(null);
   const [trazas, setTrazas] = useState<LineaConsola[]>([]);
   const [rolVista, setRolVista] = useState("");
+  const [listaAbierta, setListaAbierta] = useState<string | null>(null);
   // Traza de los manejadores: solo se aceptan mensajes del runtime de la vista previa.
   useEffect(() => {
     let origen = "";
@@ -319,6 +323,11 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     trazas,
     limpiarConsola: () => setTrazas([]),
     rolVista,
+    listaAbierta,
+    abrirLista: (id: string | null) => {
+      setListaAbierta(id);
+      if (id) setCentro("listas");
+    },
     setRolVista,
   };
   return <Ctx.Provider value={valor}>{props.children}</Ctx.Provider>;

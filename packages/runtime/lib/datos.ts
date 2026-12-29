@@ -30,6 +30,8 @@ export interface DatosFuente {
   extraAnterior?: Filtro[] | null;
   /** Formulario de búsqueda: variables que se preguntan, lo escrito, las obligatorias que faltan. */
   busqueda?: Pick<EstadoBusqueda, "elementos" | "valores" | "faltan" | "avisos" | "buscar">;
+  /** La lista espera a que el usuario busque o filtre (carga «buscar primero»): no se ha llamado a Velneo. */
+  esperando?: boolean;
 }
 
 /**
@@ -154,7 +156,11 @@ export async function cargarFuentes(
           const p = panel?.porFuente.get(nombre);
           datos.extra = [...((u?.filtros ?? []) as Filtro[]), ...((p?.actual ?? []) as Filtro[])];
           datos.extraAnterior = panel?.periodoAnterior ? [...((u?.filtros ?? []) as Filtro[]), ...((p?.anterior ?? []) as Filtro[])] : null;
-          if (!soloEnteras.has(nombre)) datos.pagina = await velneo.tablas.listar(f.tabla, {
+          if (f.esperarBusqueda && !datos.extra.length) {
+            // «Buscar primero»: sin búsqueda ni filtros del usuario no se trae nada (LISTAS-OBJETO §4).
+            datos.esperando = true;
+            datos.pagina = { registros: [], total: 0, offset: 0, limite: porPagina, hayMas: false, totalExacto: true };
+          } else if (!soloEnteras.has(nombre)) datos.pagina = await velneo.tablas.listar(f.tabla, {
             campos: [...campos],
             orden: u?.orden ?? f.orden,
             // Los del usuario y los del panel se SUMAN a los fijos: un filtro fijo puede ser seguridad (EMP = $EMPRESA).

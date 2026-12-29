@@ -331,7 +331,7 @@ export function usosDeObjeto(
 ): UsoObjeto[] {
   const usos: UsoObjeto[] = [];
   for (const p of paginas) {
-    for (const [mid, man] of Object.entries(p.manejadores)) {
+    for (const [mid, man] of Object.entries(p.manejadores ?? {})) {
       // Lo que se le da con Set variable de objeto, por manejador de objeto.
       const sets = new Map<string, Set<string>>();
       const gets = new Map<string, Set<string>>();

@@ -9,6 +9,7 @@
  *   · el análisis: páginas huérfanas, flechas rotas, parámetros que faltan y choques de roles;
  *   · la colocación automática: columnas según la distancia desde Inicio (y el menú).
  */
+import { expandirListas } from "./listas.js";
 import { subramasDe } from "./eventos/catalogo.js";
 import type { Conexion, Instruccion } from "./eventos/tipos.js";
 import type { Nodo, Pagina } from "./esquemas.js";
@@ -125,7 +126,8 @@ export function calcularMapa(app: AppCargada): Mapa {
     });
   };
 
-  for (const p of app.paginas) {
+  // Las listas reutilizables llevan su «Abrir»: se ven expandidas (como en la app).
+  for (const p of app.paginas.map((x) => expandirListas(x, app.app.listas as Record<string, unknown> | undefined).pagina)) {
     for (const c of p.conexiones ?? []) {
       const camino = c.control ? caminoA(p.raiz, c.control) : null;
       const n = camino?.at(-1) ?? null;
@@ -164,7 +166,8 @@ export function calcularMapa(app: AppCargada): Mapa {
     recorrer(p.raiz, (n) => {
       if (n !== p.raiz && n.tipo !== "seccion") esquema.push({ tipo: n.tipo, ...(texto(n) ? { texto: texto(n)! } : {}) });
     });
-    const tablas = [...new Set(Object.values(p.fuentes ?? {}).map((f) => (f as { tabla?: string }).tabla).filter((t): t is string => !!t))];
+    const fuentes = expandirListas(p, app.app.listas as Record<string, unknown> | undefined).pagina.fuentes ?? {};
+    const tablas = [...new Set(Object.values(fuentes).map((f) => (f as { tabla?: string }).tabla).filter((t): t is string => !!t))];
     const esInicio = app.app.inicio === p.id;
     return { pagina: p, esquema, tablas, esInicio, enMenu: enMenu.has(p.id), huerfana: !esInicio && !enMenu.has(p.id) && !llegan.has(p.id), columna, fila };
   });

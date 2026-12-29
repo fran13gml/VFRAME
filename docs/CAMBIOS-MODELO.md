@@ -287,3 +287,13 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 
 **Añadido**
 - `plan.tablasNuevas`: tablas que hay que crear en Velneo (`id`, `nombre`, `singular`, `tipo`, `para`, `campos` con tipo `codigo|alfa|numero|fecha|fechaHora|hora|booleano|textoLargo|imagen|binario|puntero|estatica`, longitud, decimales, tabla enlazada, contenido inicial; `indices`; `plurales`). VFRAME las convierte en tareas paso a paso para vDevelop. Sus listas y fichas quedan en estado `esperaVelneo` hasta que la tabla existe.
+
+## 0.4 — 2026-12-29 (menor) — listas reutilizables
+
+**Añadido**
+- `app.json › listas`: objetos Lista (`nombre`, `tabla`, `descripcion`, `campoClave`, `entradas`, `columnas`, `carga`, `buscar`, `filtros`, `vistas`, `fila{abrir,seleccion,exportar}`, `pagina`, `medida`, `origen`). La `carga` es obligatoria: `filtro` | `busqueda` | `indice` | `buscarPrimero` | `todo`.
+- Nodo `lista` (`lista`, `entradas`, `titulo`, `vista`): al cargar se expande en una `rejilla` con el mismo id, sus fuentes (`<id>` y `<id>_<vista>`) y el manejador `<ID>_ABRIR` (botón «Abrir» y doble clic).
+- Fuente `lista`: `esperarBusqueda` (no llama a Velneo hasta que el usuario busca o filtra).
+- Rejilla: `mostrando` y `listaOrigen` (los pone la expansión); en cada vista, `mostrando`.
+- Esbozo de la IA: `listasNuevas`.
+- **Migración:** ninguna. Una app sin `listas` sigue igual.

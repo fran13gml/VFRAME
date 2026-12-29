@@ -201,6 +201,11 @@ export const App = z.object({
    * (marco sin red ni claves). Se usan con un nodo «propio». Los crea el desarrollador o la IA cuando falta algo.
    */
   componentes: z.lazy(() => z.record(idNodo, ComponentePropio)).optional(),
+  /**
+   * Listas reutilizables (LISTAS-OBJETO.md): una rejilla con su tabla, columnas, carga inicial obligatoria,
+   * búsqueda, filtros y vistas. Las páginas la usan con un nodo «lista»; si cambia, cambia en todas.
+   */
+  listas: z.lazy(() => z.record(idNodo, Lista)).optional(),
   /** Comandos propios: secuencias de comandos con parámetros, que se usan como uno más («Comando propio»). */
   comandos: z.lazy(() => z.record(idMayusculas, ComandoPropio)).optional(),
   /**
@@ -221,6 +226,8 @@ export const FuenteLista = z.object({
   filtros: z.array(FiltroFuente).default([]),
   orden: z.array(z.string().regex(/^-?[A-Za-z0-9_]+$/)).default([]),
   pagina: z.number().int().min(1).max(500).default(20),
+  /** «Buscar primero»: no se pide nada a Velneo hasta que el usuario busca o filtra en su rejilla. */
+  esperarBusqueda: z.boolean().optional(),
 });
 
 export const FuenteRegistro = z.object({
@@ -475,3 +482,78 @@ export const ComandoPropio = z.object({
   origen: z.object({ tipo: z.enum(["ia", "manual"]), peticion: z.string().max(2000).optional(), fecha: z.string().optional() }).optional(),
 });
 export type ComandoPropio = z.infer<typeof ComandoPropio>;
+
+
+// ---------------------------------------------------------------- Listas reutilizables (LISTAS-OBJETO.md)
+
+const ordenLista = z.array(z.string().regex(/^-?[A-Za-z0-9_]+$/)).default([]);
+const explicacionCarga = z.string().max(120).optional();
+
+/**
+ * Cómo se carga la lista al abrirla. Obligatorio: una lista nunca pide «toda la tabla» sin decirlo.
+ * - filtro: filtros con fórmulas (fechas relativas, usuario, sesión, entradas) y orden.
+ * - busqueda: un objeto búsqueda de Velneo con sus variables.
+ * - indice: por un índice (con el kit FWK_LISTA; sin él, se ordena y filtra por sus campos, `campos`).
+ * - buscarPrimero: no pide nada hasta que el usuario busca o filtra.
+ * - todo: la tabla entera, paginada (tablas pequeñas).
+ */
+export const CargaLista = z.discriminatedUnion("modo", [
+  z.object({ modo: z.literal("filtro"), filtros: z.array(FiltroFuente).default([]), orden: ordenLista, explicacion: explicacionCarga }),
+  z.object({
+    modo: z.literal("busqueda"),
+    busqueda: idVelneo,
+    variables: z.record(z.string(), ValorExpresion).default({}),
+    preguntar: z.record(z.string(), PreguntaBusqueda).optional(),
+    buscarAlAbrir: z.boolean().default(true),
+    explicacion: explicacionCarga,
+  }),
+  z.object({
+    modo: z.literal("indice"),
+    indice: idVelneo,
+    /** Campos del índice, en orden (los pone el editor desde el esquema): sin el kit, se ordena y filtra por ellos. */
+    campos: z.array(idVelneo).default([]),
+    desde: ValorExpresion.optional(),
+    hasta: ValorExpresion.optional(),
+    invertir: z.boolean().default(false),
+    explicacion: explicacionCarga,
+  }),
+  z.object({ modo: z.literal("buscarPrimero"), orden: ordenLista, explicacion: explicacionCarga }),
+  z.object({ modo: z.literal("todo"), orden: ordenLista, explicacion: explicacionCarga }),
+]);
+export type CargaLista = z.infer<typeof CargaLista>;
+
+export const ColumnaLista = z.union([
+  z.string().regex(/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){0,3}$/),
+  z.object({ campo: z.string().regex(/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){0,3}$/), titulo: z.string().optional(), ancho: z.number().optional() }),
+]);
+
+export const Lista = z.object({
+  nombre: z.string().min(1),
+  tabla: idVelneo,
+  descripcion: z.string().max(500).optional(),
+  /** Campo clave de la tabla (para abrir la ficha de una fila). Por defecto ID. */
+  campoClave: idVelneo.optional(),
+  /** Parámetros que le pasa cada página que la usa: en las fórmulas de la carga, `entradas.NOMBRE`. */
+  entradas: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), z.object({ tipo: z.enum(["texto", "numero", "fecha", "booleano"]).default("texto"), obligatoria: z.boolean().default(false), nombre: z.string().optional() })).default({}),
+  columnas: z.array(ColumnaLista).min(1),
+  carga: CargaLista,
+  /** Búsqueda rápida (caja sobre la rejilla) en estos campos. */
+  buscar: z.array(idVelneo).default([]),
+  /** Filtros que el usuario tiene a mano (el control sale del tipo del campo). */
+  filtros: z.array(idVelneo).default([]),
+  /** Pestañas sobre la lista, cada una con su carga. */
+  vistas: z.array(z.object({ id: idNodo, nombre: z.string().min(1), carga: CargaLista, roles: z.array(z.string()).optional() })).default([]),
+  fila: z
+    .object({
+      /** Página (ficha) que se abre al pulsar «Abrir» o con doble clic, con la clave de la fila. */
+      abrir: idNodo.optional(),
+      seleccion: z.enum(["ninguna", "una", "varias"]).optional(),
+      exportar: z.boolean().optional(),
+    })
+    .default({}),
+  pagina: z.number().int().min(5).max(500).default(50),
+  /** Última medida de la carga inicial hecha en el editor (cuántos registros trae y cuánto tardó). */
+  medida: z.object({ registros: z.number(), exacto: z.boolean().default(true), ms: z.number(), fecha: z.string() }).optional(),
+  origen: z.object({ tipo: z.enum(["manual", "plantilla", "ia"]), peticion: z.string().optional() }).optional(),
+});
+export type Lista = z.infer<typeof Lista>;

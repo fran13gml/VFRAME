@@ -24,7 +24,7 @@ import {
   usosDeObjeto,
   propVisible,
 } from "@velneo-builder/modelo";
-import { nodoParaCampo, esFormulario, navegacionPropuesta, operacionesDesvincular, parametrosRuta, ponerEnMenu, quitarDelMenu, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
+import { convertirEnLista, expandirListas, nodoParaCampo, esFormulario, navegacionPropuesta, operacionesDesvincular, parametrosRuta, ponerEnMenu, quitarDelMenu, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2, WandSparkles } from "lucide-react";
 import { Asistente } from "./asistente";
 import { useState, type ReactNode } from "react";
@@ -129,6 +129,8 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
       </header>
 
       <DatosTabla pagina={pagina} nodo={nodo} />
+      {nodo.tipo === "rejilla" && <ConvertirEnLista pagina={pagina} nodo={nodo} />}
+      {nodo.tipo === "lista" && <ConvertirEnCopia pagina={pagina} nodo={nodo} />}
 
       {[...grupos.entries()].map(([g, ps]) => {
         const normales = ps.filter(([, m]) => !m.avanzada);
@@ -1046,5 +1048,66 @@ function EditorTamano(p: {
         </Fila>
       )}
     </>
+  );
+}
+
+/** Una rejilla de la página pasa a ser una lista reutilizable de la app (y la rejilla, un uso de ella). */
+function ConvertirEnLista(p: { pagina: Pagina; nodo: Nodo }) {
+  const { app, hacer, avisar, abrirLista } = useEditor();
+  return (
+    <div className="convertir-lista">
+      <button
+        type="button"
+        className="boton-secundario"
+        title="La guarda como lista de la app (columnas, carga, búsqueda, filtros, vistas y ficha que abre) para usarla en otras páginas"
+        onClick={() => {
+          const r = convertirEnLista(p.pagina, p.nodo.id, Object.keys(app.app.listas ?? {}));
+          if (!r.ok) return avisar({ tipo: "error", texto: r.mensaje });
+          hacer(r.operaciones, `Convertir ${p.nodo.id} en lista reutilizable`, { tipo: "nodo", pagina: p.pagina.id, nodo: p.nodo.id });
+          if (r.avisos.length) avisar({ tipo: "info", texto: r.avisos.join(" · ") });
+          abrirLista(r.id);
+        }}
+      >
+        Convertir en lista reutilizable
+      </button>
+    </div>
+  );
+}
+
+/** El uso de una lista pasa a ser una rejilla propia de la página (copia): deja de seguir los cambios de la lista. */
+function ConvertirEnCopia(p: { pagina: Pagina; nodo: Nodo }) {
+  const { app, hacer, avisar } = useEditor();
+  return (
+    <div className="convertir-lista">
+      <button
+        type="button"
+        className="boton-secundario"
+        title="Copia la lista en esta página como una rejilla normal; los cambios de la lista ya no le llegarán"
+        onClick={() => {
+          const solo = { ...p.pagina, raiz: { id: "_", tipo: "seccion", hijos: [p.nodo] } } as Pagina;
+          const { pagina: e, problemas } = expandirListas(solo, app.app.listas as Record<string, unknown> | undefined);
+          const r = e.raiz.hijos?.[0];
+          const rejilla = r?.tipo === "seccion" && r.id === `${p.nodo.id}_caja` ? r.hijos?.find((h) => h.id === p.nodo.id) : r;
+          if (!rejilla || rejilla.tipo !== "rejilla" || problemas.some((x) => x.nivel === "error")) return avisar({ tipo: "error", texto: problemas[0]?.mensaje ?? "No se ha podido copiar la lista" });
+          const { listaOrigen: _o, ...props } = (rejilla.props ?? {}) as Record<string, unknown>;
+          const nuevasFuentes = Object.fromEntries(Object.entries(e.fuentes ?? {}).filter(([k]) => !(k in (p.pagina.fuentes ?? {}))));
+          const nuevosManejadores = Object.fromEntries(Object.entries(e.manejadores ?? {}).filter(([k]) => !(k in (p.pagina.manejadores ?? {}))));
+          const nuevasConexiones = (e.conexiones ?? []).filter((c) => !(p.pagina.conexiones ?? []).includes(c));
+          hacer(
+            [
+              { op: "cambiarNodo", pagina: p.pagina.id, nodo: p.nodo.id, ruta: ["tipo"], valor: "rejilla" },
+              { op: "cambiarNodo", pagina: p.pagina.id, nodo: p.nodo.id, ruta: ["props"], valor: props },
+              { op: "cambiarPagina", pagina: p.pagina.id, ruta: ["fuentes"], valor: { ...(p.pagina.fuentes ?? {}), ...nuevasFuentes } },
+              { op: "cambiarPagina", pagina: p.pagina.id, ruta: ["manejadores"], valor: { ...(p.pagina.manejadores ?? {}), ...nuevosManejadores } },
+              { op: "cambiarPagina", pagina: p.pagina.id, ruta: ["conexiones"], valor: [...(p.pagina.conexiones ?? []), ...nuevasConexiones] },
+            ],
+            `Convertir ${p.nodo.id} en copia`,
+            { tipo: "nodo", pagina: p.pagina.id, nodo: p.nodo.id },
+          );
+        }}
+      >
+        Convertir en copia (rejilla propia)
+      </button>
+    </div>
   );
 }

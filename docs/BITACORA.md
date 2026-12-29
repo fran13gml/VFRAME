@@ -5,6 +5,29 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-29 — Paso 1 del plan de excelencia: listas reutilizables
+
+Diseño en `claude/LISTAS-OBJETO.md` (aprobado). Problema: las listas generadas traían todo, con las mismas columnas
+para cualquier tabla, y no se podían configurar como objeto.
+- **Modelo**:
+  - `app.json › listas` + nodo `lista` que se expande en rejilla (mismo patrón que propios y formularios); validación propia (`validarListas`);
+  - `listaDeTabla`: columnas y carga con sentido de negocio. Documentos: últimos 30 días + vista «Todas» (buscar primero). Maestros grandes: buscar primero. Pequeños: todo;
+  - las plantillas «lista» y «lista + ficha» (y el plan) crean ya una lista reutilizable;
+  - `convertirEnLista`: una rejilla existente pasa a ser lista (y su uso).
+- **Runtime**: `esperarBusqueda` (no llama a Velneo hasta buscar o filtrar: «Busca o filtra para ver resultados») y «Mostrando: …» sobre la rejilla, por vista.
+- **Editor**:
+  - pestaña **Listas**: crear desde una tabla; columnas (con maestros `CLT.NAME`); carga por modo con fórmulas y `entradas.X`; búsqueda rápida; filtros; vistas con roles; ficha que abre; entradas; dónde se usa;
+  - **Medir**: total, ms y muestra de 5 filas con la clave de diseño; la muestra no sale del editor;
+  - panel del nodo: elegir lista, sus entradas, «Abrir la lista», «Convertir en copia»; en las rejillas, «Convertir en lista reutilizable».
+- **IA**: regla LISTAS (carga inicial obligatoria, columnas de negocio, reutilizar las que hay), `listasNuevas` en el esbozo, las listas en el resumen de la app.
+- **Pruebas**: `modelo/test/listas.test.ts` (6) y e2e `listas.spec.ts` (2).
+- **Arreglado de paso**: `usosDeObjeto` fallaba con una página sin `manejadores` escrita a mano.
+- **Deuda**:
+  - en el lienzo no se sueltan campos sobre una lista (se editan sus columnas en la pestaña);
+  - «Convertir en copia» pierde el título de la lista;
+  - las cargas de modo búsqueda no se miden en el editor;
+  - el modo índice sin el kit de FWK_LISTA ordena y filtra por los campos del índice (sondeo 6 pendiente).
+
 ## 2026-12-29 — Tablas que el plan necesita: «Qué hacer en Velneo» paso a paso
 
 El plan de Frankie (EPIS) usaba 3 tablas que no existen. La revisión decía «nada pendiente en Velneo» y el plan

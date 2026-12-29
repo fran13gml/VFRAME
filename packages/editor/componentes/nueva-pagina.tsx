@@ -7,7 +7,7 @@ import { todasLasCarpetas, type Operacion } from "@velneo-builder/modelo";
 import { Check, ChevronDown, ChevronRight, Database, FileText, FormInput, PanelsLeftRight, Rows3, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { paginasDePlantilla, propuestaPagina, rutasChocan, type TipoPlantilla } from "@/lib/plantillas";
+import { plantilla, propuestaPagina, rutasChocan, type TipoPlantilla } from "@/lib/plantillas";
 import { Selector, SelectorRoles } from "./controles";
 import { useEditor } from "./estado";
 
@@ -47,11 +47,12 @@ export function NuevaPagina(p: { carpeta: string; alCerrar: () => void }) {
     return (esquema?.tablas ?? []).filter((t) => !f || `${t.id} ${t.nombre}`.toLowerCase().includes(f));
   }, [esquema, filtro]);
 
-  const paginas = useMemo(() => {
-    if (!titulo.trim() || !ID_VALIDO.test(id) || (conTabla && !tabla)) return [];
-    return paginasDePlantilla({ tipo, titulo: titulo.trim(), id, ruta, ...(carpeta ? { carpeta } : {}), ...(roles.length ? { roles } : {}), ...(tabla ? { tabla } : {}), esquema }, ids);
+  const hecho = useMemo(() => {
+    if (!titulo.trim() || !ID_VALIDO.test(id) || (conTabla && !tabla)) return { paginas: [], listas: {} };
+    return plantilla({ tipo, titulo: titulo.trim(), id, ruta, ...(carpeta ? { carpeta } : {}), ...(roles.length ? { roles } : {}), ...(tabla ? { tabla } : {}), esquema }, ids, Object.keys(app.app.listas ?? {}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tipo, titulo, id, ruta, carpeta, roles, tabla, esquema, ids.join("|")]);
+  }, [tipo, titulo, id, ruta, carpeta, roles, tabla, esquema, ids.join("|"), app.app.listas]);
+  const paginas = hecho.paginas;
 
   // Problemas antes de crear: se explican en la propia ventana.
   const problemas: string[] = [];
@@ -71,6 +72,8 @@ export function NuevaPagina(p: { carpeta: string; alCerrar: () => void }) {
     if (carpeta && !(app.app.carpetas ?? []).includes(carpeta)) {
       ops.push({ op: "cambiarApp", ruta: ["carpetas"], valor: [...new Set([...todasLasCarpetas(app), carpeta])].sort() });
     }
+    // La lista reutilizable de la página (columnas y carga inicial con sentido común), antes que la página que la usa.
+    if (Object.keys(hecho.listas).length) ops.push({ op: "cambiarApp", ruta: ["listas"], valor: { ...(app.app.listas ?? {}), ...hecho.listas } });
     for (const pg of paginas) ops.push({ op: "crearPagina", pagina: pg });
     if (esInicio) ops.push({ op: "cambiarApp", ruta: ["inicio"], valor: paginas[0]!.id });
     hacer(ops, paginas.length > 1 ? `Nuevas páginas ${paginas.map((x) => x.id).join(" y ")}` : `Nueva página ${paginas[0]!.id}`, { tipo: "pagina", pagina: paginas[0]!.id });
@@ -225,7 +228,7 @@ export function NuevaPagina(p: { carpeta: string; alCerrar: () => void }) {
   );
 }
 
-function describir(p: ReturnType<typeof paginasDePlantilla>[number]): string {
+function describir(p: ReturnType<typeof plantilla>["paginas"][number]): string {
   const tipos = new Set<string>();
   const ver = (n: { tipo: string; hijos?: unknown[] }) => {
     tipos.add(n.tipo);

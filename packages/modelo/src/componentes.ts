@@ -95,12 +95,14 @@ const camposVista = {
   texto: prop.texto({ etiqueta: "Texto de la pestaña", requerida: true, min: 1 }),
   fuente: prop.fuente({ etiqueta: "Fuente de datos", ayuda: "Lista o búsqueda de la MISMA tabla que la fuente principal (las columnas son las mismas).", tipos: ["lista", "busqueda"], requerida: true }),
   roles: prop.roles({ etiqueta: "Roles que la ven", ayuda: "Seguridad: sin el rol no sale la pestaña ni se cargan sus datos.", grupo: "Seguridad" }),
+  mostrando: prop.texto({ etiqueta: "Qué muestra", ayuda: "«Mostrando: …» sobre la rejilla con esta vista. Lo pone la lista reutilizable.", avanzada: true }),
 };
 export interface VistaRejilla {
   id: string;
   texto: string;
   fuente: string;
   roles?: string[];
+  mostrando?: string;
 }
 export interface AccionFila {
   id: string;
@@ -624,6 +626,8 @@ export const Rejilla = definirComponente({
       grupo: "Personalización",
     }),
     miniaturas: prop.booleano({ etiqueta: "Miniaturas de imágenes", ayuda: "Muestra los campos imagen como miniatura.", defecto: true, grupo: "Aspecto" }),
+    mostrando: prop.texto({ etiqueta: "Qué muestra al abrir", ayuda: "Se ve sobre la rejilla: «Mostrando: últimos 30 días». Lo pone la lista reutilizable.", grupo: "Datos", avanzada: true }),
+    listaOrigen: prop.texto({ etiqueta: "Lista reutilizable de origen", ayuda: "La pone la expansión de un nodo «lista».", grupo: "Datos", avanzada: true }),
   }),
 });
 

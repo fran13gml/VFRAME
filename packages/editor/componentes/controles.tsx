@@ -58,7 +58,7 @@ export function Fila(props: { etiqueta: string; ayuda?: string | undefined; requ
 /** Pinta la propiedad `nombre` según su meta. `alCambiar(undefined)` la quita (vuelve al valor por defecto). */
 export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: unknown; alCambiar: (v: unknown) => void; entorno: EntornoProp }) {
   const { meta, valor, alCambiar, entorno } = props;
-  const { app, esquema, hacer } = useEditor();
+  const { app, esquema, hacer, abrirLista } = useEditor();
   const ed = meta.editor;
   const problemas = entorno.problemas;
   const comun = { etiqueta: meta.etiqueta, ayuda: meta.ayuda, requerida: meta.requerida, problemas };
@@ -157,6 +157,53 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
         <Fila {...comun}>
           <Selector opciones={lista.map((p) => ({ valor: p.id, etiqueta: `${p.titulo ?? p.id}${p.tabla ? ` · ${p.tabla}` : ""}` }))} valor={(valor as string | undefined) || undefined} vacio="(contenido puesto aquí)" alCambiar={(v) => alCambiar(v ?? "")} />
           {elegido?.descripcion && <div className="prop-ayuda">{elegido.descripcion}</div>}
+        </Fila>
+      );
+    }
+    case "listaReutilizable": {
+      // Listas reutilizables de la app (pestaña «Listas»): elegir una y abrirla para editarla.
+      const listas = (app.app.listas ?? {}) as Record<string, { nombre: string; tabla: string; descripcion?: string }>;
+      const elegida = typeof valor === "string" ? listas[valor] : undefined;
+      return (
+        <Fila {...comun}>
+          <Selector opciones={Object.entries(listas).map(([k, l]) => ({ valor: k, etiqueta: `${l.nombre} · ${l.tabla}` }))} valor={(valor as string | undefined) || undefined} vacio="(elige una lista)" alCambiar={(v) => alCambiar(v ?? "")} />
+          {elegida?.descripcion && <div className="prop-ayuda">{elegida.descripcion}</div>}
+          {elegida && (
+            <button type="button" className="boton-texto" onClick={() => abrirLista(valor as string)} title="Columnas, qué trae al abrirse, búsqueda, filtros y vistas (afecta a todas las páginas que la usan)">
+              Abrir la lista
+            </button>
+          )}
+        </Fila>
+      );
+    }
+    case "entradasLista": {
+      const l = ((app.app.listas ?? {}) as Record<string, { entradas?: Record<string, { tipo: string; obligatoria?: boolean }> }>)[entorno.hermanas[ed.propLista] as string];
+      const entradas = Object.entries(l?.entradas ?? {});
+      const actual = (valor as Record<string, unknown> | undefined) ?? {};
+      if (!entradas.length) return null;
+      return (
+        <Fila {...comun} ancho>
+          {entradas.map(([k, d]) => (
+            <div key={k} className="argumento">
+              <span className="argumento-nombre" title={`${d.tipo}${d.obligatoria ? " · obligatoria" : ""}`}>
+                {k}
+                {d.obligatoria && <span className="prop-requerida">*</span>}
+              </span>
+              <EntradaFormula
+                titulo={`Entrada ${k}`}
+                valor={typeof actual[k] === "string" ? (actual[k] as string) : actual[k] === undefined ? "" : String(actual[k])}
+                tabla={null}
+                pagina={entorno.pagina}
+                {...(entorno.extra ? { extra: entorno.extra } : {})}
+                alCambiar={(t) => {
+                  const n = { ...actual };
+                  if (t === "") delete n[k];
+                  else n[k] = t;
+                  alCambiar(n);
+                }}
+              />
+            </div>
+          ))}
         </Fila>
       );
     }

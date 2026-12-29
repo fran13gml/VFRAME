@@ -5,7 +5,7 @@
  */
 import { ficheroDe, validarEstructura } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
-import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, type DiagnosticoApp } from "@/lib/conexion";
+import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, medirLista, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
@@ -127,4 +127,8 @@ export async function accionGuardarSistema(sistema: unknown) {
 
 export async function accionImagenRecurso(appId: string, ruta: string) {
   return imagenComoDatos(appId, ruta);
+}
+
+export async function accionMedirLista(id: string, lista: unknown, vista: string | null): Promise<MedidaLista> {
+  return medirLista(id, lista, vista);
 }

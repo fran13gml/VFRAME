@@ -210,5 +210,62 @@
         }
       ]
     }
+  },
+  "listas": {
+    "articulos_buscar": {
+      "nombre": "Artículos (buscar)",
+      "tabla": "ART_M",
+      "descripcion": "Maestro de artículos: no trae nada hasta que se busca",
+      "entradas": {
+        "MINIMO": {
+          "tipo": "numero",
+          "obligatoria": true
+        }
+      },
+      "columnas": [
+        "ID",
+        "NAME",
+        {
+          "campo": "PVP",
+          "titulo": "Precio"
+        }
+      ],
+      "carga": {
+        "modo": "buscarPrimero",
+        "orden": [
+          "NAME"
+        ],
+        "explicacion": "Busca un artículo por su nombre"
+      },
+      "buscar": [
+        "NAME"
+      ],
+      "filtros": [],
+      "vistas": [
+        {
+          "id": "caros",
+          "nombre": "Caros",
+          "carga": {
+            "modo": "filtro",
+            "filtros": [
+              {
+                "campo": "PVP",
+                "op": "gte",
+                "valor": "entradas.MINIMO"
+              }
+            ],
+            "orden": [
+              "-PVP"
+            ],
+            "explicacion": "Precio desde el mínimo"
+          }
+        }
+      ],
+      "fila": {
+        "abrir": "ficha_articulo",
+        "exportar": true
+      },
+      "pagina": 20
+    }
   }
 }

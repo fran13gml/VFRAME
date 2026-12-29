@@ -2,7 +2,7 @@ import type { TablaEsquema } from "@velneo-builder/conector";
 import { validarEstructura, type AppCargada } from "@velneo-builder/modelo";
 import { describe, expect, it } from "vitest";
 import { calcularMapa } from "../lib/mapa";
-import { paginasDePlantilla } from "../lib/plantillas";
+import { plantilla } from "../lib/plantillas";
 
 const ART = {
   id: "ART_M",
@@ -21,7 +21,8 @@ const navega = (control: string, pagina: string) => ({
 });
 
 function construir(opciones: { menu?: boolean } = {}): AppCargada {
-  const [lista, ficha] = paginasDePlantilla({ tipo: "listaFicha", titulo: "Artículos", id: "articulos", ruta: "/articulos", tabla: ART }, ["inicio"]);
+  const hecho = plantilla({ tipo: "listaFicha", titulo: "Artículos", id: "articulos", ruta: "/articulos", tabla: ART }, ["inicio"]);
+  const [lista, ficha] = hecho.paginas;
   const inicio = {
     id: "inicio",
     ruta: "/inicio",
@@ -54,6 +55,7 @@ function construir(opciones: { menu?: boolean } = {}): AppCargada {
       { id: "admin", nombre: "Admin", apiKeyEnv: "K" },
       { id: "comercial", nombre: "Comercial", apiKeyEnv: "K2" },
     ],
+    listas: hecho.listas,
     ...(opciones.menu ? { navegacion: { menu: [{ id: "m1", texto: "Proveedores", pagina: "proveedores" }] } } : {}),
   };
   const r = validarEstructura(app, [inicio, lista, ficha, detalle, huerfana].map((p) => ({ fichero: `paginas/${(p as { id: string }).id}.json`, datos: p })));
@@ -66,7 +68,7 @@ describe("mapa de la app", () => {
     const m = calcularMapa(construir());
     const de = (desde: string) => m.flechas.filter((f) => f.desde === desde).map((f) => `${f.etiqueta} → ${f.hasta}`);
     expect(de("inicio")).toEqual(["Botón Ver artículos → articulos", "Botón Nuevo artículo → ficha_articulos", "Botón Informes → informes", "Botón Detalle → detalle"]);
-    expect(de("articulos")).toEqual(["Botón + Nuevo → ficha_articulos", "Fila: Editar → ficha_articulos"]);
+    expect(de("articulos")).toEqual(["Botón + Nuevo → ficha_articulos", "Fila: Abrir → ficha_articulos", "Rejilla · aldobleclic → ficha_articulos"]);
     expect(de("ficha_articulos")).toEqual(expect.arrayContaining(["Botón ‹ Volver a la lista → articulos", "Ficha · al guardar → ficha_articulos", "Ficha · al eliminar → articulos"]));
   });
 
@@ -100,7 +102,7 @@ describe("mapa de la app", () => {
     expect(col("ficha_articulos")).toBe(1);
     expect(col("proveedores")).toBe(2);
     // Esquema de la tarjeta: lo que hay en la página, en orden.
-    expect(m.tarjetas.find((t) => t.pagina.id === "articulos")!.esquema.map((e) => e.tipo)).toEqual(["boton", "rejilla"]);
+    expect(m.tarjetas.find((t) => t.pagina.id === "articulos")!.esquema.map((e) => e.tipo)).toEqual(["boton", "lista"]);
     expect(m.tarjetas.find((t) => t.pagina.id === "articulos")!.tablas).toEqual(["ART_M"]);
   });
 });

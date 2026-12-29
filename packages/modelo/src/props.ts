@@ -68,6 +68,8 @@ export type Control =
   | { control: "fuentesPagina" }
   /** Un componente propio de la app (app.json › componentes). */
   | { control: "componentePropio" }
+  | { control: "listaReutilizable" }
+  | { control: "entradasLista"; propLista: string }
   /** Valores de las propiedades del componente propio de la prop hermana. */
   | { control: "valoresPropio"; propComponente: string }
   /** Un comando propio de la app (app.json › comandos). */
@@ -339,6 +341,12 @@ export const prop = {
   },
   parametrosRuta(o: Base & { propPagina: string }) {
     return cerrar(z.record(z.string(), ValorExpresion), { ...o, defecto: {} }, { control: "parametrosRuta", propPagina: o.propPagina });
+  },
+  listaReutilizable(o: Base & { requerida?: boolean }) {
+    return cerrar(z.string().regex(/^([a-z][a-zA-Z0-9_]*)?$/), o, { control: "listaReutilizable" });
+  },
+  entradasLista(o: Base & { propLista: string }) {
+    return cerrar(z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])), { ...o, defecto: {} }, { control: "entradasLista", propLista: o.propLista });
   },
   componentePropio(o: Base & { requerida?: boolean }) {
     return cerrar(z.string().regex(/^([a-z][a-zA-Z0-9_]*)?$/), o, { control: "componentePropio" });

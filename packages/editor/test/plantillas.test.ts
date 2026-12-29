@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { encajarRuta, validarApp, validarEstructura, type AppCargada } from "@velneo-builder/modelo";
 import { describe, expect, it } from "vitest";
-import { camposFicha, columnasPrincipales, idDeTitulo, paginasDePlantilla, propuestaPagina, rutasChocan } from "../lib/plantillas";
+import { camposFicha, columnasPrincipales, idDeTitulo, paginasDePlantilla, plantilla, propuestaPagina, rutasChocan } from "../lib/plantillas";
 
 const campo = (id: string, tipo = "texto", calculado = false) => ({ id, nombre: id, tipo, velneo: { tipo: 0, longitud: 0, decimales: 0 }, calculado, punteroCompuesto: null, enlace: null });
 const CLI: TablaEsquema = {
@@ -18,9 +18,9 @@ const esquema = { tablas: [CLI], procesos: [], busquedas: [], tablasEstaticas: [
 const EJ = new URL("../../../ejemplos/articulos/", import.meta.url);
 const appBase = JSON.parse(readFileSync(new URL("app.json", EJ), "utf8"));
 
-function appCon(paginas: unknown[]): { cargada: AppCargada | null; errores: string[] } {
+function appCon(paginas: unknown[], listas?: Record<string, unknown>): { cargada: AppCargada | null; errores: string[] } {
   const inicio = (paginas[0] as { id: string }).id;
-  const r = validarEstructura({ ...appBase, inicio, navegacion: undefined }, paginas.map((p) => ({ fichero: `paginas/${(p as { id: string }).id}.json`, datos: p })));
+  const r = validarEstructura({ ...appBase, inicio, navegacion: undefined, ...(listas ? { listas } : {}) }, paginas.map((p) => ({ fichero: `paginas/${(p as { id: string }).id}.json`, datos: p })));
   const errores = r.problemas.filter((p) => p.nivel === "error").map((p) => `${p.donde}: ${p.mensaje}`);
   if (r.cargada) errores.push(...validarApp(r.cargada, esquema).filter((p) => p.nivel === "error").map((p) => `${p.donde}: ${p.mensaje}`));
   return { cargada: r.cargada, errores };
@@ -47,7 +47,8 @@ describe("plantillas de «Nueva página»", () => {
   });
 
   it("lista + ficha: dos páginas enlazadas que validan sin errores contra el esquema", () => {
-    const ps = paginasDePlantilla({ tipo: "listaFicha", titulo: "Clientes", id: "clientes", ruta: "/clientes", carpeta: "Ventas", tabla: CLI }, []);
+    const hecho = plantilla({ tipo: "listaFicha", titulo: "Clientes", id: "clientes", ruta: "/clientes", carpeta: "Ventas", tabla: CLI }, []);
+    const ps = hecho.paginas;
     expect(ps.map((p) => [p.id, p.ruta, p.carpeta])).toEqual([
       ["clientes", "/clientes", "Ventas"],
       ["ficha_clientes", "/ficha-clientes/:clave?", "Ventas"],
@@ -55,10 +56,12 @@ describe("plantillas de «Nueva página»", () => {
     // La ruta de la lista no encaja con la de la ficha (por eso la ficha no es /clientes/:clave?).
     expect(encajarRuta("/ficha-clientes/:clave?", "/clientes")).toBeNull();
     const [lista, ficha] = ps;
-    const json = JSON.stringify(lista);
-    expect(json).toContain('"pagina":"ficha_clientes","parametros":{"clave":"#ID"}');
+    // La lista usa una lista reutilizable que abre la ficha con la clave de la fila.
+    expect(JSON.stringify(lista)).toContain('"tipo":"lista"');
+    const [l] = Object.values(hecho.listas);
+    expect(l?.fila.abrir).toBe("ficha_clientes");
     expect(JSON.stringify(ficha)).toContain('"valoresAlta":{"ALT_USR":"usuario.id","MOD_USR":"usuario.id"}');
-    const { errores } = appCon(ps);
+    const { errores } = appCon(ps, hecho.listas);
     expect(errores).toEqual([]);
   });
 

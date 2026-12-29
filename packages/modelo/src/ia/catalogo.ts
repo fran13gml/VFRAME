@@ -6,6 +6,7 @@
  */
 import { resumenLogica } from "../logica-velneo.js";
 import { leerPlan, planComoTexto } from "../plan.js";
+import { explicacionCarga, usosDeLista } from "../listas.js";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { z } from "zod";
 import { componentesRegistrados } from "../componentes.js";
@@ -167,6 +168,13 @@ export function resumenApp(c: AppCargada): string {
     l.push(
       `Componentes PROPIOS de esta app (nodo {"tipo":"propio","props":{"componente":"<id>","valores":{...}}}): ${comps
         .map(([id, d]) => `${id} «${d.nombre}» (${d.tipo}; props ${Object.entries(d.propiedades).map(([k, x]) => `${k}:${x.tipo}${x.requerida ? "*" : ""}`).join(", ") || "—"}; señales ${d.senales.map((x) => `${x.id}${x.variables.length ? `(${x.variables.map((v) => `#${v}`).join(",")})` : ""}`).join(", ") || "—"})${d.descripcion ? `: ${d.descripcion}` : ""}`)
+        .join("; ")}.`,
+    );
+  const listas = Object.entries(a.listas ?? {});
+  if (listas.length)
+    l.push(
+      `Listas REUTILIZABLES de esta app (app.json › listas; nodo {"tipo":"lista","props":{"lista":"<id>","entradas":{...}}}): ${listas
+        .map(([id, x]) => `${id} «${x.nombre}» (${x.tabla}; carga ${x.carga.modo}: ${explicacionCarga(x.carga)}${Object.keys(x.entradas).length ? `; entradas ${Object.entries(x.entradas).map(([k, e]) => `${k}${e.obligatoria ? "*" : ""}`).join(",")}` : ""}${x.vistas.length ? `; vistas ${x.vistas.map((v) => v.id).join(",")}` : ""}${x.fila.abrir ? `; abre ${x.fila.abrir}` : ""}; usos ${usosDeLista(c.paginas, id).length})`)
         .join("; ")}.`,
     );
   const cmds = Object.entries(a.comandos ?? {});

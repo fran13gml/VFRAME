@@ -10,6 +10,7 @@ import "server-only";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crearCliente, cuenta, diagnosticarConexion, hayCambiosEnVelneo, importarEsquemaConResumen, leerOpenApi, VelneoError, type EsquemaLock, type PermisosRol, type ResultadoDiagnostico } from "@velneo-builder/conector";
+import { evaluarValor, fuenteDeCarga, Lista } from "@velneo-builder/modelo";
 import { carpetaDe } from "./apps";
 
 export interface ComprobacionRol {
@@ -277,4 +278,58 @@ export function diferenciasEsquema(a: EsquemaLock | undefined, b: EsquemaLock): 
     }
   }
   return out.length ? out : ["Nada ha cambiado en Velneo"];
+}
+
+/** Resultado de «Medir» una lista reutilizable (LISTAS-OBJETO §6): cuánto trae su carga y cuánto tarda. */
+export type MedidaLista =
+  | { ok: true; registros: number; exacto: boolean; ms: number; llamadas: number; nota?: string; muestra: Record<string, unknown>[]; campos: string[] }
+  | { ok: false; mensaje: string };
+
+/**
+ * Mide la carga (principal o de una vista) de una lista con la clave de diseño: una llamada con límite 5, que
+ * devuelve el total y una muestra. Las entradas de la lista se dejan vacías (sus filtros se omiten, como en Velneo
+ * con un valor vacío). La muestra solo se ve en el editor: nunca se envía a la IA.
+ */
+export async function medirLista(id: string, listaCruda: unknown, vista: string | null, f?: typeof fetch): Promise<MedidaLista> {
+  const r = Lista.safeParse(listaCruda);
+  if (!r.success) return { ok: false, mensaje: "La lista no es válida: corrige los problemas antes de medir" };
+  const lista = r.data;
+  const carga = vista ? lista.vistas.find((v) => v.id === vista)?.carga : lista.carga;
+  if (!carga) return { ok: false, mensaje: `No existe la vista ${vista}` };
+  if (carga.modo === "busqueda") return { ok: false, mensaje: "Las cargas con una búsqueda de Velneo se miden en la vista previa (necesitan sus variables)" };
+  const l = prepararLectura(id, f);
+  if ("error" in l) return { ok: false, mensaje: l.error ?? "Sin conexión" };
+  const fuente = fuenteDeCarga(lista, carga, {});
+  if (fuente.tipo !== "lista") return { ok: false, mensaje: "Carga no medible" };
+  const ctx = { usuario: { rol: "diseno" } };
+  const filtros = fuente.filtros
+    .map((x) => {
+      if (x.op === "empty" || x.op === "notEmpty") return { campo: x.campo, op: x.op };
+      if (x.op === "between" && Array.isArray(x.valor)) {
+        const a = evaluarValor(x.valor[0], ctx);
+        const b = evaluarValor(x.valor[1], ctx);
+        return a === undefined || a === null || a === "" || b === undefined || b === null || b === "" ? null : { campo: x.campo, op: "between", valor: [a, b] };
+      }
+      const v = evaluarValor(x.valor as string, ctx);
+      return v === undefined || v === null || v === "" ? null : { campo: x.campo, op: x.op, valor: v };
+    })
+    .filter((x) => x !== null) as Parameters<typeof l.diseno.tablas.listar>[1] extends infer O ? (O extends { filtros?: infer F } ? F : never) : never;
+  const campos = [...new Set([lista.campoClave, ...lista.columnas.map((c) => (typeof c === "string" ? c : c.campo))].filter((c): c is string => !!c && !c.includes(".")))];
+  const t0 = Date.now();
+  try {
+    const p = await l.diseno.tablas.listar(lista.tabla, { campos, orden: fuente.orden, filtros, limite: 5, offset: 0 });
+    const ms = Date.now() - t0;
+    return {
+      ok: true,
+      registros: p.total ?? p.registros.length,
+      exacto: p.totalExacto !== false,
+      ms,
+      llamadas: fuente.esperarBusqueda ? 0 : 1,
+      ...(fuente.esperarBusqueda ? { nota: "Buscar primero: al abrirse no llama a Velneo; esto es lo que traería sin filtrar" } : {}),
+      muestra: p.registros as Record<string, unknown>[],
+      campos,
+    };
+  } catch (e) {
+    return { ok: false, mensaje: e instanceof VelneoError ? e.message : String(e) };
+  }
 }

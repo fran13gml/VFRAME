@@ -5,7 +5,7 @@
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { z } from "zod";
-import { ComandoPropio, ComponentePropio } from "../esquemas.js";
+import { ComandoPropio, ComponentePropio, Lista } from "../esquemas.js";
 import { Manejador, type Conexion } from "../eventos/tipos.js";
 import { Nodo, Pagina } from "../esquemas.js";
 import { navegacionPropuesta, ponerEnMenu } from "../navegacion.js";
@@ -158,6 +158,8 @@ export const Esbozo = z.object({
    */
   componentesNuevos: z.record(z.string(), z.object({ porQue: z.string().min(1), definicion: z.unknown() })).default({}),
   comandosNuevos: z.record(z.string(), z.object({ porQue: z.string().min(1), definicion: z.unknown() })).default({}),
+  /** Listas reutilizables nuevas (LISTAS-OBJETO): id en minúscula → definición de la lista. */
+  listasNuevas: z.record(z.string(), z.unknown()).default({}),
 });
 export type Esbozo = z.infer<typeof Esbozo>;
 
@@ -302,6 +304,18 @@ export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, cru
       if (!r.success) problemas.push(...zodAProblemas(donde, r.error));
       else aplicar([{ op: "cambiarApp", ruta: [clase, id], valor: r.data }], donde);
     }
+  }
+
+  // Listas reutilizables: antes que las páginas, que las usan.
+  for (const [id, x] of Object.entries(esbozo.listasNuevas)) {
+    const donde = `esbozo › listasNuevas › ${id}`;
+    if (!/^[a-z][a-zA-Z0-9_]*$/.test(id)) {
+      problemas.push({ nivel: "error", donde, mensaje: "id: minúscula inicial, letras, números y _" });
+      continue;
+    }
+    const r = Lista.safeParse({ ...(x as Record<string, unknown>), origen: { tipo: "ia" } });
+    if (!r.success) problemas.push(...zodAProblemas(donde, r.error));
+    else aplicar([{ op: "cambiarApp", ruta: ["listas", id], valor: r.data }], donde);
   }
 
   // Ficheros (app.json › documentos): antes que las páginas, que los usan. Se mezcla con lo que ya hay.
