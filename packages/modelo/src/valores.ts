@@ -38,6 +38,11 @@ export interface ContextoValores {
   zonaHoraria?: string;
   /** Variables locales del manejador y de la página (MAYÚSCULAS). */
   variables?: Record<string, unknown>;
+  /**
+   * Contextos de datos de la página que se está sirviendo (CONTEXTOS-DATOS.md). Los pone SOLO el servidor, desde la
+   * definición; el cliente de Velneo los aplica como reglas de la petición. No se ve en las fórmulas.
+   */
+  contextosDatos?: readonly string[];
 }
 
 const cache = new Map<string, FormulaCompilada>();

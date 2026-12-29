@@ -27,8 +27,7 @@ import {
   VARIABLE_USUARIO,
   type PeticionComando,
   type RespuestaDatos,
-  type ValoresDatos,
-} from "@velneo-builder/modelo";
+  type ValoresDatos, contextosDePagina } from "@velneo-builder/modelo";
 import { destinoAuditoria } from "@/lib/auditoria";
 import { limites, textoEspera } from "@/lib/limites";
 import { ejecutarDatos, ejecutarFilas, eliminarClaves, grabarCambios, leerFichas } from "@/lib/comandos-datos";
@@ -78,7 +77,7 @@ export async function comandoServidor(
   if (!sesion) return no("Tu sesión ha caducado. Vuelve a entrar", "sesion");
   const rol = sesion.usuario.rol;
   // Usuario y sesión: dan sus valores a las reglas de datos de la app.
-  const ctxReglas = { usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria };
+  const ctxReglas = { usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, contextosDatos: contextosDePagina(app.app, pagina) };
 
   const peticion: PeticionComando = {
     conexion: { control: String(entrada.conexion?.control ?? ""), senal: String(entrada.conexion?.senal ?? ""), ...(entrada.conexion?.subcontrol ? { subcontrol: String(entrada.conexion.subcontrol) } : {}) },

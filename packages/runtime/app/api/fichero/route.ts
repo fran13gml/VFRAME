@@ -9,7 +9,7 @@
  *   - tabla y campo salen de la definición; el campo tiene que ser objeto, imagen o binario del esquema;
  *   - límite de escrituras por usuario; perfil del rol, reglas de datos y auditoría con el cliente de siempre.
  */
-import { autorizarComando, comoFichero, type PeticionComando } from "@velneo-builder/modelo";
+import { autorizarComando, comoFichero, type PeticionComando, contextosDePagina } from "@velneo-builder/modelo";
 import { cargarApp } from "@/lib/app";
 import { claveDe } from "@/lib/comandos-datos";
 import { codigoError, mensajeError } from "@/lib/errores";
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
   const permiso = limites.escrituras.intentar(`${app.app.id}|${sesion.usuario.id || `rol:${rol}`}`);
   if (!permiso.ok) return no(`Demasiadas grabaciones seguidas. Espera ${textoEspera(permiso.esperaSegundos)}`, "limite", 429);
   try {
-    const ctx = { usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria };
+    const ctx = { usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, contextosDatos: contextosDePagina(app.app, pagina) };
     // La API admite el binario en base64 con el prefijo «data:…;base64,» (VELNEO-APIREST-INSTANCIA-V38 §6).
     await clienteVelneo(app, rol, ctx).tablas.modificar(tabla, claveDe(t, clave), { [campo]: f.datos });
     return json({ ok: true });

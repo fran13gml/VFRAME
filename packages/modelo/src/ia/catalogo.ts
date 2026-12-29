@@ -177,6 +177,20 @@ export function resumenApp(c: AppCargada): string {
         .map(([id, x]) => `${id} «${x.nombre}» (${x.tabla}; carga ${x.carga.modo}: ${explicacionCarga(x.carga)}${Object.keys(x.entradas).length ? `; entradas ${Object.entries(x.entradas).map(([k, e]) => `${k}${e.obligatoria ? "*" : ""}`).join(",")}` : ""}${x.vistas.length ? `; vistas ${x.vistas.map((v) => v.id).join(",")}` : ""}${x.fila.abrir ? `; abre ${x.fila.abrir}` : ""}; usos ${usosDeLista(c.paginas, id).length})`)
         .join("; ")}.`,
     );
+  const ctxs = Object.entries(a.contextos ?? {});
+  if (ctxs.length)
+    l.push(
+      `CONTEXTOS de datos (app.json › contextos; una página los declara en "contextos": [...] y en ella todo lo de esa tabla solo ve y crea esos registros): ${ctxs
+        .map(([id, c]) => `${id} «${c.nombre}» (${c.tabla}; ${c.filtros.map((f) => `${f.campo} ${f.op} ${JSON.stringify(f.valor ?? "")}`).join(" y ") || (c.carga ? `búsqueda ${c.carga.busqueda}` : "sin filtro")}; importan ${c.campos.importan.slice(0, 10).join(",") || "—"}; sobran ${c.campos.sobran.slice(0, 8).join(",") || "—"}${c.revisar.length ? "; PENDIENTE de revisar" : ""})`)
+        .join("; ")}.`,
+    );
+  const reglasLogica = (a.logica ?? []).filter((r) => r.activa !== false);
+  if (reglasLogica.length)
+    l.push(
+      `LÓGICA DE NEGOCIO del desarrollador (cúmplela en todo lo que generes; lo que haya que hacer cumplir, como tarea para Velneo): ${reglasLogica
+        .map((r) => `«${r.texto}»${r.ambito.tabla ? ` [${r.ambito.tabla}]` : r.ambito.contexto ? ` [${r.ambito.contexto}]` : ""}`)
+        .join("; ")}.`,
+    );
   const cmds = Object.entries(a.comandos ?? {});
   if (cmds.length) l.push(`Comandos PROPIOS de esta app ({"cmd":"comandoPropio","comando":"<ID>","argumentos":{...},"variable":"X"}): ${cmds.map(([id, c]) => `${id} «${c.nombre}» (${Object.keys(c.parametros).join(", ") || "sin parámetros"}${c.salida ? ` → ${c.salida}` : ""})`).join("; ")}.`);
   const menu = a.navegacion?.menu ?? [];

@@ -1,0 +1,47 @@
+{
+  "id": "ficha_caro",
+  "ruta": "/articulo-caro/:clave?",
+  "titulo": "Artículo caro",
+  "contextos": [
+    "articulos_caros"
+  ],
+  "fuentes": {
+    "registro": {
+      "tipo": "registro",
+      "tabla": "ART_M",
+      "clave": "param.clave",
+      "campoClave": "ID"
+    }
+  },
+  "manejadores": {},
+  "conexiones": [],
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "hijos": [
+      {
+        "id": "ficha",
+        "tipo": "formulario",
+        "props": {
+          "fuente": "registro"
+        },
+        "hijos": [
+          {
+            "id": "campo_name",
+            "tipo": "campo",
+            "props": {
+              "campo": "NAME"
+            }
+          },
+          {
+            "id": "campo_pvp",
+            "tipo": "campo",
+            "props": {
+              "campo": "PVP"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

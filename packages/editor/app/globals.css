@@ -1348,3 +1348,34 @@ select.entrada { padding-right: 26px; }
 .lista-muestra th, .lista-muestra td { padding: 3px 8px; border-bottom: 1px solid var(--borde, #8883); text-align: left; white-space: nowrap; }
 .lista-usos { margin: 0; padding-left: 18px; }
 .convertir-lista { padding: 6px 12px; }
+
+/* Pestañas «Contextos» y «Lógica» */
+.vista-contextos .propios-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.contexto-nuevo { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; }
+.contexto-propuesta { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 6px; background: var(--fondo-suave, #8881); font-size: 12px; }
+.contexto-candidatos { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.contexto-puntos { display: inline-block; min-width: 26px; padding: 0 4px; border-radius: 4px; background: #8883; text-align: center; font-variant-numeric: tabular-nums; }
+.contexto-espera { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 6px; border: 1px solid #b7791f66; background: #b7791f14; }
+.contexto-pasos { margin: 0; padding-left: 20px; font-size: 12px; }
+.contexto-js { max-height: 260px; overflow: auto; font-size: 11px; padding: 8px; background: #8881; border-radius: 6px; }
+.contexto-valores { margin: 0; padding-left: 0; list-style: none; max-height: 200px; overflow: auto; }
+.contexto-perfil { display: flex; flex-direction: column; gap: 2px; }
+.contexto-campo { display: grid; grid-template-columns: 140px 1fr 110px 1.2fr; gap: 8px; align-items: center; padding: 2px 4px; border-radius: 4px; font-size: 12px; }
+.contexto-campo.importa { background: #2f855a14; }
+.contexto-campo.sobra { opacity: .55; }
+.nueva-contexto { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.vista-logica { display: grid; grid-template-columns: 3fr 2fr; gap: 20px; padding: 12px 16px; overflow: auto; height: 100%; }
+.logica-columna { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.logica-columna h3 { margin: 0; font-size: 14px; }
+.logica-nueva { display: grid; grid-template-columns: 1fr 200px auto; gap: 6px; }
+.logica-reglas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.logica-regla { padding: 8px; border: 1px solid var(--borde, #8883); border-radius: 6px; display: flex; flex-direction: column; gap: 6px; }
+.logica-regla.inactiva { opacity: .55; }
+.logica-regla .lista-fila .entrada { flex: 1; }
+.logica-regla .chip { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #8882; white-space: nowrap; }
+.logica-regla .error { color: #c53030; }
+.logica-regla .aviso { color: #b7791f; }
+.logica-cumple { margin: 0; padding-left: 4px; list-style: none; font-size: 12px; }
+.logica-cumple .ok { color: #2f855a; }
+.logica-cumple .no { color: #c53030; }
+.logica-velneo pre { white-space: pre-wrap; font-size: 11px; margin: 4px 0 8px; }

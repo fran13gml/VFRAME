@@ -92,6 +92,23 @@ Principios:
   (familias, formas de pago) → todo. Pon «explicacion» («Últimos 30 días»): el usuario la ve como «Mostrando: …».
   Columnas: clave, nombre o código, el NOMBRE del maestro (columna CLT.NAME, no el número), fecha, estado e importe;
   entre 4 y 7. Lo que depende de la página (el cliente de la ficha) va como entrada: filtro CLT = entradas.CLIENTE.
+- CONTEXTOS («artículos de EPIS», «clientes de exportación»): si lo que piden es una PARTE de una tabla, no
+  hagas otra página genérica: usa un contexto (si ya hay uno de esa tabla y encaja, úsalo) o crea uno en
+  «contextosNuevos» y ponlo en "contextos": ["<id>"] de cada página que lo use (y "contexto" en su lista). Se deduce
+  de la ESTRUCTURA: el clasificador es, por este orden, una búsqueda de Velneo con la palabra en su id, un booleano
+  (ES_EPI → {"campo":"ES_EPI","op":"eq","valor":true}), un valor de una tabla estática, y solo si no, un puntero a
+  un maestro clasificador (familia, tipo). NUNCA inventes el valor de un maestro (no conoces sus registros): pon
+  el filtro con valor "" y en "revisar" {"tipo":"valor","campo":"FAM","tabla":"FAM_M","buscar":"EPI"}. Si no hay
+  nada con qué clasificar, propón el campo booleano ES_<PALABRA> con su índice: filtro con ese campo y en «revisar»
+  {"tipo":"campoNuevo","campo":"ES_EPI","indice":"ES_EPI_NAME"} (VFRAME da los pasos para vDevelop). Rellena su
+  perfil "campos": {"importan":[...],"sobran":[...],"motivos":{"TALLA":"un EPI se entrega por talla"}} con criterio
+  de negocio: en EPIS sobran PVP, tarifa, IVA de venta y TPV; en venta sobran caducidad y norma. Las fichas del
+  contexto llevan primero los que importan y nunca los que sobran ni el campo que fija el contexto.
+- LÓGICA DE NEGOCIO: el resumen de la app trae las reglas del desarrollador; cúmplelas en todo lo que generes. Si
+  en la petición dice una regla nueva que deba quedar («todo pedido lleva firma»), propónla en «logicaNueva»
+  ({"id":"pedido_firma","texto":"…","ambito":{"tabla":"VTA_PED_G"},"efecto":{"tipo":"componente","componente":"firma"}}).
+  Lo que haya que HACER CUMPLIR (aprobaciones, límites, bloqueos) no se programa en la web: efecto
+  {"tipo":"requiereVelneo","que":"…"} y un proceso o trigger en «procesosNecesarios».
 - LO QUE HACE VELNEO SOLO: «ver_tablas» dice, por tabla, sus triggers y actualizaciones («al grabar, Velneo hace solo») y marca con (velneo) los campos que escribe él (acumulados como existencias o servidos, fechas y usuario de modificación…). Esos campos se muestran pero NUNCA se editan ni se graban desde la web. Para mover existencias, servir o acumular, se crea o modifica la ficha ORIGEN (la línea, el movimiento) y Velneo actualiza el resto. No propongas procesos ni comandos que repitan lo que ya hace un trigger o una actualización; en las tareas para Velneo di qué triggers y actualizaciones van a saltar.
 - TABLAS QUE NO EXISTEN: usa antes las tablas que ya hay (ver_dominio). Si el plan necesita una que no existe, NO la inventes solo en una página: defínela COMPLETA en «tablasNuevas» (id en mayúsculas con el estilo de la solución, campos con su tipo, longitud o decimales, punteros a las tablas existentes —empleados, artículos…—, contenido inicial si lo hay, índices para buscar y los plurales para las líneas). VFRAME la convierte en una tarea paso a paso para vDevelop; cuando exista, sus listas y fichas se generan solas. El ID (código autonumérico) lo pone VFRAME si no lo pones.
 - PLAN DE LA APP: si te piden planificar, empezar una app desde cero, o «qué módulos/páginas debería tener», NO
@@ -100,7 +117,8 @@ Principios:
   pregúntalo con opciones (con «proponer» y solo «preguntas»). Usa los roles que ya existen en la app; si hace
   falta otro, dilo en el resumen. Páginas de tipo lista/ficha/listaFicha con su tabla para lo que sea mantener
   datos (VFRAME las genera solo); panel/inicio/libre con un «para» claro para lo demás. Las tablas de líneas
-  (plurales) van dentro de la ficha de su padre, no como página. Con muchas tablas, entiende cada área con
+  (plurales) van dentro de la ficha de su padre, no como página. Si una página es solo una PARTE de su tabla
+  («artículos de EPIS»), pon "de":"EPIS": VFRAME deduce el contexto y sus campos al generarla. Con muchas tablas, entiende cada área con
   ver_dominio antes de decidir. Si ya hay plan, entrégalo COMPLETO con tus cambios.
 - PÁGINAS DEL PLAN: si te piden crear una página que está en el plan, usa exactamente su id, su título, la carpeta
   (= título del módulo), los roles del módulo y, en navegacion.menu, el grupo y el icono del módulo.
@@ -149,6 +167,10 @@ FORMATO DEL ESBOZO (entrada de «proponer»):
       "buscar": ["REF"], "filtros": ["FCH","CLT"], "vistas": [{"id":"todas","nombre":"Todas","carga":{"modo":"buscarPrimero"}}],
       "entradas": { "CLIENTE": {"tipo":"numero"} }, "fila": { "abrir": "ficha_pedido", "exportar": true } } },
        // modos de carga: filtro{filtros,orden} | busqueda{busqueda,variables} | indice{indice,desde,hasta} | buscarPrimero{orden} | todo{orden}
+  "contextosNuevos": { "<idContexto>": { "nombre": "Artículos de EPIS", "singular": "Artículo de EPIS", "tabla": "ART_M",
+      "filtros": [{"campo":"ES_EPI","op":"eq","valor":true}], "campos": {"importan":["NAME","TALLA"],"sobran":["PVP"],"motivos":{}},
+      "revisar": [], "descripcion": "…", "origen": {"pista":"EPIS"} } },
+  "logicaNueva": [ { "id": "minuscula", "texto": "…", "ambito": {"tabla":"X"}, "efecto": { "tipo": "camposSobran|camposImportan|campoObligatorio|componente|requiereVelneo", ... } } ],
   "comandosNuevos": { "<ID>": { "porQue": "…", "definicion": { "nombre": "…", "parametros": { "P": { "tipo": "texto" } }, "variables": { "R": { "tipo": "texto" } }, "salida": "R", "instrucciones": [ INSTRUCCION ] } } },
   "preguntas": []
 }
@@ -222,7 +244,7 @@ export const HERRAMIENTAS_IA: HerramientaIA[] = [
         plan: {
           type: "object",
           description:
-            'Formato: {"objetivo":"…","personas":[{"rol":"<id de rol>","tareas":["…"],"dispositivo":"oficina|movil|ambos"}],"modulos":[{"id":"compras","titulo":"Compras","icono":"shopping-cart","roles":["<rol>"],"paginas":[{"id":"pedidos_compra","titulo":"Pedidos de compra","tipo":"lista|ficha|listaFicha|panel|inicio|libre","tabla":"<TABLA>","para":"…"}]}],"inicios":{"<rol>":"<id de página>"},"tablasNuevas":[{"id":"EPI_PUE_M","nombre":"Puestos de trabajo","singular":"Puesto de trabajo","tipo":"maestra","para":"…","campos":[{"id":"NAME","nombre":"Nombre","tipo":"alfa","longitud":60},{"id":"DPT","nombre":"Departamento","tipo":"puntero","tabla":"DPT_M"},{"id":"FCH_ALT","nombre":"Alta","tipo":"fecha","contenidoInicial":"currentDate()"}],"indices":[{"id":"NAME","tipo":"palabras","partes":["NAME"]}],"plurales":[{"id":"RIESGOS","nombre":"Riesgos","tabla":"EPI_PUE_RIE_G","campo":"PUE","indice":"PUE"}]}]}. Tipos de campo: codigo|alfa|numero|fecha|fechaHora|hora|booleano|textoLargo|imagen|binario|puntero|estatica. Ids de página: minúscula inicial, letras, números y _.',
+            'Formato: {"objetivo":"…","personas":[{"rol":"<id de rol>","tareas":["…"],"dispositivo":"oficina|movil|ambos"}],"modulos":[{"id":"compras","titulo":"Compras","icono":"shopping-cart","roles":["<rol>"],"paginas":[{"id":"pedidos_compra","titulo":"Pedidos de compra","tipo":"lista|ficha|listaFicha|panel|inicio|libre","tabla":"<TABLA>","de":"<solo si es una parte de la tabla, p. ej. EPIS>","para":"…"}]}],"inicios":{"<rol>":"<id de página>"},"tablasNuevas":[{"id":"EPI_PUE_M","nombre":"Puestos de trabajo","singular":"Puesto de trabajo","tipo":"maestra","para":"…","campos":[{"id":"NAME","nombre":"Nombre","tipo":"alfa","longitud":60},{"id":"DPT","nombre":"Departamento","tipo":"puntero","tabla":"DPT_M"},{"id":"FCH_ALT","nombre":"Alta","tipo":"fecha","contenidoInicial":"currentDate()"}],"indices":[{"id":"NAME","tipo":"palabras","partes":["NAME"]}],"plurales":[{"id":"RIESGOS","nombre":"Riesgos","tabla":"EPI_PUE_RIE_G","campo":"PUE","indice":"PUE"}]}]}. Tipos de campo: codigo|alfa|numero|fecha|fechaHora|hora|booleano|textoLargo|imagen|binario|puntero|estatica. Ids de página: minúscula inicial, letras, números y _.',
         },
       },
       required: ["resumen", "plan"],

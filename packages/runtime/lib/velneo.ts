@@ -83,7 +83,7 @@ export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoV
   if (!rol) throw new Error(`El rol "${rolId}" no existe en app.json`);
   const base = cliente(app, rol.apiKeyEnv, `del rol "${rol.id}"`);
   // De dentro afuera: memoria de la petición (lecturas iguales, una vez), reglas de datos, auditoría y límites.
-  const conRegla = conReglas(conMemoria(base, memoriaDe(base)), reglasActivas(app.app, rolId, ctx));
+  const conRegla = conReglas(conMemoria(base, memoriaDe(base)), reglasActivas(app.app, rolId, ctx, app.esquema?.tablas));
   // Por fuera, el registro de quién cambia qué y el límite de escrituras por usuario (lib/auditoria.ts).
   const quien = { app: app.app.id, usuario: String(ctx.usuario?.id ?? ""), rol: rolId };
   return o.enBloque ? conAuditoria(conRegla, quien, destinoAuditoria(), { escrituras: SIN_LIMITE, procesos: limites.procesos }) : conAuditoria(conRegla, quien);
@@ -91,7 +91,7 @@ export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoV
 
 /** Reglas de datos activas para el rol (en el lienzo con datos de muestra, ninguna: no hay datos reales). */
 export function reglasDe(app: AppEnEjecucion, rolId: string, ctx: ContextoValores) {
-  return app.diseno && app.diseno.datos !== "reales" ? new Map() : reglasActivas(app.app, rolId, ctx);
+  return app.diseno && app.diseno.datos !== "reales" ? new Map() : reglasActivas(app.app, rolId, ctx, app.esquema?.tablas);
 }
 
 /** Ejecuta procesos de login con la clave del perfil de login (solo puede ejecutar FWK_LOGIN*). */

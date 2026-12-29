@@ -3,7 +3,7 @@
  * Ventana «Nueva página»: título, punto de partida (en blanco, lista, ficha, lista + ficha), tabla, carpeta,
  * quién la ve e identificador y ruta (se rellenan solos; se pueden cambiar). Lo que crea es definición normal.
  */
-import { todasLasCarpetas, type Operacion } from "@velneo-builder/modelo";
+import { deducirContexto, todasLasCarpetas, type Contexto, type Operacion } from "@velneo-builder/modelo";
 import { Check, ChevronDown, ChevronRight, Database, FileText, FormInput, PanelsLeftRight, Rows3, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -34,6 +34,9 @@ export function NuevaPagina(p: { carpeta: string; alCerrar: () => void }) {
   // Identificador y ruta: propuestos a partir del título hasta que la persona los toca.
   const [idManual, setIdManual] = useState<string | null>(null);
   const [rutaManual, setRutaManual] = useState<string | null>(null);
+  // Contexto (CONTEXTOS-DATOS.md): «¿todos o solo unos?». Uno que ya existe, o uno nuevo deducido de «¿de qué?».
+  const [ctxElegido, setCtxElegido] = useState("");
+  const [deQue, setDeQue] = useState("");
 
   const ids = app.paginas.map((x) => x.id);
   const tabla = esquema?.tablas.find((t) => t.id === tablaId) ?? null;
@@ -47,11 +50,30 @@ export function NuevaPagina(p: { carpeta: string; alCerrar: () => void }) {
     return (esquema?.tablas ?? []).filter((t) => !f || `${t.id} ${t.nombre}`.toLowerCase().includes(f));
   }, [esquema, filtro]);
 
+  const contextosTabla = Object.entries(app.app.contextos ?? {}).filter(([, c]) => c.tabla === tabla?.id);
+  const contexto = useMemo((): { id: string; def: Contexto; nuevo: boolean } | null => {
+    if (!tabla) return null;
+    if (ctxElegido && ctxElegido !== "_nuevo") {
+      const c = app.app.contextos?.[ctxElegido];
+      return c ? { id: ctxElegido, def: c, nuevo: false } : null;
+    }
+    if (ctxElegido !== "_nuevo" || !deQue.trim()) return null;
+    const d = deducirContexto(tabla, deQue, esquema, { app: app.app });
+    if (!d) return null;
+    let cid = d.id;
+    for (let i = 2; app.app.contextos?.[cid]; i++) cid = `${d.id}_${i}`;
+    return { id: cid, def: d.contexto, nuevo: true };
+  }, [tabla, ctxElegido, deQue, esquema, app.app]);
+
   const hecho = useMemo(() => {
     if (!titulo.trim() || !ID_VALIDO.test(id) || (conTabla && !tabla)) return { paginas: [], listas: {} };
-    return plantilla({ tipo, titulo: titulo.trim(), id, ruta, ...(carpeta ? { carpeta } : {}), ...(roles.length ? { roles } : {}), ...(tabla ? { tabla } : {}), esquema }, ids, Object.keys(app.app.listas ?? {}));
+    return plantilla(
+      { tipo, titulo: titulo.trim(), id, ruta, ...(carpeta ? { carpeta } : {}), ...(roles.length ? { roles } : {}), ...(tabla ? { tabla } : {}), esquema, ...(contexto ? { contexto: { id: contexto.id, def: contexto.def } } : {}), logica: app.app.logica ?? [] },
+      ids,
+      Object.keys(app.app.listas ?? {}),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tipo, titulo, id, ruta, carpeta, roles, tabla, esquema, ids.join("|"), app.app.listas]);
+  }, [tipo, titulo, id, ruta, carpeta, roles, tabla, esquema, ids.join("|"), app.app.listas, contexto, app.app.logica]);
   const paginas = hecho.paginas;
 
   // Problemas antes de crear: se explican en la propia ventana.
@@ -72,6 +94,7 @@ export function NuevaPagina(p: { carpeta: string; alCerrar: () => void }) {
     if (carpeta && !(app.app.carpetas ?? []).includes(carpeta)) {
       ops.push({ op: "cambiarApp", ruta: ["carpetas"], valor: [...new Set([...todasLasCarpetas(app), carpeta])].sort() });
     }
+    if (contexto?.nuevo) ops.push({ op: "cambiarApp", ruta: ["contextos"], valor: { ...(app.app.contextos ?? {}), [contexto.id]: contexto.def } });
     // La lista reutilizable de la página (columnas y carga inicial con sentido común), antes que la página que la usa.
     if (Object.keys(hecho.listas).length) ops.push({ op: "cambiarApp", ruta: ["listas"], valor: { ...(app.app.listas ?? {}), ...hecho.listas } });
     for (const pg of paginas) ops.push({ op: "crearPagina", pagina: pg });
@@ -148,6 +171,45 @@ export function NuevaPagina(p: { carpeta: string; alCerrar: () => void }) {
                 </div>
               ) : (
                 <div className="prop-problema prop-problema-error">No hay esquema de Velneo: falta esquema.lock.json en la carpeta de la app.</div>
+              )}
+              {tabla && (
+                <div className="nueva-contexto">
+                  <label className="campo-form">
+                    <span>¿Todos los registros o solo unos?</span>
+                    <select className="entrada" aria-label="Contexto de la página" value={ctxElegido} onChange={(e) => setCtxElegido(e.target.value)}>
+                      <option value="">Todos los de {tabla.nombre || tabla.id}</option>
+                      {contextosTabla.map(([cid, c]) => (
+                        <option key={cid} value={cid}>
+                          {c.nombre}
+                        </option>
+                      ))}
+                      <option value="_nuevo">Solo unos (nuevo contexto)…</option>
+                    </select>
+                  </label>
+                  {ctxElegido === "_nuevo" && (
+                    <label className="campo-form">
+                      <span>¿De qué?</span>
+                      <input
+                        className="entrada"
+                        aria-label="De qué son los registros"
+                        placeholder="p. ej. de EPIS"
+                        value={deQue}
+                        onChange={(e) => {
+                          setDeQue(e.target.value);
+                          const d = e.target.value.trim() ? deducirContexto(tabla, e.target.value, esquema, { app: app.app }) : null;
+                          if (d && (!titulo.trim() || titulo === tabla.nombre || titulo.startsWith(`${tabla.nombre} de`))) setTitulo(d.contexto.nombre);
+                        }}
+                      />
+                    </label>
+                  )}
+                  {contexto?.nuevo && (
+                    <p className="prop-ayuda" aria-label="Contexto propuesto">
+                      «{contexto.def.nombre}»: {contexto.def.revisar.some((r) => r.tipo === "campoNuevo") ? `${tabla.id} no tiene con qué distinguirlos; se propone crear ${contexto.def.filtros[0]?.campo} en Velneo (pestaña Contextos).` : contexto.def.revisar.length ? `falta elegir el valor de ${contexto.def.revisar[0]!.campo} (pestaña Contextos).` : `filtra por ${contexto.def.filtros.map((f) => f.campo).join(", ") || contexto.def.carga?.busqueda}.`}{" "}
+                      Importan {contexto.def.campos.importan.slice(0, 6).join(", ")}
+                      {contexto.def.campos.sobran.length ? `; sobran ${contexto.def.campos.sobran.slice(0, 5).join(", ")}` : ""}.
+                    </p>
+                  )}
+                </div>
               )}
             </>
           )}

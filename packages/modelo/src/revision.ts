@@ -19,6 +19,7 @@ import { estadoTareas, tareasVelneo, type DeclaradoVelneo, type EstadoTarea, typ
 import { CambioVelneo, ProcesoNecesario } from "./ia/esbozo.js";
 import { validarApp, type AppCargada, type Problema } from "./validar.js";
 import { expandirPropios } from "./propios.js";
+import { cumplimientoRegla } from "./contextos.js";
 
 export type NivelHallazgo = "error" | "mejora" | "info";
 export type GrupoRevision = "estructura" | "validador" | "practicas" | "plan" | "propios";
@@ -188,6 +189,11 @@ export function revisarApp(c: AppCargada, esquema: EsquemaLock | null, problemas
   }
   for (const [id, d] of Object.entries(c.app.componentes ?? {})) if (!usados.has(id)) anadir({ grupo: "propios", nivel: "info", clave: `propio:${id}`, texto: `El componente propio «${d.nombre}» no se usa en ninguna página`, sugerencia: "Úsalo o quítalo en «Propios»" });
   for (const [id, d] of Object.entries(c.app.comandos ?? {})) if (!comandosUsados.has(id)) anadir({ grupo: "propios", nivel: "info", clave: `comando:${id}`, texto: `El comando propio ${id} («${d.nombre}») no se usa`, sugerencia: "Úsalo o quítalo en «Propios»" });
+
+  // ---- lógica de negocio: las reglas con efecto que una página no cumple
+  for (const r of c.app.logica ?? [])
+    for (const x of cumplimientoRegla(r, c.app, c.paginas))
+      if (!x.cumple) anadir({ grupo: "practicas", nivel: "mejora", clave: `logica:${r.id}:${x.pagina}`, texto: `«${r.texto}»: ${x.detalle}`, pagina: x.pagina, sugerencia: "Corrígelo en la ficha o vuelve a generarla", peticionIA: `En la página ${x.pagina}, cumple la regla de negocio «${r.texto}».` });
 
   // ---- validador: cada error/aviso, a su grupo (con su página)
   for (const pr of problemas) {

@@ -6,6 +6,7 @@
  * Un objeto que no existe solo es tarea de Velneo si la IA lo ha declarado; si no, es un error de la IA (se le
  * devuelve para que use lo que hay). Los permisos que faltan siempre son tarea de Velneo: el objeto existe.
  */
+import { pasosCampoContexto } from "../contextos.js";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import type { App } from "../esquemas.js";
 import type { Problema } from "../validar.js";
@@ -105,6 +106,15 @@ export function tareasVelneo(app: App, problemas: readonly Problema[], declarado
     const titulo = { campo: `Crear el campo ${objeto}`, indice: `Crear el índice ${objeto}`, busqueda: `Crear la búsqueda ${c.id}`, tabla: `Crear la tabla ${c.id}`, otro: c.id }[c.tipo];
     poner({ clave: `${c.tipo}:${objeto}`, tipo: c.tipo, objeto, titulo, pasos: [c.descripcion, ...(c.pasos ?? []), ...(c.tipo === "busqueda" || c.tipo === "tabla" ? ["Marca «Acceso web»"] : [])], ...docs(c.doc) });
   }
+
+  // Contextos de datos que esperan un campo nuevo (CONTEXTOS-DATOS §2.5) y reglas de lógica que hay que hacer cumplir en Velneo.
+  for (const [, cx] of Object.entries(app.contextos ?? {}))
+    for (const r of cx.revisar)
+      if (r.tipo === "campoNuevo")
+        poner({ clave: `campo:${cx.tabla}.${r.campo}`, tipo: "campo", objeto: `${cx.tabla}.${r.campo}`, titulo: `Crear el campo ${cx.tabla}.${r.campo} («${cx.nombre}»)`, pasos: pasosCampoContexto(cx, r.campo, r.indice, undefined, app.roles.map((x) => x.id)), porque: `Para saber qué registros son de «${cx.nombre}»` });
+  for (const r of app.logica ?? [])
+    if (r.activa !== false && r.efecto?.tipo === "requiereVelneo")
+      poner({ clave: `logica:${r.id}`, tipo: r.efecto.objeto ? "proceso" : "otro", objeto: r.efecto.objeto ?? r.id, titulo: `Hacer cumplir en Velneo: ${r.texto}`, pasos: [`La regla de negocio «${r.texto}» se hace cumplir en Velneo (trigger anterior de la tabla o un proceso que la web llame), no en la web.`, r.efecto.objeto ? `Crea el proceso ${r.efecto.objeto} y, en la ficha, usa «Ejecutar proceso» en su acción.` : "Pide a la IA el JS del trigger o del proceso: «haz cumplir esta regla en Velneo».", "Cuando exista, ponle su nombre en la regla (pestaña Lógica de negocio) y la tarea se marca sola."], porque: r.texto });
 
   // Piezas del framework (ficheros: FWK_DISCO y su tabla de paso): siempre son tarea de Velneo, con su guía y su script.
   const delDisco = new Set<Problema>();

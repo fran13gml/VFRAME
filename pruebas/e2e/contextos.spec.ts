@@ -1,0 +1,60 @@
+import { EDITOR, RUNTIME, escrituras, expect, test } from "./apoyo";
+
+/** Contextos de datos y lógica de negocio (CONTEXTOS-DATOS.md). */
+test.describe("contextos de datos", () => {
+  test("la lista y la ficha del contexto solo ven sus registros; uno de fuera no existe; el alta nace dentro", async ({ page }) => {
+    await page.goto(`${RUNTIME}/contextos-prueba`);
+    const rejilla = page.locator("[data-nodo=caros]");
+    await expect(rejilla).toContainText("Mostrando: Artículos caros");
+    // Contexto PVP ≥ 50: de los 4 artículos del simulador, solo el de 100.
+    await expect(rejilla.locator("tbody tr")).toHaveCount(1);
+    await expect(rejilla).toContainText("Artículo Ejemplo");
+
+    await page.goto(`${RUNTIME}/articulo-caro/2`);
+    await expect(page.locator(".aviso-error")).toContainText("El registro no existe");
+    await page.goto(`${RUNTIME}/articulo-caro/1`);
+    await expect(page.getByLabel("Nombre")).toHaveValue("Artículo Ejemplo");
+
+    // Alta: el valor que pone el contexto («igual a») no aplica a «desde»; el alta solo tiene que cumplirlo.
+    await page.goto(`${RUNTIME}/articulo-caro`);
+    await page.getByLabel("Nombre").fill("Casco");
+    await page.getByLabel("Precio").fill("20");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.locator(".aviso-error, [role=alert]").first()).toBeVisible();
+    expect((await escrituras()).filter((e) => e.metodo === "POST")).toEqual([]);
+  });
+
+  test("editor: deducir «artículos de EPIS» sin clasificador propone crear ES_EPI; reglas de negocio con su efecto", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.getByRole("tab", { name: "Contextos" }).click();
+    const vista = page.getByRole("region", { name: "Contextos de datos" });
+    await expect(vista.locator("[data-contexto=articulos_caros]")).toContainText("Artículos caros");
+
+    await vista.getByLabel("Tabla del contexto").selectOption("ART_M");
+    await vista.getByLabel("De qué es el contexto").fill("artículos de EPIS");
+    const propuesta = vista.getByLabel("Propuesta de contexto");
+    await expect(propuesta).toContainText("ES_EPI");
+    await expect(propuesta).toContainText("Sobran");
+    await propuesta.getByRole("button", { name: /Crear «/ }).click();
+    const espera = vista.getByLabel("Crear el campo ES_EPI");
+    await expect(espera).toContainText("Espera a Velneo: crea ART_M.ES_EPI");
+    await expect(espera).toContainText("Tipo booleano");
+    await expect(espera).toContainText("Cuando exista el campo");
+    // Perfil: los de venta sobran.
+    await expect(vista.getByLabel("Perfil de PVP", { exact: true })).toHaveValue("sobra");
+
+    // Lógica de negocio: una regla con efecto y su cumplimiento en las fichas.
+    await page.getByRole("tab", { name: "Lógica" }).click();
+    const logica = page.getByRole("region", { name: "Lógica de negocio" });
+    await logica.getByLabel("Nueva regla", { exact: true }).fill("Todo artículo lleva la firma de quien lo da de alta");
+    await logica.getByLabel("Ámbito de la nueva regla").selectOption("t:ART_M");
+    await expect(logica).toContainText("VFRAME entiende: Lleva un componente: firma");
+    await logica.getByRole("button", { name: "Añadir" }).click();
+    const regla = logica.locator("[data-regla]").first();
+    await expect(regla.getByLabel(/Efecto de la regla/)).toHaveValue("componente");
+    await expect(regla.locator(".logica-cumple")).toContainText("✗");
+    await logica.getByLabel("Nueva regla", { exact: true }).fill("Un pedido de más de 3000 € necesita aprobación");
+    await logica.getByRole("button", { name: "Añadir" }).click();
+    await expect(logica.locator("[data-regla]").nth(1).getByLabel(/Efecto de la regla/)).toHaveValue("requiereVelneo");
+  });
+});

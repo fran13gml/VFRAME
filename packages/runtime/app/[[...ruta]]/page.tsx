@@ -2,7 +2,7 @@
 import { origenesEditor } from "@/lib/origen-editor";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { construirRuta, CSS_MAQUETACION, inicioDe, cumpleCondicion, esFormulario, evaluarValor, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores, type Pagina } from "@velneo-builder/modelo";
+import { construirRuta, CSS_MAQUETACION, inicioDe, cumpleCondicion, esFormulario, evaluarValor, fuentesDiferidas, pestanasActivas, manejadoresParaRol, RAIZ, rolPermitido, type Problema, type ContextoValores, type Pagina, contextosDePagina } from "@velneo-builder/modelo";
 import { EsqueletoPagina } from "@/componentes/Esqueleto";
 import type { AppEnEjecucion } from "@/lib/app";
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
@@ -78,6 +78,7 @@ export default async function PaginaApp({ params, searchParams }: Props) {
     usuario: { rol: rol.id, id: sesion.usuario.id, nombre: sesion.usuario.nombre },
     sesion: sesion.variables,
     zonaHoraria: app.app.zonaHoraria,
+    contextosDatos: contextosDePagina(app.app, pagina),
   };
   // Abierta como objeto (OBJETOS-Y-VENTANAS.md): `_o` trae sus entradas (guardadas en el servidor, de este usuario y
   // esta página) y `_v` el id de su ventana. Un token caducado o ajeno se ignora: la página se abre sin entradas.

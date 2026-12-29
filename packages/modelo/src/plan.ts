@@ -10,6 +10,8 @@
 import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { Pagina, type App, type ElementoMenu } from "./esquemas.js";
 import { aplicarOperaciones, idLibre, type Operacion } from "./operaciones.js";
+import { deducirContexto, pistaDeTexto } from "./contextos.js";
+import type { Contexto } from "./esquemas.js";
 import { plantilla, rutaDeId, rutasChocan, type TipoPlantilla } from "./plantillas-pagina.js";
 import type { AppCargada } from "./validar.js";
 
@@ -160,6 +162,8 @@ export function generarModulo(c: AppCargada, esquema: EsquemaLock | null, idModu
   let tocaInicios = false;
   const listas: Record<string, unknown> = { ...(c.app.listas ?? {}) };
   let tocaListas = false;
+  const contextos: Record<string, Contexto> = { ...(c.app.contextos ?? {}) };
+  let tocaContextos = false;
 
   for (const p of m.paginas) {
     if (ids().includes(p.id)) continue;
@@ -174,7 +178,23 @@ export function generarModulo(c: AppCargada, esquema: EsquemaLock | null, idModu
     }
     const tipo = p.tipo as TipoPlantilla;
     const ruta = tipo === "ficha" ? `${rutaDeId(p.id)}/:clave?` : rutaDeId(p.id);
-    const hecho = plantilla({ tipo, titulo: p.titulo, id: p.id, ruta, carpeta, ...(m.roles.length ? { roles: m.roles } : {}), tabla: t, esquema }, ids(), Object.keys(listas));
+    // Contexto: uno de la app, o deducido de «de» (y se crea con la página).
+    let ctx: { id: string; def: Contexto } | undefined = p.contexto && contextos[p.contexto] ? { id: p.contexto, def: contextos[p.contexto]! } : undefined;
+    if (!ctx && p.de) {
+      const ya = Object.entries(contextos).find(([, x]) => x.tabla === t.id && x.origen?.pista && pistaDeTexto(x.origen.pista).join(" ") === pistaDeTexto(p.de!, t).join(" "));
+      if (ya) ctx = { id: ya[0], def: ya[1] };
+      else {
+        const d = deducirContexto(t, p.de, esquema, { app: c.app });
+        if (d) {
+          let id = d.id;
+          for (let i = 2; contextos[id]; i++) id = `${d.id}_${i}`;
+          contextos[id] = d.contexto;
+          tocaContextos = true;
+          ctx = { id, def: d.contexto };
+        }
+      }
+    }
+    const hecho = plantilla({ tipo, titulo: p.titulo, id: p.id, ruta, carpeta, ...(m.roles.length ? { roles: m.roles } : {}), tabla: t, esquema, ...(ctx ? { contexto: ctx } : {}), logica: c.app.logica ?? [] }, ids(), Object.keys(listas));
     const nuevas = hecho.paginas;
     const choca = nuevas.flatMap((n) => existentes.filter((x) => rutasChocan(x.ruta, n.ruta)).map((x) => `${n.ruta} coincide con la de ${x.id}`));
     if (choca.length) {
@@ -216,6 +236,7 @@ export function generarModulo(c: AppCargada, esquema: EsquemaLock | null, idModu
     if (carpetas.length !== (c.app.carpetas ?? []).length) res.operaciones.unshift({ op: "cambiarApp", ruta: ["carpetas"], valor: carpetas });
   }
   if (tocaListas) res.operaciones.unshift({ op: "cambiarApp", ruta: ["listas"], valor: listas });
+  if (tocaContextos) res.operaciones.unshift({ op: "cambiarApp", ruta: ["contextos"], valor: contextos });
   if (tocaMenu) res.operaciones.push({ op: "cambiarApp", ruta: ["navegacion", "menu"], valor: menu });
   if (tocaInicios) res.operaciones.push({ op: "cambiarApp", ruta: ["navegacion", "inicioPorRol"], valor: inicios });
   return res;

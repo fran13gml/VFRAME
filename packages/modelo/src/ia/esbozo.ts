@@ -5,7 +5,7 @@
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { z } from "zod";
-import { ComandoPropio, ComponentePropio, Lista } from "../esquemas.js";
+import { ComandoPropio, ComponentePropio, Contexto, Lista, ReglaLogica } from "../esquemas.js";
 import { Manejador, type Conexion } from "../eventos/tipos.js";
 import { Nodo, Pagina } from "../esquemas.js";
 import { navegacionPropuesta, ponerEnMenu } from "../navegacion.js";
@@ -160,6 +160,10 @@ export const Esbozo = z.object({
   comandosNuevos: z.record(z.string(), z.object({ porQue: z.string().min(1), definicion: z.unknown() })).default({}),
   /** Listas reutilizables nuevas (LISTAS-OBJETO): id en minúscula → definición de la lista. */
   listasNuevas: z.record(z.string(), z.unknown()).default({}),
+  /** Contextos de datos nuevos (CONTEXTOS-DATOS.md): id en minúscula → definición. */
+  contextosNuevos: z.record(z.string(), z.unknown()).default({}),
+  /** Reglas de lógica de negocio que la IA propone guardar (el desarrollador las acepta con el resto). */
+  logicaNueva: z.array(z.unknown()).default([]),
 });
 export type Esbozo = z.infer<typeof Esbozo>;
 
@@ -304,6 +308,27 @@ export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, cru
       if (!r.success) problemas.push(...zodAProblemas(donde, r.error));
       else aplicar([{ op: "cambiarApp", ruta: [clase, id], valor: r.data }], donde);
     }
+  }
+
+  // Contextos de datos: antes que las listas y las páginas, que los usan.
+  for (const [id, x] of Object.entries(esbozo.contextosNuevos)) {
+    const donde = `esbozo › contextosNuevos › ${id}`;
+    if (!/^[a-z][a-zA-Z0-9_]*$/.test(id)) {
+      problemas.push({ nivel: "error", donde, mensaje: "id: minúscula inicial, letras, números y _" });
+      continue;
+    }
+    const r = Contexto.safeParse({ ...(x as Record<string, unknown>), origen: { tipo: "ia", ...((x as { origen?: { pista?: string } }).origen?.pista ? { pista: (x as { origen: { pista: string } }).origen.pista } : {}) } });
+    if (!r.success) problemas.push(...zodAProblemas(donde, r.error));
+    else aplicar([{ op: "cambiarApp", ruta: ["contextos", id], valor: r.data }], donde);
+  }
+  if (esbozo.logicaNueva.length) {
+    const nuevas: unknown[] = [];
+    esbozo.logicaNueva.forEach((x, i) => {
+      const r = ReglaLogica.safeParse({ ...(x as Record<string, unknown>), origen: { tipo: "ia" } });
+      if (!r.success) problemas.push(...zodAProblemas(`esbozo › logicaNueva › ${i}`, r.error));
+      else if (!(actual.app.logica ?? []).some((y) => y.id === r.data.id)) nuevas.push(r.data);
+    });
+    if (nuevas.length) aplicar([{ op: "cambiarApp", ruta: ["logica"], valor: [...(actual.app.logica ?? []), ...nuevas] }], "esbozo › logicaNueva");
   }
 
   // Listas reutilizables: antes que las páginas, que las usan.

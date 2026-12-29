@@ -49,3 +49,5 @@ export * from "./tablas-nuevas.js";
 export * from "./listas.js";
 export * from "./listas-negocio.js";
 export * from "./listas-convertir.js";
+export * from "./contextos.js";
+export * from "./validar-contextos.js";

@@ -297,3 +297,15 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - Rejilla: `mostrando` y `listaOrigen` (los pone la expansión); en cada vista, `mostrando`.
 - Esbozo de la IA: `listasNuevas`.
 - **Migración:** ninguna. Una app sin `listas` sigue igual.
+
+## 0.4 — 2026-12-29 (menor) — contextos de datos y lógica de negocio
+
+**Añadido**
+- `app.json › contextos`: subconjuntos de una tabla (`nombre`, `singular`, `tabla`, `filtros`, `alta`, `campos{importan,sobran,motivos}`, `carga{busqueda}`, `descripcion`, `origen{tipo,pista}`, `revisar[]` con `valor` o `campoNuevo`).
+- `Pagina.contextos` y `Lista.contexto`: el servidor aplica los contextos de la página como reglas de la petición (AND con las reglas de datos). Un contexto que espera un campo o un valor queda cerrado.
+- `app.json › vocabulario`: ampliación del vocabulario de negocio (dominio → pistas, campos, contrarios).
+- `app.json › logica`: reglas del desarrollador (`id`, `texto`, `ambito{tabla|contexto|rol}`, `efecto`, `activa`, `origen`). Efectos: `camposImportan`, `camposSobran`, `campoObligatorio`, `valorInicial`, `cargaInicial`, `componente`, `accionPrincipal`, `requiereVelneo`.
+- Plan: en cada página, `de` (pista del contexto) y `contexto`.
+- Esbozo de la IA: `contextosNuevos` y `logicaNueva`.
+- `ContextoValores.contextosDatos`: solo lo pone el servidor; no se ve en las fórmulas.
+- **Migración:** ninguna.

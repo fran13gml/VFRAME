@@ -26,8 +26,7 @@ import {
   type EstadoPadre,
   type Nodo,
   type Pagina,
-  type PeticionComando,
-} from "@velneo-builder/modelo";
+  type PeticionComando, contextosDePagina } from "@velneo-builder/modelo";
 import type { ClienteVelneo } from "@velneo-builder/conector";
 import { cargarApp, type AppEnEjecucion } from "@/lib/app";
 import { sesionActual, type SesionActual } from "@/lib/sesion";
@@ -84,7 +83,7 @@ export async function base(origen: OrigenFicheros): Promise<Base | FalloFicheros
   if (!sesion) return fallo("Tu sesión ha caducado. Vuelve a entrar", "sesion", 401);
   const rol = sesion.usuario.rol;
   const param = typeof origen.camino === "string" ? (encajarRuta(pagina.ruta, origen.camino) ?? {}) : {};
-  const valores = { param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria };
+  const valores = { param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, contextosDatos: contextosDePagina(app.app, pagina) };
   return { app, pagina, sesion, rol, valores, velneo: clienteVelneo(app, rol, valores) };
 }
 

@@ -266,6 +266,56 @@
         "exportar": true
       },
       "pagina": 20
+    },
+    "articulos_caros": {
+      "nombre": "Artículos caros",
+      "tabla": "ART_M",
+      "contexto": "articulos_caros",
+      "columnas": [
+        "ID",
+        "NAME",
+        "PVP"
+      ],
+      "carga": {
+        "modo": "todo",
+        "orden": [
+          "NAME"
+        ],
+        "explicacion": "Artículos caros"
+      },
+      "buscar": [
+        "NAME"
+      ],
+      "fila": {
+        "abrir": "ficha_caro"
+      },
+      "pagina": 20
+    }
+  },
+  "contextos": {
+    "articulos_caros": {
+      "nombre": "Artículos caros",
+      "tabla": "ART_M",
+      "filtros": [
+        {
+          "campo": "PVP",
+          "op": "gte",
+          "valor": 50
+        }
+      ],
+      "alta": {},
+      "campos": {
+        "importan": [
+          "NAME",
+          "PVP"
+        ],
+        "sobran": [
+          "NOM_TPV"
+        ],
+        "motivos": {}
+      },
+      "revisar": [],
+      "descripcion": "Prueba de contexto: PVP desde 50"
     }
   }
 }

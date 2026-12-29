@@ -117,7 +117,7 @@ export interface ContextoEditor {
   abrirLista(id: string | null): void;
 }
 
-export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas";
+export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas" | "contextos" | "logica";
 
 export interface LineaConsola {
   n: number;

@@ -116,3 +116,41 @@ describe("reglas de datos", () => {
     expect(cumpleFiltro({ _dir: 1, F: "2026-12-05T10:00:00.000" }, { campo: "F", op: "between", valor: ["2026-12-01", "2026-12-31"] })).toBe(true);
   });
 });
+
+describe("contextos de datos de la página", () => {
+  const conCtx = {
+    ...app,
+    contextos: {
+      epis: { nombre: "Artículos de EPIS", tabla: "ART_M", filtros: [{ campo: "ES_EPI", op: "eq", valor: true }], alta: {}, campos: { importan: [], sobran: [], motivos: {} }, revisar: [] },
+      familia: { nombre: "De una familia", tabla: "ART_M", filtros: [{ campo: "FAM", op: "eq", valor: "" }], alta: {}, campos: { importan: [], sobran: [], motivos: {} }, revisar: [{ tipo: "valor", campo: "FAM" }] },
+    },
+  } as unknown as App;
+  const ctxPag = (contextosDatos: string[]) => ({ usuario: { rol: "comercial", id: "7" }, sesion: { EMPRESA: "001" }, contextosDatos }) as never;
+  const tablas = [{ id: "ART_M", campos: [{ id: "ID" }, { id: "EMP" }, { id: "ES_EPI" }, { id: "FAM" }] }] as never;
+
+  it("se suman a la regla de datos (AND) y el alta nace dentro", () => {
+    const r = reglasActivas(conCtx, "comercial", ctxPag(["epis"]), tablas).get("ART_M")!;
+    expect(r.cerrada).toBeNull();
+    expect(r.filtros).toEqual([
+      { campo: "EMP", op: "eq", valor: "001" },
+      { campo: "ES_EPI", op: "eq", valor: true },
+    ]);
+    expect(r.alta).toMatchObject({ ES_EPI: true, EMP: "001" });
+    // Sin contextos en la petición: solo la regla.
+    expect(reglasActivas(conCtx, "comercial", ctxPag([]), tablas).get("ART_M")!.filtros).toHaveLength(1);
+  });
+
+  it("un contexto que espera un campo nuevo o un valor por elegir no deja ver nada", () => {
+    const sinCampo = [{ id: "ART_M", campos: [{ id: "ID" }, { id: "EMP" }] }] as never;
+    expect(reglasActivas(conCtx, "admin", ctxPag(["epis"]), sinCampo).get("ART_M")!.cerrada).toMatch(/espera a Velneo/);
+    expect(reglasActivas(conCtx, "admin", ctxPag(["familia"]), tablas).get("ART_M")!.cerrada).toMatch(/falta elegir/);
+  });
+
+  it("en la ficha: un registro de fuera del contexto da 404 y un alta lleva su valor", async () => {
+    const { c, pedidas } = falso();
+    const v = conReglas(c, reglasActivas(conCtx, "admin", ctxPag(["epis"]), tablas));
+    await expect(v.tablas.leer("ART_M", { partes: { ID: 1 } }, {})).rejects.toMatchObject({ status: 404 });
+    await v.tablas.crear("ART_M", { NAME: "Guantes" });
+    expect(pedidas.find((p) => p.metodo === "crear")!.args[1]).toMatchObject({ NAME: "Guantes", ES_EPI: true });
+  });
+});

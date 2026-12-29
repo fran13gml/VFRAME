@@ -5,7 +5,7 @@
  */
 import "server-only";
 import type { Filtro, Registro, TablaEsquema } from "@velneo-builder/conector";
-import { estadoBusqueda, evaluarValor, type Nodo, type Pagina } from "@velneo-builder/modelo";
+import { estadoBusqueda, evaluarValor, type Nodo, type Pagina, contextosDePagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "./app";
 import { filtroDe, filtrosUsuarioDePagina, panelDePagina } from "./datos";
 import { contextoPersonalizacion, type ContextoPersonalizacion } from "./personalizacion";
@@ -37,7 +37,7 @@ export function vistaRejilla(
   const f = pagina.fuentes[cx.fuente];
   if (!f || f.tipo === "registro") return null;
   const panel = panelDePagina(app, pagina, query, rol);
-  const valores = { param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, filtros: panel.valores as Record<string, unknown> };
+  const valores = { param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, filtros: panel.valores as Record<string, unknown>, contextosDatos: contextosDePagina(app.app, pagina) };
   const velneo = clienteVelneo(app, rol, valores);
   const tabla = cx.tabla ? tablaEsquema(app, cx.tabla) : undefined;
   // Columnas de maestros («FAM.NAME»): se pide el puntero y se leen los maestros (lib/maestros.ts).

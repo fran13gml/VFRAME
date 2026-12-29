@@ -24,7 +24,7 @@ import {
   usosDeObjeto,
   propVisible,
 } from "@velneo-builder/modelo";
-import { convertirEnLista, expandirListas, nodoParaCampo, esFormulario, navegacionPropuesta, operacionesDesvincular, parametrosRuta, ponerEnMenu, quitarDelMenu, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
+import { contextosDePagina, convertirEnLista, expandirListas, nodoParaCampo, esFormulario, navegacionPropuesta, operacionesDesvincular, parametrosRuta, ponerEnMenu, quitarDelMenu, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2, WandSparkles } from "lucide-react";
 import { Asistente } from "./asistente";
 import { useState, type ReactNode } from "react";
@@ -410,6 +410,7 @@ function PanelPagina(p: { pagina: Pagina }) {
           <SelectorRoles valor={pagina.roles} alCambiar={(r) => cambiar(["roles"], r.length ? r : undefined, "Roles")} />
         </Fila>
       </Grupo>
+      <ContextosPagina pagina={pagina} />
       <Grupo titulo="Fuentes de datos" contador={Object.keys(pagina.fuentes ?? {}).length}>
         <EditorFuentes pagina={pagina} problemas={mios.filter((x) => x.ruta[0] === "fuentes")} cambiar={cambiar} />
       </Grupo>
@@ -1109,5 +1110,37 @@ function ConvertirEnCopia(p: { pagina: Pagina; nodo: Nodo }) {
         Convertir en copia (rejilla propia)
       </button>
     </div>
+  );
+}
+
+/** «Contextos de esta página»: a través de qué contextos mira sus tablas (uno por tabla; el servidor los aplica). */
+function ContextosPagina({ pagina }: { pagina: Pagina }) {
+  const { app, hacer, setCentro } = useEditor();
+  const todos = Object.entries(app.app.contextos ?? {});
+  if (!todos.length) return null;
+  const propios = new Set(pagina.contextos ?? []);
+  const porLista = contextosDePagina(app.app, { ...pagina, contextos: [] });
+  return (
+    <Grupo titulo="Contextos de datos" contador={propios.size + porLista.length}>
+      {todos.map(([id, c]) => (
+        <label key={id} className="plan-check" title={porLista.includes(id) ? "Lo pone una lista de la página" : undefined}>
+          <input
+            type="checkbox"
+            aria-label={`Contexto ${c.nombre}`}
+            checked={propios.has(id) || porLista.includes(id)}
+            disabled={porLista.includes(id)}
+            onChange={(e) => {
+              const n = e.target.checked ? [...propios, id] : [...propios].filter((x) => x !== id);
+              hacer({ op: "cambiarPagina", pagina: pagina.id, ruta: ["contextos"], valor: n.length ? n : undefined }, `Contextos (${pagina.id})`);
+            }}
+          />{" "}
+          {c.nombre} <span className="prop-ayuda">({c.tabla})</span>
+        </label>
+      ))}
+      <div className="prop-ayuda">En esta página, todo lo de esa tabla (listas, ficha, buscadores) solo ve y crea registros del contexto.</div>
+      <button type="button" className="boton-secundario" onClick={() => setCentro("contextos")}>
+        Gestionar los contextos
+      </button>
+    </Grupo>
   );
 }

@@ -13,7 +13,8 @@
 import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { nodoParaCampo } from "./asistente.js";
 import { listaDeTabla } from "./listas-negocio.js";
-import type { Lista } from "./esquemas.js";
+import type { Contexto, Lista, ReglaLogica } from "./esquemas.js";
+import { camposFijados, camposPorPerfil, perfilCampos } from "./contextos.js";
 import { encajarRuta } from "./rutas.js";
 import { idLibre } from "./operaciones.js";
 import type { Nodo, Pagina } from "./esquemas.js";
@@ -31,6 +32,15 @@ export interface DatosNuevaPagina {
   tabla?: TablaEsquema;
   /** Para saber qué es cada puntero (maestro o estática) y las tablas de los plurales. */
   esquema?: EsquemaLock | null;
+  /** Contexto de datos (CONTEXTOS-DATOS.md): la página lo declara y sus campos salen de su perfil. */
+  contexto?: { id: string; def: Contexto };
+  /** Reglas de lógica de negocio de la app: las de esta tabla se aplican a lo que se genera. */
+  logica?: readonly ReglaLogica[];
+}
+
+/** Reglas activas con efecto que tocan esta tabla (y este contexto, o ninguno). */
+export function reglasDe(d: Pick<DatosNuevaPagina, "logica" | "contexto">, t: TablaEsquema): ReglaLogica[] {
+  return (d.logica ?? []).filter((r) => r.activa !== false && r.efecto && (!r.ambito.tabla || r.ambito.tabla === t.id) && (!r.ambito.contexto || r.ambito.contexto === d.contexto?.id) && (r.ambito.tabla || r.ambito.contexto));
 }
 
 /** "Clientes activos" → "clientes_activos" (identificador) y "/clientes-activos" (ruta). */
@@ -106,7 +116,7 @@ function valoresUsuario(t: TablaEsquema) {
 type Eventos = Pick<Pagina, "manejadores" | "conexiones">;
 const sinEventos = (): Eventos => ({ manejadores: {}, conexiones: [] });
 
-function base(d: { id: string; ruta: string; titulo: string; carpeta?: string | undefined; roles?: string[] | undefined }, fuentes: Pagina["fuentes"], hijos: Nodo[], ev: Eventos = sinEventos()): Pagina {
+function base(d: { id: string; ruta: string; titulo: string; carpeta?: string | undefined; roles?: string[] | undefined; contexto?: { id: string } | undefined }, fuentes: Pagina["fuentes"], hijos: Nodo[], ev: Eventos = sinEventos()): Pagina {
   return {
     ...ev,
     variables: {},
@@ -115,6 +125,7 @@ function base(d: { id: string; ruta: string; titulo: string; carpeta?: string | 
     titulo: d.titulo,
     ...(d.carpeta ? { carpeta: d.carpeta } : {}),
     ...(d.roles?.length ? { roles: d.roles } : {}),
+    ...(d.contexto ? { contextos: [d.contexto.id] } : {}),
     fuentes,
     raiz: { id: "principal", tipo: "seccion", props: { titulo: d.titulo }, ...(hijos.length ? { hijos } : {}) },
   } as Pagina;
@@ -158,11 +169,32 @@ function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: s
   };
   ev.conexiones.push({ control: "ficha", senal: "alGuardar", manejador: "FICHA_AL_GUARDAR" }, { control: "ficha", senal: "alEliminar", manejador: "FICHA_AL_ELIMINAR" });
   const esquema = d.esquema ?? null;
-  const campos: Nodo[] = camposFicha(t).map((c) =>
+  const reglas = reglasDe(d, t);
+  // Con contexto o reglas de campos: el perfil manda (los que importan primero; sin los que sobran ni los fijados).
+  const conPerfil = !!d.contexto || reglas.some((r) => r.efecto!.tipo === "camposSobran" || r.efecto!.tipo === "camposImportan");
+  const perfil = d.contexto
+    ? (() => {
+        const p = perfilCampos(t, [], camposFijados(d.contexto.def), undefined, reglas);
+        const importan = [...new Set([...d.contexto.def.campos.importan, ...p.importan.filter((c) => !d.contexto!.def.campos.sobran.includes(c))])];
+        return { importan, sobran: [...new Set([...d.contexto.def.campos.sobran, ...camposFijados(d.contexto.def), ...p.sobran.filter((c) => !importan.includes(c))])] };
+      })()
+    : perfilCampos(t, [], [], undefined, reglas);
+  const elegidos = conPerfil ? camposPorPerfil(t, perfil) : camposFicha(t);
+  const obligatorios = new Set(reglas.flatMap((r) => (r.efecto!.tipo === "campoObligatorio" ? [r.efecto!.campo] : [])));
+  const campos: Nodo[] = (elegidos.includes(clave) ? elegidos : [clave, ...elegidos]).map((c) =>
     c === clave
       ? ({ id: `campo_${c.toLowerCase()}`, tipo: "campo", visibleSi: `!isEmpty(#${c})`, soloLecturaSi: "true", props: { campo: c } } as Nodo)
-      : ({ id: `campo_${c.toLowerCase()}`, ...nodoParaCampo(esquema, t, c) } as Nodo),
+      : ({ id: `campo_${c.toLowerCase()}`, ...nodoParaCampo(esquema, t, c), ...(obligatorios.has(c) ? { obligatorioSi: "true" } : {}) } as Nodo),
   );
+  // Componentes que pide la lógica de negocio («toda entrega lleva la firma»).
+  for (const r of reglas) {
+    if (r.efecto!.tipo !== "componente") continue;
+    const tipo = r.efecto!.componente;
+    if (tipo === "firma") {
+      const img = t.campos.find((c) => (c.tipo === "imagen" || c.tipo === "objeto") && /FIR/.test(c.id));
+      campos.push({ id: "firma", tipo: "firma", props: { etiqueta: "Firma", pedirNombre: true, ...(img ? { campoImagen: img.id } : {}) } } as Nodo);
+    } else if (tipo === "actividad") campos.push({ id: "actividad", tipo: "actividad", props: {} } as Nodo);
+  }
   campos.push(...lineasDe(t, esquema, clave));
   hijos.push({
     id: "ficha",
@@ -234,12 +266,13 @@ export function plantilla(d: DatosNuevaPagina, idsExistentes: readonly string[],
   const t = d.tabla;
   if (d.tipo === "ficha") return { paginas: [paginaFicha(d, t, null)], listas: {} };
   const idLista = idLibre(d.id, [...listasExistentes]);
-  if (d.tipo === "lista") return { paginas: [paginaLista(d, t, null, idLista)], listas: { [idLista]: listaDeTabla(t, d.esquema ?? null, { nombre: d.titulo }) } };
+  const deContexto = { ...(d.contexto ? { contexto: d.contexto } : {}), ...(d.logica ? { logica: reglasDe(d, t) } : {}) };
+  if (d.tipo === "lista") return { paginas: [paginaLista(d, t, null, idLista)], listas: { [idLista]: listaDeTabla(t, d.esquema ?? null, { nombre: d.titulo, ...deContexto }) } };
   const fichaId = idLibre(`ficha_${d.id}`, [...idsExistentes, d.id]);
   const ficha = { ...d, id: fichaId, ruta: `${rutaDeId(fichaId)}/:clave?`, titulo: `Ficha de ${d.titulo}` };
   return {
     paginas: [paginaLista(d, t, ficha, idLista), paginaFicha(ficha, t, d)],
-    listas: { [idLista]: listaDeTabla(t, d.esquema ?? null, { nombre: d.titulo, abrir: fichaId }) },
+    listas: { [idLista]: listaDeTabla(t, d.esquema ?? null, { nombre: d.titulo, abrir: fichaId, ...deContexto }) },
   };
 }
 

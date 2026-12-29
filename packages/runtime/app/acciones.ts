@@ -6,7 +6,7 @@
  */
 import { codigoError, mensajeError } from "@/lib/errores";
 import { VelneoError, type ClienteVelneo, type Registro } from "@velneo-builder/conector";
-import { caminoA, encajarRuta, estadoNodo, evaluarValor, RAIZ, type ContextoValores, type EstadoPadre, type Fuente, type Nodo, type Pagina, type ValorExpresion } from "@velneo-builder/modelo";
+import { caminoA, encajarRuta, estadoNodo, evaluarValor, RAIZ, type ContextoValores, type EstadoPadre, type Fuente, type Nodo, type Pagina, type ValorExpresion, contextosDePagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
 import { cargarApp } from "@/lib/app";
 import { camposDeFormulario, grabacionConcurrente, mismoValor, prepararGrabacion, valoresFijos } from "@/lib/fichas";
@@ -94,7 +94,7 @@ async function contexto(datos: FormData, tipo: string | readonly string[]): Prom
     nodo,
     sesion,
     rol,
-    valores: { param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria },
+    valores: { param, usuario: { rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre }, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, contextosDatos: contextosDePagina(app.app, pagina) },
   };
 }
 

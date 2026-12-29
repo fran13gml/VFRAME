@@ -31,7 +31,7 @@ test.describe("listas reutilizables", () => {
     await page.goto(`${EDITOR}/app/art`);
     await page.getByRole("tab", { name: "Listas" }).click();
     const vista = page.getByRole("region", { name: "Listas reutilizables" });
-    await expect(vista.locator(".propios-item")).toContainText(["Artículos (buscar)"]);
+    await expect(vista.locator(".propios-item").first()).toContainText("Artículos (buscar)");
     await expect(vista.locator(".lista-usos")).toContainText("Listas reutilizables › buscador");
 
     await vista.getByLabel("Tabla de la nueva lista").selectOption("ART_M");
@@ -47,6 +47,6 @@ test.describe("listas reutilizables", () => {
 
     await vista.locator(".lista-seccion").first().click();
     for (let i = 0; i < 3; i++) await page.keyboard.press("Control+z");
-    await expect(vista.locator(".propios-item")).toHaveCount(1);
+    await expect(vista.locator(".propios-item")).toHaveCount(2);
   });
 });

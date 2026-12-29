@@ -23,6 +23,13 @@ export const PaginaPlan = z.object({
   tipo: z.enum(TIPOS_PAGINA_PLAN),
   /** Tabla de Velneo (listas y fichas; en los paneles, la principal si la hay). */
   tabla: z.string().regex(/^[A-Za-z0-9_]+$/).optional(),
+  /**
+   * Solo una parte de la tabla (CONTEXTOS-DATOS.md): «EPIS» en «Artículos de EPIS». Al generar, VFRAME deduce el
+   * contexto (o usa uno de la app con ese id) y la página lo declara.
+   */
+  de: z.string().max(80).optional(),
+  /** Contexto de la app que usa (si ya existe). */
+  contexto: z.string().optional(),
   /** Para qué sirve, en palabras del negocio: es lo que recibe la IA para las páginas que no son plantilla. */
   para: z.string().max(1000).optional(),
 });

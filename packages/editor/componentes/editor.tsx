@@ -8,7 +8,7 @@ import { BotonEstilo } from "./estilo";
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle, Users, Menu as MenuIcono, Rows3 } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle, Users, Menu as MenuIcono, Rows3, Filter, Scale } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
@@ -21,6 +21,8 @@ import { MapaApp } from "./mapa";
 import { VistaPlan } from "./plan";
 import { VistaPropios } from "./propios";
 import { VistaListas } from "./listas";
+import { VistaContextos } from "./contextos";
+import { VistaLogica } from "./logica";
 import { VistaMenu } from "./menu";
 import { VistaRoles } from "./roles";
 import { VigilanteEsquema } from "./vigilante-esquema";
@@ -79,6 +81,12 @@ function Marco(p: { origen: string; avisos: string[] }) {
             <button type="button" role="tab" aria-selected={centro === "listas"} className={centro === "listas" ? "activa" : ""} onClick={() => setCentro("listas")} title="Listas reutilizables: columnas, qué traen al abrirse, búsqueda, filtros y vistas">
               <Rows3 size={14} /> Listas
             </button>
+            <button type="button" role="tab" aria-selected={centro === "contextos"} className={centro === "contextos" ? "activa" : ""} onClick={() => setCentro("contextos")} title="Contextos de datos: partes de una tabla («Artículos de EPIS») con sus campos">
+              <Filter size={14} /> Contextos
+            </button>
+            <button type="button" role="tab" aria-selected={centro === "logica"} className={centro === "logica" ? "activa" : ""} onClick={() => setCentro("logica")} title="Lógica de negocio: reglas que VFRAME tiene en cuenta al generar, y lo que hace Velneo solo">
+              <Scale size={14} /> Lógica
+            </button>
             <button type="button" role="tab" aria-selected={centro === "menu"} className={centro === "menu" ? "activa" : ""} onClick={() => setCentro("menu")} title="El menú de la app: grupos, orden, iconos y quién ve cada opción">
               <MenuIcono size={14} /> Menú
             </button>
@@ -102,6 +110,8 @@ function Marco(p: { origen: string; avisos: string[] }) {
           {centro === "propios" && <VistaPropios />}
           {centro === "menu" && <VistaMenu />}
           {centro === "listas" && <VistaListas />}
+          {centro === "contextos" && <VistaContextos />}
+          {centro === "logica" && <VistaLogica />}
           {centro === "roles" && <VistaRoles />}
           {centro === "eventos" &&
             (dividir ? (

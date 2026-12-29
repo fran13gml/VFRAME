@@ -10,7 +10,7 @@ import "server-only";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crearCliente, cuenta, diagnosticarConexion, hayCambiosEnVelneo, importarEsquemaConResumen, leerOpenApi, VelneoError, type EsquemaLock, type PermisosRol, type ResultadoDiagnostico } from "@velneo-builder/conector";
-import { evaluarValor, fuenteDeCarga, Lista } from "@velneo-builder/modelo";
+import { Contexto, evaluarValor, fuenteDeCarga, Lista } from "@velneo-builder/modelo";
 import { carpetaDe } from "./apps";
 
 export interface ComprobacionRol {
@@ -329,6 +329,52 @@ export async function medirLista(id: string, listaCruda: unknown, vista: string 
       muestra: p.registros as Record<string, unknown>[],
       campos,
     };
+  } catch (e) {
+    return { ok: false, mensaje: e instanceof VelneoError ? e.message : String(e) };
+  }
+}
+
+/**
+ * Cuántos registros entran en un contexto (con la clave de diseño, una llamada con límite 1). Si espera un campo
+ * nuevo o un valor por elegir, no se llama a Velneo.
+ */
+export async function medirContexto(id: string, crudo: unknown, f?: typeof fetch): Promise<{ ok: true; registros: number; exacto: boolean; ms: number } | { ok: false; mensaje: string }> {
+  const r = Contexto.safeParse(crudo);
+  if (!r.success) return { ok: false, mensaje: "El contexto no es válido" };
+  const c = r.data;
+  if (c.revisar.length) return { ok: false, mensaje: "Primero resuelve lo que queda por revisar" };
+  const l = prepararLectura(id, f);
+  if ("error" in l) return { ok: false, mensaje: l.error ?? "Sin conexión" };
+  const ctx = { usuario: { rol: "diseno" } };
+  const filtros = c.filtros.flatMap((x): unknown[] => {
+    if (x.op === "empty" || x.op === "notEmpty") return [{ campo: x.campo, op: x.op }];
+    const v = typeof x.valor === "string" ? evaluarValor(x.valor, ctx) : x.valor;
+    return v === undefined || v === null || v === "" ? [] : [{ campo: x.campo, op: x.op, valor: v }];
+  }) as unknown as Parameters<typeof l.diseno.tablas.listar>[1] extends infer O ? (O extends { filtros?: infer F } ? F : never) : never;
+  const t0 = Date.now();
+  try {
+    const p = await l.diseno.tablas.listar(c.tabla, { campos: [], filtros, limite: 1, offset: 0 });
+    return { ok: true, registros: p.total ?? p.registros.length, exacto: p.totalExacto !== false, ms: Date.now() - t0 };
+  } catch (e) {
+    return { ok: false, mensaje: e instanceof VelneoError ? e.message : String(e) };
+  }
+}
+
+/**
+ * Valores de un maestro que casan con un texto (para elegir «qué familia es la de EPIS»). Con la clave de diseño;
+ * los registros solo se enseñan en el editor y nunca se envían a la IA.
+ */
+export async function valoresMaestro(id: string, tabla: string, texto: string, f?: typeof fetch): Promise<{ ok: true; valores: { valor: string; texto: string }[] } | { ok: false; mensaje: string }> {
+  if (!/^[A-Za-z0-9_]+$/.test(tabla)) return { ok: false, mensaje: "Tabla no válida" };
+  const l = prepararLectura(id, f);
+  if ("error" in l) return { ok: false, mensaje: l.error ?? "Sin conexión" };
+  const t = l.anterior?.tablas.find((x) => x.id === tabla);
+  if (!t) return { ok: false, mensaje: `La tabla ${tabla} no está en el esquema` };
+  const clave = t.campos.some((c) => c.id === "ID") ? "ID" : t.campos[0]!.id;
+  const nombre = t.campos.find((c) => /^(NAME|NOM|NOMBRE|DSC|DES)$/.test(c.id))?.id ?? t.campos.find((c) => c.tipo === "texto" && c.id !== clave)?.id;
+  try {
+    const p = await l.diseno.tablas.listar(tabla, { campos: [clave, ...(nombre ? [nombre] : [])], ...(texto.trim() && nombre ? { filtros: [{ campo: nombre, op: "contains", valor: texto.trim() }] } : {}), orden: nombre ? [nombre] : [clave], limite: 30, offset: 0 });
+    return { ok: true, valores: p.registros.map((r) => ({ valor: String(r[clave] ?? ""), texto: String((nombre ? r[nombre] : r[clave]) ?? "") })) };
   } catch (e) {
     return { ok: false, mensaje: e instanceof VelneoError ? e.message : String(e) };
   }

@@ -3,7 +3,7 @@
  * tabla, sin IA, mirando lo que la tabla ES (un documento con fecha y maestro, o un maestro), no el orden del esquema.
  */
 import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
-import type { CargaLista, Lista } from "./esquemas.js";
+import type { CargaLista, Contexto, Lista, ReglaLogica } from "./esquemas.js";
 
 /** Campos técnicos que no van en una lista: alta/modificación, empresa (la da la sesión), marcas de tiempo. */
 const TECNICOS = /^(ALT|MOD)_|^EMP(_|$)|_TIM$|^(DIV|EJE)$/;
@@ -28,7 +28,9 @@ export type TipoTablaNegocio = "documento" | "maestro";
 
 /** Qué es la tabla para el negocio: un documento o movimiento (tiene fecha y un maestro o líneas) o un maestro. */
 export function tipoNegocio(t: TablaEsquema): TipoTablaNegocio {
-  const fecha = t.campos.some((c) => (c.tipo === "fecha" || c.tipo === "fechaHora") && visible(c));
+  if (t.tipoTabla === "historica") return "documento";
+  // Fechas de la vida de un maestro (caducidad, nacimiento, baja, garantía…) no lo hacen documento.
+  const fecha = t.campos.some((c) => (c.tipo === "fecha" || c.tipo === "fechaHora") && visible(c) && !/CADUC|VENC|NAC|BAJA|GARANT|REVIS|CAD_/.test(c.id));
   const maestro = t.campos.some((c) => c.enlace?.tipo === "maestro" && visible(c));
   return fecha && (maestro || !!t.plurales?.length) ? "documento" : "maestro";
 }
@@ -85,15 +87,40 @@ export function columnasDeNegocio(t: TablaEsquema, esquema: EsquemaLock | null):
 }
 
 /** Una lista con sentido común para una tabla. `abrir`: la ficha que abre cada fila. */
-export function listaDeTabla(t: TablaEsquema, esquema: EsquemaLock | null, o: { nombre?: string; abrir?: string } = {}): Lista {
+export function listaDeTabla(t: TablaEsquema, esquema: EsquemaLock | null, o: { nombre?: string; abrir?: string; contexto?: { id: string; def: Contexto }; logica?: readonly ReglaLogica[] } = {}): Lista {
   const k = clave(t);
   const pz = piezasDeTabla(t, esquema);
   const tipo = tipoNegocio(t);
   const buscar = [pz.nombre, t.campos.find((c) => c.tipo === "texto" && CODIGO_TEXTO.test(c.id))?.id].filter((x): x is string => !!x);
-  const filtros = [pz.fecha, pz.estado, pz.maestro?.campo].filter((x): x is string => !!x).slice(0, 4);
+  let filtros = [pz.fecha, pz.estado, pz.maestro?.campo].filter((x): x is string => !!x).slice(0, 4);
   let carga: CargaLista;
   const vistas: Lista["vistas"] = [];
-  if (tipo === "documento" && pz.fecha) {
+  let columnas = columnasDeNegocio(t, esquema);
+  const cx = o.contexto?.def;
+  const regla = (o.logica ?? []).find((r) => r.efecto?.tipo === "cargaInicial");
+  if (cx) {
+    // Contexto (CONTEXTOS-DATOS §2.4): el servidor ya filtra el subconjunto; columnas y filtros salen de su perfil.
+    const fijados = new Set([...cx.filtros.filter((f) => f.op === "eq").map((f) => f.campo), ...Object.keys(cx.alta)]);
+    const sobran = new Set([...cx.campos.sobran, ...fijados]);
+    const propios = cx.campos.importan.filter((c) => c !== k && c !== pz.nombre && !CODIGO_TEXTO.test(c) && !sobran.has(c) && t.campos.some((x) => x.id === c && visible(x)));
+    const stock = t.campos.find((c) => /^(EXS|STK|STOCK|EXISTENCIAS)(_|$)/.test(c.id) && c.tipo === "numero");
+    const base = columnas.filter((c) => c === k || c === pz.nombre || CODIGO_TEXTO.test(c));
+    columnas = [...new Set([...base, ...propios.slice(0, 4), ...(stock ? [stock.id] : [])])].slice(0, 7);
+    const filtrables = propios.filter((c) => {
+      const x = t.campos.find((y) => y.id === c)!;
+      return !!x.enlace || x.tipo === "booleano" || (x.tipo === "texto" && x.velneo.longitud > 0 && x.velneo.longitud <= 20);
+    });
+    filtros = [...new Set([...filtrables, ...filtros.filter((f) => !sobran.has(f))])].slice(0, 4);
+    const caduca = propios.find((c) => /CADUC|CAD_|VENC/.test(c) && t.campos.some((x) => x.id === c && (x.tipo === "fecha" || x.tipo === "fechaHora")));
+    if (caduca) vistas.push({ id: "por_caducar", nombre: "Por caducar", carga: { modo: "filtro", filtros: [{ campo: caduca, op: "lte", valor: "addDays(currentDate(), 30)" }], orden: [caduca], explicacion: "Caducan en los próximos 30 días" } });
+  }
+  if (regla?.efecto?.tipo === "cargaInicial") {
+    carga = { modo: "filtro", filtros: regla.efecto.filtros, orden: regla.efecto.orden, explicacion: regla.efecto.explicacion ?? regla.texto };
+  } else if (cx?.carga?.busqueda) {
+    carga = { modo: "busqueda", busqueda: cx.carga.busqueda, variables: {}, buscarAlAbrir: true, explicacion: cx.nombre };
+  } else if (cx && tipo !== "documento") {
+    carga = { modo: "todo", orden: [pz.nombre ?? k], explicacion: cx.nombre };
+  } else if (tipo === "documento" && pz.fecha) {
     carga = { modo: "filtro", filtros: [{ campo: pz.fecha, op: "gte", valor: "addDays(currentDate(), -30)" }], orden: [`-${pz.fecha}`, `-${k}`], explicacion: "Últimos 30 días" };
     vistas.push({ id: "todas", nombre: "Todas", carga: { modo: "buscarPrimero", orden: [`-${pz.fecha}`], explicacion: "Busca o filtra para ver el histórico" } });
   } else {
@@ -107,13 +134,14 @@ export function listaDeTabla(t: TablaEsquema, esquema: EsquemaLock | null, o: { 
     tabla: t.id,
     campoClave: k,
     entradas: {},
-    columnas: columnasDeNegocio(t, esquema),
+    columnas,
     carga,
     buscar,
     filtros,
     vistas,
     fila: { ...(o.abrir ? { abrir: o.abrir } : {}), exportar: true },
     pagina: 50,
+    ...(o.contexto ? { contexto: o.contexto.id } : {}),
     origen: { tipo: "plantilla" },
   };
 }

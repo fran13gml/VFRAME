@@ -5,6 +5,56 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-29 — Paso 2 del plan: contextos de datos y lógica de negocio
+
+Diseño en `claude/CONTEXTOS-DATOS.md` (revisión 2, aprobado: «está todo ok, dale»). Por la regla 1, las pruebas del paso 1 en Velneo siguen pendientes.
+- **Modelo:**
+  - `contextos.ts`. Se deduce todo de los nombres:
+    - pista;
+    - vocabulario genérico de ERP (EPI, venta, compra, almacén, mantenimiento, RRHH);
+    - candidatos que clasifican, con puntos y motivo: búsqueda, booleano, estática, puntero (a revisar), texto, campo nuevo `ES_<PISTA>`;
+    - perfil de campos (importan, sobran, motivos);
+    - `deducirContexto`, `contextosDePagina`, `pasosCampoContexto`, `paginaClasificar`, `jsMarcarContexto`;
+    - `proponerEfecto` y `cumplimientoRegla`.
+  - Plantillas: con contexto, la ficha sale del perfil (sin los que sobran ni el campo fijado) y la lista lleva `contexto`. Columnas y filtros salen del perfil, carga «todo» (el servidor filtra) y vista «Por caducar» si hay caducidad.
+  - Reglas de lógica en plantillas: firma, obligatorio, campos.
+  - Plan: `de` en cada página. Al generar se deduce el contexto y se crea.
+  - Validación y revisión:
+    - `validarContextos` y `validarLogica`;
+    - en la revisión, tareas de Velneo (campo nuevo, «hacer cumplir en Velneo») y las reglas que no se cumplen.
+  - `tipoNegocio`: una fecha de caducidad o de baja ya no convierte un maestro en documento.
+- **Runtime:** `reglasActivas` suma las reglas de datos y los contextos de la página (`ctx.contextosDatos`, puesto solo por el servidor en las 7 entradas con página).
+  - Comportamiento:
+    - un registro de fuera da 404;
+    - el alta nace dentro;
+    - un contexto que espera un campo o un valor no ve nada.
+- **Editor:**
+  - pestaña **Contextos**:
+    - «¿de qué?» → propuesta con puntos y alternativas;
+    - espera a Velneo con pasos, JS para marcar y página para clasificar cuando el campo exista;
+    - elegir el valor de un maestro (buscador en Velneo, solo en el editor);
+    - perfil importa / neutro / sobra;
+    - Medir;
+    - generar lista y ficha;
+  - pestaña **Lógica**: reglas en frases con ámbito y efecto propuesto, qué cumple cada ficha y «Lo que hace Velneo» (triggers y actualizaciones);
+  - en «Nueva página», «¿Todos los registros o solo unos?»; en el panel de página, «Contextos de datos».
+- **IA:**
+  - reglas CONTEXTOS y LÓGICA DE NEGOCIO;
+  - `contextosNuevos` y `logicaNueva`;
+  - contextos y reglas en el resumen de la app;
+  - nunca inventa el valor de un maestro (va a `revisar`).
+- **Pruebas:**
+  - `modelo/test/contextos.test.ts` (10);
+  - `runtime/test/reglas.test.ts` (+3);
+  - e2e `contextos.spec.ts` (2);
+  - fixture: contexto «Artículos caros» y páginas `contextos_prueba` y `ficha_caro`.
+- **Deuda:**
+  - la IA no recibe todavía la propuesta determinista;
+  - el plan no enseña `de` en su pestaña;
+  - `valorInicial` y `accionPrincipal` solo los lee la IA;
+  - el vocabulario está sin probar con tablas reales [VALIDAR];
+  - `FAM.PADRE` pendiente del sondeo 5b.
+
 ## 2026-12-29 — Paso 1 del plan de excelencia: listas reutilizables
 
 Diseño en `claude/LISTAS-OBJETO.md` (aprobado). Problema: las listas generadas traían todo, con las mismas columnas

@@ -16,7 +16,7 @@
  * Si un valor de la regla queda vacío (p. ej. la sesión no tiene EMPRESA), la regla NO deja ver ni grabar nada.
  */
 import "server-only";
-import { VelneoError, type CamposGrabar, type ClaveRegistro, type ClienteVelneo, type Filtro, type OpcionesLista, type Pagina, type Registro } from "@velneo-builder/conector";
+import { VelneoError, type TablaEsquema, type CamposGrabar, type ClaveRegistro, type ClienteVelneo, type Filtro, type OpcionesLista, type Pagina, type Registro } from "@velneo-builder/conector";
 import { evaluarValor, type App, type ContextoValores } from "@velneo-builder/modelo";
 
 export interface ReglaActiva {
@@ -28,28 +28,54 @@ export interface ReglaActiva {
 
 const vacio = (v: unknown) => v === undefined || v === null || v === "";
 
-/** Reglas que se aplican a este rol con este usuario y sesión. */
-export function reglasActivas(app: App, rol: string, ctx: ContextoValores): Map<string, ReglaActiva> {
+/** Una regla (o un contexto) evaluada con el usuario y la sesión. */
+function activar(tabla: string, que: string, filtros: readonly { campo: string; op: string; valor?: unknown }[], altaExpr: Record<string, unknown>, ctx: ContextoValores): ReglaActiva {
+  const activa: ReglaActiva = { filtros: [], alta: {}, cerrada: null };
+  const valor = (expr: unknown, campo: string) => {
+    // Un valor literal (true, 12) vale tal cual; una fórmula se evalúa.
+    const v = typeof expr === "string" ? evaluarValor(expr, ctx) : expr;
+    if (vacio(v)) activa.cerrada ??= `${que} de ${tabla} necesita ${campo} y está vacío`;
+    return v as string | number | boolean;
+  };
+  for (const f of filtros) {
+    if (f.op === "empty" || f.op === "notEmpty") activa.filtros.push({ campo: f.campo, op: f.op });
+    else if (f.op === "between") {
+      const [a, b] = Array.isArray(f.valor) ? f.valor : [f.valor, f.valor];
+      activa.filtros.push({ campo: f.campo, op: "between", valor: [valor(a, f.campo) as string | number, valor(b, f.campo) as string | number] });
+    } else activa.filtros.push({ campo: f.campo, op: f.op as Exclude<Filtro["op"], "between" | "empty" | "notEmpty">, valor: valor(f.valor, f.campo) });
+  }
+  for (const [campo, expr] of Object.entries(altaExpr)) activa.alta[campo] = valor(expr, campo);
+  // Un «igual a» de los filtros también se impone en el alta (el registro nace dentro de la regla).
+  for (const f of activa.filtros) if (f.op === "eq" && !(f.campo in activa.alta)) activa.alta[f.campo] = f.valor;
+  return activa;
+}
+
+/** Suma dos reglas de la misma tabla (AND): filtros de las dos, alta de las dos, cerrada si cualquiera lo está. */
+function sumar(a: ReglaActiva | undefined, b: ReglaActiva): ReglaActiva {
+  if (!a) return b;
+  return { filtros: [...a.filtros, ...b.filtros], alta: { ...b.alta, ...a.alta }, cerrada: a.cerrada ?? b.cerrada };
+}
+
+/**
+ * Reglas que se aplican a este rol con este usuario y sesión: las reglas de datos de la app y, encima, los
+ * contextos de datos de la página que se sirve (`ctx.contextosDatos`, que pone solo el servidor desde la definición).
+ * `tablas`: el esquema; un contexto que espera un campo nuevo que aún no existe queda cerrado (no ve nada).
+ */
+export function reglasActivas(app: App, rol: string, ctx: ContextoValores, tablas?: readonly TablaEsquema[]): Map<string, ReglaActiva> {
   const res = new Map<string, ReglaActiva>();
   for (const [tabla, r] of Object.entries(app.reglasDatos ?? {})) {
     if (r.exentos.includes(rol)) continue;
-    const activa: ReglaActiva = { filtros: [], alta: {}, cerrada: null };
-    const valor = (expr: unknown, que: string) => {
-      const v = evaluarValor(expr as string, ctx);
-      if (vacio(v)) activa.cerrada ??= `la regla de datos de ${tabla} necesita ${que} y está vacío`;
-      return v as string | number | boolean;
-    };
-    for (const f of r.filtros) {
-      if (f.op === "empty" || f.op === "notEmpty") activa.filtros.push({ campo: f.campo, op: f.op });
-      else if (f.op === "between") {
-        const [a, b] = Array.isArray(f.valor) ? f.valor : [f.valor, f.valor];
-        activa.filtros.push({ campo: f.campo, op: "between", valor: [valor(a, f.campo) as string | number, valor(b, f.campo) as string | number] });
-      } else activa.filtros.push({ campo: f.campo, op: f.op, valor: valor(f.valor, f.campo) });
-    }
-    for (const [campo, expr] of Object.entries(r.alta)) activa.alta[campo] = valor(expr, campo);
-    // Un «igual a» de los filtros también se impone en el alta (el registro nace dentro de la regla).
-    for (const f of activa.filtros) if (f.op === "eq" && !(f.campo in activa.alta)) activa.alta[f.campo] = f.valor;
-    res.set(tabla, activa);
+    res.set(tabla, activar(tabla, "la regla de datos", r.filtros, r.alta, ctx));
+  }
+  for (const id of ctx.contextosDatos ?? []) {
+    const c = app.contextos?.[id];
+    if (!c) continue;
+    const activa = activar(c.tabla, `el contexto «${c.nombre}»`, c.filtros, c.alta, ctx);
+    const t = tablas?.find((x) => x.id === c.tabla);
+    const falta = t ? c.filtros.map((f) => f.campo).find((campo) => !t.campos.some((x) => x.id === campo)) : undefined;
+    if (falta) activa.cerrada = `«${c.nombre}» espera a Velneo: falta el campo ${c.tabla}.${falta}`;
+    if (c.revisar.some((r) => r.tipo === "valor")) activa.cerrada = `«${c.nombre}»: falta elegir el valor de ${c.revisar.find((r) => r.tipo === "valor")!.campo} (pestaña Contextos del editor)`;
+    res.set(c.tabla, sumar(res.get(c.tabla), activa));
   }
   return res;
 }

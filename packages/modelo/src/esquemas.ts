@@ -129,6 +129,81 @@ export const ReglaDatos = z.object({
 });
 export type ReglaDatos = z.infer<typeof ReglaDatos>;
 
+/**
+ * Contexto de datos (CONTEXTOS-DATOS.md): un subconjunto de una tabla con nombre propio («Artículos de EPIS» =
+ * ART_M con ES_EPI = true) y su perfil de campos. Es la maquinaria de una regla de datos, pero LOCAL: solo se aplica
+ * en las páginas que lo declaran (`Pagina.contextos`) o que usan una lista con él. No es seguridad.
+ */
+export const Contexto = z.object({
+  nombre: z.string().min(1),
+  singular: z.string().optional(),
+  tabla: idVelneo,
+  /** Qué registros entran: se suman (AND) a cualquier lectura de la tabla en la página; las altas nacen dentro. */
+  filtros: z.array(FiltroFuente).default([]),
+  /** Valores extra al dar de alta (los «igual a» de los filtros se ponen solos). */
+  alta: z.record(idVelneo, ValorExpresion).default({}),
+  /** Perfil de campos: qué importa y qué sobra en este contexto, con el porqué. */
+  campos: z
+    .object({
+      importan: z.array(idVelneo).default([]),
+      sobran: z.array(idVelneo).default([]),
+      motivos: z.record(idVelneo, z.string()).default({}),
+    })
+    .default({ importan: [], sobran: [], motivos: {} }),
+  /** Búsqueda de Velneo que ya hace este subconjunto (opcional): las listas del contexto la usan. */
+  carga: z.object({ busqueda: idVelneo }).optional(),
+  descripcion: z.string().max(500).optional(),
+  /** Palabra de la que se dedujo («EPIS») y quién lo hizo. */
+  origen: z.object({ tipo: z.enum(["manual", "plantilla", "ia"]), pista: z.string().optional() }).optional(),
+  /**
+   * Lo que VFRAME no ha podido decidir solo: el valor de un filtro que es un dato («qué familia es la de EPIS») o
+   * un campo que hay que crear en Velneo. Mientras haya algo, sus páginas no se publican.
+   */
+  revisar: z
+    .array(
+      z.discriminatedUnion("tipo", [
+        z.object({ tipo: z.literal("valor"), campo: idVelneo, tabla: idVelneo.optional(), buscar: z.string().optional() }),
+        z.object({ tipo: z.literal("campoNuevo"), campo: idVelneo, indice: idVelneo.optional() }),
+      ]),
+    )
+    .default([]),
+});
+export type Contexto = z.infer<typeof Contexto>;
+
+/** Un dominio de negocio del vocabulario (CONTEXTOS-DATOS §3): sus pistas, sus campos típicos y sus contrarios. */
+export const DominioVocabulario = z.object({
+  nombre: z.string().optional(),
+  pistas: z.array(z.string()).default([]),
+  campos: z.array(z.string()).default([]),
+  contrarios: z.array(z.string()).default([]),
+});
+export type DominioVocabulario = z.infer<typeof DominioVocabulario>;
+
+/** Efecto de una regla de lógica de negocio: lo que VFRAME aplica (y la revisión comprueba) sin IA. */
+export const EfectoLogica = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("camposImportan"), campos: z.array(idVelneo).min(1) }),
+  z.object({ tipo: z.literal("camposSobran"), campos: z.array(idVelneo).min(1) }),
+  z.object({ tipo: z.literal("campoObligatorio"), campo: idVelneo }),
+  z.object({ tipo: z.literal("valorInicial"), campo: idVelneo, valor: ValorExpresion }),
+  z.object({ tipo: z.literal("cargaInicial"), filtros: z.array(FiltroFuente).min(1), orden: z.array(z.string()).default([]), explicacion: z.string().optional() }),
+  z.object({ tipo: z.literal("componente"), componente: z.enum(["firma", "ficheros", "actividad"]), obligatorio: z.boolean().default(false) }),
+  z.object({ tipo: z.literal("accionPrincipal"), texto: z.string().min(1), proceso: idVelneo.optional() }),
+  /** Hay que hacerlo cumplir en Velneo (trigger o proceso): la regla queda pendiente hasta que el inspector lo ve. */
+  z.object({ tipo: z.literal("requiereVelneo"), que: z.string().min(1), objeto: idVelneo.optional() }),
+]);
+export type EfectoLogica = z.infer<typeof EfectoLogica>;
+
+/** Regla de lógica de negocio del desarrollador (CONTEXTOS-DATOS §10): VFRAME la tiene en cuenta al generar. */
+export const ReglaLogica = z.object({
+  id: z.string().regex(/^[a-z][a-zA-Z0-9_]*$/),
+  texto: z.string().min(1).max(500),
+  ambito: z.object({ tabla: idVelneo.optional(), contexto: z.string().optional(), rol: z.string().optional() }).default({}),
+  efecto: EfectoLogica.optional(),
+  activa: z.boolean().default(true),
+  origen: z.object({ tipo: z.enum(["manual", "ia"]) }).optional(),
+});
+export type ReglaLogica = z.infer<typeof ReglaLogica>;
+
 export const App = z.object({
   modelo: z.literal(VERSION_MODELO),
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -206,6 +281,12 @@ export const App = z.object({
    * búsqueda, filtros y vistas. Las páginas la usan con un nodo «lista»; si cambia, cambia en todas.
    */
   listas: z.lazy(() => z.record(idNodo, Lista)).optional(),
+  /** Contextos de datos (CONTEXTOS-DATOS.md): subconjuntos de una tabla con su perfil de campos. */
+  contextos: z.record(idNodo, Contexto).optional(),
+  /** Ampliación del vocabulario de negocio (dominio → pistas, campos típicos y contrarios). */
+  vocabulario: z.record(idNodo, DominioVocabulario).optional(),
+  /** Lógica de negocio del desarrollador: reglas que VFRAME tiene en cuenta al generar y revisar. */
+  logica: z.array(ReglaLogica).optional(),
   /** Comandos propios: secuencias de comandos con parámetros, que se usan como uno más («Comando propio»). */
   comandos: z.lazy(() => z.record(idMayusculas, ComandoPropio)).optional(),
   /**
@@ -384,6 +465,8 @@ export const Pagina = z.object({
   /** Carpeta del editor donde está la página ("Ventas/Clientes"). Solo organiza. */
   carpeta: RutaCarpeta.optional(),
   roles: z.array(idNodo).optional(),
+  /** Contextos de datos a través de los que la página mira sus tablas (uno por tabla): el servidor los aplica. */
+  contextos: z.array(idNodo).optional(),
   fuentes: z.record(idNodo, Fuente).default({}),
   raiz: Nodo,
   /** Manejadores de evento de la página (como los subobjetos de un formulario de vDevelop). */
@@ -530,6 +613,8 @@ export const ColumnaLista = z.union([
 export const Lista = z.object({
   nombre: z.string().min(1),
   tabla: idVelneo,
+  /** Contexto de datos de la lista: cada página que la usa mira su tabla a través de él. */
+  contexto: z.string().optional(),
   descripcion: z.string().max(500).optional(),
   /** Campo clave de la tabla (para abrir la ficha de una fila). Por defecto ID. */
   campoClave: idVelneo.optional(),

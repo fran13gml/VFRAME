@@ -4,7 +4,7 @@
  */
 import { origenesEditor } from "@/lib/origen-editor";
 import { notFound } from "next/navigation";
-import { CSS_MAQUETACION, cumpleCondicion, fuentesDiferidas, pestanasActivas, parametrosRuta, RAIZ, type ContextoValores } from "@velneo-builder/modelo";
+import { CSS_MAQUETACION, cumpleCondicion, fuentesDiferidas, pestanasActivas, parametrosRuta, RAIZ, type ContextoValores, contextosDePagina } from "@velneo-builder/modelo";
 import { Marco } from "@/componentes/Marco";
 import { EstiloTema } from "@/componentes/EstiloTema";
 import { temaDe } from "@/lib/tema";
@@ -42,7 +42,7 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
   const rol = app.app.roles.find((x) => x.id === query.rol) ?? app.app.roles[0]!;
   // Parámetros de la ruta: los que diga el lienzo, o «1» (una ficha enseña el primer registro de muestra).
   const param = Object.fromEntries(parametrosRuta(pagina.ruta).map((n) => [n, query[`p.${n}`] ?? "1"]));
-  const valores: ContextoValores & { usuario: { rol: string } } = { param, usuario: { rol: rol.id, id: "diseno", nombre: "Diseño" }, sesion: {}, zonaHoraria: app.app.zonaHoraria };
+  const valores: ContextoValores & { usuario: { rol: string } } = { param, usuario: { rol: rol.id, id: "diseno", nombre: "Diseño" }, sesion: {}, zonaHoraria: app.app.zonaHoraria, contextosDatos: contextosDePagina(app.app, pagina) };
   // Entradas de la página como objeto: en el lienzo, su valor inicial (o el vacío de su tipo).
   const deEntrada = variablesDeEntrada(pagina, valores, null);
   if (deEntrada) valores.variables = deEntrada;

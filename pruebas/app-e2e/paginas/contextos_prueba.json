@@ -1,0 +1,22 @@
+{
+  "id": "contextos_prueba",
+  "ruta": "/contextos-prueba",
+  "titulo": "Contextos",
+  "fuentes": {},
+  "manejadores": {},
+  "conexiones": [],
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "hijos": [
+      {
+        "id": "caros",
+        "tipo": "lista",
+        "props": {
+          "lista": "articulos_caros",
+          "entradas": {}
+        }
+      }
+    ]
+  }
+}
