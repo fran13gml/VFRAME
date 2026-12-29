@@ -14,6 +14,9 @@ import {
   NOMBRES_TIPO_PAGINA,
   generarTodo,
   peticionIAModulo,
+  peticionIATablas,
+  pasosTablaNueva,
+  tablasPendientes,
   planComoTexto,
   planVacio,
   TIPOS_PAGINA_PLAN,
@@ -23,7 +26,7 @@ import {
   type PlanApp,
   type TipoPaginaPlan,
 } from "@velneo-builder/modelo";
-import { CheckCircle2, CircleDashed, ClipboardCopy, MessagesSquare, Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { CheckCircle2, CircleDashed, ClipboardCopy, Database, MessagesSquare, Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useEditor } from "./estado";
 import { pedirIA } from "./ia";
@@ -36,7 +39,8 @@ export function VistaPlan() {
   const ed = useEditor();
   const { app, esquema, hacer, seleccionar } = ed;
   const plan = useMemo(() => leerPlan(app.app), [app.app]);
-  const estado = useMemo(() => (plan ? estadoPlan(plan, app.paginas) : []), [plan, app.paginas]);
+  const estado = useMemo(() => (plan ? estadoPlan(plan, app.paginas, esquema) : []), [plan, app.paginas, esquema]);
+  const pendientesVelneo = useMemo(() => tablasPendientes(plan, esquema), [plan, esquema]);
   const [avisos, setAvisos] = useState<Record<string, string[]>>({});
   const [conChat, setConChat] = useState(false);
 
@@ -95,7 +99,7 @@ export function VistaPlan() {
           <Wand2 size={14} /> Generar todo
         </button>
         <BotonRevisar />
-        <button type="button" className="boton-secundario" onClick={() => void navigator.clipboard.writeText(planComoTexto(plan, app.paginas))} title="Copiar el plan como texto">
+        <button type="button" className="boton-secundario" onClick={() => void navigator.clipboard.writeText(planComoTexto(plan, app.paginas, esquema))} title="Copiar el plan como texto">
           <ClipboardCopy size={14} /> Copiar
         </button>
         <button
@@ -112,6 +116,7 @@ export function VistaPlan() {
       <SiguientePaso
         generables={estado.reduce((n, e) => n + e.generables, 0)}
         paraIA={estado.reduce((n, e) => n + e.paraIA, 0)}
+        esperan={estado.reduce((n, e) => n + e.esperan, 0)}
         modulos={plan.modulos.length}
         alGenerar={generarTodoAhora}
         alPedirIA={() => {
@@ -119,6 +124,16 @@ export function VistaPlan() {
           if (primero) pedirPagina(primero.modulo.id);
         }}
       />
+      {pendientesVelneo.length > 0 && (
+        <TablasPorCrear
+          tablas={pendientesVelneo}
+          roles={(id) => [...new Set(plan.modulos.filter((m) => m.paginas.some((p) => p.tabla === id)).flatMap((m) => (m.roles.length ? m.roles : app.app.roles.map((r) => r.id))))]}
+          alPedirIA={() => {
+            const t = peticionIATablas(plan, esquema);
+            if (t) pedirIA(t);
+          }}
+        />
+      )}
       {avisos._todo?.length ? (
         <ul className="plan-avisos" aria-label="Avisos al generar">
           {avisos._todo.map((a, k) => (
@@ -229,6 +244,10 @@ export function VistaPlan() {
                         <button type="button" className="plan-accion plan-accion-ia" aria-label={`Pedir ${p.plan.titulo} a la IA`} onClick={() => pedirPagina(m.id, p.plan.id)} title="La hace la IA con lo que dice «para qué es»">
                           <Sparkles size={12} /> Pedir a la IA
                         </button>
+                      ) : p.estado === "esperaVelneo" ? (
+                        <span className="plan-accion plan-accion-espera" title={`Primero hay que crear la tabla ${p.plan.tabla} en Velneo (arriba, «Tablas que hay que crear en Velneo»)`}>
+                          <Database size={12} /> Espera a Velneo · {p.plan.tabla}
+                        </span>
                       ) : (
                         <span className="plan-accion plan-accion-pendiente" title="VFRAME la crea sola, sin IA, al pulsar «Generar»">
                           Pendiente · se crea sola
@@ -280,6 +299,56 @@ export function VistaPlan() {
   );
 }
 
+/**
+ * Tablas que el plan necesita y no existen en Velneo: cada una con sus pasos para vDevelop (si está definida) o
+ * pidiendo a la IA que la defina. Cuando el editor detecta la tabla en el esquema, desaparece de aquí sola.
+ */
+function TablasPorCrear(p: { tablas: ReturnType<typeof tablasPendientes>; roles: (id: string) => string[]; alPedirIA: () => void }) {
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const sinDefinir = p.tablas.filter((t) => !t.definicion);
+  const texto = (t: (typeof p.tablas)[number]) => (t.definicion ? [`Crear la tabla ${t.id} («${t.definicion.nombre}»)`, ...pasosTablaNueva(t.definicion, p.roles(t.id)).map((x) => `- ${x}`)].join("\n") : "");
+  return (
+    <section className="plan-tablas" aria-label="Tablas que hay que crear en Velneo">
+      <header>
+        <Database size={15} />
+        <strong>
+          {p.tablas.length === 1 ? "1 tabla" : `${p.tablas.length} tablas`} que hay que crear en Velneo
+        </strong>
+        <span className="plan-nota">Sus listas y fichas se generan cuando existan (el editor lo detecta solo).</span>
+        {sinDefinir.length > 0 && (
+          <button type="button" className="boton-primario" onClick={p.alPedirIA}>
+            <Sparkles size={13} /> Que la IA defina {sinDefinir.length === 1 ? "la tabla que falta" : `las ${sinDefinir.length} tablas que faltan`}
+          </button>
+        )}
+        {p.tablas.some((t) => t.definicion) && (
+          <button type="button" className="boton-secundario" onClick={() => void navigator.clipboard.writeText(p.tablas.filter((t) => t.definicion).map(texto).join("\n\n"))} title="Copiar los pasos de todas las tablas definidas, para tenerlos delante en vDevelop">
+            <ClipboardCopy size={13} /> Copiar los pasos
+          </button>
+        )}
+      </header>
+      <ul>
+        {p.tablas.map((t) => (
+          <li key={t.id} data-tabla-nueva={t.id}>
+            <button type="button" className="enlace" aria-expanded={abierta === t.id} onClick={() => setAbierta(abierta === t.id ? null : t.id)} disabled={!t.definicion}>
+              <code>{t.id}</code> {t.definicion ? `«${t.definicion.nombre}» · ${t.definicion.campos.length} campos` : "sin definir todavía"}
+            </button>
+            {t.paginas.length > 0 && <small> · la esperan: {t.paginas.join(", ")}</small>}
+            {abierta === t.id && t.definicion && (
+              <ol className="plan-tabla-pasos">
+                {pasosTablaNueva(t.definicion, p.roles(t.id)).map((x, i) => (
+                  <li key={i} className={x.startsWith("  ") ? "sub" : ""}>
+                    {x.trim().replace(/^· /, "")}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 const AYUDA_TIPO: Record<TipoPaginaPlan, string> = {
   lista: "Una rejilla de la tabla con búsqueda y filtros. VFRAME la crea sola, sin IA, al pulsar «Generar».",
   ficha: "La ficha de un registro con sus campos. VFRAME la crea sola, sin IA, al pulsar «Generar».",
@@ -290,7 +359,7 @@ const AYUDA_TIPO: Record<TipoPaginaPlan, string> = {
 };
 
 /** Lo que toca hacer ahora con el plan, en un solo sitio y con su botón. */
-function SiguientePaso(p: { generables: number; paraIA: number; modulos: number; alGenerar: () => void; alPedirIA: () => void }) {
+function SiguientePaso(p: { generables: number; paraIA: number; esperan: number; modulos: number; alGenerar: () => void; alPedirIA: () => void }) {
   const paso = !p.modulos ? 1 : p.generables ? 2 : p.paraIA ? 3 : 4;
   const PASOS = ["Revisa el plan", "Genera las listas y fichas", "Pide a la IA el resto", "Revisa la app"];
   return (
@@ -324,7 +393,8 @@ function SiguientePaso(p: { generables: number; paraIA: number; modulos: number;
             </button>
           </>
         )}
-        {paso === 4 && <span>Todo el plan está hecho. Pulsa «Revisar la app» para ver mejoras y lo que falta en Velneo.</span>}
+        {paso === 4 && (p.esperan ? <span>Lo que queda espera a Velneo: crea las tablas de arriba y sus {p.esperan} listas y fichas se podrán generar.</span> : <span>Todo el plan está hecho. Pulsa «Revisar la app» para ver mejoras y lo que falta en Velneo.</span>)}
+        {paso === 2 && p.esperan > 0 && <span className="plan-nota">({p.esperan} más esperan a que se creen sus tablas en Velneo)</span>}
       </div>
     </div>
   );

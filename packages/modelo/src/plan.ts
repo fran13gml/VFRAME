@@ -30,7 +30,8 @@ export function leerPlan(app: App): PlanApp | null {
 
 // ---------------------------------------------------------------- estado
 
-export type EstadoPaginaPlan = "hecha" | "pendiente" | "paraIA";
+/** esperaVelneo = lista o ficha de una tabla que aún no existe en Velneo (hay que crearla antes de generarla). */
+export type EstadoPaginaPlan = "hecha" | "pendiente" | "paraIA" | "esperaVelneo";
 
 export interface EstadoPagina {
   plan: PaginaPlan;
@@ -47,18 +48,21 @@ export interface EstadoModulo {
   generables: number;
   /** Pendientes que necesitan la IA. */
   paraIA: number;
+  /** Listas y fichas que esperan a que se cree su tabla en Velneo. */
+  esperan: number;
 }
 
 export function idFichaDe(id: string): string {
   return `ficha_${id}`;
 }
 
-export function estadoPlan(plan: PlanApp, paginas: readonly Pick<Pagina, "id">[]): EstadoModulo[] {
+export function estadoPlan(plan: PlanApp, paginas: readonly Pick<Pagina, "id">[], esquema?: EsquemaLock | null): EstadoModulo[] {
   const ids = new Set(paginas.map((p) => p.id));
+  const tablas = esquema ? new Set(esquema.tablas.map((t) => t.id)) : null;
   return plan.modulos.map((m) => {
     const ps = m.paginas.map((p): EstadoPagina => {
       const hechas = [p.id, ...(p.tipo === "listaFicha" ? [idFichaDe(p.id)] : [])].filter((x) => ids.has(x));
-      const estado: EstadoPaginaPlan = ids.has(p.id) ? "hecha" : TIPOS_SIN_IA.includes(p.tipo) ? "pendiente" : "paraIA";
+      const estado: EstadoPaginaPlan = ids.has(p.id) ? "hecha" : TIPOS_SIN_IA.includes(p.tipo) ? (p.tabla && tablas && !tablas.has(p.tabla) ? "esperaVelneo" : "pendiente") : "paraIA";
       return { plan: p, estado, paginas: hechas };
     });
     return {
@@ -67,6 +71,7 @@ export function estadoPlan(plan: PlanApp, paginas: readonly Pick<Pagina, "id">[]
       hechas: ps.filter((p) => p.estado === "hecha").length,
       generables: ps.filter((p) => p.estado === "pendiente").length,
       paraIA: ps.filter((p) => p.estado === "paraIA").length,
+      esperan: ps.filter((p) => p.estado === "esperaVelneo").length,
     };
   });
 }
@@ -100,6 +105,17 @@ export function validarPlan(app: App, paginasApp: readonly Pick<Pagina, "id">[],
       if (p.tabla && tablas && !tablas.has(p.tabla)) out.push({ donde: dp, mensaje: `La tabla ${p.tabla} no está en el esquema` });
       if (!TIPOS_SIN_IA.includes(p.tipo) && !p.para?.trim()) out.push({ donde: dp, mensaje: `Explica en «para» qué tiene que hacer «${p.titulo}» (es lo que recibe la IA)` });
     }
+  }
+  // Tablas nuevas: las que aún no existen se avisan (son tarea de Velneo); sus punteros, a tablas que existan o sean nuevas.
+  const nuevas = new Set((plan.tablasNuevas ?? []).map((t) => t.id));
+  for (const t of plan.tablasNuevas ?? []) {
+    const dt = `${base} › tablasNuevas › ${t.id}`;
+    if (tablas && !tablas.has(t.id) && !plan.modulos.some((m) => m.paginas.some((p) => p.tabla === t.id))) out.push({ donde: dt, mensaje: `La tabla ${t.id} hay que crearla en Velneo` });
+    for (const c of t.campos) {
+      if ((c.tipo === "puntero" || c.tipo === "estatica") && !c.tabla) out.push({ donde: dt, mensaje: `${t.id}.${c.id}: ¿a qué tabla apunta?` });
+      if (c.tipo === "puntero" && c.tabla && tablas && !tablas.has(c.tabla) && !nuevas.has(c.tabla)) out.push({ donde: dt, mensaje: `${t.id}.${c.id} apunta a ${c.tabla}, que ni existe ni es nueva` });
+    }
+    for (const i of t.indices) for (const parte of i.partes) if (parte !== "ID" && !t.campos.some((c) => c.id === parte)) out.push({ donde: dt, mensaje: `El índice ${i.id} de ${t.id} usa ${parte}, que no es un campo` });
   }
   const paginas = new Set(paginasApp.map((p) => p.id));
   for (const [rol, pag] of Object.entries(plan.inicios ?? {})) {
@@ -198,15 +214,16 @@ export function generarModulo(c: AppCargada, esquema: EsquemaLock | null, idModu
 }
 
 /** Texto del plan para la IA (y para «Copiar el plan»): solo estructura. */
-export function planComoTexto(plan: PlanApp, paginas: readonly Pick<Pagina, "id">[]): string {
+export function planComoTexto(plan: PlanApp, paginas: readonly Pick<Pagina, "id">[], esquema?: EsquemaLock | null): string {
   const l: string[] = [];
   if (plan.objetivo) l.push(`Objetivo: ${plan.objetivo}`);
   for (const p of plan.personas) l.push(`Rol ${p.rol}${p.dispositivo ? ` (${p.dispositivo})` : ""}: ${p.tareas.join("; ") || "sin tareas"}`);
-  for (const e of estadoPlan(plan, paginas)) {
+  for (const e of estadoPlan(plan, paginas, esquema)) {
     l.push(`Módulo ${e.modulo.titulo} [${e.modulo.id}]${e.modulo.roles.length ? ` · roles ${e.modulo.roles.join(", ")}` : ""}`);
     for (const p of e.paginas) l.push(`  - ${p.plan.titulo} [${p.plan.id}] ${NOMBRES_TIPO_PAGINA[p.plan.tipo]}${p.plan.tabla ? ` de ${p.plan.tabla}` : ""} · ${p.estado}${p.plan.para ? ` · para: ${p.plan.para}` : ""}`);
   }
   for (const [rol, pag] of Object.entries(plan.inicios ?? {})) l.push(`Inicio de ${rol}: ${pag}`);
+  for (const t of plan.tablasNuevas ?? []) l.push(`Tabla nueva ${t.id} «${t.nombre}»: ${t.campos.map((c) => `${c.id}:${c.tipo}${c.tabla ? `→${c.tabla}` : ""}`).join(", ")}`);
   return l.join("\n");
 }
 
@@ -274,4 +291,24 @@ export function generarTodo(c: AppCargada, esquema: EsquemaLock | null): ModuloG
     res.creadas.push(...g.creadas);
   }
   return res;
+}
+
+/**
+ * Petición para que la IA defina las tablas que el plan usa y no existen ni están definidas («Que la IA defina las
+ * tablas que faltan»): devuelve el plan COMPLETO con «tablasNuevas».
+ */
+export function peticionIATablas(plan: PlanApp, esquema: EsquemaLock | null): string | null {
+  const existe = new Set((esquema?.tablas ?? []).map((t) => t.id));
+  const definidas = new Set((plan.tablasNuevas ?? []).map((t) => t.id));
+  const faltan = new Map<string, string[]>();
+  for (const m of plan.modulos)
+    for (const p of m.paginas)
+      if (p.tabla && !existe.has(p.tabla) && !definidas.has(p.tabla)) faltan.set(p.tabla, [...(faltan.get(p.tabla) ?? []), `«${p.titulo}» (${m.titulo}${p.para ? `: ${p.para}` : ""})`]);
+  if (!faltan.size) return null;
+  return [
+    `Define las tablas que el plan usa y no existen en Velneo, para crearlas en vDevelop: ${[...faltan.keys()].join(", ")}.`,
+    ...[...faltan].map(([t, ps]) => `- ${t}: la usan ${ps.join("; ")}`),
+    `Objetivo de la app: ${plan.objetivo ?? "(sin objetivo)"}.`,
+    "Mira con ver_dominio las tablas que ya existen para enlazarlas (empleados, artículos, proveedores…) y no repetir datos. Devuelve con «proponer_plan» el plan COMPLETO, igual que está, añadiendo «tablasNuevas» con cada una bien definida (campos, tipos, longitudes, punteros, índices y plurales). Si alguna página encaja mejor con una tabla que ya existe, cámbiala en el plan en vez de crear la tabla.",
+  ].join("\n");
 }

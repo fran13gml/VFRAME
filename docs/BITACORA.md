@@ -5,6 +5,27 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-29 — Tablas que el plan necesita: «Qué hacer en Velneo» paso a paso
+
+El plan de Frankie (EPIS) usaba 3 tablas que no existen. La revisión decía «nada pendiente en Velneo» y el plan
+ofrecía «Generar las 3».
+- **`plan.tablasNuevas`** (modelo 0.4, menor): la IA define las tablas que faltan:
+  - campos con tipo, longitud o decimales, punteros a las existentes y contenido inicial;
+  - índices y plurales.
+- **`tablasPendientes`**: las del plan que no están en el esquema, en orden de creación (las maestras antes).
+- **`pasosTablaNueva`**: pasos para vDevelop. Añade el ID autonumérico y un índice para cada puntero, y cubre:
+  - tipos de vDevelop;
+  - contenido inicial;
+  - plurales;
+  - «Acceso web»;
+  - permisos por rol.
+- **Revisión** («Qué hacer en Velneo»): una tarea por tabla. Si no está definida, se pide a la IA.
+- **Plan**:
+  - las páginas de esas tablas pasan a «Espera a Velneo · TABLA» (no se cuentan como generables);
+  - bloque «N tablas que hay que crear en Velneo» con los pasos desplegables, «Copiar los pasos» y «Que la IA defina las tablas que faltan» (`peticionIATablas`);
+  - cuando el vigilante ve la tabla en el esquema, todo se actualiza solo.
+- **IA**: el formato de `proponer_plan` lleva `tablasNuevas`. Regla nueva: usar antes las tablas existentes; si falta una, definirla completa.
+
 ## 2026-12-29 — Esquema rápido y vigilado; pestañas Roles y Menú
 
 Tras la prueba de Frankie («Actualizar esquema» tardaba 2-3 min; no había dónde gestionar roles; el menú no se veía editable):

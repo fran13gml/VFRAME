@@ -282,3 +282,8 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - Al cargar, los compuestos se expanden a componentes de serie y los comandos pasan a ser manejadores `CMD_<ID>` en cada página. La lista blanca del servidor los sigue.
 - **Esbozo de la IA:** `componentesNuevos` y `comandosNuevos` (`porQue` + `definicion`). Las preguntas pueden traer opciones.
 - **Migración:** ninguna.
+
+## 0.4 — 2026-12-29 (menor) — tablas nuevas en el plan
+
+**Añadido**
+- `plan.tablasNuevas`: tablas que hay que crear en Velneo (`id`, `nombre`, `singular`, `tipo`, `para`, `campos` con tipo `codigo|alfa|numero|fecha|fechaHora|hora|booleano|textoLargo|imagen|binario|puntero|estatica`, longitud, decimales, tabla enlazada, contenido inicial; `indices`; `plurales`). VFRAME las convierte en tareas paso a paso para vDevelop. Sus listas y fichas quedan en estado `esperaVelneo` hasta que la tabla existe.

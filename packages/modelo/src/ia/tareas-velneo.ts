@@ -10,6 +10,7 @@ import type { EsquemaLock } from "@velneo-builder/conector";
 import type { App } from "../esquemas.js";
 import type { Problema } from "../validar.js";
 import { pasosProcesoDisco, pasosTabla, scriptDisco, TABLA_FWK_DISCO_TMP, type PiezaVelneo } from "../velneo/piezas.js";
+import { pasosTablaNueva } from "../tablas-nuevas.js";
 
 export type TipoTarea = "proceso" | "campo" | "indice" | "busqueda" | "tabla" | "permiso" | "otro";
 
@@ -127,8 +128,36 @@ export function tareasVelneo(app: App, problemas: readonly Problema[], declarado
       if (m && x.tipo !== "campo" && !(x.tipo === "proceso" ? procesoDeclarado.has(m[1]!) : cambioDeclarado(x.tipo, m[1]!))) inexistentes.add(m[1]!);
     }
 
+  // Tablas que el plan necesita y no existen: tarea paso a paso (con su definición, si la hay).
+  const defs = new Map((app.plan?.tablasNuevas ?? []).map((t) => [t.id, t]));
+  const rolesDeTabla = (id: string) => [...new Set((app.plan?.modulos ?? []).filter((m) => m.paginas.some((p) => p.tabla === id)).flatMap((m) => (m.roles.length ? m.roles : app.roles.map((r) => r.id))))];
+  const delPlan = new Set<Problema>();
   for (const p of problemas) {
-    if (delDisco.has(p)) continue;
+    const m = p.donde.startsWith("app.json › plan") ? /La tabla (\S+) no está en el esquema/.exec(p.mensaje) : null;
+    if (!m) continue;
+    delPlan.add(p);
+    const id = m[1]!;
+    const d = defs.get(id);
+    poner(
+      d
+        ? { clave: `tabla:${id}`, tipo: "tabla", objeto: id, titulo: `Crear la tabla ${id} («${d.nombre}»)`, pasos: pasosTablaNueva(d, rolesDeTabla(id)), porque: "La usa el plan de la app" }
+        : {
+            clave: `tabla:${id}`,
+            tipo: "tabla",
+            objeto: id,
+            titulo: `Crear la tabla ${id}`,
+            pasos: [`El plan usa la tabla ${id}, pero nadie la ha definido todavía. En el Plan, pulsa «Que la IA defina las tablas que faltan» y aquí saldrán sus campos e índices, paso a paso`, "O cambia la página del plan a una tabla que ya exista"],
+            porque: "La usa el plan de la app",
+          },
+    );
+  }
+  // Las definidas que aún no usa ninguna página también se crean (las pide el plan).
+  for (const [id, d] of defs)
+    if (!tareas.has(`tabla:${id}`) && problemas.some((p) => p.donde.startsWith("app.json › plan › tablasNuevas") && p.mensaje.includes(id)))
+      poner({ clave: `tabla:${id}`, tipo: "tabla", objeto: id, titulo: `Crear la tabla ${id} («${d.nombre}»)`, pasos: pasosTablaNueva(d, rolesDeTabla(id)), porque: "La define el plan de la app" });
+
+  for (const p of problemas) {
+    if (delDisco.has(p) || delPlan.has(p)) continue;
     const perm = RE_PERMISO.map((x) => ({ x, m: x.re.exec(p.mensaje) })).find((y) => y.m);
     const rol = /roles › (\S+)/.exec(p.donde)?.[1];
     if (perm && rol && inexistentes.has(perm.x.que(perm.m!).objeto)) continue;

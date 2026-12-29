@@ -94,7 +94,7 @@ export function revisarApp(c: AppCargada, esquema: EsquemaLock | null, problemas
   // ---- plan
   const plan = leerPlan(c.app);
   if (plan) {
-    for (const e of estadoPlan(plan, c.paginas)) {
+    for (const e of estadoPlan(plan, c.paginas, esquema)) {
       for (const p of e.paginas)
         if (p.estado !== "hecha")
           anadir({
@@ -102,7 +102,7 @@ export function revisarApp(c: AppCargada, esquema: EsquemaLock | null, problemas
             nivel: "info",
             clave: `plan:${p.plan.id}`,
             texto: `«${p.plan.titulo}» (módulo ${e.modulo.titulo}) está en el plan pero no existe todavía`,
-            sugerencia: p.estado === "pendiente" ? "Pulsa «Generar» en el módulo (sin IA)" : "Pídesela a la IA desde el plan",
+            sugerencia: p.estado === "pendiente" ? "Pulsa «Generar» en el módulo (sin IA)" : p.estado === "esperaVelneo" ? `Antes hay que crear la tabla ${p.plan.tabla} en Velneo (ver «Qué hacer en Velneo»)` : "Pídesela a la IA desde el plan",
           });
     }
     const enPlan = new Set(plan.modulos.flatMap((m) => m.paginas.flatMap((p) => [p.id, `ficha_${p.id}`])));

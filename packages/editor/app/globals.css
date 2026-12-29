@@ -1319,3 +1319,9 @@ select.entrada { padding-right: 26px; }
 /* Con Menú y Roles hay más pestañas: si no caben, se desplazan en vez de montarse. */
 .pestanas-centro { overflow-x: auto; scrollbar-width: thin; flex-wrap: nowrap; min-width: 0; }
 .pestanas-centro button { padding: 6px 10px; }
+.plan-tablas { margin: 10px 16px 0; border: 1px solid #fedf89; background: #fffaeb; border-radius: 10px; padding: 10px 14px; font-size: 13px; }
+.plan-tablas header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plan-tablas ul { margin: 8px 0 0; padding-left: 4px; list-style: none; display: grid; gap: 4px; }
+.plan-tabla-pasos { margin: 6px 0 8px; padding-left: 22px; display: grid; gap: 3px; }
+.plan-tabla-pasos li.sub { list-style: circle; margin-left: 16px; }
+.plan-accion-espera { color: #b54708; border-color: #fedf89; display: inline-flex; align-items: center; gap: 4px; }

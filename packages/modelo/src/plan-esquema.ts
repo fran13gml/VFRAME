@@ -49,12 +49,53 @@ export const PersonaPlan = z.object({
 });
 export type PersonaPlan = z.infer<typeof PersonaPlan>;
 
+/** Tipos de campo de una tabla nueva (se traducen a los de vDevelop en los pasos). */
+export const TIPOS_CAMPO_NUEVO = ["codigo", "alfa", "numero", "fecha", "fechaHora", "hora", "booleano", "textoLargo", "imagen", "binario", "puntero", "estatica"] as const;
+const idTabla = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "id de tabla de Velneo: mayúsculas, números y _");
+
+export const CampoNuevoPlan = z.object({
+  id: idTabla,
+  nombre: z.string().min(1),
+  tipo: z.enum(TIPOS_CAMPO_NUEVO),
+  /** Alfa: caracteres (por defecto 64). */
+  longitud: z.number().int().min(1).max(255).optional(),
+  /** Número: decimales (por defecto 0). */
+  decimales: z.number().int().min(0).max(6).optional(),
+  /** Puntero: tabla maestra; estática: tabla estática. */
+  tabla: idTabla.optional(),
+  /** Contenido inicial (fórmula de Velneo), p. ej. currentDate(). */
+  contenidoInicial: z.string().max(200).optional(),
+  notas: z.string().max(300).optional(),
+});
+export type CampoNuevoPlan = z.infer<typeof CampoNuevoPlan>;
+
+/**
+ * Tabla que hay que crear en Velneo para el plan (la IA la define cuando no existe ninguna que sirva). VFRAME la
+ * convierte en una tarea paso a paso para vDevelop; cuando aparece en el esquema, sus páginas se generan.
+ */
+export const TablaNuevaPlan = z.object({
+  id: idTabla,
+  /** Nombre en plural («Puestos de trabajo»). */
+  nombre: z.string().min(1),
+  singular: z.string().optional(),
+  tipo: z.enum(["maestra", "submaestra", "historica", "arbolada"]).default("maestra"),
+  /** Para qué es, en palabras del negocio. */
+  para: z.string().max(500).optional(),
+  campos: z.array(CampoNuevoPlan).min(1),
+  indices: z.array(z.object({ id: idTabla, tipo: z.enum(["clave_unica", "acepta_repetidas", "palabras", "trozos_palabras"]), partes: z.array(idTabla).min(1) })).default([]),
+  /** Líneas de esta tabla (plural): tabla de las líneas, su puntero a esta y el índice que lo resuelve. */
+  plurales: z.array(z.object({ id: idTabla, nombre: z.string().min(1), tabla: idTabla, campo: idTabla, indice: idTabla })).default([]),
+});
+export type TablaNuevaPlan = z.infer<typeof TablaNuevaPlan>;
+
 export const PlanApp = z.object({
   objetivo: z.string().max(2000).optional(),
   personas: z.array(PersonaPlan).default([]),
   modulos: z.array(ModuloPlan).default([]),
   /** Página de inicio de cada rol (de este plan o de la app). */
   inicios: z.record(idPlan, idPlan).optional(),
+  /** Tablas que hay que crear en Velneo (las define la IA o el desarrollador). */
+  tablasNuevas: z.array(TablaNuevaPlan).optional(),
   /** De dónde sale el plan. */
   origen: z.object({ tipo: z.enum(["cero", "vclient"]), detalle: z.string().optional() }).optional(),
 });
