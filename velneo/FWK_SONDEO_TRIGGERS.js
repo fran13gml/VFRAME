@@ -4,6 +4,8 @@
 // por tabla, sus triggers con su id, nombre, propiedades (momento: antes/tras alta, modificación, baja…),
 // sus instrucciones como texto (instructionDescription) y los objetos que usan (procesos, tablas, campos).
 // Sirve para validar [VALIDAR] cómo da Velneo esta información antes de meterla en FWK_INSPECTOR.
+// Versión 2 (sondeo 11b): también las ACTUALIZACIONES de cada tabla (TypeUpdate y sus componentes
+// TypeUpdateComponent): la otra lógica automática de Velneo, la que mueve existencias, acumulados, saldos…
 //
 // Instalación (mismos pasos que FWK_INSPECTOR):
 //   - Proceso JavaScript FWK_SONDEO_TRIGGERS con «Acceso web» y SIN estilo privado, en el mismo proyecto
@@ -135,8 +137,27 @@ function describirTrigger(t) {
   };
 }
 
+// Actualizaciones de la tabla: propiedades de cada una y de cada componente (campo destino, operación, fórmula…).
+function describirActualizacion(u) {
+  var comps = [];
+  var n = intenta("COMPONENTES", String(u.idRef()), function () { return u.subObjectCount(VObjectInfo.TypeUpdateComponent); }, 0);
+  for (var k = 0; k < n; k++) {
+    var c = intenta("COMPONENTE", String(u.idRef()) + "#" + k, function () { return u.subObjectInfo(VObjectInfo.TypeUpdateComponent, k); }, null);
+    if (c && !c.isNull()) comps.push({ id: String(c.id()), nombre: intenta("NOMBRE", "", function () { return String(c.name()); }, null), propiedades: propiedades(c) });
+  }
+  return {
+    id: String(u.id()),
+    idRef: String(u.idRef()),
+    nombre: intenta("NOMBRE", String(u.idRef()), function () { return String(u.name()); }, null),
+    comentarios: intenta("COMENTARIOS", String(u.idRef()), function () { return corto(u.comments()); }, null),
+    propiedades: propiedades(u),
+    subtipos: intenta("SUBTIPOS", String(u.idRef()), function () { return String(u.subObjectTypes()); }, null),
+    componentes: comps
+  };
+}
+
 function construir(filtroProyectos, filtroTablas, conHeredadas, soloContar) {
-  var tablas = [], total = 0, vistas = {};
+  var tablas = [], total = 0, totalAct = 0, vistas = {};
   var proyectos = todosLosProyectos();
   for (var p = 0; p < proyectos.length; p++) {
     var pr = proyectos[p];
@@ -158,18 +179,25 @@ function construir(filtroProyectos, filtroTablas, conHeredadas, soloContar) {
       }, null);
       if (!oTabla) continue;
       var nt = intenta("TRIGGERS", idRef, function () { return oTabla.subObjectCount(VObjectInfo.TypeTrigger); }, 0);
-      if (!nt) continue;
+      var na = intenta("ACTUALIZACIONES", idRef, function () { return oTabla.subObjectCount(VObjectInfo.TypeUpdate); }, 0);
+      if (!nt && !na) continue;
       total += nt;
+      totalAct += na;
       if (soloContar) continue;
+      var acts = [];
+      for (var a = 0; a < na; a++) {
+        var u = intenta("ACTUALIZACION", idRef + "#" + a, function () { return oTabla.subObjectInfo(VObjectInfo.TypeUpdate, a); }, null);
+        if (u && !u.isNull()) acts.push(intenta("DESCRIBIR_ACT", idRef + "#" + a, function () { return describirActualizacion(u); }, null));
+      }
       var triggers = [];
       for (var j = 0; j < nt; j++) {
         var t = intenta("TRIGGER", idRef + "#" + j, function () { return oTabla.subObjectInfo(VObjectInfo.TypeTrigger, j); }, null);
         if (t && !t.isNull()) triggers.push(intenta("DESCRIBIR", idRef + "#" + j, function () { return describirTrigger(t); }, null));
       }
-      tablas.push({ tabla: idRef, nombre: String(ti.name()), triggers: triggers });
+      tablas.push({ tabla: idRef, nombre: String(ti.name()), triggers: triggers, actualizaciones: acts });
     }
   }
-  return { tablas: tablas, total: total };
+  return { tablas: tablas, total: total, totalAct: totalAct };
 }
 
 function lista(nombreVar) {
@@ -187,8 +215,8 @@ function principal() {
   var huella = operacion === "huella";
   var r = construir(lista("PROYECTOS"), lista("TABLAS"), conHeredadas, huella);
   var salida = huella
-    ? { sondeo: 11, triggers: r.total, tipoTrigger: VObjectInfo.TypeTrigger, tipoInstruccion: VObjectInfo.TypeInstruction, avisos: avisos.length }
-    : { sondeo: 11, triggers: r.total, tablasConTriggers: r.tablas.length, tablas: r.tablas, avisos: avisos, entorno: { theApp: !!APP, importadas: importadas } };
+    ? { sondeo: 11, triggers: r.total, actualizaciones: r.totalAct, tipoTrigger: VObjectInfo.TypeTrigger, tipoActualizacion: VObjectInfo.TypeUpdate, avisos: avisos.length }
+    : { sondeo: 11, triggers: r.total, actualizaciones: r.totalAct, tablasConLogica: r.tablas.length, tablas: r.tablas, avisos: avisos, entorno: { theApp: !!APP, importadas: importadas } };
   var texto = JSON.stringify(salida);
   var partes = Math.max(1, Math.ceil(texto.length / TAM_PARTE));
   if (parte < 1 || parte > partes) throw new Error("PARTE fuera de rango: hay " + partes);
