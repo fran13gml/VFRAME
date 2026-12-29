@@ -255,7 +255,7 @@ export function Lienzo() {
   const [rayosX, setRayosX] = useState(false);
   const [reglas, setReglas] = useState(true);
   const [modoTab, setModoTab] = useState(false);
-  const [rol, setRol] = useState<string>("");
+  const { rolVista: rol, setRolVista: setRol } = useEditor();
   const [datos, setDatos] = useState<string>("muestra");
   const [ocultos, setOcultos] = useState(false);
   const [paramsRuta, setParamsRuta] = useState<Record<string, string>>({});

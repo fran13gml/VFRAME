@@ -109,9 +109,12 @@ export interface ContextoEditor {
   /** Consola: lo que cuentan los manejadores al ejecutarse en la vista previa. */
   trazas: LineaConsola[];
   limpiarConsola(): void;
+  /** Rol con el que se ve la app en el lienzo y en el menú («Ver como»); "" = el primero. */
+  rolVista: string;
+  setRolVista(r: string): void;
 }
 
-export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios";
+export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu";
 
 export interface LineaConsola {
   n: number;
@@ -264,6 +267,7 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
   const [foco, setFoco] = useState(false);
   const [manejador, abrirManejador] = useState<string | null>(null);
   const [trazas, setTrazas] = useState<LineaConsola[]>([]);
+  const [rolVista, setRolVista] = useState("");
   // Traza de los manejadores: solo se aceptan mensajes del runtime de la vista previa.
   useEffect(() => {
     let origen = "";
@@ -314,6 +318,8 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     abrirManejador,
     trazas,
     limpiarConsola: () => setTrazas([]),
+    rolVista,
+    setRolVista,
   };
   return <Ctx.Provider value={valor}>{props.children}</Ctx.Provider>;
 }

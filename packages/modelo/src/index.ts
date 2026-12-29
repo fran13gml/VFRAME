@@ -44,3 +44,4 @@ export * from "./calendario.js";
 export * from "./propios.js";
 export * from "./revision.js";
 export * from "./logica-velneo.js";
+export * from "./roles.js";

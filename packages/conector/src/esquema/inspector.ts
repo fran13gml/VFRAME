@@ -9,6 +9,7 @@
  * con partes; 3,3 MB; ~20 s por llamada (recorre la solución entera en cada una).
  * Es opcional: si el proceso no existe (404), la importación sigue como siempre.
  */
+import { createHash } from "node:crypto";
 import { VelneoError } from "../errores.js";
 import type { ClienteVelneo } from "../index.js";
 import type { AvisoEsquema, EsquemaLock, TablaEsquema, TipoSemantico, TipoTabla, TriggerEsquema } from "./tipos.js";
@@ -67,52 +68,131 @@ export interface OpcionesInspector {
   proceso?: string;
   alProgreso?: (mensaje: string) => void;
   timeoutMs?: number;
+  /** Trozos que se piden a la vez (contrato 1.2). Por defecto 4. */
+  concurrencia?: number;
+  /** Tablas por trozo (contrato 1.2). Por defecto 40. */
+  tablasPorTrozo?: number;
+  /** Huella rápida ya leída (para no repetir la llamada). */
+  rapida?: HuellaRapida | null;
+}
+
+/** Contrato 1.2: lo que cambia cuando se guarda un proyecto (fecha e historia), sin describir tablas. */
+export interface HuellaRapida {
+  contrato: string;
+  huella: string;
+  tablas: number;
+}
+
+async function enParalelo<T, R>(items: readonly T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let siguiente = 0;
+  const trabajador = async () => {
+    while (siguiente < items.length) {
+      const i = siguiente++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, trabajador));
+  return out;
+}
+
+const esContratoRapido = (c: string) => {
+  const [mayor, menor] = c.split(".").map(Number);
+  return mayor === 1 && (menor ?? 0) >= 2;
+};
+
+/** Llama al inspector con una OPERACION y junta sus PARTEs (trozos de texto, si la salida no cabe en una variable). */
+async function llamarInspector(cliente: ClienteVelneo, proceso: string, operacion: string, op: OpcionesInspector): Promise<unknown> {
+  const llamar = async (parte: number) => {
+    const r = await cliente.procesos.ejecutar(proceso, { OPERACION: operacion, PROYECTOS: "", INCLUIR_HEREDADAS: true, PARTE: parte }, { timeoutMs: op.timeoutMs ?? TIMEOUT_INSPECTOR_MS });
+    const error = String(r.variables.ERROR ?? "");
+    if (error) throw new Error(`El inspector de esquema ha fallado en Velneo: ${error}`);
+    return { texto: String(r.variables.RESULTADO ?? ""), partes: Number(r.variables.PARTES ?? 1) };
+  };
+  const primera = await llamar(1);
+  const partes = primera.partes;
+  if (!Number.isInteger(partes) || partes < 1) throw new Error(`El inspector devolvió PARTES = ${partes}`);
+  if (partes > MAX_PARTES) throw new Error(`El inspector devuelve ${partes} trozos: instala la versión actual de FWK_INSPECTOR.js`);
+  let texto = primera.texto;
+  for (let p = 2; p <= partes; p++) {
+    const r = await llamar(p);
+    // Si la solución cambia a mitad, los trozos no casan: mejor fallar que juntar dos esquemas.
+    if (r.partes !== partes) throw new Error("El esquema cambió mientras se leía el inspector; vuelve a intentarlo");
+    texto += r.texto;
+  }
+  try {
+    return JSON.parse(texto) as unknown;
+  } catch {
+    throw new Error(`El inspector devolvió un JSON incompleto (${texto.length} caracteres en ${partes} trozos)`);
+  }
+}
+
+/**
+ * Huella rápida del inspector (contrato 1.2: solo proyectos, ~1 s). null si el proceso no está (404) o es anterior
+ * al 1.2 (su «huella» recorre toda la solución: no sirve para comprobar a menudo).
+ */
+export async function huellaInspector(cliente: ClienteVelneo, op: OpcionesInspector = {}): Promise<HuellaRapida | null> {
+  try {
+    const d = (await llamarInspector(cliente, op.proceso ?? PROCESO_INSPECTOR, "huella", op)) as Partial<HuellaRapida>;
+    if (!esContratoRapido(String(d.contrato ?? "")) || !d.huella) return null;
+    return { contrato: String(d.contrato), huella: d.huella, tablas: Number(d.tablas ?? 0) };
+  } catch (e) {
+    if (e instanceof VelneoError && e.status === 404) return null;
+    throw e;
+  }
 }
 
 /** null si el proceso no está instalado o no está permitido en el perfil (404). */
 export async function leerInspector(cliente: ClienteVelneo, op: OpcionesInspector = {}): Promise<EsquemaInspector | null> {
   const proceso = op.proceso ?? PROCESO_INSPECTOR;
   const progreso = op.alProgreso ?? (() => {});
-  const llamar = async (parte: number) => {
-    const r = await cliente.procesos.ejecutar(
-      proceso,
-      { OPERACION: "esquema", PROYECTOS: "", INCLUIR_HEREDADAS: true, PARTE: parte },
-      { timeoutMs: op.timeoutMs ?? TIMEOUT_INSPECTOR_MS },
-    );
-    const error = String(r.variables.ERROR ?? "");
-    if (error) throw new Error(`El inspector de esquema ha fallado en Velneo: ${error}`);
-    return { texto: String(r.variables.RESULTADO ?? ""), partes: Number(r.variables.PARTES ?? 1) };
-  };
+  let rapida = op.rapida;
+  if (rapida === undefined) rapida = await huellaInspector(cliente, op);
 
-  let primera;
+  // Contrato 1.2: trozos de tablas a la vez. Cada trozo solo describe sus tablas (el 1 además los objetos).
+  if (rapida) {
+    const trozos = Math.max(1, Math.ceil(rapida.tablas / (op.tablasPorTrozo ?? 40)));
+    progreso(`Inspector de esquema: ${rapida.tablas} tablas en ${trozos} trozos…`);
+    let hechos = 0;
+    const leidos = await enParalelo(
+      Array.from({ length: trozos }, (_, i) => i + 1),
+      op.concurrencia ?? 4,
+      async (n) => {
+        const d = (await llamarInspector(cliente, proceso, `esquema:${n}/${trozos}`, op)) as EsquemaInspector & { busquedas?: unknown; procesos?: unknown };
+        progreso(`  inspector: ${++hechos}/${trozos}`);
+        return d;
+      },
+    );
+    if (leidos.some((d) => d.huella !== rapida!.huella)) throw new Error("El esquema cambió mientras se leía el inspector; vuelve a intentarlo");
+    const primero = leidos[0]!;
+    return { ...primero, tablas: leidos.flatMap((d) => d.tablas), avisos: leidos.flatMap((d) => d.avisos ?? []) };
+  }
+
+  // Contrato 1.0/1.1: todo en una llamada (por PARTEs).
+  let datos: EsquemaInspector;
   try {
     progreso("Inspector de esquema (relaciones, plurales, índices)…");
-    primera = await llamar(1);
+    datos = (await llamarInspector(cliente, proceso, "esquema", op)) as EsquemaInspector;
   } catch (e) {
     if (e instanceof VelneoError && e.status === 404) return null;
     throw e;
   }
-  const partes = primera.partes;
-  if (!Number.isInteger(partes) || partes < 1) throw new Error(`El inspector devolvió PARTES = ${partes}`);
-  if (partes > MAX_PARTES) {
-    throw new Error(`El inspector devuelve ${partes} trozos (~${Math.round((partes * 20) / 60)} min): instala la versión actual de FWK_INSPECTOR.js, que usa trozos de 2 MB, o sube su variable TAM_PARTE`);
-  }
-  let texto = primera.texto;
-  for (let p = 2; p <= partes; p++) {
-    progreso(`  inspector: trozo ${p} de ${partes}`);
-    const r = await llamar(p);
-    // Si la solución cambia a mitad, los trozos no casan: mejor fallar que juntar dos esquemas.
-    if (r.partes !== partes) throw new Error("El esquema cambió mientras se leía el inspector; vuelve a intentarlo");
-    texto += r.texto;
-  }
-  let datos: EsquemaInspector;
-  try {
-    datos = JSON.parse(texto) as EsquemaInspector;
-  } catch {
-    throw new Error(`El inspector devolvió un JSON incompleto (${texto.length} caracteres en ${partes} trozos)`);
-  }
   if (!String(datos.contrato ?? "").startsWith("1.")) throw new Error(`Contrato del inspector no soportado: ${datos.contrato}`);
   return datos;
+}
+
+/** Huella de lo que el inspector dice de UNA tabla: si no cambia, la tabla no ha cambiado (no hace falta releerla). */
+export function huellaTablaInspector(t: TablaInspector): string {
+  const canon = (v: unknown): string =>
+    v === null || typeof v !== "object"
+      ? JSON.stringify(v ?? null)
+      : Array.isArray(v)
+        ? `[${v.map(canon).join(",")}]`
+        : `{${Object.keys(v as object)
+            .sort()
+            .map((k) => `${JSON.stringify(k)}:${canon((v as Record<string, unknown>)[k])}`)
+            .join(",")}}`;
+  return `sha256:${createHash("sha256").update(canon(t)).digest("hex")}`;
 }
 
 // ---------------------------------------------------------------- enriquecer
@@ -184,9 +264,11 @@ export function enriquecerConInspector(tablas: TablaEsquema[], ins: EsquemaInspe
       .map((p) => ({ id: p.id, nombre: p.nombre, tabla: idDeRef(p.tabla), indice: p.indice }))
       .filter((p) => enApi.has(p.tabla));
     if (plurales.length) t.plurales = plurales;
+    else delete t.plurales;
 
     const triggers = (it.triggers ?? []).map(leerTrigger).filter((x): x is TriggerEsquema => !!x);
     if (triggers.length) t.triggers = triggers;
+    else delete t.triggers;
     const acts = (it.actualizaciones ?? []).map((a) => ({
       id: a.id,
       nombre: a.nombre,
@@ -195,7 +277,10 @@ export function enriquecerConInspector(tablas: TablaEsquema[], ins: EsquemaInspe
       componentes: a.componentes.filter((c) => c.campo).map((c) => ({ campo: c.campo, modo: c.modo === "1" ? ("absoluto" as const) : ("acumulado" as const), formula: c.formula, condicion: c.condicion })),
     }));
     if (acts.length) t.actualizaciones = acts;
+    else delete t.actualizaciones;
+    t.huellaInspector = huellaTablaInspector(it);
   }
+  for (const t of tablas) for (const c of t.campos) delete c.rellenaVelneo;
   marcarRellenaVelneo({ tablas });
 
   const resumen = (codigo: string, lista: string[], mensaje: string) => {

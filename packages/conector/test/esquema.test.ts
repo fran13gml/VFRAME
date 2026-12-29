@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { compararEsquemas, crearCliente, importarEsquema, leerInspector, type EsquemaLock } from "../src/index.js";
+import { compararEsquemas, crearCliente, hayCambiosEnVelneo, importarEsquema, importarEsquemaConResumen, leerInspector, type EsquemaLock } from "../src/index.js";
 import { fixture } from "./ayuda.js";
 
 const ETAG = '"73dbe6a14ec26c7c720ddad57dee5c1a9c12a85b"';
 
 /** Instancia simulada con respuestas reales (tablas, schema de ART_M, estáticas, OpenAPI recortado). */
-function instancia(inspector: "no" | "si" | "falla" = "no") {
+function instancia(inspector: "no" | "si" | "falla" | "rapido" = "no", estado = { huella: "proyectos:1", cambiaArt: false }) {
   const llamadas: string[] = [];
   const fetchFalso: typeof fetch = async (entrada, init) => {
     const url = new URL(String(entrada));
@@ -35,6 +35,20 @@ function instancia(inspector: "no" | "si" | "falla" = "no") {
     if (ruta === "data/processes/FWK_INSPECTOR") {
       if (inspector === "no") {
         return new Response('{"status":404,"detail":"no accesible con este perfil"}', { status: 404, headers: { "content-type": "application/problem+json" } });
+      }
+      const args = (JSON.parse(String(init?.body)) as { arguments: { PARTE: number; OPERACION: string } }).arguments;
+      llamadas.push(`inspector:${args.OPERACION}`);
+      if (inspector === "rapido") {
+        // Contrato 1.2: huella rápida y trozos de tablas.
+        const d = JSON.parse(fixture("inspector-sondeo8.json")) as { tablas: { id: string; comentarios?: string }[]; contrato: string; huella: string };
+        if (estado.cambiaArt) d.tablas.find((t) => t.id === "ART_M")!.comentarios = "cambiada";
+        let salida: unknown;
+        if (args.OPERACION === "huella") salida = { contrato: "1.2", huella: estado.huella, tablas: d.tablas.length };
+        else {
+          const [, n, m] = /^esquema:(\d+)\/(\d+)$/.exec(args.OPERACION)!.map(Number) as [number, number, number];
+          salida = { ...d, contrato: "1.2", huella: estado.huella, tablas: d.tablas.filter((_, i) => i % m === n - 1), ...(n === 1 ? {} : { busquedas: [], procesos: [], tablasEstaticas: [] }) };
+        }
+        return ok(JSON.stringify({ processId: "FWK_INSPECTOR", processName: "", status: "success", returnValue: null, variables: { RESULTADO: JSON.stringify(salida), PARTES: 1, ERROR: "" } }));
       }
       // El esquema real del sondeo 8, servido en dos trozos como hace el proceso.
       const parte = Number((JSON.parse(String(init?.body)) as { arguments: { PARTE: number } }).arguments.PARTE);
@@ -184,7 +198,8 @@ describe("inspector de esquema (sondeo 8)", () => {
   it("lee los trozos y enriquece enlaces, subtipos, partes de índices y plurales", async () => {
     const { cliente, llamadas } = instancia("si");
     const e = await importarEsquema({ diseno: cliente(), ahora: reloj });
-    expect(llamadas.filter((l) => l === "data/processes/FWK_INSPECTOR")).toHaveLength(2);
+    // Inspector 1.0: la huella rápida no existe (1 llamada para saberlo) y el esquema va en 2 trozos.
+    expect(llamadas.filter((l) => l === "data/processes/FWK_INSPECTOR")).toHaveLength(4);
     expect(e.inspector).toMatchObject({ contrato: "1.0" });
 
     const art = e.tablas.find((t) => t.id === "ART_M")!;
@@ -209,6 +224,37 @@ describe("inspector de esquema (sondeo 8)", () => {
     expect(codigos).toContain("ENLACE_FUERA_DE_LA_API");
     expect(codigos).toContain("ESTATICA_SIN_TABLA");
     expect(codigos).not.toContain("INSPECTOR_NO_INSTALADO");
+  });
+
+  it("inspector 1.2: trozos a la vez, sin cambios no relee nada, y con cambios solo lo cambiado", async () => {
+    const estado = { huella: "proyectos:1", cambiaArt: false };
+    const { cliente, llamadas } = instancia("rapido", estado);
+    const r1 = await importarEsquemaConResumen({ diseno: cliente(), ahora: reloj, inspector: true });
+    expect(r1.resumen.sinCambios).toBe(false);
+    expect(llamadas.filter((l) => l.startsWith("inspector:esquema:"))).toHaveLength(1); // pocas tablas: 1 trozo
+    expect(r1.esquema.inspector?.huella).toBe("proyectos:1");
+    expect(r1.esquema.tablas.find((t) => t.id === "ART_M")!.campos.find((c) => c.id === "FAM")!.enlace).toEqual({ tipo: "maestro", tabla: "FAM_M" });
+
+    // Sin cambios: 1 llamada al inspector (huella) + permisos 304; ni catálogo ni schemas.
+    llamadas.length = 0;
+    const r2 = await importarEsquemaConResumen({ diseno: cliente(), anterior: r1.esquema, ahora: reloj });
+    expect(r2.resumen.sinCambios).toBe(true);
+    expect(r2.esquema).toBe(r1.esquema);
+    expect(llamadas.filter((l) => l.startsWith("inspector:"))).toEqual(["inspector:huella"]);
+    expect(llamadas.some((l) => l.endsWith("/schema") || l === "data/tables")).toBe(false);
+    expect(await hayCambiosEnVelneo({ diseno: cliente(), anterior: r1.esquema })).toBe(false);
+
+    // Cambia ART_M: solo se relee su schema; el resto sale del lock anterior.
+    estado.huella = "proyectos:2";
+    estado.cambiaArt = true;
+    expect(await hayCambiosEnVelneo({ diseno: cliente(), anterior: r1.esquema })).toBe(true);
+    llamadas.length = 0;
+    const r3 = await importarEsquemaConResumen({ diseno: cliente(), anterior: r1.esquema, ahora: reloj, inspector: true, concurrencia: 1, tablasPorTrozo: 2 } as never);
+    expect(r3.resumen.sinCambios).toBe(false);
+    expect(r3.resumen.releidas).toEqual(["ART_M"]);
+    expect(llamadas.filter((l) => l.endsWith("/schema"))).toEqual(["data/tables/ART_M/schema", "data/tables/FPG_M/schema"]);
+    expect(r3.esquema.tablas.map((t) => t.id)).toEqual(r1.esquema.tablas.map((t) => t.id));
+    expect(r3.esquema.inspector?.huella).toBe("proyectos:2");
   });
 
   it("la huella cambia con el inspector y es estable entre importaciones", async () => {

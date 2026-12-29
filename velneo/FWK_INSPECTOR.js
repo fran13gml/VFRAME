@@ -1,6 +1,11 @@
 // FWK_INSPECTOR — inspector de esquema de VFRAME (contrato 1.1, claude/INSPECTOR-ESQUEMA-CONTRATO.md).
 // 1.1 (2026-12-29): cada tabla trae sus triggers y sus actualizaciones (sondeo 11, HALLAZGOS-TRIGGERS.md),
 //     y cada campo su contenido inicial (fórmula de Velneo).
+// 1.2 (2026-12-29): más rápido.
+//     - OPERACION "huella" ya no recorre las tablas: solo los proyectos (fecha de guardado e historia), en ~1 s.
+//       Si no cambia, VFRAME no relee nada.
+//     - OPERACION "esquema:N/M" describe solo el trozo N de M de las tablas (VFRAME pide los M trozos a la vez).
+//       Los objetos (búsquedas, procesos, estáticas) van en el trozo 1. "esquema" a secas = todo, como antes.
 //
 // Proceso JavaScript de Velneo 38. Devuelve la ESTRUCTURA de la solución (nunca datos de negocio,
 // salvo los ítems de las tablas estáticas): tablas, campos con su enlace (tabla maestra), plurales,
@@ -27,7 +32,7 @@
 // Todo lo que no se puede leer va a "avisos": un fallo parcial no tumba el resultado.
 // [VALIDAR] marca lo no documentado por Velneo; el resultado lleva datos crudos para comprobarlo.
 
-var CONTRATO = "1.1";
+var CONTRATO = "1.2";
 // Tamaño de cada trozo de RESULTADO. Se puede pedir con la variable de entrada TAM_PARTE (numérica);
 // 0 = este valor. Cada trozo recorre la solución entera (≈20 s con vERP), así que conviene pocos trozos.
 var TAM_PARTE_DEFECTO = 2000000; // [VALIDAR] tamaño máximo de una variable de salida
@@ -448,7 +453,10 @@ function recorrerObjetos(p, tipo, fn) {
 }
 
 // ---------- Esquema ----------
-function construir(filtro, conHeredadas) {
+function construir(filtro, conHeredadas, trozo, trozos) {
+  trozo = trozo || 1;
+  trozos = trozos || 1;
+  var posicion = 0; // posición de la tabla en el recorrido (estable): decide su trozo
   var proyectos = proyectosDeLaSolucion();
   var propios = {};
   for (var i = 0; i < proyectos.length; i++) propios[String(proyectos[i].alias())] = true;
@@ -474,15 +482,16 @@ function construir(filtro, conHeredadas) {
     for (var m = 0; m < total; m++) {
       var t = conHeredadas ? p.allTableInfo(m) : p.tableInfo(m);
       var ref = String(t.idRef());
-      if (tablas[ref]) continue;
+      if (tablas.hasOwnProperty(ref)) continue;
       var heredada = !propios[aliasDe(ref)];
       if (heredada) intenta("PROYECTO_HEREDADO", aliasDe(ref), function () { anotarProyecto(buscarProyecto(aliasDe(ref))); });
-      tablas[ref] = intenta("TABLA", ref, function () { return describirTabla(t, heredada); }, null);
+      var mia = (posicion++ % trozos) === trozo - 1;
+      tablas[ref] = mia ? intenta("TABLA", ref, function () { return describirTabla(t, heredada); }, null) : null;
     }
   }
 
   var busquedas = [], procesos = [], estaticas = [];
-  for (var q = 0; q < elegidos.length; q++) {
+  for (var q = 0; q < elegidos.length && trozo === 1; q++) {
     var pr = elegidos[q];
     recorrerObjetos(pr, VObjectInfo.TypeQuery, function (o) {
       busquedas.push({ idRef: String(o.idRef()), id: String(o.id()), nombre: String(o.name()), tablaSalida: normalizarRef(o.outputTableIdRef()), privada: !!o.isPrivate(), accesoWeb: !!o.isAccessibleFromWeb(), variables: variablesDe(o, "VARIABLES_BUSQUEDA") });
@@ -522,6 +531,30 @@ function construir(filtro, conHeredadas) {
   return { solucion: solucion, proyectos: listaProyectos, tablas: listaTablas, tablasEstaticas: estaticas, busquedas: busquedas, procesos: procesos };
 }
 
+// Huella rápida: solo los proyectos alcanzables (alias, fecha de guardado, historia) y cuántas tablas hay.
+// No describe ninguna tabla: tarda ~1 s. [VALIDAR] que guardar un cambio en vDevelop cambie la fecha o la historia.
+function huellaRapida(filtro, conHeredadas) {
+  var proyectos = proyectosDeLaSolucion();
+  var lista = [], vistos = {}, pendientes = proyectos.slice(0), tablas = 0;
+  for (var j = 0; j < proyectos.length; j++) {
+    if (filtro.length && filtro.indexOf(String(proyectos[j].alias())) < 0) continue;
+    tablas += Number(intenta("TABLAS", proyectos[j].alias(), function () { return conHeredadas ? proyectos[j].allTableCount() : proyectos[j].tableCount(); }, 0));
+  }
+  while (pendientes.length) {
+    var p = pendientes.shift();
+    var a = String(p.alias());
+    if (vistos[a]) continue;
+    vistos[a] = true;
+    var d = datosProyecto(p);
+    lista.push({ alias: d.alias, guardado: d.guardado, historia: d.historia, version: d.version });
+    intenta("HERENCIA", a, function () {
+      for (var i = 0; i < p.legacyProjectCount(); i++) pendientes.push(p.legacyProjectInfo(i));
+    });
+  }
+  lista.sort(function (x, y) { return x.alias < y.alias ? -1 : x.alias > y.alias ? 1 : 0; });
+  return { huella: "proyectos:" + sha256(canonico({ proyectos: lista, tablas: tablas, contrato: CONTRATO })), proyectos: lista, tablas: tablas };
+}
+
 // JSON canónico: claves ordenadas, sin espacios. Es lo que se firma con la huella.
 function canonico(v) {
   if (v === null || typeof v !== "object") return JSON.stringify(v === undefined ? null : v);
@@ -556,26 +589,30 @@ function principal() {
   var TAM_PARTE = TAM_PARTE_DEFECTO;
   try { TAM_PARTE = theRoot.varToInt("TAM_PARTE") || TAM_PARTE_DEFECTO; } catch (e) { /* variable no creada: valor por defecto */ }
 
-  if (operacion !== "huella" && operacion !== "esquema") throw new Error("OPERACION debe ser 'huella' o 'esquema'");
+  // "esquema:N/M" = trozo N de M (por tablas); "esquema" = todo.
+  var trozo = 1, trozos = 1;
+  var mt = /^esquema:(\d+)\/(\d+)$/.exec(operacion);
+  if (mt) {
+    trozo = parseInt(mt[1], 10);
+    trozos = parseInt(mt[2], 10);
+    if (trozos < 1 || trozo < 1 || trozo > trozos) throw new Error("Trozo fuera de rango: " + operacion);
+    operacion = "esquema";
+  }
+  if (operacion !== "huella" && operacion !== "esquema") throw new Error("OPERACION debe ser 'huella', 'esquema' o 'esquema:N/M'");
 
-  // v0: la huella recalcula el esquema entero (deuda: cachear si tarda más de ~1 s).
-  var esquema = construir(filtro, conHeredadas);
-  var huella = "sha256:" + sha256(canonico(esquema));
-
+  var rapida = huellaRapida(filtro, conHeredadas);
   var salida;
   if (operacion === "huella") {
-    var resumen = [];
-    for (var p = 0; p < esquema.proyectos.length; p++) {
-      var pr = esquema.proyectos[p];
-      resumen.push({ alias: pr.alias, guardado: pr.guardado, historia: pr.historia });
-    }
-    salida = { contrato: CONTRATO, huella: huella, proyectos: resumen };
+    salida = { contrato: CONTRATO, huella: rapida.huella, proyectos: rapida.proyectos, tablas: rapida.tablas };
   } else {
+    var esquema = construir(filtro, conHeredadas, trozo, trozos);
     salida = {
       contrato: CONTRATO,
-      // Fijo entre llamadas (si cambiara, los trozos de PARTE no casarían): el último guardado de los proyectos.
+      trozo: trozo,
+      trozos: trozos,
+      // Fijo entre llamadas (si cambiara, los trozos no casarían): el último guardado de los proyectos.
       generado: ultimoGuardado(esquema.proyectos),
-      huella: huella,
+      huella: rapida.huella,
       solucion: esquema.solucion,
       proyectos: esquema.proyectos,
       tablas: esquema.tablas,
@@ -583,7 +620,7 @@ function principal() {
       busquedas: esquema.busquedas,
       procesos: esquema.procesos,
       avisos: avisos,
-      // Diagnóstico del motor (no entra en la huella): qué hay disponible en esta ejecución.
+      // Diagnóstico del motor: qué hay disponible en esta ejecución.
       entorno: { theApp: !!APP, importadas: importadas }
     };
   }

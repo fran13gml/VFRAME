@@ -68,7 +68,7 @@ function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => vo
   const actualizar = () =>
     iniciarEsquema(async () => {
       const x = await accionActualizarEsquema(appId);
-      setCambios(x.ok ? { ok: true, texto: `Esquema actualizado: ${x.cambios.join(" · ")}` } : { ok: false, texto: x.mensaje });
+      setCambios(x.ok ? { ok: true, texto: `Esquema actualizado en ${x.segundos.toLocaleString("es-ES")} s: ${x.cambios.join(" · ")}` } : { ok: false, texto: x.mensaje });
       if (x.ok) {
         router.refresh();
         setR(await accionDiagnosticarApp(appId));

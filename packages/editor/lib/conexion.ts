@@ -9,7 +9,7 @@
 import "server-only";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { crearCliente, cuenta, diagnosticarConexion, importarEsquema, leerOpenApi, VelneoError, type EsquemaLock, type PermisosRol, type ResultadoDiagnostico } from "@velneo-builder/conector";
+import { crearCliente, cuenta, diagnosticarConexion, hayCambiosEnVelneo, importarEsquemaConResumen, leerOpenApi, VelneoError, type EsquemaLock, type PermisosRol, type ResultadoDiagnostico } from "@velneo-builder/conector";
 import { carpetaDe } from "./apps";
 
 export interface ComprobacionRol {
@@ -149,35 +149,86 @@ export async function diagnosticarApp(id: string, f?: typeof fetch): Promise<Dia
   return res;
 }
 
-export type ResultadoActualizarEsquema = { ok: true; esquema: EsquemaLock; cambios: string[] } | { ok: false; mensaje: string };
+export type ResultadoActualizarEsquema =
+  | { ok: true; esquema: EsquemaLock; cambios: string[]; sinCambios: boolean; segundos: number; releidas: number }
+  | { ok: false; mensaje: string };
 
-/**
- * «Actualizar esquema» (GENERADOR-IA.md §8): vuelve a leer de Velneo tablas, procesos, búsquedas y los permisos de
- * cada rol, con las claves del .env de la app, y guarda esquema.lock.json. Diseño: VELNEO_KEY_DISENO si existe; si
- * no, la clave del primer rol. Devuelve en palabras lo que ha cambiado.
- */
-export async function actualizarEsquema(id: string, f?: typeof fetch): Promise<ResultadoActualizarEsquema> {
+/** Lo que hace falta para leer el esquema de una app: clientes (diseño y roles) y el lock anterior. */
+function prepararLectura(id: string, f?: typeof fetch) {
   const dir = carpetaDe(id);
-  if (!existsSync(join(dir, ".env"))) return { ok: false, mensaje: "Esta app no tiene .env (la conexión de desarrollo)" };
+  if (!existsSync(join(dir, ".env"))) return { error: "Esta app no tiene .env (la conexión de desarrollo)" } as const;
   const env = leerEnv(readFileSync(join(dir, ".env"), "utf8"));
   const app = JSON.parse(readFileSync(join(dir, "app.json"), "utf8")) as AppMinima;
   const url = env.VELNEO_URL;
-  if (!url) return { ok: false, mensaje: "Falta VELNEO_URL en el .env de la app" };
+  if (!url) return { error: "Falta VELNEO_URL en el .env de la app" } as const;
   const principal = app.roles[0];
   const claveDiseno = env.VELNEO_KEY_DISENO || (principal ? env[principal.apiKeyEnv] : "");
-  if (!claveDiseno) return { ok: false, mensaje: `Falta la clave de diseño (VELNEO_KEY_DISENO o ${principal?.apiKeyEnv ?? "la del primer rol"}) en el .env` };
+  if (!claveDiseno) return { error: `Falta la clave de diseño (VELNEO_KEY_DISENO o ${principal?.apiKeyEnv ?? "la del primer rol"}) en el .env` } as const;
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   const nuevo = (clave: string) => crearCliente({ url, credencial: clave, timeoutMs: 60_000, reintentos: 0, ...(f ? { fetch: f } : {}) });
   const ruta = join(dir, "esquema.lock.json");
   const anterior = existsSync(ruta) ? (JSON.parse(readFileSync(ruta, "utf8")) as EsquemaLock) : undefined;
   const roles: Record<string, ReturnType<typeof nuevo>> = {};
   for (const r of app.roles) if (env[r.apiKeyEnv]) roles[r.id] = nuevo(env[r.apiKeyEnv]!);
-  let esquema: EsquemaLock;
+  return { diseno: nuevo(claveDiseno), roles, anterior, ruta } as const;
+}
+
+/** Nombres de las variables del .env de la app que tienen valor (nunca los valores): ¿está puesta la clave del rol? */
+export function clavesPresentes(id: string): string[] {
+  const ruta = join(carpetaDe(id), ".env");
+  if (!existsSync(ruta)) return [];
+  const env = leerEnv(readFileSync(ruta, "utf8"));
+  return Object.keys(env).filter((k) => /^VELNEO_KEY_/.test(k) && !!env[k]);
+}
+
+/** Una comprobación en curso por app: el vigilante del editor no lanza dos a la vez. */
+const enCurso = new Map<string, Promise<ResultadoActualizarEsquema>>();
+
+/**
+ * ¿Ha cambiado Velneo? Barato (~1 s con el inspector 1.2: fecha e historia de los proyectos, y el etag de los
+ * permisos). null = no se puede saber así (sin .env, sin lock o inspector antiguo): el editor no vigila.
+ */
+export async function comprobarEsquema(id: string, f?: typeof fetch): Promise<boolean | null> {
+  if (enCurso.has(id)) return false;
+  const l = prepararLectura(id, f);
+  if ("error" in l) return null;
   try {
-    esquema = await importarEsquema({ diseno: nuevo(claveDiseno), roles, anterior });
+    return await hayCambiosEnVelneo({ diseno: l.diseno, roles: l.roles, anterior: l.anterior });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * «Actualizar esquema» (GENERADOR-IA.md §8): vuelve a leer de Velneo tablas, procesos, búsquedas y los permisos de
+ * cada rol, con las claves del .env de la app, y guarda esquema.lock.json. Diseño: VELNEO_KEY_DISENO si existe; si
+ * no, la clave del primer rol. Solo relee lo que ha cambiado (inspector 1.2); `forzar` lo relee todo.
+ * Devuelve en palabras lo que ha cambiado.
+ */
+export function actualizarEsquema(id: string, f?: typeof fetch, forzar = false): Promise<ResultadoActualizarEsquema> {
+  const ya = enCurso.get(id);
+  if (ya) return ya;
+  const p = actualizarEsquemaYa(id, f, forzar).finally(() => enCurso.delete(id));
+  enCurso.set(id, p);
+  return p;
+}
+
+async function actualizarEsquemaYa(id: string, f: typeof fetch | undefined, forzar: boolean): Promise<ResultadoActualizarEsquema> {
+  const l = prepararLectura(id, f);
+  if ("error" in l) return { ok: false, mensaje: l.error! };
+  const { anterior, ruta } = l;
+  const t0 = Date.now();
+  let r;
+  try {
+    r = await importarEsquemaConResumen({ diseno: l.diseno, roles: l.roles, anterior, forzar });
   } catch (e) {
     return { ok: false, mensaje: textoFallo(e) };
   }
+  const segundos = Math.round((Date.now() - t0) / 100) / 10;
+  const { esquema, resumen } = r;
+  const tiempos = Object.entries(resumen.tiempos).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)} s`).join(", ");
+  console.log(`[esquema] ${id}: ${resumen.sinCambios ? "sin cambios" : `${resumen.releidas.length} tablas releídas`} en ${segundos} s (${tiempos})`);
+  if (resumen.sinCambios) return { ok: true, esquema, cambios: ["Nada ha cambiado en Velneo"], sinCambios: true, segundos, releidas: 0 };
   // Escritura atómica: un esquema a medias rompería la validación de todo.
   writeFileSync(`${ruta}.tmp`, `${JSON.stringify(esquema, null, 2)}\n`, "utf8");
   renameSync(`${ruta}.tmp`, ruta);
@@ -189,7 +240,8 @@ export async function actualizarEsquema(id: string, f?: typeof fetch): Promise<R
       porMotivo.set(motivo, [...(porMotivo.get(motivo) ?? []), a.objeto]);
     }
   const aviso = [...porMotivo].map(([motivo, ids]) => `No se pudieron leer ${ids.length === 1 ? "esta tabla" : `estas ${ids.length} tablas`} («${motivo}»); se conserva lo anterior y se reintentará la próxima vez: ${ids.join(", ")}`);
-  return { ok: true, esquema, cambios: [...aviso, ...diferenciasEsquema(anterior, esquema)] };
+  const sinInspectorRapido = esquema.inspector && !/^1\.([2-9]|\d\d)/.test(esquema.inspector.contrato) ? ["Pega FWK_INSPECTOR.js 1.2 en Velneo: así solo se relee lo que cambia y el editor lo vigila solo"] : [];
+  return { ok: true, esquema, cambios: [...aviso, ...diferenciasEsquema(anterior, esquema), ...sinInspectorRapido], sinCambios: false, segundos, releidas: resumen.releidas.length };
 }
 
 /** Lo que ha cambiado entre dos esquemas, en frases cortas. */

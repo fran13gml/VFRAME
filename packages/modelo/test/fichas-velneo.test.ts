@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { paginasDePlantilla, validarApp, validarEstructura, valoresIniciales } from "../src/index.js";
+import { alcanceRoles, envDeRol, idRolDeNombre, paginasDePlantilla, usosDelRol, validarApp, validarEstructura, valoresIniciales } from "../src/index.js";
 
 const campo = (id: string, tipo = "texto", extra: object = {}) => ({ id, nombre: id, tipo, velneo: { tipo: 0, longitud: 0, decimales: 2 }, calculado: false, punteroCompuesto: null, enlace: null, ...extra });
 const E = {
@@ -71,5 +71,43 @@ describe("fichas como en Velneo", () => {
     expect(Object.keys(v).sort()).toEqual(["FCH", "OBS"]);
     expect(v.OBS).toBe("Sin notas");
     expect(String(v.FCH)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("alcance de los roles", () => {
+  it("cada rol: páginas y menú que ve, lo que necesita y lo que falta en Velneo", () => {
+    const [ficha] = paginasDePlantilla({ tipo: "ficha", titulo: "Pedido", id: "pedido", ruta: "/pedido/:clave?", tabla: E.tablas[0]!, esquema: E }, []);
+    const app = {
+      modelo: "0.4",
+      id: "x",
+      version: "1.0.0",
+      nombre: "x",
+      inicio: "pedido",
+      login: {},
+      roles: [
+        { id: "admin", nombre: "Admin", apiKeyEnv: "VELNEO_KEY_ADMIN" },
+        { id: "almacen", nombre: "Almacén", apiKeyEnv: "VELNEO_KEY_ALMACEN" },
+      ],
+      navegacion: { menu: [{ id: "m1", texto: "Pedidos", pagina: "pedido" }] },
+    };
+    const r = validarEstructura(app, [{ fichero: "paginas/pedido.json", datos: { ...ficha, roles: ["admin"] } }]);
+    expect(r.problemas.filter((p) => p.nivel === "error")).toEqual([]);
+    const [admin, almacen] = alcanceRoles(r.cargada!, E);
+    expect(admin!.paginas.map((p) => p.id)).toEqual(["pedido"]);
+    expect(admin!.menu.map((m) => m.texto)).toEqual(["Pedidos"]);
+    expect(admin!.tablas.find((t) => t.id === "PED_M")).toMatchObject({ necesita: ["GET", "POST", "PATCH", "DELETE"], faltan: [] });
+    expect(admin!.tablas.map((t) => t.id)).toContain("PED_LIN_G");
+    expect(admin!.pendientes).toEqual([expect.stringContaining("FWK_ROLES")]);
+    expect(almacen!.paginas).toEqual([]);
+    expect(almacen!.ocultas.map((p) => p.id)).toEqual(["pedido"]);
+    expect(almacen!.menu).toEqual([]);
+    expect(almacen!.permisos).toBeNull();
+    expect(almacen!.pendientes[0]).toContain("crea un perfil de seguridad para «Almacén»");
+    expect(almacen!.pendientes[1]).toContain("VELNEO_KEY_ALMACEN");
+    // El rol que no ve la página no necesita sus tablas: no hay error de permisos por ello.
+    expect(validarApp(r.cargada!, E).filter((p) => p.donde.includes("almacen") && p.nivel === "error")).toEqual([]);
+    expect(idRolDeNombre("Jefe de almacén", ["jefe_de_almacen"])).toBe("jefe_de_almacen_2");
+    expect(envDeRol("jefe_de_almacen")).toBe("VELNEO_KEY_JEFE_DE_ALMACEN");
+    expect(usosDelRol(r.cargada!, "admin")).toEqual(["página Pedido"]);
   });
 });

@@ -5,6 +5,45 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-29 — Esquema rápido y vigilado; pestañas Roles y Menú
+
+Tras la prueba de Frankie («Actualizar esquema» tardaba 2-3 min; no había dónde gestionar roles; el menú no se veía editable):
+
+**Esquema**
+- **FWK_INSPECTOR 1.2**:
+  - `OPERACION "huella"` ya no recorre tablas: solo proyectos (alias, guardado, historia, versión) y nº de tablas (~1 s);
+  - `"esquema:N/M"` describe solo el trozo N de M de las tablas (los objetos, en el trozo 1).
+  - [VALIDAR] que guardar en vDevelop cambie la fecha o la historia del proyecto.
+- **Conector**:
+  - `huellaInspector`; `leerInspector` pide los trozos a la vez (4; 40 tablas por trozo);
+  - `importarEsquemaConResumen`: sin cambios (huella rápida + permisos 304) devuelve el lock tal cual; con cambios, relee el schema REST solo de las tablas cuya huella del inspector (`TablaEsquema.huellaInspector`) ha cambiado;
+  - `hayCambiosEnVelneo` para el vigilante; tiempos por paso en el log del editor.
+  - `enriquecerConInspector` ahora es idempotente (quita plurales, triggers, actualizaciones y rellenaVelneo que ya no están).
+- **Editor**:
+  - `VigilanteEsquema` en la barra: mira al volver a la ventana y cada minuto; si cambió, actualiza solo y avisa de lo nuevo;
+  - «Actualizar ahora» y «Releerlo todo» (forzar);
+  - con un inspector anterior al 1.2 queda en manual.
+
+**Roles** (pestaña nueva)
+- **Gestión**: crear (id y `VELNEO_KEY_…` del nombre), renombrar y borrar. Al borrar se quita de páginas, nodos y menú; Ctrl+Z lo recupera.
+- **Alcance real** (`alcanceRoles`):
+  - páginas y menú que ve;
+  - tablas (con verbos), procesos y búsquedas que usan esas páginas, frente a lo que permite su clave;
+  - si su clave está en el .env (`accionClavesRoles`: solo nombres).
+- **Pendiente en Velneo**: perfil y clave en vAdmin, clave en .env, FWK_ROLES en los usuarios.
+- **«Ver la app como»**: `rolVista` sube al estado del editor; el lienzo lo usa.
+- **Plan**: al aceptar el plan de la IA se crean los roles que menciona y no existen (`rolesQueFaltan`).
+
+**Validador**
+- Los permisos se comprueban por rol con lo que usan las páginas que VE (`analizarApp` con usos por página); antes, todo lo de la app contaba para todos los roles.
+- Las líneas (`subrejilla`) cuentan en permisos: leer, altas, modificar y eliminar en su tabla, y leer en sus `buscarEn`.
+
+**Menú** (pestaña nueva)
+- Así se verá: grupos anidados con nombre editable, arrastrar para ordenar (y adoptar el grupo), ↑ ↓, selector de iconos, página, roles y «Ver como».
+- Añadir con un clic las páginas que faltan (las que no piden parámetros obligatorios).
+
+**Historial**: solo se agrupan dos cambios seguidos de la misma propiedad si llevan la misma etiqueta (crear y borrar un rol eran un solo deshacer).
+
 ## 2026-12-29 — Fichas como en Velneo: buscadores de maestro, líneas (plurales) y contenido inicial
 
 Tras la prueba de Frankie con un plan de gestión de pedidos (el cliente del pedido salía como un número a teclear):

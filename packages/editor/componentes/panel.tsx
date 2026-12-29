@@ -678,7 +678,7 @@ function EditorFuentes(p: { pagina: Pagina; problemas: ProblemaUbicado[]; cambia
 // ---------------------------------------------------------------- app
 
 function PanelApp() {
-  const { app, hacer, problemas } = useEditor();
+  const { app, hacer, problemas, setCentro } = useEditor();
   const mios = problemas.filter((x) => x.pagina === null);
   const cambiar = (ruta: string[], valor: unknown, etiqueta: string) => hacer({ op: "cambiarApp", ruta, valor }, etiqueta);
   return (
@@ -713,7 +713,10 @@ function PanelApp() {
             <code>{r.id}</code> {r.nombre} <span className="prop-ayuda">clave en {r.apiKeyEnv}</span>
           </div>
         ))}
-        <div className="prop-ayuda">Los roles y sus claves se configuran en app.json y en el .env (las claves nunca pasan por el editor).</div>
+        <div className="prop-ayuda">Las claves de cada rol van en el .env (nunca pasan por el editor).</div>
+        <button type="button" className="boton-secundario" onClick={() => setCentro("roles")}>
+          Gestionar los roles
+        </button>
       </Grupo>
       <NavegacionApp />
       <ProblemasGenerales problemas={mios} />
@@ -726,7 +729,7 @@ function PanelApp() {
  * empresas. Cada cambio es una operación `cambiarApp` (se deshace con Ctrl+Z y la puede generar la IA igual).
  */
 function NavegacionApp() {
-  const { app, hacer } = useEditor();
+  const { app, hacer, setCentro } = useEditor();
   const nav = app.app.navegacion ?? { menu: [] };
   const menu = nav.menu ?? [];
   const acciones = nav.acciones ?? [];
@@ -747,6 +750,9 @@ function NavegacionApp() {
           </div>
         ))}
         <div className="prop-ayuda">Los grupos se anidan con «/». Lo que ve cada rol se filtra solo (roles del elemento o de la página).</div>
+        <button type="button" className="boton-secundario" onClick={() => setCentro("menu")}>
+          Editar el menú (vista completa)
+        </button>
       </Grupo>
       <Grupo titulo="Inicio por rol" plegado>
         {app.app.roles.map((r) => (

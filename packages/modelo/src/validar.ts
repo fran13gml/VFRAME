@@ -103,7 +103,48 @@ export function prepararApp(entrada: AppCruda): { cargada: AppCargada | null; pr
 }
 
 /** Valida una app ya estructurada contra el esquema de la instancia. */
+/** Lo que usa una página (o la app, fuera de las páginas): para saber el alcance real de cada rol. */
+export interface UsosVelneo {
+  tablas: Set<string>;
+  procesos: Set<string>;
+  busquedas: Set<string>;
+}
+
+/** Escritura que hace la app: tabla, verbos y qué roles la ven. */
+export interface EscrituraApp {
+  tabla: string;
+  eliminar: boolean;
+  roles: string[] | undefined;
+  donde: string;
+  verbos?: readonly ("POST" | "PATCH" | "DELETE")[];
+  /** Página donde está (null = fuera de páginas o en un formulario reutilizable). */
+  pagina?: string | null;
+}
+
+/** Un Set que además apunta cada valor en los usos de la página que se está validando. */
+class UsoConPagina extends Set<string> {
+  constructor(
+    private readonly clave: keyof UsosVelneo,
+    private readonly destino: () => UsosVelneo,
+  ) {
+    super();
+  }
+  override add(v: string): this {
+    super.add(v);
+    this.destino?.()[this.clave].add(v);
+    return this;
+  }
+}
+
 export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema[] {
+  return analizarApp(c, esquema).problemas;
+}
+
+/**
+ * Valida la app y además dice qué usa cada página (tablas, procesos, búsquedas y escrituras). `sinPagina` es lo que
+ * usa la app fuera de las páginas (documentos) o dentro de formularios reutilizables: cuenta para todos los roles.
+ */
+export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { problemas: Problema[]; porPagina: Map<string, UsosVelneo>; sinPagina: UsosVelneo; escrituras: EscrituraApp[] } {
   const out: Problema[] = [];
   const err = (donde: string, mensaje: string) => out.push({ nivel: "error", donde, mensaje });
   const aviso = (donde: string, mensaje: string) => out.push({ nivel: "aviso", donde, mensaje });
@@ -216,8 +257,18 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     rutas.set(p.ruta, p.id);
   }
 
-  // Permisos: lo que usa la app debe poder usarlo cada rol
-  const usos = { tablas: new Set<string>(), procesos: new Set<string>(), busquedas: new Set<string>() };
+  // Permisos: lo que usa la app debe poder usarlo cada rol (el que ve cada página: ver más abajo)
+  const vacio = (): UsosVelneo => ({ tablas: new Set(), procesos: new Set(), busquedas: new Set() });
+  const porPagina = new Map<string, UsosVelneo>();
+  const sinPagina = vacio();
+  let paginaActual: string | null = null;
+  const destino = () => {
+    if (!paginaActual) return sinPagina;
+    let u = porPagina.get(paginaActual);
+    if (!u) porPagina.set(paginaActual, (u = vacio()));
+    return u;
+  };
+  const usos = { tablas: new UsoConPagina("tablas", destino), procesos: new UsoConPagina("procesos", destino), busquedas: new UsoConPagina("busquedas", destino) };
 
   const campoExiste = (t: TablaEsquema, campo: string) => t.campos.some((x) => x.id === campo);
 
@@ -264,7 +315,9 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   if (reglaConSesion && !c.app.login) aviso("app.json › reglasDatos", "Sin login, las variables de sesión están vacías: una regla que las use no deja ver nada (falla cerrada)");
 
   /** Formularios que graban: tabla, si borran y qué roles los ven. */
-  const escrituras: { tabla: string; eliminar: boolean; roles: string[] | undefined; donde: string; verbos?: readonly ("POST" | "PATCH" | "DELETE")[] }[] = [];
+  const escrituras: EscrituraApp[] = [];
+  const escribir = escrituras.push.bind(escrituras);
+  escrituras.push = (...xs: EscrituraApp[]) => escribir(...xs.map((x) => ({ ...x, pagina: paginaActual })));
 
   // Plan de la app (IA-APP-COMPLETA.md §4): solo avisos, el plan no bloquea publicar.
   for (const x of validarPlan(c.app, c.paginas, esquema)) out.push({ nivel: "aviso", ...x });
@@ -283,6 +336,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
   // Componentes y comandos propios (propios.ts): sus definiciones aquí; su contenido, expandido en cada página.
   for (const pr of validarPropios(c.app, (t) => !!declaracion(t), (id) => !!buscarComando(id))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pSinExpandir of c.paginas) {
+    paginaActual = esFormulario(pSinExpandir) ? null : pSinExpandir.id;
     const base = `${esFormulario(pSinExpandir) ? "formularios" : "paginas"}/${pSinExpandir.id}.json`;
     const ep = expandirPropios(pSinExpandir, c.app);
     for (const pr of ep.problemas) (pr.nivel === "error" ? err : aviso)(`${base} › ${pr.nodo}`, pr.mensaje);
@@ -998,6 +1052,9 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       const t = esquema?.tablas.find((x) => x.id === pr.tabla);
       if (!esquema) return;
       if (!t) return err(`${d} › tabla`, `La tabla ${pr.tabla} no existe o no tiene acceso web`);
+      // Las líneas se leen, se añaden, se modifican y se quitan: el rol que ve la ficha necesita todo eso.
+      usos.tablas.add(t.id);
+      escrituras.push({ tabla: t.id, eliminar: true, roles: undefined, donde: `líneas ${donde.split(" › ").at(-1)}`, verbos: ["POST", "PATCH", "DELETE"] });
       const campo = (c: string | undefined) => (c ? t.campos.find((x) => x.id === c) : undefined);
       if (!pr.campoEnlace) err(`${d} › campoEnlace`, "Elige el campo de la línea que apunta a la cabecera");
       else if (!campo(pr.campoEnlace)) err(`${d} › campoEnlace`, `${t.id}.${pr.campoEnlace} no existe`);
@@ -1017,7 +1074,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         if (c.buscarEn) {
           const m = esquema!.tablas.find((x) => x.id === c.buscarEn!.tabla);
           if (!m) err(dc, `La tabla ${c.buscarEn.tabla} no existe o no tiene acceso web`);
-          else for (const k of [c.buscarEn.campoValor, c.buscarEn.campoCodigo, c.buscarEn.campoTexto]) if (k && !m.campos.some((x) => x.id === k)) err(dc, `${m.id}.${k} no existe`);
+          else usos.tablas.add(m.id);
+          if (m) for (const k of [c.buscarEn.campoValor, c.buscarEn.campoCodigo, c.buscarEn.campoTexto]) if (k && !m.campos.some((x) => x.id === k)) err(dc, `${m.id}.${k} no existe`);
         }
       });
       for (const [k, v] of Object.entries(pr.valoresAlta ?? {})) {
@@ -1893,7 +1951,8 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
     validarManejadores();
   }
 
-  // Permisos por rol
+  paginaActual = null;
+  // Permisos por rol: lo que usan las páginas que VE ese rol (más lo que se usa fuera de páginas).
   if (esquema) {
     for (const rol of c.app.roles) {
       const perm = esquema.roles[rol.id];
@@ -1902,11 +1961,14 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         aviso(donde, `Sin permisos importados para este rol (velneo-esquema --rol ${rol.id}=${rol.apiKeyEnv})`);
         continue;
       }
-      for (const t of usos.tablas) if (!perm.tablas[t]?.includes("GET")) err(donde, `No puede leer la tabla ${t} (perfil de seguridad de la ruta)`);
-      for (const pr of usos.procesos) if (!perm.procesos.includes(pr)) err(donde, `No puede ejecutar el proceso ${pr}`);
-      for (const b of usos.busquedas) if (!perm.busquedas.includes(b)) err(donde, `No puede ejecutar la búsqueda ${b}`);
+      const ve = new Set(c.paginas.filter((p) => !esFormulario(p) && (!p.roles || p.roles.includes(rol.id))).map((p) => p.id));
+      const suyo = usosDeRol(ve, porPagina, sinPagina);
+      for (const t of suyo.tablas) if (!perm.tablas[t]?.includes("GET")) err(donde, `No puede leer la tabla ${t} (perfil de seguridad de la ruta)`);
+      for (const pr of suyo.procesos) if (!perm.procesos.includes(pr)) err(donde, `No puede ejecutar el proceso ${pr}`);
+      for (const b of suyo.busquedas) if (!perm.busquedas.includes(b)) err(donde, `No puede ejecutar la búsqueda ${b}`);
       for (const e of escrituras) {
         if (e.roles && !e.roles.includes(rol.id)) continue;
+        if (e.pagina && !ve.has(e.pagina)) continue;
         const verbos = perm.tablas[e.tabla] ?? [];
         const nombres = { POST: "dar altas", PATCH: "modificar", DELETE: "eliminar" } as const;
         const pedidos: readonly ("POST" | "PATCH" | "DELETE")[] = e.verbos ?? ["POST", "PATCH", ...(e.eliminar ? (["DELETE"] as const) : [])];
@@ -1922,5 +1984,18 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       }
     }
   }
-  return out;
+  return { problemas: out, porPagina, sinPagina, escrituras };
+}
+
+/** Lo que usa un rol: lo de las páginas que ve más lo de fuera de páginas. */
+export function usosDeRol(ve: ReadonlySet<string>, porPagina: ReadonlyMap<string, UsosVelneo>, sinPagina: UsosVelneo): UsosVelneo {
+  const r: UsosVelneo = { tablas: new Set(sinPagina.tablas), procesos: new Set(sinPagina.procesos), busquedas: new Set(sinPagina.busquedas) };
+  for (const id of ve) {
+    const u = porPagina.get(id);
+    if (!u) continue;
+    u.tablas.forEach((x) => r.tablas.add(x));
+    u.procesos.forEach((x) => r.procesos.add(x));
+    u.busquedas.forEach((x) => r.busquedas.add(x));
+  }
+  return r;
 }

@@ -114,6 +114,8 @@ export interface TablaEsquema {
   /** Inspector: «proyecto/ID» (p. ej. velneo_verp_2_dat/ART_M), como lo guarda Velneo en DOC_W.TAB. */
   idRef?: string;
   plurales?: PluralEsquema[];
+  /** Huella de lo que dice el inspector de esta tabla: si no cambia, no se relee su schema (actualización rápida). */
+  huellaInspector?: string;
   /** Inspector 1.1: lo que hace Velneo al grabar en esta tabla. */
   triggers?: TriggerEsquema[];
   actualizaciones?: ActualizacionEsquema[];

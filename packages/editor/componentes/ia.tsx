@@ -7,7 +7,7 @@
 import { AlertTriangle, BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Download, Hand, Loader2, Network, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { aplicarOperaciones, declaradoDeApp, estadoTareas, generarTodo, mezclarDeclarado, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaConOpciones, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
+import { aplicarOperaciones, rolesQueFaltan, declaradoDeApp, estadoTareas, generarTodo, mezclarDeclarado, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaConOpciones, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
 import { accionActualizarEsquema, enviarBorrador } from "@/app/acciones";
 import { useEditor } from "./estado";
 import { descargarTexto } from "@/lib/descargar";
@@ -199,7 +199,8 @@ function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setC
 
   const marcarPlan = (plan: PlanApp, estado: "aceptada" | "descartada") => setChat((c) => c.map((e) => (e.rol === "asistente" && e.tipo === "plan" && e.plan === plan ? { ...e, estado } : e)));
   const aceptarPlan = (plan: PlanApp) => {
-    ed.hacer([{ op: "cambiarApp", ruta: ["plan"], valor: plan }], "IA: plan de la app");
+    const nuevos = rolesQueFaltan(ed.app.app, plan);
+    ed.hacer([...(nuevos.length ? [{ op: "cambiarApp" as const, ruta: ["roles"], valor: [...ed.app.app.roles, ...nuevos] }] : []), { op: "cambiarApp", ruta: ["plan"], valor: plan }], "IA: plan de la app");
     marcarPlan(plan, "aceptada");
   };
   const generarPlan = () => {

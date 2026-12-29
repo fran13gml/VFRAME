@@ -5,7 +5,7 @@
  */
 import { ficheroDe, validarEstructura } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
-import { actualizarEsquema, diagnosticarApp, type DiagnosticoApp } from "@/lib/conexion";
+import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, type DiagnosticoApp } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
@@ -69,9 +69,19 @@ export async function enviarBorrador(appId: string, token: string | null, app: R
 }
 
 /** Vuelve a leer el esquema de Velneo (tras crear procesos, campos o dar permisos) y dice qué ha cambiado. */
-export async function accionActualizarEsquema(id: string): Promise<{ ok: true; cambios: string[] } | { ok: false; mensaje: string }> {
-  const r = await actualizarEsquema(id);
-  return r.ok ? { ok: true, cambios: r.cambios } : r;
+export async function accionActualizarEsquema(id: string, forzar = false): Promise<{ ok: true; cambios: string[]; sinCambios: boolean; segundos: number } | { ok: false; mensaje: string }> {
+  const r = await actualizarEsquema(id, undefined, forzar);
+  return r.ok ? { ok: true, cambios: r.cambios, sinCambios: r.sinCambios, segundos: r.segundos } : r;
+}
+
+/** Qué claves de rol (VELNEO_KEY_…) tienen valor en el .env de la app. Solo los nombres. */
+export async function accionClavesRoles(id: string): Promise<string[]> {
+  return clavesPresentes(id);
+}
+
+/** ¿Ha cambiado Velneo desde el último esquema? Barato: lo usa el vigilante del editor. null = no se puede saber. */
+export async function accionComprobarEsquema(id: string): Promise<boolean | null> {
+  return comprobarEsquema(id);
 }
 
 // ---------------------------------------------------------------- publicar (PUBLICAR-Y-DESPLEGAR.md)

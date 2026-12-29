@@ -8,7 +8,7 @@ import { BotonEstilo } from "./estilo";
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle, Users, Menu as MenuIcono } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
@@ -20,6 +20,9 @@ import { Icono } from "./iconos";
 import { MapaApp } from "./mapa";
 import { VistaPlan } from "./plan";
 import { VistaPropios } from "./propios";
+import { VistaMenu } from "./menu";
+import { VistaRoles } from "./roles";
+import { VigilanteEsquema } from "./vigilante-esquema";
 import { Lienzo } from "./lienzo";
 import { Panel } from "./panel";
 
@@ -72,6 +75,12 @@ function Marco(p: { origen: string; avisos: string[] }) {
             <button type="button" role="tab" aria-selected={centro === "propios"} className={centro === "propios" ? "activa" : ""} onClick={() => setCentro("propios")} title="Componentes y comandos propios de esta app">
               <Puzzle size={14} /> Propios
             </button>
+            <button type="button" role="tab" aria-selected={centro === "menu"} className={centro === "menu" ? "activa" : ""} onClick={() => setCentro("menu")} title="El menú de la app: grupos, orden, iconos y quién ve cada opción">
+              <MenuIcono size={14} /> Menú
+            </button>
+            <button type="button" role="tab" aria-selected={centro === "roles"} className={centro === "roles" ? "activa" : ""} onClick={() => setCentro("roles")} title="Roles: qué ve cada uno, qué permite su clave en Velneo y qué falta">
+              <Users size={14} /> Roles
+            </button>
             <button type="button" role="tab" aria-selected={centro === "datos"} className={centro === "datos" ? "activa" : ""} onClick={() => setCentro("datos")} title="Qué pide esta página a Velneo, por rol">
               <Database size={14} /> Datos
             </button>
@@ -87,6 +96,8 @@ function Marco(p: { origen: string; avisos: string[] }) {
           {centro === "datos" && <DatosPagina />}
           {centro === "plan" && <VistaPlan />}
           {centro === "propios" && <VistaPropios />}
+          {centro === "menu" && <VistaMenu />}
+          {centro === "roles" && <VistaRoles />}
           {centro === "eventos" &&
             (dividir ? (
               <div className="centro-dividido">
@@ -147,6 +158,7 @@ function Barra(p: { origen: string }) {
       </div>
       <div className="barra-grupo barra-derecha">
         {e.mensaje && <span className={`mensaje mensaje-${e.mensaje.tipo}`}>{e.mensaje.texto}</span>}
+        <VigilanteEsquema appId={e.appId} />
         <Problemas origen={p.origen} />
         <BotonPublicar />
         <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title="Guardar (Ctrl+S)">

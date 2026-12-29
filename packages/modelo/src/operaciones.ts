@@ -268,7 +268,9 @@ export class Historial {
     const r = aplicarOperaciones(app, ops);
     const ultima = this.pasado.at(-1);
     let pasado: EntradaHistorial[];
-    if (ultima && ops.length === 1 && ultima.hechas.length === 1 && mismaPropiedad(ultima.hechas[0]!, ops[0]!)) {
+    // Solo se agrupa lo que es «seguir tecleando» en el mismo sitio: misma propiedad y misma etiqueta (crear un rol y
+    // luego borrarlo tocan la misma propiedad, pero son dos pasos distintos).
+    if (ultima && ops.length === 1 && ultima.hechas.length === 1 && ultima.etiqueta === etiqueta && mismaPropiedad(ultima.hechas[0]!, ops[0]!)) {
       // Agrupar: se conserva la inversa original (deshacer vuelve al valor de antes de empezar a teclear).
       pasado = [...this.pasado.slice(0, -1), { etiqueta: ultima.etiqueta, hechas: [ops[0]!], inversas: ultima.inversas }];
     } else {

@@ -1268,3 +1268,54 @@ select.entrada { padding-right: 26px; }
 .plan-accion-pendiente { color: var(--texto-2); }
 .plan-campo { display: grid; gap: 3px; font-size: 12px; color: var(--texto-2); }
 .plan-ayuda-tipo { margin: 0; font-size: 12px; color: var(--texto-2); }
+
+/* Vigilante del esquema de Velneo */
+.vigilante-esquema { position: relative; }
+.vigilante-actualizando, .vigilante-comprobando { color: var(--acento); }
+.vigilante-error { color: #b42318; }
+.vigilante-pop .problemas-lista { display: grid; gap: 8px; padding: 10px; }
+.vigilante-aviso { position: fixed; right: 16px; bottom: 16px; z-index: 60; max-width: 440px; display: flex; gap: 10px; align-items: flex-start; background: var(--superficie, #fff); border: 1px solid var(--borde); border-left: 3px solid var(--acento); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px #0002; font-size: 13px; }
+.vigilante-aviso.diag-i-error { border-left-color: #b42318; }
+.vigilante-aviso ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* Roles */
+.rol-estado { font-size: 11px; }
+.rol-estado-ok, .rol-ok { color: #027a48; }
+.rol-estado-falta, .rol-falta { color: #b42318; }
+.rol-estado-aviso { color: #b54708; }
+.roles-nuevo { display: flex; gap: 4px; margin-top: 8px; }
+.roles-detalle { display: grid; gap: 14px; }
+.roles-nombre { font-weight: 600; max-width: 260px; }
+.roles-tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.roles-tarjeta { border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.roles-tarjeta h3, .roles-pendientes h3, .roles-h { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 0 0 6px; }
+.roles-tarjeta p { margin: 4px 0; }
+.roles-chips { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.chip-oculto { opacity: .45; text-decoration: line-through; }
+.roles-pendientes { border: 1px solid #fedf89; background: #fffaeb; border-radius: 10px; padding: 10px 14px; font-size: 13px; }
+.roles-pendientes ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.roles-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.roles-tabla th, .roles-tabla td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--borde); }
+.roles-tabla tr.falta td { background: #fef3f2; }
+
+/* Menú */
+.menu-previa { display: grid; gap: 8px; margin: 6px 0 10px; }
+.menu-grupo { display: grid; gap: 2px; }
+.menu-grupo-nombre { font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-2); border: 1px solid transparent; background: none; padding: 2px 4px; border-radius: 4px; }
+.menu-grupo-nombre:hover, .menu-grupo-nombre:focus { border-color: var(--borde); background: var(--superficie, #fff); }
+.menu-opcion { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; font-size: 13px; }
+.menu-opcion:hover { background: var(--acento-suave); }
+.menu-opcion.activo { background: var(--acento-suave); border-color: var(--acento-borde); }
+.menu-opcion.oculta { opacity: .4; }
+.menu-opcion.arrastrando { opacity: .5; }
+.menu-asa { cursor: grab; color: var(--texto-2); }
+.menu-detalle { display: grid; gap: 12px; max-width: 520px; }
+.roles-detalle .propios-editor-cabecera { flex-wrap: wrap; }
+.roles-detalle, .menu-detalle { min-width: 0; }
+.roles-vista .propios-detalle, .menu-vista .propios-detalle { overflow: auto; }
+.estado-esquema { display: inline-flex; align-items: center; gap: 5px; color: var(--exito); font-size: 12px; border: 0; background: transparent; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-family: inherit; }
+.estado-esquema:hover { background: #f1f3f6; }
+.estado-esquema.vigilante-manual { color: var(--texto-2); }
+/* Con Menú y Roles hay más pestañas: si no caben, se desplazan en vez de montarse. */
+.pestanas-centro { overflow-x: auto; scrollbar-width: thin; flex-wrap: nowrap; min-width: 0; }
+.pestanas-centro button { padding: 6px 10px; }
