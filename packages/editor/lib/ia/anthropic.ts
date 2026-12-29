@@ -14,10 +14,11 @@ interface Opciones {
   fetch?: typeof fetch;
 }
 
-type BloqueApi =
+type BloqueApi = (
   | { type: "text"; text: string }
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
-  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
+  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean }
+) & { cache_control?: { type: "ephemeral" } };
 
 const aApi = (b: BloqueIA): BloqueApi =>
   b.tipo === "texto"
@@ -41,7 +42,13 @@ export class ProveedorAnthropic implements ProveedorIA {
       max_tokens: p.maxTokens,
       system: p.sistema.map((s) => ({ type: "text", text: s.texto, ...(s.cachear ? { cache_control: { type: "ephemeral" } } : {}) })),
       tools: p.herramientas.map((h) => ({ name: h.nombre, description: h.descripcion, input_schema: h.entrada })),
-      messages: p.mensajes.map((m) => ({ role: m.rol === "usuario" ? "user" : "assistant", content: m.bloques.map(aApi) })),
+      // La conversación también va con caché: en cada vuelta del bucle (consultas, correcciones) se reenvía entera,
+      // y así solo se paga entero lo nuevo. Marca en el último bloque (la API admite 4 marcas; el sistema usa 2).
+      messages: p.mensajes.map((m, i) => {
+        const bloques = m.bloques.map(aApi);
+        if (i === p.mensajes.length - 1 && bloques.length) bloques[bloques.length - 1] = { ...bloques[bloques.length - 1]!, cache_control: { type: "ephemeral" } };
+        return { role: m.rol === "usuario" ? "user" : "assistant", content: bloques };
+      }),
     };
     const f = this.o.fetch ?? fetch;
     // Un reintento si Anthropic está saturado (429/529/5xx), con espera.

@@ -11,6 +11,7 @@ import type { EsquemaLock } from "@velneo-builder/conector";
 import { idDeTitulo } from "../plantillas-pagina.js";
 import { idLibre } from "../operaciones.js";
 import type { ModuloPlan, PaginaPlan, PersonaPlan, PlanApp } from "../plan-esquema.js";
+import { verTablas } from "./catalogo.js";
 
 type Tabla = EsquemaLock["tablas"][number];
 
@@ -107,6 +108,38 @@ export function verDominio(e: EsquemaLock | null, id: string): string {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/**
+ * Tablas que una petición va a necesitar, para dárselas a la IA de entrada y ahorrar viajes de «ver_tablas»:
+ * las que nombra (por id), sus líneas (plurales), de quién son líneas y sus maestros (primero los de las nombradas,
+ * luego los de las líneas). Sin esquema o sin tablas nombradas, ninguna.
+ */
+export function tablasDePeticion(e: EsquemaLock | null, texto: string, max = 12): string[] {
+  if (!e || !texto) return [];
+  const existe = new Map(e.tablas.map((t) => [t.id, t]));
+  const nombradas = [...new Set(texto.match(/\b[A-Z][A-Z0-9_]{2,}\b/g) ?? [])].filter((id) => existe.has(id));
+  if (!nombradas.length) return [];
+  const r: string[] = [];
+  const poner = (id: string | undefined) => {
+    if (id && existe.has(id) && !r.includes(id) && r.length < max) r.push(id);
+  };
+  nombradas.forEach(poner);
+  const lineas = nombradas.flatMap((id) => (existe.get(id)!.plurales ?? []).map((p) => p.tabla));
+  lineas.forEach(poner);
+  for (const t of e.tablas) if ((t.plurales ?? []).some((p) => nombradas.includes(p.tabla))) poner(t.id);
+  const maestros = (ids: string[]) => ids.flatMap((id) => (existe.get(id)?.campos ?? []).filter((c) => c.enlace && c.enlace.tipo !== "estatica" && c.enlace.tabla !== id).map((c) => c.enlace!.tabla));
+  maestros(nombradas).forEach(poner);
+  maestros(lineas).forEach(poner);
+  return r;
+}
+
+/** Lo que se le da a la IA de entrada para una petición: la estructura de las tablas que va a necesitar. */
+export function contextoDePeticion(e: EsquemaLock | null, texto: string): string {
+  const ids = tablasDePeticion(e, texto);
+  if (!ids.length) return "";
+  const nombradas = ids.filter((id) => new RegExp(`\\b${id}\\b`).test(texto)).slice(0, 4);
+  return `# TABLAS YA CONSULTADAS PARA ESTA PETICIÓN (no las pidas con ver_tablas ni ver_dominio; consulta solo otras si de verdad te faltan)\n${verTablas(e, ids)}\n\n## Su vecindad\n${nombradas.map((id) => verDominio(e, id)).join("\n")}`;
 }
 
 /** Resumen de las tablas para el sistema de la IA: todas si son pocas; si no, las `max` primeras del ranking. */

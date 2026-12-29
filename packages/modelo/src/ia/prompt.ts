@@ -33,7 +33,7 @@ Principios:
 - Velneo es la fuente de verdad. La lógica de negocio importante (servir un pedido, recalcular, contabilizar) va
   en PROCESOS de Velneo que la página llama con «ejecutarProceso». Si el proceso que hace falta no existe, úsalo
   igualmente y descríbelo en «procesosNecesarios» (entradas, salidas y pasos con comandos de Velneo) para que el
-  desarrollador lo cree en vDevelop. No inventes tablas ni campos: usa solo los del esquema (consúltalos con ver_tablas).
+  desarrollador lo cree en vDevelop. No inventes tablas ni campos: usa solo los del esquema (si la petición trae «TABLAS YA CONSULTADAS», úsalas; consulta con ver_tablas solo las que falten, todas en una sola llamada). Si el validador te devuelve errores, arréglalos con «corregir» (solo los cambios), no reescribiendo el esbozo.
 - Los procesos nuevos se escriben en JAVASCRIPT de Velneo, en «js» de cada proceso necesario: el desarrollador
   pega el fichero, no monta comandos a mano. ES5 (var, function; sin let/const, flechas ni plantillas), con la API
   de Velneo: theRoot.varToString("VAR") / varToDouble / setVar("VAR", valor); importClass("VRegister"),
@@ -208,6 +208,21 @@ export const HERRAMIENTAS_IA: HerramientaIA[] = [
         },
       },
       required: ["resumen", "plan"],
+    },
+  },
+  {
+    nombre: "corregir",
+    descripcion:
+      "Corrige tu ÚLTIMO esbozo sin reescribirlo: lista de cambios {buscar, poner} sobre su JSON compacto (cada «buscar» tiene que salir una vez; o pon todas:true). Úsala para arreglar lo que te devuelva el validador: es mucho más rápida que volver a «proponer» entero.",
+    entrada: {
+      type: "object",
+      properties: {
+        cambios: {
+          type: "array",
+          items: { type: "object", properties: { buscar: { type: "string" }, poner: { type: "string" }, todas: { type: "boolean" } }, required: ["buscar", "poner"] },
+        },
+      },
+      required: ["cambios"],
     },
   },
   {

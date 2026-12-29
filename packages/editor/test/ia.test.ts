@@ -22,6 +22,27 @@ async function todo(peticion: string, paginaAbierta?: string) {
 }
 
 describe("bucle del generador", () => {
+  it("un campo mal escrito lo arregla VFRAME sin otra vuelta de la IA", async () => {
+    const ev = await todo("una pantalla de artículos con un campo mal escrito");
+    expect(ev.some((e) => e.tipo === "estado" && e.texto === "Arreglados sin IA: ART_M.PVPP → PVP")).toBe(true);
+    expect(ev.some((e) => e.tipo === "estado" && e.texto.startsWith("Corrigiendo"))).toBe(false);
+    const f = ev.at(-1)!;
+    expect(f.tipo === "propuesta" && f.propuesta.problemas.filter((p) => p.nivel === "error")).toEqual([]);
+  });
+
+  it("las tablas que nombra la petición van de entrada, sin consultarlas", async () => {
+    const vistos: string[] = [];
+    const proveedor = new ProveedorSimulado();
+    const orig = proveedor.conversar.bind(proveedor);
+    proveedor.conversar = async (p) => {
+      vistos.push(p.mensajes[0]!.bloques.map((b) => (b.tipo === "texto" ? b.texto : "")).join("\n"));
+      return orig(p);
+    };
+    for await (const _ of generar({ proveedor, app: app(), esquema: esquema(), historial: [], peticion: "una lista de ART_M" })) void _;
+    expect(vistos[0]).toContain("TABLAS YA CONSULTADAS");
+    expect(vistos[0]).toMatch(/ART_M «/);
+  });
+
   it("consulta la tabla, propone y entrega una propuesta válida con su menú", async () => {
     const ev = await todo("quiero una pantalla con los artículos y su precio");
     expect(ev.filter((e) => e.tipo === "estado").map((e) => (e as { texto: string }).texto)).toEqual(expect.arrayContaining(["Mirando las tablas ART_M", "Comprobando la propuesta con el validador…"]));
@@ -56,6 +77,8 @@ describe("bucle del generador", () => {
   it("si el validador rechaza, la IA recibe los problemas y corrige", async () => {
     const ev = await todo("una pantalla mal hecha");
     expect(ev.some((e) => e.tipo === "estado" && e.texto.startsWith("Corrigiendo 1 problema"))).toBe(true);
+    // La IA corrige solo lo que falla, sin reescribir el esbozo.
+    expect(ev.some((e) => e.tipo === "estado" && e.texto === "Aplicando las correcciones…")).toBe(true);
     const f = ev.at(-1)!;
     expect(f.tipo === "propuesta" && f.propuesta.problemas.filter((p) => p.nivel === "error")).toEqual([]);
   });
@@ -93,7 +116,7 @@ describe("proveedor Claude (API de mensajes)", () => {
     expect(c.cuerpo.system[0]).toEqual({ type: "text", text: "catálogo", cache_control: { type: "ephemeral" } });
     expect(c.cuerpo.system[1]).toEqual({ type: "text", text: "app" });
     expect(c.cuerpo.tools[0]).toEqual({ name: "ver_tablas", description: "d", input_schema: { type: "object" } });
-    expect(c.cuerpo.messages[2].content[0]).toEqual({ type: "tool_result", tool_use_id: "a", content: "no", is_error: true });
+    expect(c.cuerpo.messages[2].content[0]).toEqual({ type: "tool_result", tool_use_id: "a", content: "no", is_error: true, cache_control: { type: "ephemeral" } });
     expect(r).toEqual({
       bloques: [{ tipo: "texto", texto: "Miro" }, { tipo: "herramienta", id: "tu1", nombre: "ver_tablas", entrada: { tablas: ["ART_M"] } }],
       parada: "herramienta",

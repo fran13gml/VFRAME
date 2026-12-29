@@ -5,6 +5,16 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-29 — IA más rápida: tablas de entrada, arreglos sin IA, «corregir» y caché de la conversación
+
+Tras la prueba de Frankie (tardaba mucho «mirando tablas» y «corrigiendo»):
+- **A. Tablas de entrada** (`tablasDePeticion`/`contextoDePeticion`): las tablas que nombra la petición, sus líneas, de quién son líneas y sus maestros (máx. 12) van con la petición, con la vecindad de las nombradas. La IA ya no las consulta.
+- **B1. Arreglos sin IA** (`autoCorregir`): campo o tabla mal escrito con un candidato claro (mayúsculas, una letra, o el nombre en vez del id) → VFRAME lo cambia en el esbozo (también en fórmulas `#CAMPO`) y recompila. Sin vuelta de IA.
+- **B2. Pistas** (`conPistas`): los errores que quedan llevan los campos parecidos («¿quizá CAN_PEN?»).
+- **B3. Herramienta «corregir»** (`aplicarReemplazos`): la IA manda solo los cambios {buscar, poner} sobre su último esbozo, en vez de reescribirlo entero. Con el error va el esbozo actual en JSON compacto.
+- **Caché de la conversación**: marca de caché en el último bloque de cada petición a Anthropic; cada vuelta del bucle solo paga entero lo nuevo.
+- **Triggers**: sondeo 11 (`velneo/FWK_SONDEO_TRIGGERS.js`) para ver cómo da Velneo los eventos de tabla (TypeTrigger, instructionDescription, objectsUsed) antes de meterlos en el inspector [VALIDAR].
+
 ## 2026-12-28 — Plan: escribir a mano, roles nuevos, «Generar todo» y vista más clara
 
 Tras la primera prueba real de Frankie:

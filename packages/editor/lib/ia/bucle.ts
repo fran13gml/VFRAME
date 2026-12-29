@@ -5,7 +5,7 @@
  */
 import "server-only";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { compilarEsbozo, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, leerPreguntas, revisarPlan, sistemaIA, type PlanApp, type PreguntaConOpciones, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo } from "@velneo-builder/modelo";
+import { aplicarReemplazos, autoCorregir, compilarEsbozo, conPistas, contextoDePeticion, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, leerPreguntas, revisarPlan, sistemaIA, type PlanApp, type PreguntaConOpciones, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo } from "@velneo-builder/modelo";
 import { buscarDocVelneo, docVelneoActiva, leerDocVelneo } from "./doc-velneo";
 import { ErrorProveedor, type BloqueIA, type MensajeIA, type ProveedorIA, type UsoIA } from "./proveedor";
 
@@ -74,12 +74,17 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
     else mensajes.push({ rol: t.rol, bloques: [{ tipo: "texto", texto: t.texto }] });
   }
   if (mensajes[0]?.rol === "asistente") mensajes.shift();
+  // Las tablas que la petición va a necesitar, de entrada: así la IA no gasta viajes en «ver_tablas».
+  const previo = contextoDePeticion(o.esquema, o.peticion);
+  if (previo) mensajes.at(-1)!.bloques.push({ tipo: "texto", texto: previo });
   const uso: UsoIA = o.uso ?? { entrada: 0, salida: 0, cache: 0 };
   uso.cacheEscrita ??= 0;
   uso.llamadas ??= 0;
   let correcciones = 0;
   let ultima: PropuestaIA | null = null;
   let impactoOfrecido = false;
+  /** El último esbozo entregado (sobre él se aplican las correcciones de «corregir»). */
+  let esbozoAnterior: unknown = null;
   const herramientas = docVelneoActiva() ? [...HERRAMIENTAS_IA, ...HERRAMIENTAS_DOC_VELNEO] : HERRAMIENTAS_IA;
 
   yield { tipo: "estado", texto: `Pensando con ${o.proveedor.nombre}…` };
@@ -125,16 +130,46 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
         yield { tipo: "plan", resumen: String(h.entrada.resumen ?? ""), plan: rp.plan, avisos: rp.avisos, uso };
         return;
       }
-      if (h.nombre !== "proponer") {
+      if (h.nombre !== "proponer" && h.nombre !== "corregir") {
         yield { tipo: "estado", texto: describirConsulta(h.nombre, h.entrada) };
         const contenido =
           h.nombre === "buscar_doc_velneo" ? await buscarDocVelneo(String(h.entrada.texto ?? ""), o.fetchDoc) : h.nombre === "leer_doc_velneo" ? await leerDocVelneo(String(h.entrada.url ?? ""), o.fetchDoc) : ejecutarHerramientaConsulta(h.nombre, h.entrada, o.app, o.esquema);
         resultados.push({ tipo: "resultado", id: h.id, contenido });
         continue;
       }
+      let esbozo: unknown;
+      if (h.nombre === "corregir") {
+        const a = aplicarReemplazos(esbozoAnterior, h.entrada.cambios);
+        if (a.error) {
+          correcciones++;
+          if (correcciones > MAX_CORRECCIONES + 1) {
+            yield ultima ? { tipo: "propuesta", propuesta: ultima, uso } : { tipo: "error", mensaje: `La IA no ha sabido corregir su propuesta: ${a.error}` };
+            return;
+          }
+          resultados.push({ tipo: "resultado", id: h.id, error: true, contenido: a.error });
+          continue;
+        }
+        esbozo = a.esbozo;
+        yield { tipo: "estado", texto: "Aplicando las correcciones…" };
+      } else esbozo = h.entrada.esbozo;
       yield { tipo: "estado", texto: "Comprobando la propuesta con el validador…" };
-      const esbozo = h.entrada.esbozo;
-      const c = compilarEsbozo(o.app, o.esquema, esbozo);
+      let c = compilarEsbozo(o.app, o.esquema, esbozo);
+      // Lo que tiene arreglo claro (un campo o una tabla mal escrita) lo arregla VFRAME, sin otra vuelta de la IA.
+      const errores0 = c.problemas.filter((p) => p.nivel === "error");
+      let arreglos: string[] = [];
+      if (errores0.length) {
+        const a = autoCorregir(esbozo, errores0, o.esquema);
+        if (a.cambios.length) {
+          const c2 = compilarEsbozo(o.app, o.esquema, a.esbozo);
+          if (c2.problemas.filter((p) => p.nivel === "error").length < errores0.length) {
+            yield { tipo: "estado", texto: `Arreglados sin IA: ${a.cambios.join(", ")}` };
+            esbozo = a.esbozo;
+            c = c2;
+            arreglos = a.cambios;
+          }
+        }
+      }
+      esbozoAnterior = esbozo;
       const e = (esbozo ?? {}) as { resumen?: string; preguntas?: unknown; procesosNecesarios?: ProcesoNecesario[]; cambiosVelneo?: CambioVelneo[] };
       const sinCambios = !c.ops.length && !c.problemas.length;
       const preguntas = leerPreguntas(e.preguntas);
@@ -157,7 +192,7 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
       if ((errores.length || !c.ops.length) && correcciones < MAX_CORRECCIONES) {
         correcciones++;
         yield { tipo: "estado", texto: `Corrigiendo ${errores.length || 1} problema${errores.length === 1 ? "" : "s"} (vuelta ${correcciones} de ${MAX_CORRECCIONES})…` };
-        resultados.push({ tipo: "resultado", id: h.id, error: true, contenido: errores.length ? `El validador de VFRAME rechaza la propuesta. Corrige esto y vuelve a llamar a «proponer» con el esbozo COMPLETO:\n${listaProblemas(errores)}` : "La propuesta no cambia nada: entrega páginas o retoques, o preguntas si falta información." });
+        resultados.push({ tipo: "resultado", id: h.id, error: true, contenido: errores.length ? `El validador de VFRAME rechaza la propuesta.${arreglos.length ? ` (Ya he arreglado yo: ${arreglos.join(", ")}; tu esbozo actual los lleva.)` : ""} Arregla esto con «corregir» (solo los cambios, sobre este JSON compacto):\n${listaProblemas(conPistas(errores, o.esquema))}\n\nTu esbozo actual:\n${JSON.stringify(esbozo)}` : "La propuesta no cambia nada: entrega páginas o retoques, o preguntas si falta información." });
         continue;
       }
       // Válida: antes de entregarla, una vuelta para que mire a qué más afecta (la app es un todo).
@@ -167,7 +202,7 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
         resultados.push({
           tipo: "resultado",
           id: h.id,
-          contenido: `La propuesta es válida. Pero afecta a otras partes de la app:\n${impactoComoTexto(ultima.impactos)}\nSi para que la app funcione como un todo hay que cambiar alguna, vuelve a llamar a «proponer» con el esbozo COMPLETO incluyendo esos retoques. Si alguna no hace falta, no la incluyas y explica brevemente por qué en tu respuesta (sin llamar a herramientas).`,
+          contenido: `La propuesta es válida. Pero afecta a otras partes de la app:\n${impactoComoTexto(ultima.impactos)}\nSi para que la app funcione como un todo hay que cambiar alguna, añade esos retoques con «corregir» (o «proponer» con el esbozo completo). Si alguna no hace falta, no la incluyas y explica brevemente por qué en tu respuesta (sin llamar a herramientas).`,
         });
         continue;
       }

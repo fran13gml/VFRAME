@@ -140,14 +140,15 @@ export class ProveedorSimulado implements ProveedorIA {
             procesosNecesarios: PROCESO,
           },
         });
-      return llamar("proponer", { esbozo: { resumen: "Página con la lista de artículos y su precio, en el menú de Almacén.", paginas: [paginaArticulos(peticion.includes("mal") ? "PRECIO_INVENTADO" : "PVP")] } });
+      return llamar("proponer", { esbozo: { resumen: "Página con la lista de artículos y su precio, en el menú de Almacén.", paginas: [paginaArticulos(peticion.includes("mal escrito") ? "PVPP" : peticion.includes("mal") ? "PRECIO_INVENTADO" : "PVP")] } });
     }
     // Revisión del impacto: conectar la lista con la ficha que ya existe (o explicar por qué no).
     if (r.contenido.startsWith("La propuesta es válida")) {
       if (peticion.includes("sola")) return { bloques: [{ tipo: "texto", texto: "No la enlazo con la ficha: es una consulta rápida." }], parada: "fin", uso };
       return llamar("proponer", { esbozo: { resumen: "Página con la lista de artículos; cada fila abre la ficha de artículo que ya existe.", paginas: [paginaArticulos(peticion.includes("proceso") ? "PVP" : "PVP", peticion.includes("proceso") ? "ART_RECALCULAR_IA" : undefined, true)], ...(peticion.includes("proceso") ? { procesosNecesarios: PROCESO } : {}) } });
     }
-    // Problemas del validador: corregir (el campo inventado por PVP).
+    // Problemas del validador: corregir solo lo que falla (el campo inventado por PVP), sin reescribir el esbozo.
+    if (r.error && r.contenido.includes("Tu esbozo actual")) return llamar("corregir", { cambios: [{ buscar: '"PRECIO_INVENTADO"', poner: '"PVP"', todas: true }] });
     if (r.error) return llamar("proponer", { esbozo: { resumen: "Corregido: el precio es el campo PVP.", paginas: [paginaArticulos("PVP")] } });
     return { bloques: [{ tipo: "texto", texto: "Hecho." }], parada: "fin", uso };
   }

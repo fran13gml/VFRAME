@@ -157,7 +157,7 @@ describe("lo que se le enseña a la IA (solo estructura)", () => {
     expect(bloques[0]!.texto).toContain("# COMANDOS");
     expect(bloques[1]!.texto).toContain("ART_M");
     expect(bloques[1]!.texto).toContain("PÁGINA ABIERTA EN EL EDITOR: articulos");
-    expect(HERRAMIENTAS_IA.map((h) => h.nombre)).toEqual(["ver_tablas", "ver_procesos", "ver_pagina", "ver_relaciones", "ver_dominio", "proponer_plan", "proponer"]);
+    expect(HERRAMIENTAS_IA.map((h) => h.nombre)).toEqual(["ver_tablas", "ver_procesos", "ver_pagina", "ver_relaciones", "ver_dominio", "proponer_plan", "corregir", "proponer"]);
     expect(bloques[1]!.texto).toMatch(/- articulos: tablas ART_M; .*abre ficha_articulo/);
     expect(ejecutarHerramientaConsulta("ver_relaciones", { objeto: "ART_M" }, a, esquema())).toBe("Tabla ART_M: lo usan articulos, ficha_articulo.");
     expect(ejecutarHerramientaConsulta("ver_relaciones", { objeto: "ficha_articulo" }, a, esquema())).toMatch(/^Página ficha_articulo \(\/articulo\/:clave\?\): la abren articulos/);
