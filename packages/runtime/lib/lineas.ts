@@ -87,7 +87,7 @@ export function columnasVista(t: TablaEsquema | undefined, pr: PropsLineas): Col
       tipo: def?.tipo ?? "texto",
       decimales: def?.velneo.decimales ?? 0,
       longitud: def?.velneo.longitud ?? 0,
-      editable: !!c.editable && !!def && !def.calculado && c.campo !== pr.campoEnlace,
+      editable: !!c.editable && !!def && !def.calculado && !def.rellenaVelneo && c.campo !== pr.campoEnlace,
       buscador: !!c.buscarEn,
     };
     if (c.ancho) v.ancho = c.ancho;

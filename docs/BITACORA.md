@@ -5,6 +5,15 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-29 — Inspector 1.1: triggers y actualizaciones de Velneo
+
+Sondeos 11 y 11b (HALLAZGOS-TRIGGERS.md): 291 triggers y 109 actualizaciones (574 componentes) en vERP_2.
+- **FWK_INSPECTOR, contrato 1.1**: cada tabla trae `triggers` ({id, tipo, rems, lineas activas {n, t}}) y `actualizaciones` ({id, nombre, campoEnlazado, componentes {campo, modo, formula, condicion}}). Modo 0 = acumulado, 1 = absoluto (comprobado con los datos: `ENT.TLF = #VAL` es absoluto).
+- **Conector**: `TablaEsquema.triggers` (operación, cuándo, intención, líneas sangradas, procesos que llama) y `actualizaciones` (con la tabla destino resuelta por el enlace del campo). `CampoEsquema.rellenaVelneo`: destino de una actualización o rellenado SIEMPRE por un trigger anterior (instrucción de primer nivel; los de dentro de un If son valores por defecto y siguen editables).
+- **Modelo**: `resumenLogica` y `escribeVelneo`; `ver_tablas` enseña a la IA lo que hace Velneo al grabar y marca `(velneo)` los campos; regla nueva en el prompt (no editar esos campos, mover stock creando la ficha origen, no duplicar lógica). Validador: aviso si se edita o graba un campo que escribe Velneo. Asistente y plantillas: esos campos van como dato.
+- **Runtime**: los campos `rellenaVelneo` no se editan (fichas, líneas, «Modificar campo…», acción de servidor), con el motivo en el título.
+- Pendiente [VALIDAR]: qué devuelve `sysUserName` en los triggers cuando graba la API (65 triggers lo usan para MOD_USR).
+
 ## 2026-12-29 — IA más rápida: tablas de entrada, arreglos sin IA, «corregir» y caché de la conversación
 
 Tras la prueba de Frankie (tardaba mucho «mirando tablas» y «corrigiendo»):

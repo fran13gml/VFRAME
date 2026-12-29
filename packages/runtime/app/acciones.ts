@@ -431,6 +431,7 @@ export async function modificarEnBloque(e: { pagina: string; nodo: string; camin
   const def = t?.campos.find((x) => x.id === e.campo);
   if (!t || !def) return { ok: false, mensaje: `${fuente.tabla} no tiene el campo ${e.campo}` };
   if (def.calculado) return { ok: false, mensaje: `${e.campo} es un campo calculado` };
+  if (def.rellenaVelneo) return { ok: false, mensaje: `${e.campo} lo escribe Velneo (${def.rellenaVelneo})` };
   const conv = convertir(def, typeof e.valor === "string" ? e.valor.slice(0, 2000) : "");
   if (!conv.ok) return { ok: false, mensaje: `${def.nombre || e.campo}: ${conv.mensaje}` };
   const vistas = new Map<string, string | number>();

@@ -11,7 +11,7 @@
  */
 import { VelneoError } from "../errores.js";
 import type { ClienteVelneo } from "../index.js";
-import type { AvisoEsquema, TablaEsquema, TipoSemantico, TipoTabla } from "./tipos.js";
+import type { AvisoEsquema, EsquemaLock, TablaEsquema, TipoSemantico, TipoTabla, TriggerEsquema } from "./tipos.js";
 
 export const PROCESO_INSPECTOR = "FWK_INSPECTOR";
 /** Una llamada tarda ~20 s con vERP; se deja margen. */
@@ -46,6 +46,9 @@ export interface TablaInspector {
   campos: CampoInspector[];
   indices: { id: string; nombre: string; tipo: string; partes: { campo: string | null }[] | null }[];
   plurales: { id: string; nombre: string; tabla: string; indice: string }[];
+  /** Contrato 1.1. */
+  triggers?: { id: string; tipo: string; rems: string[]; lineas: { n: number; t: string }[] }[];
+  actualizaciones?: { id: string; nombre: string; campoEnlazado: string; componentes: { campo: string; modo: string; formula: string; condicion: string }[] }[];
 }
 
 export interface EsquemaInspector {
@@ -178,7 +181,19 @@ export function enriquecerConInspector(tablas: TablaEsquema[], ins: EsquemaInspe
       .map((p) => ({ id: p.id, nombre: p.nombre, tabla: idDeRef(p.tabla), indice: p.indice }))
       .filter((p) => enApi.has(p.tabla));
     if (plurales.length) t.plurales = plurales;
+
+    const triggers = (it.triggers ?? []).map(leerTrigger).filter((x): x is TriggerEsquema => !!x);
+    if (triggers.length) t.triggers = triggers;
+    const acts = (it.actualizaciones ?? []).map((a) => ({
+      id: a.id,
+      nombre: a.nombre,
+      campoEnlazado: a.campoEnlazado,
+      tabla: t.campos.find((c) => c.id === a.campoEnlazado)?.enlace?.tabla ?? null,
+      componentes: a.componentes.filter((c) => c.campo).map((c) => ({ campo: c.campo, modo: c.modo === "1" ? ("absoluto" as const) : ("acumulado" as const), formula: c.formula, condicion: c.condicion })),
+    }));
+    if (acts.length) t.actualizaciones = acts;
   }
+  marcarRellenaVelneo({ tablas });
 
   const resumen = (codigo: string, lista: string[], mensaje: string) => {
     if (lista.length) avisos.push({ codigo, objeto: lista.slice(0, 5).join(", ") + (lista.length > 5 ? "…" : ""), mensaje: `${lista.length} ${mensaje}` });
@@ -187,4 +202,64 @@ export function enriquecerConInspector(tablas: TablaEsquema[], ins: EsquemaInspe
   resumen("ENLACE_FUERA_DE_LA_API", destinoFuera, "enlaces a tablas que este perfil no publica: sin buscador ni datos del maestro");
   resumen("ESTATICA_SIN_TABLA", estaticasSinTabla, "enlaces a tabla estática sin saber cuál [VALIDAR]: se usan como texto");
   for (const a of ins.avisos ?? []) avisos.push({ codigo: `INSPECTOR_${a.codigo}`, objeto: a.objeto, mensaje: a.mensaje });
+}
+
+// ---------------------------------------------------------------- lógica de Velneo (contrato 1.1)
+
+const OPERACIONES: Record<string, TriggerEsquema["operacion"]> = { alta: "alta", modificación: "modificacion", modificacion: "modificacion", baja: "baja" };
+
+/** «Modificación: Anterior a una modificación de ficha» → {modificacion, antes}. Sondeo 11. */
+export function momentoTrigger(tipo: string): Pick<TriggerEsquema, "operacion" | "cuando"> | null {
+  const m = /^\s*([^:]+):\s*(\S+)/.exec(tipo);
+  const operacion = m ? OPERACIONES[m[1]!.trim().toLowerCase()] : undefined;
+  if (!operacion) return null;
+  const c = m![2]!.toLowerCase();
+  const cuando = c.startsWith("anterior") ? "antes" : c.startsWith("interno") ? "interno" : c.startsWith("posterior") ? "despues" : null;
+  return cuando ? { operacion, cuando } : null;
+}
+
+function leerTrigger(tr: NonNullable<TablaInspector["triggers"]>[number]): TriggerEsquema | null {
+  const m = momentoTrigger(tr.tipo);
+  if (!m) return null;
+  const lineas = tr.lineas.map((l) => `${"  ".repeat(Math.max(0, l.n))}${l.t}`);
+  const procesos = new Set<string>();
+  for (const l of tr.lineas) {
+    for (const x of l.t.matchAll(/Ejecutar proceso \(\s*([A-Za-z0-9_]+)@/g)) procesos.add(x[1]!);
+    for (const x of l.t.matchAll(/fun:([A-Za-z0-9_]+)@/g)) procesos.add(x[1]!);
+  }
+  return { id: tr.id, ...m, intencion: tr.rems, lineas, procesos: [...procesos] };
+}
+
+/**
+ * Marca los campos que escribe Velneo solo: destinos de actualizaciones (acumulados o absolutos) y los que un trigger
+ * anterior al alta o a la modificación rellena SIEMPRE (instrucción de primer nivel, no dentro de un If).
+ * Un trigger que rellena un campo solo a veces (valores por defecto) no lo marca: se puede seguir editando.
+ */
+export function marcarRellenaVelneo(e: Pick<EsquemaLock, "tablas">): void {
+  const porId = new Map(e.tablas.map((t) => [t.id, t]));
+  const motivos = new Map<string, string[]>();
+  const anotar = (tabla: string, campo: string, motivo: string) => {
+    const k = `${tabla}.${campo}`;
+    const l = motivos.get(k) ?? [];
+    if (!l.includes(motivo)) l.push(motivo);
+    motivos.set(k, l);
+  };
+  for (const t of e.tablas) {
+    for (const a of t.actualizaciones ?? []) {
+      if (!a.tabla) continue;
+      for (const c of a.componentes) anotar(a.tabla, c.campo, `${c.modo === "acumulado" ? "acumula" : "lo pone"} la actualización desde ${t.id}${c.condicion.trim() ? ` (si ${c.condicion.trim()})` : ""}`);
+    }
+    for (const tr of t.triggers ?? []) {
+      if (tr.cuando !== "antes" || tr.operacion === "baja") continue;
+      for (const l of tr.lineas) {
+        const m = /^Modificar campo \(\s*([A-Za-z0-9_]+)\s*,/.exec(l);
+        if (m) anotar(t.id, m[1]!, `lo rellena el trigger anterior ${tr.operacion === "alta" ? "al alta" : "a la modificación"}`);
+      }
+    }
+  }
+  for (const [k, l] of motivos) {
+    const [tabla, campo] = k.split(".") as [string, string];
+    const c = porId.get(tabla)?.campos.find((x) => x.id === campo);
+    if (c) c.rellenaVelneo = l.slice(0, 3).join("; ") + (l.length > 3 ? `; y ${l.length - 3} más` : "");
+  }
 }

@@ -160,7 +160,7 @@ function destinoEnlace(c: CampoEsquema, esquema: EsquemaLock | null): { tipo: "e
  */
 export function nodoParaCampo(esquema: EsquemaLock | null, tabla: TablaEsquema | null | undefined, campo: string): { tipo: string; props: Record<string, unknown> } {
   const def = tabla?.campos.find((c) => c.id === campo);
-  const d = def && !def.calculado ? destinoEnlace(def, esquema) : null;
+  const d = def && !def.calculado && !def.rellenaVelneo ? destinoEnlace(def, esquema) : null;
   if (d?.tipo === "maestro") return { tipo: "buscadorMaestro", props: { campo, tabla: d.id } };
   if (d?.tipo === "estatica") return d.items <= 4 ? { tipo: "opciones", props: { campo, origen: "estatica", estatica: d.id, disposicion: "horizontal" } } : { tipo: "combo", props: { campo, origen: "estatica", estatica: d.id } };
   return { tipo: "campo", props: { campo } };
@@ -171,7 +171,7 @@ export function controlesPara(c: CampoEsquema, esquema: EsquemaLock | null): Con
   if (c.tipo === "binario") return [];
   if (c.tipo === "imagen" || (c.tipo === "objeto" && PARECE_IMAGEN.test(c.id))) return ["imagen"];
   if (c.tipo === "objeto") return ["dato"];
-  if (c.calculado) return ["dato"];
+  if (c.calculado || c.rellenaVelneo) return ["dato"];
   const d = destinoEnlace(c, esquema);
   if (d?.tipo === "estatica") return d.items <= 4 ? ["opciones", "combo", "dato"] : ["combo", "opciones", "dato"];
   if (d?.tipo === "maestro") return ["buscadorMaestro", "combo", "dato"];
@@ -203,6 +203,7 @@ export function proponerCampos(tabla: TablaEsquema, esquema: EsquemaLock | null,
     else if (c.id === clave) motivo = "Clave: la pone Velneo";
     else if (SISTEMA.test(c.id)) motivo = "Técnico (alta, modificación, empresa…)";
     else if (c.calculado) motivo = "Calculado (solo lectura)";
+    else if (c.rellenaVelneo) motivo = `Lo escribe Velneo: ${c.rellenaVelneo}`;
     else if (c.tipo === "objeto" && control !== "imagen") motivo = "Objeto: texto largo o binario (lo dirá el inspector)";
     else if (marcados >= MAXIMO_PRESELECCION) motivo = `Se marcan de entrada los ${MAXIMO_PRESELECCION} primeros`;
     const incluido = motivo === null;

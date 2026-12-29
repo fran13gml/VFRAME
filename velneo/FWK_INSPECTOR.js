@@ -1,4 +1,5 @@
-// FWK_INSPECTOR — inspector de esquema de VFRAME (contrato 1.0, claude/INSPECTOR-ESQUEMA-CONTRATO.md).
+// FWK_INSPECTOR — inspector de esquema de VFRAME (contrato 1.1, claude/INSPECTOR-ESQUEMA-CONTRATO.md).
+// 1.1 (2026-12-29): cada tabla trae sus triggers y sus actualizaciones (sondeo 11, HALLAZGOS-TRIGGERS.md).
 //
 // Proceso JavaScript de Velneo 38. Devuelve la ESTRUCTURA de la solución (nunca datos de negocio,
 // salvo los ítems de las tablas estáticas): tablas, campos con su enlace (tabla maestra), plurales,
@@ -25,7 +26,7 @@
 // Todo lo que no se puede leer va a "avisos": un fallo parcial no tumba el resultado.
 // [VALIDAR] marca lo no documentado por Velneo; el resultado lleva datos crudos para comprobarlo.
 
-var CONTRATO = "1.0";
+var CONTRATO = "1.1";
 // Tamaño de cada trozo de RESULTADO. Se puede pedir con la variable de entrada TAM_PARTE (numérica);
 // 0 = este valor. Cada trozo recorre la solución entera (≈20 s con vERP), así que conviene pocos trozos.
 var TAM_PARTE_DEFECTO = 2000000; // [VALIDAR] tamaño máximo de una variable de salida
@@ -229,6 +230,75 @@ function partesIndice(oTabla, idIndice, camposTabla) {
   }, null);
 }
 
+// ---------- Lógica de la tabla: triggers y actualizaciones (sondeo 11) ----------
+var MAX_LINEAS_TRIGGER = 80;
+var MAX_TEXTO_LINEA = 200;
+function textoCorto(v) {
+  var s = String(v === null || v === undefined ? "" : v);
+  return s.length > MAX_TEXTO_LINEA ? s.substring(0, MAX_TEXTO_LINEA) + "…" : s;
+}
+function propiedadesDe(o) {
+  var r = {};
+  intenta("PROPIEDADES", "", function () {
+    for (var k = 0; k < o.propertyCount(); k++) r[String(o.propertyName(k))] = String(o.propertyData(k));
+  });
+  return r;
+}
+// Instrucciones como texto, con su nivel. Los Rem van aparte (son la intención); las desactivadas no se ejecutan.
+function lineasTrigger(o, nivel, salida, rems) {
+  if (nivel > 12 || salida.length >= MAX_LINEAS_TRIGGER) return;
+  var n = intenta("INSTRUCCIONES", "", function () { return o.subObjectCount(VObjectInfo.TypeInstruction); }, 0);
+  for (var i = 0; i < n && salida.length < MAX_LINEAS_TRIGGER; i++) {
+    var ins = intenta("INSTRUCCION", "", function () { return o.subObjectInfo(VObjectInfo.TypeInstruction, i); }, null);
+    if (!ins || ins.isNull()) continue;
+    var texto = String(intenta("INSTRUCCION_TEXTO", "", function () { return ins.instructionDescription(); }, "") || "");
+    var props = propiedadesDe(ins);
+    if (/^Rem\b/.test(texto)) {
+      var c = props["Comentario (opcional)"] || texto.replace(/^Rem\s*\(\s*/, "").replace(/\s*\)\s*$/, "");
+      if (c && rems.length < 20) rems.push(textoCorto(c));
+      continue;
+    }
+    if (props["Desactivada"] === "true" || /^Libre\b/.test(texto)) continue;
+    salida.push({ n: nivel, t: textoCorto(texto) });
+    lineasTrigger(ins, nivel + 1, salida, rems);
+  }
+}
+function triggersDe(oTabla, idRef) {
+  var r = [];
+  if (!oTabla) return r;
+  var n = intenta("TRIGGERS", idRef, function () { return oTabla.subObjectCount(VObjectInfo.TypeTrigger); }, 0);
+  for (var i = 0; i < n; i++) {
+    var tr = intenta("TRIGGER", idRef + "#" + i, function () { return oTabla.subObjectInfo(VObjectInfo.TypeTrigger, i); }, null);
+    if (!tr || tr.isNull()) continue;
+    var lineas = [], rems = [];
+    lineasTrigger(tr, 0, lineas, rems);
+    r.push({ id: String(tr.id()), tipo: propiedadesDe(tr)["Tipo"] || "", rems: rems, lineas: lineas });
+  }
+  return r;
+}
+// Actualizaciones: «Campo enlazado» (campo de esta tabla que apunta al registro que se actualiza) y componentes
+// (campo destino, Modo 0 = acumulado / 1 = absoluto, fórmula, condición).
+function actualizacionesDe(oTabla, idRef) {
+  var r = [];
+  if (!oTabla) return r;
+  var n = intenta("ACTUALIZACIONES", idRef, function () { return oTabla.subObjectCount(VObjectInfo.TypeUpdate); }, 0);
+  for (var i = 0; i < n; i++) {
+    var u = intenta("ACTUALIZACION", idRef + "#" + i, function () { return oTabla.subObjectInfo(VObjectInfo.TypeUpdate, i); }, null);
+    if (!u || u.isNull()) continue;
+    var pu = propiedadesDe(u);
+    var comps = [];
+    var nc = intenta("COMPONENTES", idRef + "#" + i, function () { return u.subObjectCount(VObjectInfo.TypeUpdateComponent); }, 0);
+    for (var k = 0; k < nc; k++) {
+      var c = intenta("COMPONENTE", idRef + "#" + i + "." + k, function () { return u.subObjectInfo(VObjectInfo.TypeUpdateComponent, k); }, null);
+      if (!c || c.isNull()) continue;
+      var pc = propiedadesDe(c);
+      comps.push({ campo: pc["Campo"] || "", modo: pc["Modo"] || "", formula: textoCorto(pc["Fórmula"] || ""), condicion: textoCorto(pc["Condición para modificar"] || "") });
+    }
+    r.push({ id: String(u.id()), nombre: String(intenta("NOMBRE", idRef, function () { return u.name(); }, "")), campoEnlazado: pu["Campo enlazado"] || "", componentes: comps });
+  }
+  return r;
+}
+
 function describirTabla(t, heredada) {
   var idRef = String(t.idRef());
   var oTabla = objetoTabla(t);
@@ -337,7 +407,9 @@ function describirTabla(t, heredada) {
     clave: clave,
     campos: campos,
     indices: indices,
-    plurales: plurales
+    plurales: plurales,
+    triggers: triggersDe(oTabla, idRef),
+    actualizaciones: actualizacionesDe(oTabla, idRef)
   };
 }
 

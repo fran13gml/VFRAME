@@ -33,7 +33,7 @@ export function camposDeFormulario(formulario: Nodo, padre: EstadoPadre, tabla: 
     if (COMPONENTES_CAMPO.has(n.tipo)) {
       const campo = String(n.props?.campo ?? "");
       const def = tabla?.campos.find((c) => c.id === campo);
-      const editable = !!def && !def.calculado && TIPOS_EDITABLES.has(def.tipo) && e.activo && !e.soloLectura;
+      const editable = !!def && !def.calculado && !def.rellenaVelneo && TIPOS_EDITABLES.has(def.tipo) && e.activo && !e.soloLectura;
       out.push({
         nodo: n,
         campo,

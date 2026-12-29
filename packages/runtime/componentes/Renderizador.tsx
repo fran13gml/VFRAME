@@ -422,7 +422,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
                   camino: ctx.camino,
                   campos: p0.modificarEnBloque
                     .map((c) => tablaEsquema(ctx.app, datos.tabla ?? "")?.campos.find((x) => x.id === c))
-                    .filter((x): x is NonNullable<typeof x> => !!x && !x.calculado)
+                    .filter((x): x is NonNullable<typeof x> => !!x && !x.calculado && !x.rellenaVelneo)
                     .map((x) => ({ id: x.id, nombre: x.nombre || x.id, tipo: x.tipo })),
                 }
               : null,
@@ -604,14 +604,14 @@ function Campo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado:
   const etiqueta = (nodo.props?.etiqueta as string | undefined) || def?.nombre || campo;
   const ayuda = nodo.props?.ayuda as string | undefined;
   const valor = f.registro ? f.registro[campo] : undefined;
-  const editable = !!def && !def.calculado && TIPOS_EDITABLES.has(def.tipo) && estado.activo && !estado.soloLectura;
+  const editable = !!def && !def.calculado && !def.rellenaVelneo && TIPOS_EDITABLES.has(def.tipo) && estado.activo && !estado.soloLectura;
   const id = `c-${nodo.id}`;
   const comun = { id, name: `c:${campo}`, required: editable && estado.obligatorio, "aria-describedby": ayuda ? `${id}-ayuda` : undefined };
 
   let control: React.ReactNode;
   if (!editable) {
     control = (
-      <output id={id} className="campo-valor">
+      <output id={id} className="campo-valor" title={def?.rellenaVelneo ? `Lo escribe Velneo: ${def.rellenaVelneo}` : undefined}>
         {def?.tipo === "objeto" || def?.tipo === "imagen" ? (valor ? "(contenido)" : "") : formatear(valor, def) || "—"}
       </output>
     );
@@ -663,7 +663,7 @@ function baseControl(nodo: Nodo, ctx: ContextoRender, estado: EstadoNodo) {
   const etiqueta = (nodo.props?.etiqueta as string | undefined) || def?.nombre || campo;
   const ayuda = nodo.props?.ayuda as string | undefined;
   const valor = f?.registro ? f.registro[campo] : undefined;
-  const editable = !!def && !def.calculado && TIPOS_EDITABLES.has(def.tipo) && estado.activo && !estado.soloLectura;
+  const editable = !!def && !def.calculado && !def.rellenaVelneo && TIPOS_EDITABLES.has(def.tipo) && estado.activo && !estado.soloLectura;
   return { f, campo, def, etiqueta, ayuda, valor, editable, id: `c-${nodo.id}` };
 }
 

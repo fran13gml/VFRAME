@@ -4,6 +4,7 @@
  * nunca datos de negocio. Sale de las declaraciones (lo que el programa sabe hacer), no de una lista a mano: un
  * componente o comando nuevo, o uno de un tercero, entra solo.
  */
+import { resumenLogica } from "../logica-velneo.js";
 import { leerPlan, planComoTexto } from "../plan.js";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { z } from "zod";
@@ -200,9 +201,10 @@ export function verTablas(e: EsquemaLock | null, ids: readonly string[]): string
     .map((id) => {
       const t = e.tablas.find((x) => x.id === id);
       if (!t) return `${id}: no existe. Tablas parecidas: ${e.tablas.filter((x) => x.id.includes(id.slice(0, 3))).map((x) => x.id).slice(0, 8).join(", ") || "—"}`;
-      const campos = t.campos.map((c) => `${c.id}:${c.tipo}${c.calculado ? "(calc)" : ""}${c.enlace ? `→${c.enlace.tabla}` : ""} «${c.nombre}»`).join(", ");
+      const campos = t.campos.map((c) => `${c.id}:${c.tipo}${c.calculado ? "(calc)" : c.rellenaVelneo ? "(velneo)" : ""}${c.enlace ? `→${c.enlace.tabla}` : ""} «${c.nombre}»`).join(", ");
       const indices = t.indices.map((i) => `${i.id}(${i.tipo})`).join(", ");
-      return `${t.id} «${t.nombre}»${t.tieneIndiceId ? "" : " [sin índice ID]"}\n  campos: ${campos}\n  índices: ${indices}`;
+      const logica = resumenLogica(e, t);
+      return `${t.id} «${t.nombre}»${t.tieneIndiceId ? "" : " [sin índice ID]"}\n  campos: ${campos}\n  índices: ${indices}${logica ? `\n${logica}` : ""}`;
     })
     .join("\n");
 }

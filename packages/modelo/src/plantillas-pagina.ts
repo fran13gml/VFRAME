@@ -82,7 +82,7 @@ export function camposFicha(t: TablaEsquema): string[] {
 
 /** Quién crea y quién modifica, si la tabla tiene los campos de vERP (ALT_USR, MOD_USR). */
 function valoresUsuario(t: TablaEsquema) {
-  const tiene = (id: string) => t.campos.some((c) => c.id === id && !c.calculado);
+  const tiene = (id: string) => t.campos.some((c) => c.id === id && !c.calculado && !c.rellenaVelneo);
   const alta: Record<string, string> = {};
   const mod: Record<string, string> = {};
   if (tiene("ALT_USR")) alta.ALT_USR = "usuario.id";

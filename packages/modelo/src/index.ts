@@ -43,3 +43,4 @@ export * from "./plan-inicio.js";
 export * from "./calendario.js";
 export * from "./propios.js";
 export * from "./revision.js";
+export * from "./logica-velneo.js";

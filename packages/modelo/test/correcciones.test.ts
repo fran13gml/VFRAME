@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { aplicarReemplazos, autoCorregir, conPistas, contextoDePeticion, tablasDePeticion, type Problema } from "../src/index.js";
+import { aplicarReemplazos, autoCorregir, conPistas, contextoDePeticion, escribeVelneo, tablasDePeticion, verTablas, type Problema } from "../src/index.js";
 
 const campo = (id: string, nombre = id, enlace?: string) => ({ id, nombre, tipo: "texto", velneo: { tipo: 0, longitud: 0, decimales: 0 }, calculado: false, punteroCompuesto: null, enlace: enlace ? { tipo: "maestro", tabla: enlace } : null });
 const E = {
@@ -55,5 +55,22 @@ describe("correcciones sin rehacer el esbozo", () => {
     expect(aplicarReemplazos(base, [{ buscar: "nada", poner: "" }]).error).toContain("no encuentro");
     expect(aplicarReemplazos(base, [{ buscar: '"c":"Y"}', poner: '"c":' }]).error).toContain("JSON");
     expect(aplicarReemplazos(null, []).error).toContain("proponer");
+  });
+});
+
+describe("lo que hace Velneo solo (triggers y actualizaciones)", () => {
+  const L = structuredClone(E) as EsquemaLock;
+  const mov = L.tablas.find((t) => t.id === "LIN_G")!;
+  mov.triggers = [{ id: "M1", operacion: "modificacion", cuando: "antes", intencion: ["Guardar usuario y fecha de modificación"], lineas: ["Modificar campo ( MOD_TIM, currentDateTime() )"], procesos: [] }];
+  mov.actualizaciones = [{ id: "EXS", nombre: "Existencias", campoEnlazado: "ART", tabla: "ART_M", componentes: [{ campo: "EXS", modo: "acumulado", formula: "-#CAN_PEN", condicion: "#SRV" }] }];
+  L.tablas.find((t) => t.id === "ART_M")!.campos.find((c) => c.id === "EXS")!.rellenaVelneo = "acumula la actualización desde LIN_G (si #SRV)";
+
+  it("la IA ve qué hace Velneo al grabar y qué campos escribe él", () => {
+    const t = verTablas(L, ["LIN_G", "ART_M"]);
+    expect(t).toContain("trigger antes de modificación: Guardar usuario y fecha de modificación");
+    expect(t).toContain("actualiza ART_M (por ART): EXS += -#CAN_PEN si #SRV");
+    expect(t).toContain("EXS:texto(velneo)");
+    expect(t).toContain("la actualizan: LIN_G");
+    expect(escribeVelneo(L.tablas.find((x) => x.id === "ART_M")!.campos.find((c) => c.id === "EXS"))).toBe(true);
   });
 });

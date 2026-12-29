@@ -561,6 +561,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
             const c = t.campos.find((x) => x.id === campo);
             if (!c) err(d, `${t.id}.${campo} no existe`);
             else if (c.calculado) err(d, `${t.id}.${campo} es calculado: no se puede grabar`);
+            else if (c.rellenaVelneo) aviso(d, `${t.id}.${campo} lo escribe Velneo (${c.rellenaVelneo}): lo que se grabe aquí se pisará o descuadrará`);
           }
           validarValor(v, d, t, new Set());
         }
@@ -581,6 +582,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
       else if (tipo === "interruptor" && c.tipo !== "booleano") err(`${donde} › props › campo`, `${t.id}.${pr.campo} es de tipo ${c.tipo}: un interruptor necesita un campo booleano`);
       else if ((tipo === "combo" || tipo === "opciones") && (c.tipo === "objeto" || c.tipo === "imagen")) err(`${donde} › props › campo`, `${t.id}.${pr.campo} es de tipo ${c.tipo}: no se elige de una lista`);
       else if (c.calculado) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} es calculado: se muestra pero no se graba`);
+      else if (c.rellenaVelneo) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} lo escribe Velneo (${c.rellenaVelneo}): se muestra pero no se edita`);
       else if (TIPOS_SOLO_LECTURA.has(c.tipo)) aviso(`${donde} › props › campo`, `${t.id}.${pr.campo} es de tipo ${c.tipo}: de momento se muestra sin editar`);
     }
 
@@ -1004,6 +1006,7 @@ export function validarApp(c: AppCargada, esquema: EsquemaLock | null): Problema
         const def = campo(c.campo);
         if (!def) return err(dc, `${t.id}.${c.campo} no existe`);
         if (c.editable && (def.calculado || TIPOS_SOLO_LECTURA.has(def.tipo))) err(dc, `${t.id}.${c.campo} no se puede editar (${def.calculado ? "es calculado" : def.tipo})`);
+        else if (c.editable && def.rellenaVelneo) aviso(dc, `${t.id}.${c.campo} lo escribe Velneo (${def.rellenaVelneo}): no se edita en la rejilla`);
         if (c.editable && c.campo === pr.campoEnlace) err(dc, "El campo de enlace no se edita: lo pone la cabecera");
         if ((c.total === "suma" || c.total === "media") && def.tipo !== "numero" && def.tipo !== "formula") aviso(dc, `Total «${c.total}» de ${c.campo}, que no es numérico`);
         if (c.total === "formula") {

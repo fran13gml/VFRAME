@@ -44,6 +44,36 @@ export interface CampoEsquema {
    * para `estatica`, el id de la tabla estática. null sin inspector o si el campo no enlaza.
    */
   enlace: { tipo: string; tabla: string } | null;
+  /**
+   * Inspector 1.1: el campo lo escribe Velneo solo (una actualización que lo acumula o lo pone, o un trigger anterior
+   * que lo rellena siempre). Se muestra pero no se edita desde la web: se pisaría o descuadraría el acumulado.
+   */
+  rellenaVelneo?: string;
+}
+
+/** Inspector 1.1: un trigger (evento de tabla) de Velneo. */
+export interface TriggerEsquema {
+  id: string;
+  operacion: "alta" | "modificacion" | "baja";
+  /** antes = anterior (antes de grabar); interno = grabada, antes de las actualizaciones; despues = posterior. */
+  cuando: "antes" | "interno" | "despues";
+  /** Los Rem del trigger: lo que dice el programador que hace. */
+  intencion: string[];
+  /** Instrucciones activas como texto, sangradas por nivel (dos espacios). */
+  lineas: string[];
+  /** Procesos y funciones que llama (ids sin proyecto). */
+  procesos: string[];
+}
+
+/** Inspector 1.1: una actualización de Velneo (de esta tabla hacia una tabla enlazada). */
+export interface ActualizacionEsquema {
+  id: string;
+  nombre: string;
+  /** Campo de esta tabla que apunta al registro que se actualiza. */
+  campoEnlazado: string;
+  /** Tabla que se actualiza (destino del campo enlazado); null si no se sabe. */
+  tabla: string | null;
+  componentes: { campo: string; modo: "acumulado" | "absoluto"; formula: string; condicion: string }[];
 }
 
 export interface IndiceEsquema {
@@ -82,6 +112,9 @@ export interface TablaEsquema {
   /** Inspector: «proyecto/ID» (p. ej. velneo_verp_2_dat/ART_M), como lo guarda Velneo en DOC_W.TAB. */
   idRef?: string;
   plurales?: PluralEsquema[];
+  /** Inspector 1.1: lo que hace Velneo al grabar en esta tabla. */
+  triggers?: TriggerEsquema[];
+  actualizaciones?: ActualizacionEsquema[];
 }
 
 export interface ElementoEstatico {
