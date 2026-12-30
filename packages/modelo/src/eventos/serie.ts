@@ -79,24 +79,25 @@ definirComando({
   alias: ["Para"],
   velneo: "For",
   carpeta: FLUJO,
-  descripcion: "Repite su subrama con la variable (Número, declarada) desde un valor hasta otro (incluido), con el paso indicado (1 si se deja vacío).",
+  descripcion:
+    "Como en Velneo: pone la variable (Número, declarada) al valor inicial y repite su subrama mientras se cumpla la condición, sumándole el incremento en cada vuelta (1 si se deja vacío). Una condición mal puesta puede no acabar nunca: se corta al llegar al límite de pasos.",
   parametros: z.object({
-    variable: prop.variable({ etiqueta: "Variable", ambito: "local", requerida: true }),
-    desde: prop.formula({ etiqueta: "Desde", contexto: "evento", requerida: true }),
-    hasta: prop.formula({ etiqueta: "Hasta", contexto: "evento", requerida: true }),
-    paso: prop.formula({ etiqueta: "Paso", contexto: "evento" }),
+    variable: prop.variable({ etiqueta: "Variable numérica", ambito: "local", requerida: true }),
+    desde: prop.formula({ etiqueta: "Valor inicial", contexto: "evento", requerida: true }),
+    condicion: prop.formula({ etiqueta: "Condición", contexto: "evento", requerida: true, ayuda: "Se repite mientras se cumpla. P. ej. I <= 10" }),
+    paso: prop.formula({ etiqueta: "Incremento", contexto: "evento", ayuda: "Lo que se suma a la variable en cada vuelta. Vacío = 1" }),
   }),
   subramas: cuerpo,
   bucle: true,
   creaVariables: ["variable"],
   corre: "navegador",
   implementacion: "for",
-  texto: (i, e) => `For ${s(i, "variable")} = ${e.f(i.desde)} hasta ${e.f(i.hasta)}${i.paso ? ` paso ${e.f(i.paso)}` : ""}`,
+  // Como lo escribe vDevelop: For ( VARIABLE, valor inicial, condición, incremento ).
+  texto: (i, e) => `For ( ${s(i, "variable")}, ${e.f(i.desde)}, ${e.f(i.condicion)}, ${i.paso === undefined || i.paso === "" ? "1" : e.f(i.paso)} )`,
   ts: (i, e) => {
     const v = e.v(s(i, "variable"));
-    if (!i.paso) return `for (${v} = ${e.f(i.desde)}; ${v} <= ${e.f(i.hasta)}; ${v}++) {{cuerpo}}`;
-    const paso = e.f(i.paso);
-    return `for (${v} = ${e.f(i.desde)}; ${paso} >= 0 ? ${v} <= ${e.f(i.hasta)} : ${v} >= ${e.f(i.hasta)}; ${v} += ${paso}) {{cuerpo}}`;
+    const paso = i.paso === undefined || i.paso === "" ? null : e.f(i.paso);
+    return `for (${v} = ${e.f(i.desde)}; ${e.f(i.condicion)}; ${paso === null ? `${v}++` : `${v} += ${paso}`}) {{cuerpo}}`;
   },
 });
 
@@ -138,11 +139,11 @@ definirComando({
 
 definirComando({
   id: "salirBucle",
-  nombre: "Romper bucle",
-  alias: ["Salir del bucle"],
-  velneo: "Romper bucle",
+  nombre: "Finalizar bucle",
+  alias: ["Romper bucle", "Salir del bucle"],
+  velneo: "Finalizar bucle",
   carpeta: FLUJO,
-  descripcion: "Termina el bucle (Para, Para cada, Mientras) en el que está.",
+  descripcion: "Termina el bucle (For, For each, While) en el que está: solo el más interior.",
   parametros: sinParametros,
   enBucle: true,
   corre: "navegador",

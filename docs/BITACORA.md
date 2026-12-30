@@ -5,6 +5,15 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · For como el de Velneo (formato 0.5) y «Finalizar bucle»
+
+Frankie confirma y la documentación de vDevelop lo dice: el For lleva variable numérica, valor inicial, **condición** e incremento (1 por defecto). Se escribe `For ( BUCLE, 0, BUCLE < (VECES + 1), 1 )`.
+- **Formato 0.5** (`migracion-0.5.ts`): el `hasta` de cada For guardado pasa a `condicion` = `VARIABLE <= (hasta)`; con paso negativo escrito tal cual, `>=`. Con un paso calculado (una fórmula) no se sabe si baja: se pone `<=` y se avisa al abrir.
+- **Intérprete:** pone la variable al valor inicial y, mientras se cumpla la condición, ejecuta el cuerpo y luego suma el incremento. Si el cuerpo cambia la variable, cuenta, como en Velneo. Un incremento 0 es un error. Una condición que no acaba se corta por el límite de pasos.
+- **Texto:** `For ( I, 1, I <= 3, 1 )`. **TS:** `for (I = 1; op.menorIgual(I, 3); I++)`.
+- **Corrección:** en Velneo el comando que sale del bucle es **«Finalizar bucle»** (no «Romper bucle», que teníamos mal). Queda como alias.
+- **Visto en la documentación, pendiente de valorar:** Velneo tiene «Libre» (línea que no se ejecuta; aquí, desactivar la línea) y «Recorrer buffer» (recorrer una cadena carácter a carácter).
+
 ## 2026-12-30 · Comandos de flujo nuevos de la web, con su nombre internacional
 
 Frankie: «ponlos con While y sus nombres originales; los desarrolladores lo reconocen fácil». Los comandos de flujo que no existen en Velneo usan la palabra clave de siempre: **For each, While, Continue, Try, Catch, Finally, Throw, Switch, Case y Default**. El nombre anterior queda como alias («mientras» encuentra While).

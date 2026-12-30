@@ -470,13 +470,14 @@ async function uno(
   };
   switch (i.cmd) {
     case "para": {
-      const desde = Number(valor(i.desde, m, e));
-      const hasta = Number(valor(i.hasta, m, e));
-      const paso = i.paso === undefined ? 1 : Number(valor(i.paso, m, e));
-      if (!paso || Number.isNaN(paso)) throw new ErrorManejador("«For» con un paso de 0");
-      for (let v = desde; paso > 0 ? v <= hasta : v >= hasta; v += paso) {
-        asignar(s("variable"), v, m, e);
+      // Como el For de Velneo: valor inicial; mientras se cumpla la condición, el cuerpo y luego VARIABLE += incremento.
+      // La condición se evalúa con la variable ya puesta, y si el cuerpo cambia la variable, cuenta.
+      const paso = i.paso === undefined || i.paso === "" ? 1 : Number(valor(i.paso, m, e));
+      if (!paso || Number.isNaN(paso)) throw new ErrorManejador("«For» con un incremento de 0");
+      asignar(s("variable"), Number(valor(i.desde, m, e)), m, e);
+      while (verdadero(i.condicion, m, e)) {
         if (!(await bucle(() => sub("cuerpo", true)))) break;
+        asignar(s("variable"), Number(valor(s("variable"), m, e)) + paso, m, e);
       }
       return;
     }

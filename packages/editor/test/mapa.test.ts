@@ -46,7 +46,7 @@ function construir(opciones: { menu?: boolean } = {}): AppCargada {
   const detalle = { id: "detalle", ruta: "/detalle/:id", titulo: "Detalle", roles: ["admin"], raiz: { id: "principal", tipo: "seccion" } };
   const huerfana = { id: "proveedores", ruta: "/proveedores", titulo: "Proveedores", raiz: { id: "principal", tipo: "seccion" } };
   const app = {
-    modelo: "0.4",
+    modelo: "0.5",
     id: "x",
     nombre: "X",
     version: "0.1.0",

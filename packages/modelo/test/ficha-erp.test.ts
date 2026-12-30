@@ -25,7 +25,7 @@ describe("ficha ERP (U3)", () => {
   });
 
   it("valida contra el esquema", () => {
-    const v = validarEstructura({ modelo: "0.4", id: "x", nombre: "x", version: "1", inicio: "art", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "VELNEO_KEY_ADMIN" }] }, [{ fichero: "paginas/art.json", datos: ficha }]);
+    const v = validarEstructura({ modelo: "0.5", id: "x", nombre: "x", version: "1", inicio: "art", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "VELNEO_KEY_ADMIN" }] }, [{ fichero: "paginas/art.json", datos: ficha }]);
     expect(v.problemas.filter((p) => p.nivel === "error")).toEqual([]);
     const errores = validarApp(v.cargada!, E).filter((p) => p.nivel === "error");
     expect(errores).toEqual([]);

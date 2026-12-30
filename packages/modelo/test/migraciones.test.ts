@@ -39,7 +39,7 @@ const deMentira: Migracion[] = [
 
 describe("versión del formato", () => {
   it("la versión actual es 0.x mientras no haya usuarios externos", () => {
-    expect(VERSION_MODELO).toBe("0.4");
+    expect(VERSION_MODELO).toBe("0.5");
   });
 
   it("el ejemplo ya está al día: no se migra nada", () => {

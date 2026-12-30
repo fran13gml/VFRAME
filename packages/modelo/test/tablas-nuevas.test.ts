@@ -67,7 +67,7 @@ describe("tablas nuevas del plan", () => {
   });
 
   it("la revisión de la app las pone en «Qué hacer en Velneo»", () => {
-    const app = { modelo: "0.4", id: "x", version: "1.0.0", nombre: "x", inicio: "x", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], navegacion: { menu: [] }, plan };
+    const app = { modelo: "0.5", id: "x", version: "1.0.0", nombre: "x", inicio: "x", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], navegacion: { menu: [] }, plan };
     const c = validarEstructura(app, [{ fichero: "paginas/x.json", datos: { id: "x", ruta: "/", titulo: "X", raiz: { id: "r", tipo: "texto", props: { texto: "hola" } } } }]).cargada!;
     const r = revisarApp(c, E);
     const tareas = r.tareas.filter((t) => t.tipo === "tabla");

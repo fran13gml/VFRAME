@@ -17,7 +17,7 @@ export const ETIQUETAS_TIPO_SUBRAMA: Record<TipoSubrama, string> = { repite: "se
 const AYUDAS: Record<string, string> = {
   "procesarRejilla.cuerpo": "se repite por cada ficha; #CAMPO = esa ficha",
   "procesarRejilla.siOk": "una vez al acabar, después de grabar",
-  "para.cuerpo": "se repite con la variable de desde a hasta",
+  "para.cuerpo": "se repite mientras se cumpla la condición; tras cada vuelta, la variable suma el incremento",
   "paraCada.cuerpo": "se repite con cada elemento de la lista",
   "mientras.cuerpo": "se repite mientras se cumpla la condición",
   "repetirSiFalla.cuerpo": "se repite si falla, hasta los intentos",

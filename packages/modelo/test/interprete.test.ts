@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  migrarApp,
   autorizarComando,
   ejecutarManejador,
   ErrorManejador,
@@ -68,7 +69,7 @@ describe("intérprete de manejadores", () => {
         cmd: "para",
         variable: "I",
         desde: "1",
-        hasta: "10",
+        condicion: "I <= 10",
         cuerpo: [
           { cmd: "si", condicion: "I = 2", cuerpo: [{ cmd: "siguienteVuelta" }] },
           { cmd: "sinoSi", condicion: "I > 4", cuerpo: [{ cmd: "salirBucle" }] },
@@ -267,4 +268,45 @@ describe("lista blanca del servidor", () => {
     expect(m.conexiones.map((c) => c.manejador)).toEqual(["B"]);
     expect(Object.keys(manejadoresParaRol(pagina, "jefe").manejadores).sort()).toEqual(["B", "COMUN", "J", "S"]);
   });
+
+  it("For como el de Velneo: valor inicial, condición e incremento (negativo, por defecto 1; el cuerpo puede cambiar la variable)", async () => {
+    const vuelta = (desde: string, condicion: string, paso?: string, extra: Instruccion[] = []) =>
+      correr([{ cmd: "para", variable: "I", desde, condicion, ...(paso === undefined ? {} : { paso }), cuerpo: [{ cmd: "debugMensaje", texto: "I" }, ...extra] }], { locales: { I: { tipo: "numero" } } });
+    expect((await vuelta("0", "I < 3")).log).toEqual(["debug: 0", "debug: 1", "debug: 2"]);
+    expect((await vuelta("5", "I >= 1", "-2")).log).toEqual(["debug: 5", "debug: 3", "debug: 1"]);
+    // El cuerpo cambia la variable: cuenta (como en Velneo).
+    expect((await vuelta("1", "I <= 10", "1", [{ cmd: "set", variable: "I", valor: "I * 3" }])).log).toEqual(["debug: 1", "debug: 4"]);
+    // Condición que no se cumple de entrada: ninguna vuelta.
+    expect((await vuelta("9", "I < 3")).log).toEqual([]);
+    expect((await vuelta("0", "I < 3", "0")).error?.mensaje).toContain("incremento de 0");
+  });
 });
+
+describe("migración 0.4 → 0.5: For con condición", () => {
+  it("«hasta» pasa a condición; con paso negativo, >=; con paso calculado, aviso", () => {
+    const pagina = {
+      id: "p",
+      manejadores: {
+        M: {
+          lenguaje: "velneo",
+          variables: {},
+          instrucciones: [
+            { cmd: "para", variable: "I", desde: "1", hasta: "#N", cuerpo: [{ cmd: "para", variable: "J", desde: "9", hasta: "0", paso: "-1", cuerpo: [] }] },
+            { cmd: "para", variable: "K", desde: "1", hasta: "5", paso: "$P", cuerpo: [] },
+          ],
+        },
+      },
+    };
+    const r = migrarApp({ app: { modelo: "0.4", id: "x" }, paginas: [{ fichero: "paginas/p.json", datos: pagina }] });
+    expect(r.error).toBeNull();
+    expect(r.aplicadas).toEqual(["0.4 → 0.5"]);
+    const ins = (r.app.paginas[0]!.datos as typeof pagina).manejadores.M.instrucciones as Record<string, unknown>[];
+    expect(ins[0]).toMatchObject({ condicion: "I <= (#N)" });
+    expect(ins[0]).not.toHaveProperty("hasta");
+    expect((ins[0]!.cuerpo as Record<string, unknown>[])[0]).toMatchObject({ condicion: "J >= (0)", paso: "-1" });
+    expect(ins[1]).toMatchObject({ condicion: "K <= (5)" });
+    expect(r.avisos.join(" ")).toContain("3 bucles");
+    expect(r.avisos.join(" ")).toContain("Revisa la condición de este For (K)");
+  });
+});
+

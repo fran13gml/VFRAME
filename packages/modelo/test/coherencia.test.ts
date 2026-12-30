@@ -8,7 +8,7 @@ const E = { tablas: [ART], tablasEstaticas: [], procesos: [{ id: "ART_REVISAR", 
 const EPI = { nombre: "Artículos de EPI", tabla: "ART_M", filtros: [{ campo: "ES_EPI", op: "eq", valor: true }], alta: {}, campos: { importan: [], sobran: [], motivos: {} }, revisar: [] };
 
 function app(paginas: object[], extra: object = {}) {
-  return validarEstructura({ modelo: "0.4", id: "x", version: "1.0.0", nombre: "x", inicio: "epis", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], ...extra }, paginas.map((p) => ({ fichero: `paginas/${(p as { id: string }).id}.json`, datos: p })));
+  return validarEstructura({ modelo: "0.5", id: "x", version: "1.0.0", nombre: "x", inicio: "epis", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], ...extra }, paginas.map((p) => ({ fichero: `paginas/${(p as { id: string }).id}.json`, datos: p })));
 }
 
 describe("director de orquesta: coherencia de la app", () => {

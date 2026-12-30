@@ -163,7 +163,7 @@ definirComando({
   velneo: "Interfaz: Procesar",
   carpeta: REJILLAS,
   descripcion:
-    "Recorre las fichas de la rejilla (la fila en curso, las seleccionadas o todas las que ve el usuario, con sus filtros y su orden; hasta 10.000) y, por cada una, ejecuta su subrama con #CAMPO = esa ficha (el registro entero, no solo las columnas). Dentro, «Modificar campo» cambia campos de la ficha; al terminar el recorrido se graba todo de una vez (de 500 en 500) y se refresca la rejilla. «Cancelar» o un error dentro: no se graba nada. «Romper bucle»: se graba lo hecho hasta ahí.",
+    "Recorre las fichas de la rejilla (la fila en curso, las seleccionadas o todas las que ve el usuario, con sus filtros y su orden; hasta 10.000) y, por cada una, ejecuta su subrama con #CAMPO = esa ficha (el registro entero, no solo las columnas). Dentro, «Modificar campo» cambia campos de la ficha; al terminar el recorrido se graba todo de una vez (de 500 en 500) y se refresca la rejilla. «Cancelar» o un error dentro: no se graba nada. «Finalizar bucle»: se graba lo hecho hasta ahí.",
   parametros: z.object({
     control: rejilla,
     fichas: prop.opciones({

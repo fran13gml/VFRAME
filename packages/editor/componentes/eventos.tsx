@@ -854,7 +854,7 @@ function instruccionEn(
 
 const EXPLICACION_SUBRAMA: Record<TipoSubrama, string> = {
   repite:
-    "Se ejecuta una vez por vuelta; dentro valen «Romper bucle» y «Continue».",
+    "Se ejecuta una vez por vuelta; dentro valen «Finalizar bucle» y «Continue».",
   bien: "Es el camino de «va bien» o «sí».",
   mal: "Es el camino de «falla», «cancela» o «no hay»; si es un error, error.mensaje dice qué pasó.",
   otro: "Es otro camino posible.",

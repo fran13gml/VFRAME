@@ -31,7 +31,7 @@ const LISTA = {
 
 const pagina = (raiz: object, extra: object = {}) => ({ id: "entregas", ruta: "/entregas", titulo: "Entregas", fuentes: {}, raiz, ...extra }) as unknown as Pagina;
 const app = (listas: object, paginas: object[]) =>
-  validarEstructura({ modelo: "0.4", id: "x", version: "1.0.0", nombre: "x", inicio: "entregas", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], listas }, paginas.map((p, i) => ({ fichero: `paginas/p${i}.json`, datos: p })));
+  validarEstructura({ modelo: "0.5", id: "x", version: "1.0.0", nombre: "x", inicio: "entregas", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], listas }, paginas.map((p, i) => ({ fichero: `paginas/p${i}.json`, datos: p })));
 
 describe("listas reutilizables", () => {
   it("un nodo lista se expande en una rejilla con sus fuentes, vistas, entradas y «Abrir»", () => {

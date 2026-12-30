@@ -59,7 +59,7 @@ const EJEMPLO_CODIGO: Instruccion[] = [
     cmd: "para",
     variable: "I",
     desde: "1",
-    hasta: "3",
+    condicion: "I <= 3",
     cuerpo: [
       { cmd: "set", variable: "TOTAL", valor: "TOTAL + (I * 2)" },
       { cmd: "si", condicion: "TOTAL > 5", cuerpo: [{ cmd: "salirBucle" }] },
@@ -83,7 +83,7 @@ describe("vistas del código", () => {
       [
         "// Recalcula",
         "Set ( TOTAL, 0 )",
-        "For I = 1 hasta 3",
+        "For ( I, 1, I <= 3, 1 )",
         "    Set ( TOTAL, TOTAL + (I * 2) )",
         "    If ( TOTAL > 5 )",
         "        Romper bucle",
@@ -118,7 +118,7 @@ describe("vistas del código", () => {
     expect(ts).toContain("export default async function PRUEBA(vf: Vf, ficha: Ficha<ART_M>) {");
     expect(ts).toContain("let TOTAL: number = 0; // Número");
     expect(ts).toContain("let I: number = 0; // Número · vuelta");
-    expect(ts).toContain("for (I = 1; I <= 3; I++) { // 3");
+    expect(ts).toContain("for (I = 1; op.menorIgual(I, 3); I++) { // 3");
     expect(ts).toContain("} else { // 7");
     expect(ts).toContain("let fallo9 = false; // 9");
     expect(ts).toContain('resultado.prueba = await vf.velneo.ejecutarProceso("FWK_PRUEBA", { TXT: ficha.NAME });');
@@ -207,12 +207,12 @@ describe("validador de manejadores y conexiones", () => {
     expect(m).toContain("aviso: No está conectado a ninguna señal ni lo llama otro manejador: no se ejecuta nunca");
   });
 
-  it("estructura: «Else» tras «If», «Romper bucle» en bucle, «Cancelar» solo en «Antes de…»", () => {
+  it("estructura: «Else» tras «If», «Finalizar bucle» en bucle, «Cancelar» solo en «Antes de…»", () => {
     const c = ejemplo();
     c.paginas[0]!.manejadores.NUEVO_AL_PULSAR!.instrucciones = [{ cmd: "sino", cuerpo: [] }, { cmd: "salirBucle" }, { cmd: "cancelar" }, { cmd: "noExiste" }];
     const m = mensajes(c);
     expect(m).toContain("error: «Else» tiene que ir justo después de «If» o «Else if»");
-    expect(m).toContain("error: «Romper bucle» solo tiene sentido dentro de un bucle (Para, Para cada, Mientras)");
+    expect(m).toContain("error: «Finalizar bucle» solo tiene sentido dentro de un bucle (Para, Para cada, Mientras)");
     expect(m).toContain("error: «Set retorno proceso = NO» solo funciona en señales «Antes de…» (p. ej. antes de guardar)");
     expect(m).toContain('error: Comando desconocido "noExiste"');
   });
@@ -253,7 +253,7 @@ describe("validador de manejadores y conexiones", () => {
       { cmd: "set", variable: "CODIGOS", valor: "listAppend(CODIGOS, 3)" },
       { cmd: "set", variable: "TXT", valor: "jsonGet(PEDIDO, 'cliente.nombre')" },
       { cmd: "notificar", texto: "PEDIDO.cliente" },
-      { cmd: "para", variable: "I", desde: "1", hasta: "3", cuerpo: [] },
+      { cmd: "para", variable: "I", desde: "1", condicion: "I <= 3", cuerpo: [] },
       { cmd: "paraCada", variable: "TXT", lista: "'abc'", cuerpo: [] },
       { cmd: "anadirALista", variable: "TXT", valor: "1" },
       { cmd: "ponerPropiedad", variable: "CODIGOS", ruta: "'a'", valor: "1" },

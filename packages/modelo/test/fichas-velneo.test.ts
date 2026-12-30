@@ -61,7 +61,7 @@ describe("fichas como en Velneo", () => {
   });
 
   it("la página generada es válida", () => {
-    const r = validarEstructura({ modelo: "0.4", id: "x", version: "1.0.0", nombre: "x", inicio: "pedido", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], menu: [] }, [{ fichero: "paginas/pedido.json", datos: ficha }]);
+    const r = validarEstructura({ modelo: "0.5", id: "x", version: "1.0.0", nombre: "x", inicio: "pedido", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], menu: [] }, [{ fichero: "paginas/pedido.json", datos: ficha }]);
     expect(r.problemas.filter((p) => p.nivel === "error")).toEqual([]);
     expect(validarApp(r.cargada!, E).filter((p) => p.nivel === "error")).toEqual([]);
   });
@@ -78,7 +78,7 @@ describe("alcance de los roles", () => {
   it("cada rol: páginas y menú que ve, lo que necesita y lo que falta en Velneo", () => {
     const [ficha] = paginasDePlantilla({ tipo: "ficha", titulo: "Pedido", id: "pedido", ruta: "/pedido/:clave?", tabla: E.tablas[0]!, esquema: E }, []);
     const app = {
-      modelo: "0.4",
+      modelo: "0.5",
       id: "x",
       version: "1.0.0",
       nombre: "x",

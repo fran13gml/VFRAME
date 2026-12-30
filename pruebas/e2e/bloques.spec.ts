@@ -39,6 +39,16 @@ test("If / Else: lo siguiente entra dentro, Else al nivel del If, Tab y Mayús+T
   await page.keyboard.press("Tab");
   expect(await nivel(4)).toBe(1);
   await expect(lineas.locator(".ev-linea-hueco")).toHaveCount(0);
+  // For como en Velneo: variable, valor inicial, condición e incremento (1 por defecto).
+  await lineas.getByRole("option").first().click();
+  await anadir("for", "For");
+  await expect(lineas.getByRole("option").nth(1)).toContainText("For ( , , , 1 )");
+  await expect(page.locator(".ev-params")).toContainText("mientras se cumpla la condición");
+  await lineas.getByRole("option").nth(1).click();
+  await expect(page.locator(".ev-params")).toContainText("Variable numérica");
+  await expect(page.locator(".ev-params")).toContainText("Valor inicial");
+  await expect(page.locator(".ev-params")).toContainText("Condición");
+  await expect(page.locator(".ev-params")).toContainText("Incremento");
   // En el texto Velneo, igual que vDevelop.
   await page.getByRole("tab", { name: "Texto Velneo" }).click();
   await expect(page.locator(".ev-texto-vista")).toContainText("If (");

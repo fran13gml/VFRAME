@@ -86,7 +86,7 @@ describe("contextos en las páginas y las listas", () => {
   const hecho = plantilla({ tipo: "listaFicha", titulo: "Artículos de EPIS", id: "epis", ruta: "/epis", tabla: t, esquema: e, contexto: ctx }, ["inicio"]);
   const app = (extra: object = {}) =>
     validarEstructura(
-      { modelo: "0.4", id: "x", version: "1.0.0", nombre: "x", inicio: "epis", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], listas: hecho.listas, contextos: { [d.id]: d.contexto }, ...extra },
+      { modelo: "0.5", id: "x", version: "1.0.0", nombre: "x", inicio: "epis", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], listas: hecho.listas, contextos: { [d.id]: d.contexto }, ...extra },
       hecho.paginas.map((p) => ({ fichero: `paginas/${p.id}.json`, datos: p })),
     );
 
@@ -115,7 +115,7 @@ describe("contextos en las páginas y las listas", () => {
     expect(validarApp(r.cargada!, e).filter((p) => p.nivel === "error")).toEqual([]);
     const otro = { ...d.contexto, nombre: "Otro", revisar: [{ tipo: "valor", campo: "FAM" }], filtros: [{ campo: "FAM", op: "eq", valor: "" }] };
     const r2 = validarEstructura(
-      { modelo: "0.4", id: "x", version: "1.0.0", nombre: "x", inicio: "epis", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], listas: hecho.listas, contextos: { [d.id]: d.contexto, otro } },
+      { modelo: "0.5", id: "x", version: "1.0.0", nombre: "x", inicio: "epis", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], listas: hecho.listas, contextos: { [d.id]: d.contexto, otro } },
       hecho.paginas.map((p) => ({ fichero: `paginas/${p.id}.json`, datos: p.id === "epis" ? { ...p, contextos: [d.id, "otro"] } : p })),
     );
     const problemas = validarApp(r2.cargada!, e);
@@ -154,7 +154,7 @@ describe("el plan con «de»", () => {
     const t = ART();
     const e = esquema(t);
     const plan = { objetivo: "EPIS", personas: [], modulos: [{ id: "epis", titulo: "EPIS", roles: [], paginas: [{ id: "articulos_epi", titulo: "Artículos de EPIS", tipo: "listaFicha", tabla: "ART_M", de: "EPIS" }] }], inicios: {} };
-    const r = validarEstructura({ modelo: "0.4", id: "x", version: "1.0.0", nombre: "x", inicio: "inicio", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], plan }, [{ fichero: "paginas/inicio.json", datos: { id: "inicio", ruta: "/inicio", raiz: { id: "principal", tipo: "seccion" } } }]);
+    const r = validarEstructura({ modelo: "0.5", id: "x", version: "1.0.0", nombre: "x", inicio: "inicio", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }], plan }, [{ fichero: "paginas/inicio.json", datos: { id: "inicio", ruta: "/inicio", raiz: { id: "principal", tipo: "seccion" } } }]);
     const g = generarModulo(r.cargada!, e, "epis");
     const tras = aplicarOperaciones(r.cargada!, g.operaciones).app;
     const ids = Object.keys(tras.app.contextos ?? {});

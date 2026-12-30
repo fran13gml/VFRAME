@@ -360,3 +360,9 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - `LineaTexto.hueco`: fila del editor para el cuerpo vacío de un bloque (no sale en el texto Velneo).
 - `dondeAnadir`, `cuerpoDeBloque`, `meterEnBloque`, `sacarDeBloque` (edición de bloques).
 - **Migración:** ninguna.
+
+## 0.5 — 2026-12-30 (mayor dentro de 0.x) — For como el de Velneo
+
+**Cambiado**
+- Instrucción `para` (For): `{ variable, desde, hasta, paso? }` → `{ variable, desde (valor inicial), condicion, paso? (incremento, 1 por defecto) }`. Se repite mientras se cumpla `condicion`.
+- **Migración 0.4 → 0.5:** `hasta: H` → `condicion: "VAR <= (H)"` (o `>=` si `paso` es un número negativo literal). Si `paso` es una fórmula, aviso para revisar.
