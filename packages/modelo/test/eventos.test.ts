@@ -83,12 +83,12 @@ describe("vistas del código", () => {
       [
         "// Recalcula",
         "Set ( TOTAL, 0 )",
-        "Para I = 1 hasta 3",
+        "For I = 1 hasta 3",
         "    Set ( TOTAL, TOTAL + (I * 2) )",
-        "    Si ( TOTAL > 5 )",
-        "        Salir del bucle",
-        "    Si no",
-        "        Debug mensaje ( TOTAL )",
+        "    If ( TOTAL > 5 )",
+        "        Romper bucle",
+        "    Else",
+        "        Debug Mensaje ( TOTAL )",
         "Ejecutar proceso ( FWK_PRUEBA, TXT = #NAME ) → prueba",
         "    Si va bien:",
         "        Notificación ( resultado.prueba.variables.TXT, Correcto )",
@@ -207,13 +207,13 @@ describe("validador de manejadores y conexiones", () => {
     expect(m).toContain("aviso: No está conectado a ninguna señal ni lo llama otro manejador: no se ejecuta nunca");
   });
 
-  it("estructura: «Si no» tras «Si», «Salir del bucle» en bucle, «Cancelar» solo en «Antes de…»", () => {
+  it("estructura: «Else» tras «If», «Romper bucle» en bucle, «Cancelar» solo en «Antes de…»", () => {
     const c = ejemplo();
     c.paginas[0]!.manejadores.NUEVO_AL_PULSAR!.instrucciones = [{ cmd: "sino", cuerpo: [] }, { cmd: "salirBucle" }, { cmd: "cancelar" }, { cmd: "noExiste" }];
     const m = mensajes(c);
-    expect(m).toContain("error: «Si no» tiene que ir justo después de «Si» o «Si no si»");
-    expect(m).toContain("error: «Salir del bucle» solo tiene sentido dentro de un bucle (Para, Para cada, Mientras)");
-    expect(m).toContain("error: «Cancelar (Set retorno = NO)» solo funciona en señales «Antes de…» (p. ej. antes de guardar)");
+    expect(m).toContain("error: «Else» tiene que ir justo después de «If» o «Else if»");
+    expect(m).toContain("error: «Romper bucle» solo tiene sentido dentro de un bucle (Para, Para cada, Mientras)");
+    expect(m).toContain("error: «Set retorno proceso = NO» solo funciona en señales «Antes de…» (p. ej. antes de guardar)");
     expect(m).toContain('error: Comando desconocido "noExiste"');
   });
 
@@ -262,7 +262,7 @@ describe("validador de manejadores y conexiones", () => {
       "error: TXT es Texto y aquí va un valor de tipo Lista",
       "error: CODIGOS es Lista de Número y aquí va un valor de tipo Número",
       "error: Para leer dentro de PEDIDO usa jsonGet(PEDIDO, 'cliente')",
-      "error: La variable de un «Para» tiene que ser Número (I es Texto)",
+      "error: La variable de un «For» tiene que ser Número (I es Texto)",
       "error: «Para cada» recorre una lista y aquí va Texto",
       "error: TXT es Texto: este comando trabaja con listas",
     ]);
@@ -308,7 +308,7 @@ describe("validador de manejadores y conexiones", () => {
     expect(m).toContain('error: La fuente "nada" no existe en la página');
   });
 
-  it("«Ejecutar manejador» hereda el registro de quien lo llama", () => {
+  it("«Interfaz: ejecutar manejador de evento» hereda el registro de quien lo llama", () => {
     const c = ejemplo();
     const p = c.paginas[0]!;
     p.manejadores.MOSTRAR_NOMBRE = { lenguaje: "velneo", variables: {}, instrucciones: [{ cmd: "notificar", texto: "#NAME" }] };

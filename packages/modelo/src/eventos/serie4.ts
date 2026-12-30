@@ -168,7 +168,8 @@ const ficheroAyuda = "Fichero: { nombre, tipo, tamano, datos } (datos en base64,
 
 definirComando({
   id: "elegirFicheros",
-  nombre: "Elegir ficheros",
+  nombre: "Ventana de selección de fichero",
+  alias: ["Elegir ficheros"],
   velneo: "Ventana de selección de fichero",
   carpeta: FICHEROS,
   descripcion: `Abre un diálogo para elegir o arrastrar ficheros del equipo (o del móvil). Comprueba tipo y tamaño; las imágenes se pueden reducir antes de subirlas. ${ficheroAyuda} Con «Varios», una lista.`,
@@ -187,7 +188,7 @@ definirComando({
   corre: "navegador",
   espera: true,
   implementacion: "vf.ficheros.elegir",
-  texto: (i) => `Elegir ficheros ( ${s(i, "tipos") || "cualquiera"}${i.varios ? ", varios" : ""} ) → ${s(i, "variable") || "…"}`,
+  texto: (i) => `Ventana de selección de fichero ( ${s(i, "tipos") || "cualquiera"}${i.varios ? ", varios" : ""} ) → ${s(i, "variable") || "…"}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = await vf.ficheros.elegir({ tipos: ${JSON.stringify(s(i, "tipos"))}, varios: ${i.varios === true} }); if (${e.v(s(i, "variable"))}) {{siOk}} else {{siCancela}}`,
 });
 
@@ -219,7 +220,7 @@ definirComando({
   nombre: "Guardar fichero en campo",
   velneo: "Importar binario / dibujo",
   carpeta: FICHEROS,
-  descripcion: "Guarda un fichero (de «Elegir ficheros», «Hacer foto» o «Generar código») en un campo objeto o imagen de un registro, por su clave. Hasta 10 MB. El servidor comprueba el campo, el tamaño, el perfil del rol y las reglas de datos.",
+  descripcion: "Guarda un fichero (de «Ventana de selección de fichero», «Hacer foto» o «Generar código») en un campo objeto o imagen de un registro, por su clave. Hasta 10 MB. El servidor comprueba el campo, el tamaño, el perfil del rol y las reglas de datos.",
   parametros: z.object({
     tabla: prop.tabla({ etiqueta: "Tabla", requerida: true }),
     clave: prop.formula({ etiqueta: "Clave", contexto: "evento", requerida: true }),

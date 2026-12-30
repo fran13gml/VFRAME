@@ -203,7 +203,8 @@ definirComando({
 
 definirComando({
   id: "aceptarVentana",
-  nombre: "Aceptar (cerrar devolviendo)",
+  nombre: "Interfaz: aceptar",
+  alias: ["Aceptar (cerrar devolviendo)"],
   velneo: "Interfaz: aceptar",
   carpeta: VENTANA,
   descripcion: "Cierra la página abierta como objeto y devuelve sus variables de salida a quien la abrió (entra por «Si acepta»).",
@@ -216,7 +217,8 @@ definirComando({
 
 definirComando({
   id: "cancelarVentana",
-  nombre: "Cancelar la ventana",
+  nombre: "Interfaz: cancelar",
+  alias: ["Cancelar la ventana"],
   velneo: "Interfaz: cancelar",
   carpeta: VENTANA,
   descripcion: "Cierra la página abierta como objeto sin aceptar (quien la abrió entra por «Si cancela»).",

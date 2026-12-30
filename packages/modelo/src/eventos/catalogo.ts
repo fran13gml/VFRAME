@@ -41,8 +41,14 @@ export interface EntornoTs {
 
 export interface DeclaracionComando {
   id: string;
-  /** Como se lee en el editor y en la vista de texto: "Ejecutar proceso". */
+  /**
+   * Como se lee en el editor y en la vista de texto. Si el comando existe en Velneo tal cual, es su nombre de Velneo
+   * («If», «Else», «Interfaz: mostrar»): los desarrolladores de Velneo los reconocen sin traducir (decisión de Frankie,
+   * 2026-12-30). Los nuevos de la web y los que en Velneo son varios comandos llevan nombre propio.
+   */
   nombre: string;
+  /** Otros nombres por los que se busca (el que tuvo en VFRAME antes de usar el de Velneo). */
+  alias?: readonly string[];
   /** Equivalente en Velneo (null si es nuevo de la web 🆕). */
   velneo: string | null;
   /** Carpeta del selector (Shift+F4). */

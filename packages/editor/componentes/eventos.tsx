@@ -15,6 +15,10 @@ import {
   conexionesDe,
   idManejadorLibre,
   insertarInstrucciones,
+  cuerpoDeBloque,
+  dondeAnadir,
+  meterEnBloque,
+  sacarDeBloque,
   lineasVelneo,
   manejadorATs,
   mismaConexion,
@@ -53,6 +57,8 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  IndentDecrease,
+  IndentIncrease,
   Ban,
   Check,
   CornerDownRight,
@@ -161,7 +167,7 @@ function ListaManejadores(p: {
         <button
           type="button"
           className="boton-icono"
-          title="Nuevo manejador sin conectar (para llamarlo desde otros con «Ejecutar manejador»)"
+          title="Nuevo manejador sin conectar (para llamarlo desde otros con «Interfaz: ejecutar manejador de evento»)"
           onClick={() => {
             const id = idManejadorLibre(p.pagina, "NUEVO_MANEJADOR");
             hacer(
@@ -252,7 +258,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
     () => tablaDeManejador(pagina, id, esquema),
     [pagina, id, esquema],
   );
-  // Dentro de «Por cada ficha» de un «Procesar rejilla», #CAMPO es la ficha de esa rejilla.
+  // Dentro de «Por cada ficha» de un «Interfaz: Procesar», #CAMPO es la ficha de esa rejilla.
   const controlProcesar = sel?.tipo === "linea" ? procesarQueContiene(m.instrucciones, sel.ruta) : null;
   const tablaLinea = controlProcesar ? tablaDeFuente(pagina, buscarNodo(pagina.raiz, controlProcesar)?.nodo.props?.fuente, esquema) : tabla;
   const extra = useMemo(() => extraDeManejador(pagina, id), [pagina, id]);
@@ -275,13 +281,10 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
   const seleccionada =
     sel?.tipo === "linea" ? instruccionEn(m.instrucciones, sel.ruta) : null;
 
+  // Como en un editor de código: un If vacío recibe dentro lo siguiente; un Else se coloca tras su If aunque estés
+  // dentro; al poner un bloque, queda elegido su hueco para que lo siguiente entre en él.
   const insertar = (nuevas: Instruccion[]) => {
-    const donde =
-      sel?.tipo === "linea"
-        ? sel.ruta
-        : sel?.tipo === "cabecera"
-          ? { dentro: sel.dentro, clave: sel.clave }
-          : null;
+    const donde = dondeAnadir(m.instrucciones, sel, nuevas[0]!.cmd);
     const r = insertarInstrucciones(m.instrucciones, donde, nuevas);
     poner(
       r.lista,
@@ -289,8 +292,31 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
         ? `Añadir ${buscarComando(nuevas[0]!.cmd)?.nombre ?? nuevas[0]!.cmd}`
         : `Pegar ${nuevas.length} líneas`,
     );
-    setSel({ tipo: "linea", ruta: r.ruta });
+    const cuerpo = nuevas.length === 1 ? cuerpoDeBloque(nuevas[0]!.cmd) : null;
+    const vacio =
+      cuerpo && !(nuevas[0]![cuerpo] as Instruccion[] | undefined)?.length;
+    setSel(
+      vacio
+        ? { tipo: "cabecera", dentro: r.ruta, clave: cuerpo }
+        : { tipo: "linea", ruta: r.ruta },
+    );
     setTimeout(() => lineasRef.current?.focus(), 0);
+  };
+  /** Tab / Mayús+Tab: meter la línea en el bloque de encima o sacarla de su bloque. */
+  const sangrar = (dentro: boolean) => {
+    if (sel?.tipo !== "linea") return;
+    const r = (dentro ? meterEnBloque : sacarDeBloque)(m.instrucciones, sel.ruta);
+    if (!r) {
+      avisar({
+        tipo: "info",
+        texto: dentro
+          ? "Encima no hay un bloque (If, For, While…) donde meterla"
+          : "Ya está en el primer nivel",
+      });
+      return;
+    }
+    poner(r.lista, dentro ? "Meter en el bloque" : "Sacar del bloque");
+    setSel({ tipo: "linea", ruta: r.ruta });
   };
   const quitar = () => {
     if (sel?.tipo !== "linea") return;
@@ -358,6 +384,9 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
       e.preventDefault();
       const f = filas[Math.max(0, indiceSel - 1)];
       if (f) elegirFila(f);
+    } else if (e.key === "Tab" && sel?.tipo === "linea") {
+      e.preventDefault();
+      sangrar(!e.shiftKey);
     } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       desplazar(e.key === "ArrowUp" ? -1 : 1);
@@ -595,6 +624,26 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                 type="button"
                 className="boton-icono"
                 disabled={sel?.tipo !== "linea" || !!nuevasIA}
+                title="Meter en el bloque de encima (Tab)"
+                aria-label="Meter en el bloque de encima"
+                onClick={() => sangrar(true)}
+              >
+                <IndentIncrease size={14} />
+              </button>
+              <button
+                type="button"
+                className="boton-icono"
+                disabled={sel?.tipo !== "linea" || !!nuevasIA}
+                title="Sacar del bloque (Mayús+Tab)"
+                aria-label="Sacar del bloque"
+                onClick={() => sangrar(false)}
+              >
+                <IndentDecrease size={14} />
+              </button>
+              <button
+                type="button"
+                className="boton-icono"
+                disabled={sel?.tipo !== "linea" || !!nuevasIA}
                 title="Desactivar / activar (Ctrl+/)"
                 onClick={desactivar}
               >
@@ -652,7 +701,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                     key={(l.cabecera ? "c:" : "l:") + k}
                     role="option"
                     aria-selected={activa}
-                    className={`ev-linea ${activa && !nuevasIA ? "activa" : ""} ${l.cabecera ? "ev-cabecera" : ""} ${l.vacia ? "vacia" : ""} ${l.desactivada ? "desactivada" : ""} ${ejecutadas.has(k) && !nuevasIA ? "ejecutada" : ""} ${nuevasIA?.has(Number(l.ruta[0])) ? "ev-linea-ia" : ""}`}
+                    className={`ev-linea ${activa && !nuevasIA ? "activa" : ""} ${l.cabecera ? "ev-cabecera" : ""} ${l.hueco ? "ev-linea-hueco" : ""} ${l.vacia ? "vacia" : ""} ${l.desactivada ? "desactivada" : ""} ${ejecutadas.has(k) && !nuevasIA ? "ejecutada" : ""} ${nuevasIA?.has(Number(l.ruta[0])) ? "ev-linea-ia" : ""}`}
                     data-linea-ia={nuevasIA?.has(Number(l.ruta[0])) ? "" : undefined}
                     onMouseDown={() => !nuevasIA && elegirFila(l)}
                     onDoubleClick={() =>
@@ -691,7 +740,11 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                           style={{ left: `${g.nivel * 18 - 10}px` }}
                         />
                       ))}
-                      {l.cabecera ? (
+                      {l.hueco ? (
+                        <span className="ev-hueco">
+                          vacío · añade aquí (Insert)
+                        </span>
+                      ) : l.cabecera ? (
                         <CabeceraSubrama
                           texto={l.texto}
                           tipo={l.tipo ?? "otro"}
@@ -764,7 +817,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
 }
 
 /**
- * El control (rejilla) del «Procesar rejilla» más cercano cuya subrama «Por cada ficha» contiene esa línea:
+ * El control (rejilla) del «Interfaz: Procesar» más cercano cuya subrama «Por cada ficha» contiene esa línea:
  * de ahí sale la tabla de «Modificar campo».
  */
 function procesarQueContiene(
@@ -801,7 +854,7 @@ function instruccionEn(
 
 const EXPLICACION_SUBRAMA: Record<TipoSubrama, string> = {
   repite:
-    "Se ejecuta una vez por vuelta; dentro valen «Salir del bucle» y «Siguiente vuelta».",
+    "Se ejecuta una vez por vuelta; dentro valen «Romper bucle» y «Siguiente vuelta».",
   bien: "Es el camino de «va bien» o «sí».",
   mal: "Es el camino de «falla», «cancela» o «no hay»; si es un error, error.mensaje dice qué pasó.",
   otro: "Es otro camino posible.",
@@ -952,7 +1005,7 @@ function Parametros(p: {
   problemas: { nivel: string; mensaje: string; param: string | null }[];
   tabla: ReturnType<typeof tablaDeManejador>;
   extra: { texto: string; detalle: string }[];
-  /** Rejilla del «Procesar rejilla» que contiene la línea (para «Modificar campo»). */
+  /** Rejilla del «Interfaz: Procesar» que contiene la línea (para «Modificar campo»). */
   procesar: string | null;
   instrucciones: readonly Instruccion[];
 }) {
@@ -1148,8 +1201,13 @@ function SelectorComando(p: { alElegir: (cmd: string) => void; alCerrar: () => v
   // Al buscar, por relevancia: nombre que empieza igual > nombre > equivalente de Velneo > id > carpeta > descripción.
   const puntos = (d: DeclaracionComando): number => {
     const n = d.nombre.toLowerCase();
+    // El nombre que tuvo en VFRAME (antes de usar el de Velneo): «si» sigue encontrando «If».
+    const alias = (d.alias ?? []).map((a) => a.toLowerCase());
+    if (n === f || alias.includes(f)) return 120;
     if (n.startsWith(f)) return 100;
+    if (alias.some((a) => a.startsWith(f))) return 90;
     if (n.includes(f)) return 80;
+    if (alias.some((a) => a.includes(f))) return 70;
     if ((d.velneo ?? "").toLowerCase().includes(f)) return 60;
     if (d.id.toLowerCase().includes(f)) return 50;
     if (d.carpeta.join(" ").toLowerCase().includes(f)) return 30;
@@ -1244,7 +1302,7 @@ function SelectorComando(p: { alElegir: (cmd: string) => void; alCerrar: () => v
             <div className="selector-comando-lista" role="listbox" aria-label="Comandos">
               {lista.length === 0 && <div className="prop-ayuda">Ningún comando coincide.</div>}
               {lista.map((d, n) => (
-                <button key={d.id} type="button" role="option" aria-selected={n === marcado} className={`selector-comando-item ${n === marcado ? "marcado" : ""}`} onMouseEnter={() => setMarcado(n)} onClick={() => elegir(d)}>
+                <button key={d.id} type="button" role="option" aria-selected={n === marcado} className={`selector-comando-item ${n === marcado ? "marcado" : ""}`} onMouseMove={() => n !== marcado && setMarcado(n)} onClick={() => elegir(d)}>
                   <span className="selector-comando-nombre">
                     {d.nombre}
                     {d.velneo === null && <span className="chip chip-nuevo">nuevo web</span>}
@@ -1259,7 +1317,8 @@ function SelectorComando(p: { alElegir: (cmd: string) => void; alCerrar: () => v
                 <strong>{elegido.nombre}</strong>
                 <p>{elegido.descripcion}</p>
                 <small>
-                  {elegido.velneo ? <>En Velneo: {elegido.velneo}</> : <>Nuevo de la web (no existe en Velneo)</>} · {DONDE_CORRE[elegido.corre]}
+                  {elegido.velneo === elegido.nombre ? <>Igual que en Velneo</> : elegido.velneo ? <>En Velneo: {elegido.velneo}</> : <>Nuevo de la web (no existe en Velneo)</>}
+                  {elegido.alias?.length ? <> · antes «{elegido.alias.join("», «")}»</> : null} · {DONDE_CORRE[elegido.corre]}
                 </small>
               </div>
             )}

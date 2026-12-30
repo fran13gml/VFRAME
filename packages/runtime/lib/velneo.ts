@@ -73,7 +73,7 @@ function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): Cl
  * `ctx` (usuario y sesión) da sus valores. No hay otra forma de llegar a Velneo con datos: nadie se las salta.
  */
 /**
- * `enBloque`: para escrituras masivas («Procesar rejilla»). Cada escritura se audita igual, pero el límite de
+ * `enBloque`: para escrituras masivas («Interfaz: Procesar»). Cada escritura se audita igual, pero el límite de
  * escrituras por usuario lo cuenta quien llama, una vez por bloque de 500 (como un alta masiva), no una por ficha.
  */
 export function clienteVelneo(app: AppEnEjecucion, rolId: string, ctx: ContextoValores, o: { enBloque?: boolean } = {}): ClienteVelneo {

@@ -155,7 +155,8 @@ definirComando({
 
 definirComando({
   id: "crearRegistro",
-  nombre: "Alta de registro",
+  nombre: "Alta de ficha",
+  alias: ["Alta de registro"],
   velneo: "Alta de ficha",
   carpeta: DATOS,
   descripcion: "Da de alta un registro con los campos indicados (fórmulas). Las reglas de datos de la app ponen sus valores fijos. Con «Guardar en», el registro creado.",
@@ -170,7 +171,7 @@ definirComando({
   espera: true,
   implementacion: "vf.datos.crear",
   texto: (i, e) =>
-    `Alta de registro ( ${s(i, "tabla") || "…"}${Object.entries((i.valores as Record<string, unknown>) ?? {})
+    `Alta de ficha ( ${s(i, "tabla") || "…"}${Object.entries((i.valores as Record<string, unknown>) ?? {})
       .map(([k, v]) => `, ${k} = ${e.f(v)}`)
       .join("")} )${i.variable ? ` → ${s(i, "variable")}` : ""}`,
   ts: (i, e) => `${i.variable ? `${e.v(s(i, "variable"))} = ` : ""}await vf.datos.crear(${e.cadena(s(i, "tabla"))}, ${tsValores(i, e.f)});`,
@@ -200,7 +201,8 @@ definirComando({
 
 definirComando({
   id: "eliminarRegistro",
-  nombre: "Eliminar registro",
+  nombre: "Baja de ficha",
+  alias: ["Eliminar registro"],
   velneo: "Baja de ficha",
   carpeta: DATOS,
   descripcion: "Elimina el registro con esa clave. Pide confirmación antes con «Pregunta» si hace falta.",
@@ -209,13 +211,14 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.datos.eliminar",
-  texto: (i, e) => `Eliminar registro ( ${s(i, "tabla") || "…"}, ${e.f(i.clave)} )`,
+  texto: (i, e) => `Baja de ficha ( ${s(i, "tabla") || "…"}, ${e.f(i.clave)} )`,
   ts: (i, e) => `await vf.datos.eliminar(${e.cadena(s(i, "tabla"))}, ${e.f(i.clave)});`,
 });
 
 definirComando({
   id: "existeRegistro",
-  nombre: "¿Ya existe?",
+  nombre: "¿Ya existe en el índice?",
+  alias: ["¿Ya existe?"],
   velneo: "¿Ya existe en el índice?",
   carpeta: DATOS,
   descripcion: "Pone Sí en la variable si hay algún registro que cumple los filtros (p. ej. un NIF ya dado de alta).",
@@ -229,7 +232,7 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.datos.existe",
-  texto: (i, e) => `¿Ya existe? ( ${s(i, "tabla") || "…"}, ${textoFiltros(i, e.f)} ) → ${s(i, "variable") || "…"}`,
+  texto: (i, e) => `¿Ya existe en el índice? ( ${s(i, "tabla") || "…"}, ${textoFiltros(i, e.f)} ) → ${s(i, "variable") || "…"}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = await vf.datos.existe(${e.cadena(s(i, "tabla"))}, ${tsFiltros(i, e.f)});`,
 });
 
@@ -269,7 +272,8 @@ definirComando({
 
 definirComando({
   id: "partirLista",
-  nombre: "Partir lista",
+  nombre: "Multipartir lista",
+  alias: ["Partir lista"],
   velneo: "Multipartir lista",
   carpeta: LISTAS,
   descripcion: "Parte una lista en trozos del tamaño indicado y los guarda como una lista de listas (p. ej. para enviar en lotes).",
@@ -281,7 +285,7 @@ definirComando({
   creaVariables: ["destino"],
   corre: "navegador",
   implementacion: "vf.lista.partir",
-  texto: (i, e) => `Partir lista ( ${s(i, "variable")}, de ${e.f(i.tamano)} en ${e.f(i.tamano)} ) → ${s(i, "destino")}`,
+  texto: (i, e) => `Multipartir lista ( ${s(i, "variable")}, de ${e.f(i.tamano)} en ${e.f(i.tamano)} ) → ${s(i, "destino")}`,
   ts: (i, e) => `${e.v(s(i, "destino"))} = vf.lista.partir(${e.v(s(i, "variable"))}, ${e.f(i.tamano)});`,
 });
 
@@ -289,7 +293,8 @@ export const OPERACIONES_LISTA = ["suma", "media", "maximo", "minimo", "cuenta"]
 
 definirComando({
   id: "calcularLista",
-  nombre: "Calcular sobre lista",
+  nombre: "Calcular fórmula sobre lista",
+  alias: ["Calcular sobre lista"],
   velneo: "Calcular fórmula sobre lista",
   carpeta: LISTAS,
   descripcion: "Suma, media, máximo, mínimo o cuenta de una lista: de su valor o de un campo de cada registro (p. ej. el importe de las líneas). Los vacíos no cuentan.",
@@ -302,7 +307,7 @@ definirComando({
   creaVariables: ["destino"],
   corre: "navegador",
   implementacion: "vf.lista.calcular",
-  texto: (i) => `Calcular sobre lista ( ${s(i, "variable")}, ${s(i, "operacion") || "suma"}${i.campo ? ` de ${s(i, "campo")}` : ""} ) → ${s(i, "destino")}`,
+  texto: (i) => `Calcular fórmula sobre lista ( ${s(i, "variable")}, ${s(i, "operacion") || "suma"}${i.campo ? ` de ${s(i, "campo")}` : ""} ) → ${s(i, "destino")}`,
   ts: (i, e) => `${e.v(s(i, "destino"))} = vf.lista.calcular(${e.v(s(i, "variable"))}, ${JSON.stringify(s(i, "operacion") || "suma")}${i.campo ? `, ${JSON.stringify(s(i, "campo"))}` : ""});`,
 });
 
@@ -314,7 +319,7 @@ definirComando({
   velneo: "Crear nueva ficha en memoria / Crear copia de ficha en memoria",
   carpeta: LISTAS,
   descripcion:
-    "Prepara un registro en una variable sin grabarlo: nuevo, o copia de otro, con los campos indicados. Luego se modifica con «Poner propiedad» o «Set», y se graba con «Alta de registro».",
+    "Prepara un registro en una variable sin grabarlo: nuevo, o copia de otro, con los campos indicados. Luego se modifica con «Poner propiedad» o «Set», y se graba con «Alta de ficha».",
   parametros: z.object({
     variable: prop.variable({ etiqueta: "Variable (registro)", ambito: "local", requerida: true }),
     tabla: prop.tabla({ etiqueta: "Tabla" }),
@@ -330,7 +335,8 @@ definirComando({
 
 definirComando({
   id: "generarJson",
-  nombre: "Generar JSON",
+  nombre: "Generar JSON desde ficha",
+  alias: ["Generar JSON"],
   velneo: "Generar JSON desde ficha",
   carpeta: LISTAS,
   descripcion: "Convierte un valor (registro, lista u objeto) en texto JSON y lo guarda en una variable de texto.",
@@ -342,13 +348,14 @@ definirComando({
   creaVariables: ["variable"],
   corre: "navegador",
   implementacion: "JSON.stringify",
-  texto: (i, e) => `Generar JSON ( ${e.f(i.valor)} ) → ${s(i, "variable")}`,
+  texto: (i, e) => `Generar JSON desde ficha desde ficha ( ${e.f(i.valor)} ) → ${s(i, "variable")}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = JSON.stringify(${e.f(i.valor)}${i.legible ? ", null, 2" : ""});`,
 });
 
 definirComando({
   id: "leerJson",
-  nombre: "Leer JSON",
+  nombre: "Crear o modificar ficha desde JSON",
+  alias: ["Leer JSON"],
   velneo: "Crear o modificar ficha desde JSON",
   carpeta: LISTAS,
   descripcion: "Convierte un texto JSON en objeto, lista o registro. Si el texto no es JSON válido, falla (con «Intentar» se puede atrapar).",
@@ -360,7 +367,7 @@ definirComando({
   subramas: [{ clave: "siError", etiqueta: "Si falla" }],
   corre: "navegador",
   implementacion: "JSON.parse",
-  texto: (i, e) => `Leer JSON ( ${e.f(i.texto)} ) → ${s(i, "variable")}`,
+  texto: (i, e) => `Crear o modificar ficha desde JSON ( ${e.f(i.texto)} ) → ${s(i, "variable")}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = JSON.parse(${e.f(i.texto)});`,
 });
 
@@ -421,7 +428,8 @@ export const TIPOS_DATO_PEDIDO = ["texto", "numero", "fecha", "booleano", "opcio
 
 definirComando({
   id: "pedirDatos",
-  nombre: "Pedir datos",
+  nombre: "Pedir dato",
+  alias: ["Pedir datos"],
   velneo: "Pedir dato",
   carpeta: DIALOGOS,
   descripcion: "Abre un diálogo con uno o varios campos y guarda lo escrito en variables. «Si acepta» / «Si cancela». Comprueba los obligatorios antes de aceptar.",
@@ -452,7 +460,7 @@ definirComando({
   corre: "navegador",
   espera: true,
   implementacion: "vf.ui.pedirDatos",
-  texto: (i) => `Pedir datos ( ${((i.campos as { variable?: string }[]) ?? []).map((c) => c.variable ?? "?").join(", ")} )`,
+  texto: (i) => `Pedir dato ( ${((i.campos as { variable?: string }[]) ?? []).map((c) => c.variable ?? "?").join(", ")} )`,
   ts: (i) => `const datos = await vf.ui.pedirDatos(${JSON.stringify(((i.campos as { variable?: string; tipo?: string }[]) ?? []).map((c) => ({ variable: c.variable, tipo: c.tipo ?? "texto" })))}); if (datos) {{siAcepta}} else {{siCancela}}`,
 });
 
@@ -481,7 +489,7 @@ definirComando({
   nombre: "Recargar la página",
   velneo: null,
   carpeta: NAVEGACION,
-  descripcion: "Vuelve a pintar la página desde el principio (variables de página incluidas). Para solo los datos, mejor «Refrescar».",
+  descripcion: "Vuelve a pintar la página desde el principio (variables de página incluidas). Para solo los datos, mejor «Interfaz: refrescar».",
   parametros: sinParametros,
   corre: "navegador",
   implementacion: "vf.nav.recargar",
@@ -548,7 +556,8 @@ definirComando({
 
 definirComando({
   id: "exportarLista",
-  nombre: "Exportar lista",
+  nombre: "Exportar informe a fichero",
+  alias: ["Exportar lista"],
   velneo: "Exportar informe a fichero",
   carpeta: FICHEROS,
   descripcion: "Descarga una lista (de «Cargar lista» o propia) como fichero CSV que abre Excel. Se hace en el navegador: los datos no vuelven a pasar por el servidor.",
@@ -566,7 +575,7 @@ definirComando({
   subramas: [{ clave: "siError", etiqueta: "Si falla" }],
   corre: "navegador",
   implementacion: "vf.ficheros.exportar",
-  texto: (i, e) => `Exportar lista ( ${e.f(i.lista)}${i.fichero ? `, ${e.f(i.fichero)}` : ""} )`,
+  texto: (i, e) => `Exportar informe a fichero ( ${e.f(i.lista)}${i.fichero ? `, ${e.f(i.fichero)}` : ""} )`,
   ts: (i, e) => `vf.ficheros.exportar(${e.f(i.lista)}, ${i.fichero ? e.f(i.fichero) : "'lista'"});`,
 });
 
@@ -605,14 +614,15 @@ definirComando({
 
 definirComando({
   id: "sonido",
-  nombre: "Sonido",
+  nombre: "Reproducir o emitir sonido",
+  alias: ["Sonido"],
   velneo: "Reproducir o emitir sonido",
   carpeta: DISPOSITIVO,
   descripcion: "Emite un pitido: correcto, aviso o error (p. ej. al leer un código en el almacén).",
   parametros: z.object({ tipo: prop.opciones({ etiqueta: "Tipo", opciones: ["exito", "aviso", "error"], etiquetas: { exito: "Correcto", aviso: "Aviso", error: "Error" }, defecto: "exito" }) }),
   corre: "navegador",
   implementacion: "vf.disp.sonido",
-  texto: (i) => `Sonido ( ${s(i, "tipo") || "exito"} )`,
+  texto: (i) => `Reproducir o emitir sonido ( ${s(i, "tipo") || "exito"} )`,
   ts: (i) => `vf.disp.sonido(${JSON.stringify(s(i, "tipo") || "exito")});`,
 });
 
@@ -632,7 +642,8 @@ definirComando({
 
 definirComando({
   id: "posicion",
-  nombre: "Posición actual",
+  nombre: "GPS: obtener posición",
+  alias: ["Posición actual"],
   velneo: "GPS: obtener posición",
   carpeta: DISPOSITIVO,
   descripcion: "Pide la posición (el navegador pregunta permiso la primera vez) y la guarda en un objeto: latitud, longitud y precision (metros). «Si no da permiso» si el usuario lo niega; «Si falla» si no se puede obtener.",
@@ -642,13 +653,14 @@ definirComando({
   corre: "navegador",
   espera: true,
   implementacion: "vf.disp.posicion",
-  texto: (i) => `Posición actual → ${s(i, "variable")}`,
+  texto: (i) => `GPS: obtener posición → ${s(i, "variable")}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = await vf.disp.posicion();`,
 });
 
 definirComando({
   id: "infoDispositivo",
-  nombre: "Información del dispositivo",
+  nombre: "Get información pantalla",
+  alias: ["Información del dispositivo"],
   velneo: "Get información pantalla",
   carpeta: DISPOSITIVO,
   descripcion: "Guarda en un objeto: ancho y alto de la ventana, movil (Sí/No), orientacion ('vertical'/'horizontal') y conectado (Sí/No, si hay internet).",
@@ -656,7 +668,7 @@ definirComando({
   creaVariables: ["variable"],
   corre: "navegador",
   implementacion: "vf.disp.info",
-  texto: (i) => `Información del dispositivo → ${s(i, "variable")}`,
+  texto: (i) => `Get información pantalla → ${s(i, "variable")}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = vf.disp.info();`,
 });
 
@@ -664,7 +676,8 @@ definirComando({
 
 definirComando({
   id: "guardarPreferencia",
-  nombre: "Guardar preferencia",
+  nombre: "Configuración del sistema: escribir",
+  alias: ["Guardar preferencia"],
   velneo: "Configuración del sistema: escribir",
   carpeta: PREFERENCIAS,
   descripcion: "Guarda un valor para este usuario en este navegador (último almacén elegido, vista preferida…). No es seguro para datos sensibles: queda en el navegador.",
@@ -674,16 +687,17 @@ definirComando({
   }),
   corre: "navegador",
   implementacion: "vf.preferencias.guardar",
-  texto: (i, e) => `Guardar preferencia ( ${s(i, "clave")}, ${e.f(i.valor)} )`,
+  texto: (i, e) => `Configuración del sistema: escribir ( ${s(i, "clave")}, ${e.f(i.valor)} )`,
   ts: (i, e) => `vf.preferencias.guardar(${JSON.stringify(s(i, "clave"))}, ${e.f(i.valor)});`,
 });
 
 definirComando({
   id: "leerPreferencia",
-  nombre: "Leer preferencia",
+  nombre: "Configuración del sistema: leer",
+  alias: ["Leer preferencia"],
   velneo: "Configuración del sistema: leer",
   carpeta: PREFERENCIAS,
-  descripcion: "Lee un valor guardado con «Guardar preferencia» (o el valor por defecto si no hay).",
+  descripcion: "Lee un valor guardado con «Configuración del sistema: escribir» (o el valor por defecto si no hay).",
   parametros: z.object({
     clave: prop.texto({ etiqueta: "Nombre", requerida: true }),
     variable: prop.variable({ etiqueta: "Guardar en", ambito: "local", requerida: true }),
@@ -693,7 +707,7 @@ definirComando({
   subramas: [{ clave: "siOk", etiqueta: "Si la hay" }, { clave: "siNo", etiqueta: "Si no la hay" }],
   corre: "navegador",
   implementacion: "vf.preferencias.leer",
-  texto: (i) => `Leer preferencia ( ${s(i, "clave")} ) → ${s(i, "variable")}`,
+  texto: (i) => `Configuración del sistema: leer ( ${s(i, "clave")} ) → ${s(i, "variable")}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = vf.preferencias.leer(${JSON.stringify(s(i, "clave"))}${i.defecto ? `, ${e.f(i.defecto)}` : ""});`,
 });
 

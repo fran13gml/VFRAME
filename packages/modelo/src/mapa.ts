@@ -64,7 +64,7 @@ const SEÑALES: Record<string, string> = {
   alCargar: "Al cargar la página",
 };
 
-/** «Navegar» de un manejador (y de los que llama con «Ejecutar manejador»), sin las líneas desactivadas. */
+/** «Navegar» de un manejador (y de los que llama con «Interfaz: ejecutar manejador de evento»), sin las líneas desactivadas. */
 function navegaciones(p: Pagina, id: string, vistos = new Set<string>()): { pagina: string; parametros?: Record<string, unknown> }[] {
   if (vistos.has(id) || !p.manejadores?.[id]) return [];
   vistos.add(id);

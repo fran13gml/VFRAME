@@ -413,7 +413,7 @@ export const prop = {
     const F = z.union([idVelneo, z.object({ campo: idVelneo, titulo: z.string().optional(), control: z.enum(["texto", "rango", "fechas", "sino"]).optional() })]);
     return cerrar(z.array(F), o, { control: "columnas", propFuente: o.propFuente });
   },
-  /** Campo de la tabla de la rejilla del «Procesar rejilla» que contiene la instrucción → fórmula. */
+  /** Campo de la tabla de la rejilla del «Interfaz: Procesar» que contiene la instrucción → fórmula. */
   valoresProcesar(o: Base) {
     return cerrar(z.record(idVelneo, ValorExpresion), { ...o, defecto: {} }, { control: "valoresCampos", de: "procesar" });
   },

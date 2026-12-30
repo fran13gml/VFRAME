@@ -5,6 +5,25 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Comandos: nombres de Velneo y bloques como en un editor de código
+
+Frankie vio que en los eventos «Si no» no deja claro qué va dentro de cada bloque y pidió los nombres originales de Velneo, que todo el mundo conoce. Al reproducirlo salieron tres fallos más.
+
+- **Nombres de Velneo** (decisión de Frankie):
+  - 57 comandos con equivalente exacto se llaman como en Velneo: If, Else if, Else, For, Romper bucle, Finalizar proceso, Interfaz: mostrar, Alta de ficha, Baja de ficha, Debug Mensaje…;
+  - el nombre anterior queda en `alias` y el buscador lo encuentra por los dos («si» → If);
+  - el texto de cada línea empieza por el nombre nuevo, y las ayudas y mensajes que citaban «Si no», «Procesar rejilla»… se han actualizado (65 menciones);
+  - **conservan nombre propio**: los que en Velneo son varios comandos («Leer registro» = Leer ficha seleccionada / Leer ficha por índice), los que chocarían («Navegar», porque Velneo «Disparar objeto» ya es otro comando; «Cambiar de empresa») y los nuevos de la web.
+- **Bloques como en un editor de código** (`dondeAnadir`, `meterEnBloque`, `sacarDeBloque`):
+  - antes, con un If seleccionado, lo que añadías entraba detrás del If, al mismo nivel, y un If vacío no tenía fila donde meterle nada;
+  - ahora un cuerpo vacío (If, For, While, Intentar…) enseña un hueco «vacío · añade aquí», y al poner un bloque queda elegido su hueco, de modo que lo siguiente entra dentro;
+  - un Else o un Else if se coloca detrás de su If (y de sus Else if) aunque estés dentro del If;
+  - **Tab** mete la línea en el bloque de encima y **Mayús+Tab** la saca, con botones en la barra.
+- **Fallo: Intro añadía otro comando.** En el buscador de comandos, la opción bajo el ratón quieto pasaba a ser la resaltada al reordenarse la lista (`onMouseEnter`), e Intro insertaba esa. Ahora solo cuenta el movimiento real del ratón. Además, la coincidencia exacta de nombre o alias va primero.
+- **Fallo: la Salud se abría sola** cada vez que subían los errores (un If recién puesto, sin condición), tapando el selector y las líneas. Ahora el botón destella y el panel no se abre.
+- **Pruebas:** `bloques.test.ts` (4) y `bloques.spec.ts` (e2e).
+- **[VALIDAR] con Frankie:** el texto de «For» sigue «For I = 1 hasta 3»; ¿cómo lo escribe vDevelop? «Mientras», «Para cada», «Intentar» y «Según» están marcados como nuevos de la web; ¿tiene Velneo «While» u otro equivalente?
+
 ## 2026-12-30 · IA en contexto (C2): componente, fórmula, «Explícamelo» y «Ver cambios»
 
 - **Componente** (ámbito `nodo`):

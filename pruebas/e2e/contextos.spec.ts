@@ -71,7 +71,10 @@ test.describe("contextos de datos", () => {
     await expect(salud).toHaveAttribute("data-errores", "1");
     await expect(salud).toHaveAttribute("aria-label", `Salud de la app: ${Math.max(0, antes - 10)} %`);
     const lista = page.getByRole("dialog", { name: "Salud de la app" });
-    // Un error nuevo abre la salud sola.
+    // Un error nuevo NO abre la salud sola (taparía lo que se está editando): el botón destella y se abre al pulsarlo.
+    await expect(salud).toHaveClass(/salud-destella/);
+    await expect(lista).toHaveCount(0);
+    await salud.click();
     await expect(lista).toBeVisible();
     await expect(lista).toContainText("Bloquea publicar");
     await expect(lista.getByRole("region", { name: "Contexto perdido entre páginas" })).toContainText("no tiene ese contexto");

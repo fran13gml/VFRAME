@@ -11,7 +11,7 @@ export interface DeclaracionSenal {
   descripcion: string;
   /** Qué es `#CAMPO` en el manejador: el registro de la ficha, el de la fila, o ninguno. */
   registro: "ficha" | "fila" | "ninguno";
-  /** Se puede cancelar con «Cancelar (Set retorno = NO)». */
+  /** Se puede cancelar con «Set retorno proceso = NO». */
   cancelable?: boolean;
   /** La señal es de un subobjeto del control (p. ej. "accionesFila": una acción de fila de la rejilla). */
   subcontrol?: string;

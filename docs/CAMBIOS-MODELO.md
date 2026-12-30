@@ -350,3 +350,13 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 **Cambiado**
 - Los retoques `fuente` y `variable` se validan con su esquema y rellenan los valores por defecto.
 - **Migración:** ninguna.
+
+## 0.4 — 2026-12-30 (menor) — Comandos: nombres de Velneo y bloques
+
+**Cambiado** (catálogo de comandos; el formato de las apps no cambia: las instrucciones se guardan por `cmd`, no por nombre)
+- 57 comandos usan como `nombre` su nombre exacto de Velneo (If, Else, For, Interfaz: mostrar…); el anterior queda en `alias`. El texto de cada línea empieza por el nombre nuevo.
+
+**Añadido**
+- `LineaTexto.hueco`: fila del editor para el cuerpo vacío de un bloque (no sale en el texto Velneo).
+- `dondeAnadir`, `cuerpoDeBloque`, `meterEnBloque`, `sacarDeBloque` (edición de bloques).
+- **Migración:** ninguna.

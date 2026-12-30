@@ -40,11 +40,12 @@ const AYUDA_RUTA = "Dentro de la carpeta, con el nombre del fichero: 'ART_M/' + 
 
 definirComando({
   id: "subirAlDisco",
-  nombre: "Subir fichero al disco",
+  nombre: "SDV: subir fichero al servidor",
+  alias: ["Subir fichero al disco"],
   velneo: "SDV: subir fichero al servidor",
   carpeta: DISCO,
   descripcion:
-    "Sube un fichero (de «Elegir ficheros», «Hacer foto» o «Generar código») a una carpeta del disco del servidor o al gestor documental. Hasta el máximo de app.json › documentos (7 MB por defecto). Guarda la ruta final, la que se apunta en una tabla de documentos.",
+    "Sube un fichero (de «Ventana de selección de fichero», «Hacer foto» o «Generar código») a una carpeta del disco del servidor o al gestor documental. Hasta el máximo de app.json › documentos (7 MB por defecto). Guarda la ruta final, la que se apunta en una tabla de documentos.",
   parametros: z.object({
     fichero: prop.formula({ etiqueta: "Fichero", contexto: "evento", requerida: true, ayuda: "Una variable fichero." }),
     destino: destino(),
@@ -61,14 +62,15 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.disco.subir",
-  texto: (i, e) => `Subir fichero al disco ( ${e.f(i.fichero)} → ${s(i, "carpeta") || s(i, "destino") || "por defecto"}/${e.f(i.ruta)} )${s(i, "variable") ? ` → ${s(i, "variable")}` : ""}`,
+  texto: (i, e) => `SDV: subir fichero al servidor ( ${e.f(i.fichero)} → ${s(i, "carpeta") || s(i, "destino") || "por defecto"}/${e.f(i.ruta)} )${s(i, "variable") ? ` → ${s(i, "variable")}` : ""}`,
   ts: (i, e) => `${s(i, "variable") ? `${e.v(s(i, "variable"))} = ` : ""}await vf.disco.subir(${e.cadena(s(i, "carpeta"))}, ${e.f(i.ruta)}, ${e.f(i.fichero)});`,
   ejemplo: "Elegir ficheros ( .pdf ) → F · Si elige: Subir fichero al disco ( F → DOCUMENTOS/'ART_M/' + #ID + '/' + jsonGet(F, 'nombre') )",
 });
 
 definirComando({
   id: "bajarDelDisco",
-  nombre: "Descargar fichero del disco",
+  nombre: "SDV: descargar fichero a local",
+  alias: ["Descargar fichero del disco"],
   velneo: "SDV: descargar fichero a local",
   carpeta: DISCO,
   descripcion:
@@ -95,13 +97,14 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.disco.bajar",
-  texto: (i, e) => `Descargar fichero del disco ( ${s(i, "carpeta") || s(i, "destino") || "por defecto"}/${e.f(i.ruta)}, ${s(i, "accion") || "ver"} )${s(i, "variable") ? ` → ${s(i, "variable")}` : ""}`,
+  texto: (i, e) => `SDV: descargar fichero a local ( ${s(i, "carpeta") || s(i, "destino") || "por defecto"}/${e.f(i.ruta)}, ${s(i, "accion") || "ver"} )${s(i, "variable") ? ` → ${s(i, "variable")}` : ""}`,
   ts: (i, e) => `${s(i, "variable") ? `${e.v(s(i, "variable"))} = ` : ""}await vf.disco.bajar(${e.cadena(s(i, "carpeta"))}, ${e.f(i.ruta)}, ${JSON.stringify(s(i, "accion") || "ver")});`,
 });
 
 definirComando({
   id: "listarDisco",
-  nombre: "Recorrer directorio del disco",
+  nombre: "SDV: recorrer directorio del servidor",
+  alias: ["Recorrer directorio del disco"],
   velneo: "SDV: recorrer directorio del servidor",
   carpeta: DISCO,
   descripcion:
@@ -122,13 +125,14 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.disco.listar",
-  texto: (i, e) => `Recorrer directorio del disco ( ${s(i, "carpeta") || "…"}/${i.ruta ? e.f(i.ruta) : ""} ) → ${s(i, "variable") || "…"}`,
+  texto: (i, e) => `SDV: recorrer directorio del servidor ( ${s(i, "carpeta") || "…"}/${i.ruta ? e.f(i.ruta) : ""} ) → ${s(i, "variable") || "…"}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = await vf.disco.listar(${e.cadena(s(i, "carpeta"))}, ${i.ruta ? e.f(i.ruta) : '""'});`,
 });
 
 definirComando({
   id: "atributosDisco",
-  nombre: "Atributos de fichero del disco",
+  nombre: "SDV: get atributos de fichero en el servidor",
+  alias: ["Atributos de fichero del disco"],
   velneo: "SDV: get atributos de fichero en el servidor",
   carpeta: DISCO,
   descripcion: "Mira si un fichero o carpeta existe en el disco del servidor y guarda sus atributos en una variable: ruta, nombre, directorio, soloLectura, bytes y modificado.",
@@ -147,13 +151,14 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.disco.atributos",
-  texto: (i, e) => `Atributos de fichero del disco ( ${s(i, "carpeta") || "…"}/${e.f(i.ruta)} )${s(i, "variable") ? ` → ${s(i, "variable")}` : ""}`,
+  texto: (i, e) => `SDV: get atributos de fichero en el servidor ( ${s(i, "carpeta") || "…"}/${e.f(i.ruta)} )${s(i, "variable") ? ` → ${s(i, "variable")}` : ""}`,
   ts: (i, e) => `${s(i, "variable") ? `${e.v(s(i, "variable"))} = ` : ""}await vf.disco.atributos(${e.cadena(s(i, "carpeta"))}, ${e.f(i.ruta)});`,
 });
 
 definirComando({
   id: "moverEnDisco",
-  nombre: "Renombrar o mover fichero del disco",
+  nombre: "SDV: renombrar o mover fichero en el servidor",
+  alias: ["Renombrar o mover fichero del disco"],
   velneo: "SDV: renombrar o mover fichero en el servidor",
   carpeta: DISCO,
   descripcion: "Renombra o mueve un fichero dentro de la misma carpeta del disco del servidor. Falla si ya hay un fichero con la ruta nueva.",
@@ -171,13 +176,14 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.disco.mover",
-  texto: (i, e) => `Renombrar o mover fichero del disco ( ${s(i, "carpeta") || "…"}/${e.f(i.ruta)} → ${e.f(i.nueva)} )`,
+  texto: (i, e) => `SDV: renombrar o mover fichero en el servidor ( ${s(i, "carpeta") || "…"}/${e.f(i.ruta)} → ${e.f(i.nueva)} )`,
   ts: (i, e) => `await vf.disco.mover(${e.cadena(s(i, "carpeta"))}, ${e.f(i.ruta)}, ${e.f(i.nueva)});`,
 });
 
 definirComando({
   id: "eliminarDelDisco",
-  nombre: "Eliminar fichero del disco",
+  nombre: "SDV: eliminar fichero en el servidor",
+  alias: ["Eliminar fichero del disco"],
   velneo: "SDV: eliminar fichero en el servidor",
   carpeta: DISCO,
   descripcion: "Borra un fichero (o una carpeta vacía) del disco del servidor, o del gestor documental si su destino tiene proceso de borrar.",
@@ -194,7 +200,7 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.disco.eliminar",
-  texto: (i, e) => `Eliminar fichero del disco ( ${s(i, "carpeta") || s(i, "destino") || "por defecto"}/${e.f(i.ruta)} )`,
+  texto: (i, e) => `SDV: eliminar fichero en el servidor ( ${s(i, "carpeta") || s(i, "destino") || "por defecto"}/${e.f(i.ruta)} )`,
   ts: (i, e) => `await vf.disco.eliminar(${e.cadena(s(i, "carpeta"))}, ${e.f(i.ruta)});`,
 });
 

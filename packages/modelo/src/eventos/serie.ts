@@ -27,52 +27,56 @@ const ETIQ_MENSAJE = { info: "Información", exito: "Correcto", aviso: "Aviso", 
 
 definirComando({
   id: "si",
-  nombre: "Si",
+  nombre: "If",
+  alias: ["Si"],
   velneo: "If",
   carpeta: FLUJO,
-  descripcion: "Ejecuta su subrama si la condición se cumple. Puede seguirle «Si no si» y «Si no».",
+  descripcion: "Ejecuta su subrama si la condición se cumple. Puede seguirle «Else if» y «Else».",
   parametros: z.object({ condicion: prop.formula({ etiqueta: "Condición", contexto: "evento", requerida: true }) }),
   subramas: cuerpo,
   corre: "navegador",
   implementacion: "if",
-  texto: (i, e) => `Si ( ${e.f(i.condicion)} )`,
+  texto: (i, e) => `If ( ${e.f(i.condicion)} )`,
   ts: (i, e) => `if (${e.f(i.condicion)}) {{cuerpo}}`,
   ejemplo: "Si ( #STOCK < 1 )",
 });
 
 definirComando({
   id: "sinoSi",
-  nombre: "Si no si",
+  nombre: "Else if",
+  alias: ["Si no si"],
   velneo: "Else if",
   carpeta: FLUJO,
-  descripcion: "Si no se cumplió el «Si» (ni los «Si no si») anterior y se cumple esta condición, ejecuta su subrama.",
+  descripcion: "Si no se cumplió el «If» (ni los «Else if») anterior y se cumple esta condición, ejecuta su subrama.",
   parametros: z.object({ condicion: prop.formula({ etiqueta: "Condición", contexto: "evento", requerida: true }) }),
   subramas: cuerpo,
   sigueA: ["si", "sinoSi"],
   corre: "navegador",
   implementacion: "else if",
-  texto: (i, e) => `Si no si ( ${e.f(i.condicion)} )`,
+  texto: (i, e) => `Else if ( ${e.f(i.condicion)} )`,
   ts: (i, e) => `else if (${e.f(i.condicion)}) {{cuerpo}}`,
 });
 
 definirComando({
   id: "sino",
-  nombre: "Si no",
+  nombre: "Else",
+  alias: ["Si no"],
   velneo: "Else",
   carpeta: FLUJO,
-  descripcion: "Si no se cumplió el «Si» (ni los «Si no si») anterior, ejecuta su subrama.",
+  descripcion: "Si no se cumplió el «If» (ni los «Else if») anterior, ejecuta su subrama.",
   parametros: sinParametros,
   subramas: cuerpo,
   sigueA: ["si", "sinoSi"],
   corre: "navegador",
   implementacion: "else",
-  texto: () => "Si no",
+  texto: () => "Else",
   ts: () => "else {{cuerpo}}",
 });
 
 definirComando({
   id: "para",
-  nombre: "Para",
+  nombre: "For",
+  alias: ["Para"],
   velneo: "For",
   carpeta: FLUJO,
   descripcion: "Repite su subrama con la variable (Número, declarada) desde un valor hasta otro (incluido), con el paso indicado (1 si se deja vacío).",
@@ -87,7 +91,7 @@ definirComando({
   creaVariables: ["variable"],
   corre: "navegador",
   implementacion: "for",
-  texto: (i, e) => `Para ${s(i, "variable")} = ${e.f(i.desde)} hasta ${e.f(i.hasta)}${i.paso ? ` paso ${e.f(i.paso)}` : ""}`,
+  texto: (i, e) => `For ${s(i, "variable")} = ${e.f(i.desde)} hasta ${e.f(i.hasta)}${i.paso ? ` paso ${e.f(i.paso)}` : ""}`,
   ts: (i, e) => {
     const v = e.v(s(i, "variable"));
     if (!i.paso) return `for (${v} = ${e.f(i.desde)}; ${v} <= ${e.f(i.hasta)}; ${v}++) {{cuerpo}}`;
@@ -132,7 +136,8 @@ definirComando({
 
 definirComando({
   id: "salirBucle",
-  nombre: "Salir del bucle",
+  nombre: "Romper bucle",
+  alias: ["Salir del bucle"],
   velneo: "Romper bucle",
   carpeta: FLUJO,
   descripcion: "Termina el bucle (Para, Para cada, Mientras) en el que está.",
@@ -140,7 +145,7 @@ definirComando({
   enBucle: true,
   corre: "navegador",
   implementacion: "break",
-  texto: () => "Salir del bucle",
+  texto: () => "Romper bucle",
   ts: () => "break;",
 });
 
@@ -217,20 +222,22 @@ definirComando({
 
 definirComando({
   id: "finalizar",
-  nombre: "Finalizar manejador",
+  nombre: "Finalizar proceso",
+  alias: ["Finalizar manejador"],
   velneo: "Finalizar proceso",
   carpeta: FLUJO,
   descripcion: "Termina el manejador aquí.",
   parametros: sinParametros,
   corre: "navegador",
   implementacion: "return",
-  texto: () => "Finalizar manejador",
+  texto: () => "Finalizar proceso",
   ts: () => "return;",
 });
 
 definirComando({
   id: "cancelar",
-  nombre: "Cancelar (Set retorno = NO)",
+  nombre: "Set retorno proceso = NO",
+  alias: ["Cancelar (Set retorno = NO)"],
   velneo: "Set retorno proceso = NO",
   carpeta: FLUJO,
   descripcion: "En una señal «antes de…» (p. ej. antes de guardar), cancela lo que iba a pasar y termina el manejador.",
@@ -273,7 +280,8 @@ definirComando({
 
 definirComando({
   id: "ejecutarManejador",
-  nombre: "Ejecutar manejador",
+  nombre: "Interfaz: ejecutar manejador de evento",
+  alias: ["Ejecutar manejador"],
   velneo: "Interfaz: ejecutar manejador de evento",
   carpeta: EJECUCION,
   descripcion: "Ejecuta otro manejador de la página (con el mismo registro y las mismas variables de página) y sigue después.",
@@ -282,7 +290,7 @@ definirComando({
   corre: "navegador",
   espera: true,
   implementacion: "vf.ejecutarManejador",
-  texto: (i) => `Interfaz: ejecutar manejador ( ${s(i, "manejador")} )`,
+  texto: (i) => `Interfaz: ejecutar manejador de evento ( ${s(i, "manejador")} )`,
   ts: (i, e) => `await vf.ejecutarManejador(${e.cadena(s(i, "manejador"))});`,
 });
 
@@ -305,7 +313,8 @@ definirComando({
 
 definirComando({
   id: "setSesion",
-  nombre: "Modificar variable de sesión",
+  nombre: "Modificar variable global",
+  alias: ["Modificar variable de sesión"],
   velneo: "Modificar variable global",
   carpeta: VARIABLES,
   descripcion: "Cambia una variable de sesión ($EMPRESA…) para el resto de la sesión. Tiene que estar declarada en la app.",
@@ -317,7 +326,7 @@ definirComando({
   corre: "servidor",
   espera: true,
   implementacion: "vf.sesion.set",
-  texto: (i, e) => `Modificar variable de sesión ( $${s(i, "variable")}, ${e.f(i.valor)} )`,
+  texto: (i, e) => `Modificar variable global ( $${s(i, "variable")}, ${e.f(i.valor)} )`,
   ts: (i, e) => `await vf.sesion.set(${e.cadena(s(i, "variable"))}, ${e.f(i.valor)});`,
 });
 
@@ -358,7 +367,8 @@ definirComando({
 const comandoControl = (id: string, nombre: string, velneo: string, descripcion: string, metodo: string) =>
   definirComando({
     id,
-    nombre,
+    nombre: velneo,
+    alias: [nombre],
     velneo,
     carpeta: CONTROL,
     descripcion,
@@ -369,9 +379,9 @@ const comandoControl = (id: string, nombre: string, velneo: string, descripcion:
     ts: (i, e) => `vf.ui.${metodo}(${e.cadena(s(i, "control"))});`,
   });
 
-comandoControl("mostrar", "Mostrar", "Interfaz: mostrar", "Muestra un control que se había ocultado con «Ocultar». No salta su «Visible si».", "mostrar");
+comandoControl("mostrar", "Mostrar", "Interfaz: mostrar", "Muestra un control que se había ocultado con «Interfaz: ocultar». No salta su «Visible si».", "mostrar");
 comandoControl("ocultar", "Ocultar", "Interfaz: ocultar", "Oculta un control hasta que se muestre otra vez o se cambie de página.", "ocultar");
-comandoControl("habilitar", "Habilitar", "Interfaz: habilitar", "Vuelve a activar un control deshabilitado con «Deshabilitar».", "habilitar");
+comandoControl("habilitar", "Habilitar", "Interfaz: habilitar", "Vuelve a activar un control deshabilitado con «Interfaz: deshabilitar».", "habilitar");
 comandoControl("deshabilitar", "Deshabilitar", "Interfaz: deshabilitar", "Deja un control en gris: se ve pero no responde.", "deshabilitar");
 comandoControl("foco", "Establecer foco", "Interfaz: establecer foco", "Pone el cursor en el control.", "foco");
 
@@ -393,7 +403,8 @@ definirComando({
 
 definirComando({
   id: "abrirPestana",
-  nombre: "Activar subcontrol",
+  nombre: "Interfaz: activar subcontrol",
+  alias: ["Activar subcontrol"],
   velneo: "Interfaz: activar subcontrol",
   carpeta: CONTROL,
   descripcion: "Abre una pestaña, enseña un elemento de una pila, abre una sección de un acordeón o va a un paso (como si el usuario lo eligiera). Queda en la dirección.",
@@ -409,7 +420,8 @@ definirComando({
 
 definirComando({
   id: "refrescar",
-  nombre: "Refrescar",
+  nombre: "Interfaz: refrescar",
+  alias: ["Refrescar"],
   velneo: "Interfaz: refrescar",
   carpeta: CONTROL,
   descripcion: "Vuelve a pedir a Velneo los datos de la página (todas las fuentes, o las indicadas).",
@@ -482,7 +494,8 @@ definirComando({
 
 definirComando({
   id: "cargando",
-  nombre: "Indicador de carga",
+  nombre: "Interfaz: configurar overlay",
+  alias: ["Indicador de carga"],
   velneo: "Interfaz: configurar overlay",
   carpeta: DIALOGOS,
   descripcion: "Muestra «Procesando…» bloqueando la pantalla mientras se ejecuta su subrama.",
@@ -491,7 +504,7 @@ definirComando({
   corre: "navegador",
   espera: true,
   implementacion: "vf.ui.cargando",
-  texto: (i, e) => `Indicador de carga ( ${e.f(i.texto ?? "'Procesando…'")} )`,
+  texto: (i, e) => `Interfaz: configurar overlay ( ${e.f(i.texto ?? "'Procesando…'")} )`,
   ts: (i, e) => `await vf.ui.cargando(${e.f(i.texto ?? "'Procesando…'")}, async () => {{cuerpo}});`,
 });
 
@@ -535,7 +548,8 @@ definirComando({
 
 definirComando({
   id: "abrirUrl",
-  nombre: "Abrir dirección",
+  nombre: "Ejecutar documento",
+  alias: ["Abrir dirección"],
   velneo: "Ejecutar documento",
   carpeta: NAVEGACION,
   descripcion: "Abre una dirección web (en esta pestaña o en otra).",
@@ -546,7 +560,7 @@ definirComando({
   subramas: [{ clave: "siError", etiqueta: "Si falla" }],
   corre: "navegador",
   implementacion: "vf.nav.abrirUrl",
-  texto: (i, e) => `Abrir dirección ( ${e.f(i.url)} )`,
+  texto: (i, e) => `Ejecutar documento ( ${e.f(i.url)} )`,
   ts: (i, e) => `vf.nav.abrirUrl(${e.f(i.url)}, ${i.nuevaPestana === false ? "false" : "true"});`,
 });
 
@@ -554,7 +568,8 @@ definirComando({
 
 definirComando({
   id: "copiar",
-  nombre: "Copiar al portapapeles",
+  nombre: "Portapapeles: set texto",
+  alias: ["Copiar al portapapeles"],
   velneo: "Portapapeles: set texto",
   carpeta: SISTEMA,
   descripcion: "Copia un texto al portapapeles del usuario.",
@@ -569,14 +584,15 @@ definirComando({
 
 definirComando({
   id: "cerrarSesion",
-  nombre: "Cerrar sesión",
+  nombre: "Salir de la aplicación",
+  alias: ["Cerrar sesión"],
   velneo: "Salir de la aplicación",
   carpeta: SISTEMA,
   descripcion: "Cierra la sesión del usuario y vuelve a la pantalla de entrada.",
   parametros: sinParametros,
   corre: "servidor",
   implementacion: "vf.sesion.cerrar",
-  texto: () => "Cerrar sesión",
+  texto: () => "Salir de la aplicación",
   ts: () => "await vf.sesion.cerrar();",
 });
 
@@ -584,20 +600,22 @@ definirComando({
 
 definirComando({
   id: "debugMensaje",
-  nombre: "Debug mensaje",
+  nombre: "Debug Mensaje",
+  alias: ["Debug mensaje"],
   velneo: "Debug Mensaje",
   carpeta: DEPURACION,
   descripcion: "Escribe en la consola de la vista previa del editor. En producción no hace nada.",
   parametros: z.object({ texto: prop.formula({ etiqueta: "Texto", contexto: "evento", requerida: true }) }),
   corre: "navegador",
   implementacion: "vf.debug.mensaje",
-  texto: (i, e) => `Debug mensaje ( ${e.f(i.texto)} )`,
+  texto: (i, e) => `Debug Mensaje ( ${e.f(i.texto)} )`,
   ts: (i, e) => `vf.debug.mensaje(${e.f(i.texto)});`,
 });
 
 definirComando({
   id: "debugComprobar",
-  nombre: "Debug comprobar",
+  nombre: "Debug Assert",
+  alias: ["Debug comprobar"],
   velneo: "Debug Assert",
   carpeta: DEPURACION,
   descripcion: "Si la condición no se cumple, lo apunta en la consola de la vista previa con el mensaje.",
@@ -607,7 +625,7 @@ definirComando({
   }),
   corre: "navegador",
   implementacion: "vf.debug.comprobar",
-  texto: (i, e) => `Debug comprobar ( ${e.f(i.condicion)} )`,
+  texto: (i, e) => `Debug Assert ( ${e.f(i.condicion)} )`,
   ts: (i, e) => `vf.debug.comprobar(${e.f(i.condicion)}${i.mensaje ? `, ${e.f(i.mensaje)}` : ""});`,
 });
 

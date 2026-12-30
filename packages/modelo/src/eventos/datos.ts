@@ -246,7 +246,7 @@ export function peticionFilas(
 
 // ---------------------------------------------------------------- Procesar rejilla
 
-/** Fichas que «Procesar rejilla» recorre como máximo, y de cuántas en cuántas se leen y se graban. */
+/** Fichas que «Interfaz: Procesar» recorre como máximo, y de cuántas en cuántas se leen y se graban. */
 export const LIMITE_PROCESAR = 10_000;
 export const LOTE_PROCESAR = 500;
 
@@ -297,7 +297,7 @@ export type PeticionProcesar =
   | { fase: "grabar"; tabla: string; fuente: string; cambios: { clave: string | number; valores: Record<string, Primitivo> }[]; eliminar: (string | number)[] };
 
 /**
- * Lo que el navegador pide en un «Procesar rejilla», comprobado contra la DEFINICIÓN: la rejilla y su fuente salen de
+ * Lo que el navegador pide en un «Interfaz: Procesar», comprobado contra la DEFINICIÓN: la rejilla y su fuente salen de
  * la instrucción; del navegador solo llegan claves, el desplazamiento y los valores de los campos que la subrama
  * declara en sus «Modificar campo». Con «todas», la fuente la decide el servidor (la vista que ve el usuario).
  */
@@ -307,7 +307,7 @@ export function peticionProcesar(
   enviado: { fase?: unknown; fuente?: unknown; claves?: unknown; offset?: unknown; cambios?: unknown; eliminar?: unknown },
 ): { ok: true; peticion: PeticionProcesar } | { ok: false; motivo: string } {
   const no = (motivo: string) => ({ ok: false as const, motivo });
-  if (i.cmd !== "procesarRejilla") return no("No es un «Procesar rejilla»");
+  if (i.cmd !== "procesarRejilla") return no("No es un «Interfaz: Procesar»");
   const n = buscarNodo(pagina.raiz, s(i, "control"))?.nodo;
   if (!n || n.tipo !== "rejilla") return no("La rejilla no existe en la página");
   const pr = (n.props ?? {}) as { fuente?: string; vistas?: { fuente?: string }[] };

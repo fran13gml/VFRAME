@@ -5,7 +5,7 @@
  *   · con carga diferida, abrir lo que no está pintado pide la página al servidor (solo trae sus datos);
  *   · sin ella (o dentro de una ficha) todo está pintado y el cambio es instantáneo;
  *   · lo ya visto se queda pintado (oculto): lo escrito en una ficha no se pierde;
- *   · «Activar subcontrol» desde un manejador (`vframe:abrir-pestana`).
+ *   · «Interfaz: activar subcontrol» desde un manejador (`vframe:abrir-pestana`).
  * Pila dentro de una ficha con «Mostrar según» de sus campos: se vuelve a decidir al escribir (mismo registro).
  */
 import { evaluarValor, type ContextoValores } from "@velneo-builder/modelo";
@@ -36,7 +36,7 @@ function useParam(id: string) {
   return { ir, pidiendo };
 }
 
-/** Escucha «Activar subcontrol» para este contenedor. */
+/** Escucha «Interfaz: activar subcontrol» para este contenedor. */
 function useActivar(id: string, f: (hijo: string) => void) {
   const ref = useRef(f);
   ref.current = f;

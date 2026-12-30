@@ -254,7 +254,7 @@ export const Subvista = definirComponente({
   plantilla: () => ({ formulario: "" }),
 });
 
-/** Pila de formularios: enseña uno de sus elementos según una fórmula (o el comando «Activar subcontrol»). */
+/** Pila de formularios: enseña uno de sus elementos según una fórmula (o el comando «Interfaz: activar subcontrol»). */
 export const Pila = definirComponente({
   tipo: "pila",
   nombre: "Pila",
@@ -540,7 +540,7 @@ export const Rejilla = definirComponente({
       id: "alCambiarFila",
       nombre: "Al cambiar de fila",
       velneo: "Cambio de ficha en curso",
-      descripcion: "Al pasar a otra fila (clic, flechas o «Seleccionar fila por posición»). #CAMPO es la fila nueva (los campos que lleva la rejilla).",
+      descripcion: "Al pasar a otra fila (clic, flechas o «Seleccionar ficha por posición»). #CAMPO es la fila nueva (los campos que lleva la rejilla).",
       registro: "fila",
     },
     {

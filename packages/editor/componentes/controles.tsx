@@ -29,7 +29,7 @@ export interface EntornoProp {
   extra?: { texto: string; detalle: string }[];
   /** Manejador al que pertenece la instrucción (para sus variables locales). */
   manejador?: string;
-  /** Rejilla del «Procesar rejilla» que contiene la instrucción (para «Modificar campo»). */
+  /** Rejilla del «Interfaz: Procesar» que contiene la instrucción (para «Modificar campo»). */
   procesar?: string | null;
 }
 
@@ -576,7 +576,7 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
             tabla={ed.de === "procesar" && entorno.procesar ? tablaDeValores("procesar", entorno, esquema) : entorno.tabla}
             pagina={entorno.pagina}
             {...(ed.de !== "ficha" ? { tablaCampos: ed.de === "procesar" && !entorno.procesar ? entorno.tabla : tablaDeValores(ed.de, entorno, esquema), nuevo: (campo: string) => (typeof ed.de === "object" && "propControl" in ed.de ? "''" : `#${campo}`) } : {})}
-            {...(ed.de === "procesar" && !entorno.procesar && !entorno.tabla ? { aviso: "Pon esta línea dentro de «Por cada ficha» de un «Procesar rejilla», o en un evento de una ficha: de ahí salen los campos." } : {})}
+            {...(ed.de === "procesar" && !entorno.procesar && !entorno.tabla ? { aviso: "Pon esta línea dentro de «Por cada ficha» de un «Interfaz: Procesar», o en un evento de una ficha: de ahí salen los campos." } : {})}
             alCambiar={(m) => alCambiar(Object.keys(m).length ? m : undefined)}
           />
         </Fila>

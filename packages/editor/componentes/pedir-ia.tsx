@@ -328,7 +328,7 @@ export function TarjetaPropuestaIA(p: { ambito: AmbitoIA }) {
     const antes = ed.app.paginas.find((x) => x.id === a.pagina)?.manejadores[a.manejador]?.instrucciones ?? [];
     const despues = enCurso.app.paginas.find((x) => x.id === a.pagina)?.manejadores[a.manejador]?.instrucciones ?? [];
     const d = diferenciaLineas(antes, despues);
-    // Se cuentan las líneas que se ven (con las de dentro de un «Si»), no solo las de primer nivel.
+    // Se cuentan las líneas que se ven (con las de dentro de un «If»), no solo las de primer nivel.
     const visibles = (l: typeof antes, idx: number[]) => {
       const en = new Set(idx);
       return lineasVelneo(l).filter((x) => x.numero !== null && en.has(Number(x.ruta[0]))).length;

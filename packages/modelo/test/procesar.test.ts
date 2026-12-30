@@ -15,7 +15,7 @@ import {
 } from "../src/index.js";
 import { esquema } from "./apoyo.js";
 
-/** Interfaz: Procesar de Velneo («Procesar rejilla» + «Modificar campo»). */
+/** Interfaz: Procesar de Velneo («Interfaz: Procesar» + «Modificar campo»). */
 
 type Ficha = { clave: number; registro: Record<string, unknown> };
 
@@ -127,7 +127,7 @@ describe("Procesar rejilla en el intérprete", () => {
     expect(x.lecturas).toEqual([[2]]);
     expect(x.log).toEqual(["refrescar arts", "mensaje: No se pudieron modificar 1 de 2 (2: bloqueado)"]);
     const r = await x.correr([{ cmd: "modificarCampo", valores: { PVP: "1" } }]);
-    expect(r.error?.mensaje).toMatch(/va dentro de «Procesar rejilla» o en un evento de una ficha/);
+    expect(r.error?.mensaje).toMatch(/va dentro de «Interfaz: Procesar» o en un evento de una ficha/);
   });
 });
 

@@ -24,10 +24,17 @@ export function Salud() {
   }, [app, esquema]);
   const s = useMemo(() => saludApp<ProblemaUbicado>(problemas, arreglos), [problemas, arreglos]);
 
-  // Se abre sola si aparecen errores nuevos (como el antiguo «Problemas»).
+  // Si aparecen errores nuevos, el botón destella; NO se abre solo: mientras se edita (un «If» recién puesto, sin
+  // condición todavía) taparía lo que se está haciendo.
   const antes = useRef(s.cuentas.bloquea);
+  const [nuevo, setNuevo] = useState(false);
   useEffect(() => {
-    if (s.cuentas.bloquea > antes.current) setAbierto(true);
+    if (s.cuentas.bloquea > antes.current) {
+      setNuevo(true);
+      const t = setTimeout(() => setNuevo(false), 2600);
+      antes.current = s.cuentas.bloquea;
+      return () => clearTimeout(t);
+    }
     antes.current = s.cuentas.bloquea;
   }, [s.cuentas.bloquea]);
   useEffect(() => {
@@ -103,7 +110,7 @@ export function Salud() {
     <div className="problemas-boton salud" ref={ref}>
       <button
         type="button"
-        className={`estado-validacion estado-salud salud-${s.peor} ${validando ? "validando" : ""}`}
+        className={`estado-validacion estado-salud salud-${s.peor} ${validando ? "validando" : ""} ${nuevo ? "salud-destella" : ""}`}
         aria-label={`Salud de la app: ${s.nota} %`}
         aria-expanded={abierto}
         aria-busy={validando}

@@ -1327,7 +1327,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
       pOriginal.conexiones.forEach((cx, i) => {
         const d = `${base} › conexiones › ${i + 1}`;
         const clave = `${cx.control}|${cx.subcontrol ?? ""}|${cx.senal}`;
-        if (vistas.has(clave)) err(d, `Ya hay otra conexión para ${cx.control || "la página"}${cx.subcontrol ? ` (${cx.subcontrol})` : ""} › ${cx.senal}: une los dos manejadores en uno o llama a uno desde el otro con «Ejecutar manejador»`);
+        if (vistas.has(clave)) err(d, `Ya hay otra conexión para ${cx.control || "la página"}${cx.subcontrol ? ` (${cx.subcontrol})` : ""} › ${cx.senal}: une los dos manejadores en uno o llama a uno desde el otro con «Interfaz: ejecutar manejador de evento»`);
         vistas.add(clave);
         let senal: DeclaracionSenal | undefined;
         let tabla: TablaEsquema | null = null;
@@ -1361,7 +1361,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
         }
       }
 
-      // Manejadores que llaman a otros con «Ejecutar manejador»: heredan el contexto de quien los llama.
+      // Manejadores que llaman a otros con «Interfaz: ejecutar manejador de evento»: heredan el contexto de quien los llama.
       const llamadas = new Map<string, Set<string>>();
       for (const [id, m] of Object.entries(pOriginal.manejadores ?? {})) {
         const a = new Set<string>();
@@ -1414,11 +1414,11 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
       resultados: Set<string>;
       errorDisponible: boolean;
       id: string;
-      /** Dentro de «Procesar rejilla»: la tabla de la rejilla que se recorre (para «Modificar campo»). */
+      /** Dentro de «Interfaz: Procesar»: la tabla de la rejilla que se recorre (para «Modificar campo»). */
       procesar: { tabla: string; t: TablaEsquema | null } | null;
     }
 
-    /** Tabla de la rejilla de un «Procesar rejilla» (la de su fuente principal). */
+    /** Tabla de la rejilla de un «Interfaz: Procesar» (la de su fuente principal). */
     function tablaProcesar(i: Instruccion): { tabla: string; t: TablaEsquema | null } | null {
       const n = typeof i.control === "string" && i.control ? buscarNodo(expandida.pagina.raiz, i.control)?.nodo : undefined;
       if (!n || n.tipo !== "rejilla") return null;
@@ -1483,13 +1483,13 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
       if (i.cmd === "cambiarEmpresa" && !c.app.sesion?.empresas) aviso(d, "La app no tiene el paso de empresa (sesion.empresas): «Cambiar de empresa» no hará nada");
     }
 
-    /** «Modificar campo»: dentro de un «Procesar rejilla», con campos de su tabla. */
+    /** «Modificar campo»: dentro de un «Interfaz: Procesar», con campos de su tabla. */
     function comprobarModificarCampo(i: Instruccion, d: string, e: Estado) {
-      if (i.cmd === "eliminarFicha" && !e.procesar) return err(d, "«Eliminar ficha» solo vale dentro de la subrama «Por cada ficha» de un «Procesar rejilla»");
+      if (i.cmd === "eliminarFicha" && !e.procesar) return err(d, "«Eliminar ficha» solo vale dentro de la subrama «Por cada ficha» de un «Interfaz: Procesar»");
       if (i.cmd !== "modificarCampo") return;
       // Fuera de un Procesar: la ficha (formulario) del evento.
       const destino = e.procesar ?? (e.tabla ? { tabla: e.tabla.id, t: e.tabla } : null);
-      if (!destino) return err(d, "«Modificar campo» va dentro de «Por cada ficha» de un «Procesar rejilla» o en un evento de una ficha (formulario)");
+      if (!destino) return err(d, "«Modificar campo» va dentro de «Por cada ficha» de un «Interfaz: Procesar» o en un evento de una ficha (formulario)");
       const valores = (i.valores as Record<string, unknown> | undefined) ?? {};
       if (!Object.keys(valores).length) err(`${d} › valores`, "Indica al menos un campo");
       for (const [c, x] of Object.entries(valores)) {
@@ -1510,7 +1510,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
         const t = inferirTipo(i.valor, e.decls, e.tabla);
         if (!compatibles(decl.tipo, t)) no("valor", `un valor de tipo ${nombre(t)}`);
       } else if (i.cmd === "para" && decl.tipo !== "numero") {
-        err(`${d} › variable`, `La variable de un «Para» tiene que ser Número (${i.variable as string} es ${describirTipo(decl)})`);
+        err(`${d} › variable`, `La variable de un «For» tiene que ser Número (${i.variable as string} es ${describirTipo(decl)})`);
       } else if (i.cmd === "paraCada") {
         const t = inferirTipo(i.lista, e.decls, e.tabla);
         if (!compatibles("lista", t)) err(`${d} › lista`, `«Para cada» recorre una lista y aquí va ${nombre(t)}`);

@@ -60,7 +60,7 @@ test("IA en el evento: escribe los comandos en fantasma; descartar no cambia nad
   await tarjeta.getByRole("button", { name: "Aceptar" }).click();
   await expect(tarjeta).toHaveCount(0);
   await expect(lineas.locator("[data-linea-ia]")).toHaveCount(0);
-  await expect(lineas).toContainText("Si ( 1 > 0 )");
+  await expect(lineas).toContainText("If ( 1 > 0 )");
   await expect(lineas).toContainText("'Revisado'");
   await expect(page.getByRole("button", { name: /^Comando$/ })).toBeEnabled();
   await page.locator("[data-pedir-ia='manejador:articulos:NUEVO_AL_PULSAR']").getByRole("button", { name: "Explícamelo" }).click();

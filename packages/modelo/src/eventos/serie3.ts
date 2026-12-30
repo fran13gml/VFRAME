@@ -16,7 +16,7 @@ const cuerpo = [{ clave: "cuerpo" }] as const;
 
 /** Qué filas toca un comando de rejilla. */
 export const FILAS_REJILLA = ["enCurso", "seleccionadas"] as const;
-/** Qué fichas recorre «Procesar rejilla» (Interfaz: Procesar de Velneo, más «la fila en curso»). */
+/** Qué fichas recorre «Interfaz: Procesar» (Interfaz: Procesar de Velneo, más «la fila en curso»). */
 export const FICHAS_PROCESAR = ["enCurso", "seleccionadas", "todas"] as const;
 export const OPERACIONES_SELECCION = ["leer", "poner", "anadir", "quitar", "limpiar", "pagina"] as const;
 
@@ -33,7 +33,8 @@ const textoCuales = (i: Instruccion) => (i.filas === "seleccionadas" ? "seleccio
 
 definirComando({
   id: "leerFilaRejilla",
-  nombre: "Leer fila en curso",
+  nombre: "Leer ficha seleccionada",
+  alias: ["Leer fila en curso"],
   velneo: "Leer ficha seleccionada",
   carpeta: REJILLAS,
   descripcion:
@@ -50,13 +51,14 @@ definirComando({
   creaVariables: ["variable", "posicion"],
   corre: "navegador",
   implementacion: "vf.ui.fila.leer",
-  texto: (i) => `Leer fila en curso ( ${s(i, "control") || "…"} ) → ${s(i, "variable") || "…"}`,
+  texto: (i) => `Leer ficha seleccionada ( ${s(i, "control") || "…"} ) → ${s(i, "variable") || "…"}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = vf.ui.fila(${e.cadena(s(i, "control"))}).leer(); if (${e.v(s(i, "variable"))}) {{siOk}} else {{siNo}}`,
 });
 
 definirComando({
   id: "seleccionarFila",
-  nombre: "Seleccionar fila por posición",
+  nombre: "Seleccionar ficha por posición",
+  alias: ["Seleccionar fila por posición"],
   velneo: "Seleccionar ficha por posición",
   carpeta: REJILLAS,
   descripcion: "Pone la fila en curso en esa posición de la página de la rejilla (la primera es 0; -1 = la última) y lanza «Al cambiar de fila».",
@@ -64,13 +66,14 @@ definirComando({
   subramas: [{ clave: "siOk", etiqueta: "Si hay fila" }, { clave: "siNo", etiqueta: "Si no hay fila" }],
   corre: "navegador",
   implementacion: "vf.ui.fila.ir",
-  texto: (i, e) => `Seleccionar fila por posición ( ${s(i, "control") || "…"}, ${e.f(i.posicion)} )`,
+  texto: (i, e) => `Seleccionar ficha por posición ( ${s(i, "control") || "…"}, ${e.f(i.posicion)} )`,
   ts: (i, e) => `vf.ui.fila(${e.cadena(s(i, "control"))}).ir(${e.f(i.posicion)});`,
 });
 
 definirComando({
   id: "seleccionRejilla",
-  nombre: "Selección de la rejilla",
+  nombre: "Interfaz: multi-selección",
+  alias: ["Selección de la rejilla"],
   velneo: "Interfaz: multi-selección",
   carpeta: REJILLAS,
   descripcion:
@@ -91,8 +94,8 @@ definirComando({
   implementacion: "vf.ui.seleccion",
   texto: (i, e) => {
     const op = s(i, "operacion") || "leer";
-    if (op === "leer") return `Selección de la rejilla ( ${s(i, "control") || "…"} ) → ${s(i, "variable") || "…"}`;
-    return `Selección de la rejilla ( ${s(i, "control") || "…"}, ${op}${["poner", "anadir", "quitar"].includes(op) ? ` ${e.f(i.claves)}` : ""} )`;
+    if (op === "leer") return `Interfaz: multi-selección ( ${s(i, "control") || "…"} ) → ${s(i, "variable") || "…"}`;
+    return `Interfaz: multi-selección ( ${s(i, "control") || "…"}, ${op}${["poner", "anadir", "quitar"].includes(op) ? ` ${e.f(i.claves)}` : ""} )`;
   },
   ts: (i, e) => {
     const op = s(i, "operacion") || "leer";
@@ -104,7 +107,8 @@ definirComando({
 
 definirComando({
   id: "modificarFilasRejilla",
-  nombre: "Modificar fila de la rejilla",
+  nombre: "Modificar ficha seleccionada",
+  alias: ["Modificar fila de la rejilla"],
   velneo: "Modificar ficha seleccionada",
   carpeta: REJILLAS,
   descripcion:
@@ -122,7 +126,7 @@ definirComando({
   espera: true,
   implementacion: "vf.ui.fila.modificar",
   texto: (i, e) =>
-    `Modificar fila de la rejilla ( ${s(i, "control") || "…"}, ${textoCuales(i)}${Object.entries((i.valores as Record<string, unknown>) ?? {})
+    `Modificar ficha seleccionada ( ${s(i, "control") || "…"}, ${textoCuales(i)}${Object.entries((i.valores as Record<string, unknown>) ?? {})
       .map(([k, v]) => `, ${k} = ${e.f(v)}`)
       .join("")} )`,
   ts: (i, e) =>
@@ -133,7 +137,8 @@ definirComando({
 
 definirComando({
   id: "eliminarFilasRejilla",
-  nombre: "Eliminar fila de la rejilla",
+  nombre: "Eliminar ficha seleccionada",
+  alias: ["Eliminar fila de la rejilla"],
   velneo: "Eliminar ficha seleccionada",
   carpeta: REJILLAS,
   descripcion: "Elimina la fila en curso o las seleccionadas (por su clave; hasta 500) y refresca la rejilla. Pide confirmación antes con «Pregunta». Las que se borran salen de la selección.",
@@ -145,7 +150,7 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.ui.fila.eliminar",
-  texto: (i) => `Eliminar fila de la rejilla ( ${s(i, "control") || "…"}, ${textoCuales(i)} )`,
+  texto: (i) => `Eliminar ficha seleccionada ( ${s(i, "control") || "…"}, ${textoCuales(i)} )`,
   ts: (i, e) => `await vf.ui.fila(${e.cadena(s(i, "control"))}).eliminar(${JSON.stringify(i.filas ?? "enCurso")});`,
 });
 
@@ -153,11 +158,12 @@ definirComando({
 
 definirComando({
   id: "procesarRejilla",
-  nombre: "Procesar rejilla",
+  nombre: "Interfaz: Procesar",
+  alias: ["Procesar rejilla"],
   velneo: "Interfaz: Procesar",
   carpeta: REJILLAS,
   descripcion:
-    "Recorre las fichas de la rejilla (la fila en curso, las seleccionadas o todas las que ve el usuario, con sus filtros y su orden; hasta 10.000) y, por cada una, ejecuta su subrama con #CAMPO = esa ficha (el registro entero, no solo las columnas). Dentro, «Modificar campo» cambia campos de la ficha; al terminar el recorrido se graba todo de una vez (de 500 en 500) y se refresca la rejilla. «Cancelar» o un error dentro: no se graba nada. «Salir del bucle»: se graba lo hecho hasta ahí.",
+    "Recorre las fichas de la rejilla (la fila en curso, las seleccionadas o todas las que ve el usuario, con sus filtros y su orden; hasta 10.000) y, por cada una, ejecuta su subrama con #CAMPO = esa ficha (el registro entero, no solo las columnas). Dentro, «Modificar campo» cambia campos de la ficha; al terminar el recorrido se graba todo de una vez (de 500 en 500) y se refresca la rejilla. «Cancelar» o un error dentro: no se graba nada. «Romper bucle»: se graba lo hecho hasta ahí.",
   parametros: z.object({
     control: rejilla,
     fichas: prop.opciones({
@@ -176,7 +182,7 @@ definirComando({
   corre: "velneo",
   espera: true,
   implementacion: "vf.ui.procesar",
-  texto: (i) => `Procesar rejilla ( ${s(i, "control") || "…"}, ${i.fichas === "todas" ? "todas" : i.fichas === "enCurso" ? "en curso" : "seleccionadas"} )`,
+  texto: (i) => `Interfaz: Procesar ( ${s(i, "control") || "…"}, ${i.fichas === "todas" ? "todas" : i.fichas === "enCurso" ? "en curso" : "seleccionadas"} )`,
   ts: (i, e) => `for (const ficha of await vf.ui.procesar(${e.cadena(s(i, "control"))}, ${JSON.stringify(i.fichas ?? "seleccionadas")})) {{cuerpo}}`,
   ejemplo: "Procesar rejilla ( ARTICULOS, seleccionadas )",
 });
@@ -187,7 +193,7 @@ definirComando({
   velneo: "Modificar campo",
   carpeta: REJILLAS,
   descripcion:
-    "Cambia campos de la ficha en curso (Modificar campo de Velneo). Dentro de «Procesar rejilla», de la ficha que se recorre: se graba al terminar el «Procesar». En un evento de una ficha (formulario) abierta, pone los valores en pantalla («al elegir la familia, poner el descuento»): se graban al pulsar Guardar. Desde aquí #CAMPO ya da el valor nuevo.",
+    "Cambia campos de la ficha en curso (Modificar campo de Velneo). Dentro de «Interfaz: Procesar», de la ficha que se recorre: se graba al terminar el «Procesar». En un evento de una ficha (formulario) abierta, pone los valores en pantalla («al elegir la familia, poner el descuento»): se graban al pulsar Guardar. Desde aquí #CAMPO ya da el valor nuevo.",
   parametros: z.object({ valores: prop.valoresProcesar({ etiqueta: "Campos" }) }),
   corre: "navegador",
   implementacion: "ficha.modificar",
@@ -252,7 +258,8 @@ definirComando({
 
 definirComando({
   id: "ponerEnLista",
-  nombre: "Poner en lista",
+  nombre: "Array: set",
+  alias: ["Poner en lista"],
   velneo: "Array: set",
   carpeta: LISTAS,
   descripcion: "Cambia el elemento de esa posición de la lista (la primera es 0; -1 = el último). Si la posición no existe, falla.",
@@ -263,13 +270,14 @@ definirComando({
   }),
   corre: "navegador",
   implementacion: "lista[i] = v",
-  texto: (i, e) => `Poner en lista ( ${s(i, "variable")}, posición ${e.f(i.posicion)}, ${e.f(i.valor)} )`,
+  texto: (i, e) => `Array: set ( ${s(i, "variable")}, posición ${e.f(i.posicion)}, ${e.f(i.valor)} )`,
   ts: (i, e) => `${e.v(s(i, "variable"))}[${e.f(i.posicion)}] = ${e.f(i.valor)};`,
 });
 
 definirComando({
   id: "listaDesdeTexto",
-  nombre: "Lista desde texto",
+  nombre: "Array: crear desde cadena",
+  alias: ["Lista desde texto"],
   velneo: "Array: crear desde cadena",
   carpeta: LISTAS,
   descripcion: "Parte un texto por un separador y guarda los trozos en una lista (sin espacios a los lados; con «Quitar vacíos», sin los trozos vacíos).",
@@ -282,13 +290,14 @@ definirComando({
   creaVariables: ["variable"],
   corre: "navegador",
   implementacion: "split",
-  texto: (i, e) => `Lista desde texto ( ${e.f(i.texto)}, '${s(i, "separador") || ","}' ) → ${s(i, "variable")}`,
+  texto: (i, e) => `Array: crear desde cadena ( ${e.f(i.texto)}, '${s(i, "separador") || ","}' ) → ${s(i, "variable")}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = String(${e.f(i.texto)}).split(${JSON.stringify(s(i, "separador") || ",")}).map((x) => x.trim());`,
 });
 
 definirComando({
   id: "listaATexto",
-  nombre: "Lista a texto",
+  nombre: "Array: convertir a cadena",
+  alias: ["Lista a texto"],
   velneo: "Array: convertir a cadena",
   carpeta: LISTAS,
   descripcion: "Junta los elementos de una lista en un texto con un separador (o los de una propiedad de cada elemento).",
@@ -301,6 +310,6 @@ definirComando({
   creaVariables: ["variable"],
   corre: "navegador",
   implementacion: "join",
-  texto: (i, e) => `Lista a texto ( ${e.f(i.lista)}${i.campo ? ` de ${s(i, "campo")}` : ""}, '${typeof i.separador === "string" ? i.separador : ", "}' ) → ${s(i, "variable")}`,
+  texto: (i, e) => `Array: convertir a cadena ( ${e.f(i.lista)}${i.campo ? ` de ${s(i, "campo")}` : ""}, '${typeof i.separador === "string" ? i.separador : ", "}' ) → ${s(i, "variable")}`,
   ts: (i, e) => `${e.v(s(i, "variable"))} = ${e.f(i.lista)}${i.campo ? `.map((x) => x.${s(i, "campo")})` : ""}.join(${JSON.stringify(typeof i.separador === "string" ? i.separador : ", ")});`,
 });

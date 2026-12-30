@@ -116,7 +116,7 @@ export async function cambiarRolSesion(app: AppEnEjecucion, rol: string, recalcu
   return true;
 }
 
-/** «Modificar variable de sesión»: cambia una variable declarada para el resto de la sesión. */
+/** «Modificar variable global»: cambia una variable declarada para el resto de la sesión. */
 export async function cambiarVariableSesion(app: AppEnEjecucion, nombre: string, valor: unknown): Promise<boolean> {
   if (!app.app.sesion?.variables[nombre]) return false;
   if (!app.app.login) {

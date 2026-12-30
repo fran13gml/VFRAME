@@ -1,7 +1,7 @@
 /**
  * Lo que VE un usuario en una rejilla, leído de nuevo en el servidor: la vista activa, sus filtros (los fijos de la
  * fuente, los suyos de la rejilla y los del panel de la página), su orden, la búsqueda y sus permisos, todo
- * recalculado aquí como al pintar. Lo usan «Exportar» (CSV) y «Procesar rejilla» con «todas».
+ * recalculado aquí como al pintar. Lo usan «Exportar» (CSV) y «Interfaz: Procesar» con «todas».
  */
 import "server-only";
 import type { Filtro, Registro, TablaEsquema } from "@velneo-builder/conector";

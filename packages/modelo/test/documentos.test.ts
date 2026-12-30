@@ -91,7 +91,7 @@ describe("validador de ficheros", () => {
     const ps = problemasDe(c).filter((p) => p.donde.startsWith("paginas/pruebas_ficheros"));
     expect(ps.some((p) => p.mensaje.includes("El componente «Documentos» necesita app.json › documentos"))).toBe(true);
     expect(ps.some((p) => p.mensaje.includes("El explorador de disco necesita app.json › documentos"))).toBe(true);
-    expect(ps.some((p) => p.mensaje.includes("«Subir fichero al disco» necesita"))).toBe(true);
+    expect(ps.some((p) => p.mensaje.includes("«SDV: subir fichero al servidor» necesita"))).toBe(true);
   });
 
   it("carpeta no declarada, roles que no existen, destino inexistente y carpeta de instancias", () => {

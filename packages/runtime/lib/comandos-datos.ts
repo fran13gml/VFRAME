@@ -126,7 +126,7 @@ export async function ejecutarFilas(c: ClienteVelneo, tablas: readonly TablaEsqu
 }
 
 /**
- * «Procesar rejilla»: graba los cambios de cada ficha (cada una los suyos), por clave, de 4 en 4. Las que fallan no
+ * «Interfaz: Procesar»: graba los cambios de cada ficha (cada una los suyos), por clave, de 4 en 4. Las que fallan no
  * paran a las demás; al final se informa de cuántas y de la primera.
  */
 export async function grabarCambios(c: ClienteVelneo, tablas: readonly TablaEsquema[], tabla: string, cambios: { clave: string | number; valores: Record<string, string | number | boolean | null> }[]): Promise<{ hechas: number }> {
@@ -152,7 +152,7 @@ export async function grabarCambios(c: ClienteVelneo, tablas: readonly TablaEsqu
   return { hechas };
 }
 
-/** «Procesar rejilla» por claves: lee cada ficha (los campos que usa la subrama), de 4 en 4. Las que ya no están, fuera. */
+/** «Interfaz: Procesar» por claves: lee cada ficha (los campos que usa la subrama), de 4 en 4. Las que ya no están, fuera. */
 export async function leerFichas(c: ClienteVelneo, tablas: readonly TablaEsquema[], tabla: string, claves: (string | number)[], campos: string[]): Promise<{ clave: string | number; registro: Registro }[]> {
   const t = tablas.find((x) => x.id === tabla);
   const out = new Map<number, { clave: string | number; registro: Registro }>();
@@ -170,7 +170,7 @@ export async function leerFichas(c: ClienteVelneo, tablas: readonly TablaEsquema
   return [...out.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]);
 }
 
-/** «Procesar rejilla» con «Eliminar ficha»: borra por clave, de 4 en 4; las que fallan no paran a las demás. */
+/** «Interfaz: Procesar» con «Eliminar ficha»: borra por clave, de 4 en 4; las que fallan no paran a las demás. */
 export async function eliminarClaves(c: ClienteVelneo, tablas: readonly TablaEsquema[], tabla: string, claves: (string | number)[]): Promise<{ hechas: number }> {
   const t = tablas.find((x) => x.id === tabla);
   const fallos: string[] = [];

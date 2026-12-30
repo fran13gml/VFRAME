@@ -3,7 +3,7 @@
  * toca el servidor (procesos de Velneo, variables de sesión) solo se hace si la instrucción EXISTE en la definición:
  *   1. la conexión existe y su manejador es el primero de la cadena;
  *   2. el rol puede ver el control (roles de la página, de sus antepasados, del control y de la acción de fila);
- *   3. cada manejador de la cadena lo llama el anterior con «Ejecutar manejador»;
+ *   3. cada manejador de la cadena lo llama el anterior con «Interfaz: ejecutar manejador de evento»;
  *   4. en la ruta indicada hay una instrucción activa del comando pedido.
  * Qué proceso y qué variables se usan sale de la definición, nunca de la petición.
  */

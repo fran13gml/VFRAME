@@ -26,7 +26,7 @@ definirComando({
   velneo: "Baja de ficha (en el recorrido)",
   carpeta: REJILLAS,
   descripcion:
-    "Dentro de «Procesar rejilla»: marca para borrar la ficha que se está recorriendo. Se borra al terminar el «Procesar», junto con los «Modificar campo» (de 500 en 500). Una ficha borrada no se modifica.",
+    "Dentro de «Interfaz: Procesar»: marca para borrar la ficha que se está recorriendo. Se borra al terminar el «Procesar», junto con los «Modificar campo» (de 500 en 500). Una ficha borrada no se modifica.",
   parametros: z.object({}),
   corre: "navegador",
   implementacion: "ficha.eliminar",
@@ -63,7 +63,8 @@ definirComando({
 
 definirComando({
   id: "dispararSenal",
-  nombre: "Disparar señal de un control",
+  nombre: "Interfaz: ejecutar acción",
+  alias: ["Disparar señal de un control"],
   velneo: "Interfaz: ejecutar acción",
   carpeta: CONTROLES,
   descripcion:
@@ -76,7 +77,7 @@ definirComando({
   corre: "navegador",
   espera: true,
   implementacion: "vf.ui.disparar",
-  texto: (i) => `Disparar señal ( ${s(i, "control") || "…"}, ${s(i, "senal") || "alPulsar"} )`,
+  texto: (i) => `Interfaz: ejecutar acción ( ${s(i, "control") || "…"}, ${s(i, "senal") || "alPulsar"} )`,
   ts: (i, e) => `await vf.ui.disparar(${e.cadena(s(i, "control"))}, ${e.cadena(s(i, "senal") || "alPulsar")});`,
   ejemplo: "Disparar señal ( GUARDAR, alPulsar )",
 });
@@ -99,7 +100,8 @@ definirComando({
 
 definirComando({
   id: "destacarControl",
-  nombre: "Destacar control",
+  nombre: "Establecer hoja de estilo",
+  alias: ["Destacar control"],
   velneo: "Establecer hoja de estilo",
   carpeta: CONTROLES,
   descripcion: "Cambia el aspecto de un control para llamar la atención (un importe en rojo, un botón principal) o apagarlo. «Normal» lo deja como en la definición. Usa los colores del tema.",
@@ -114,7 +116,7 @@ definirComando({
   }),
   corre: "navegador",
   implementacion: "vf.ui.destacar",
-  texto: (i) => `Destacar ( ${s(i, "control") || "…"}, ${s(i, "estilo") || "peligro"} )`,
+  texto: (i) => `Establecer hoja de estilo ( ${s(i, "control") || "…"}, ${s(i, "estilo") || "peligro"} )`,
   ts: (i, e) => `vf.ui.destacar(${e.cadena(s(i, "control"))}, ${JSON.stringify(i.estilo ?? "peligro")});`,
 });
 
@@ -137,7 +139,8 @@ definirComando({
 
 definirComando({
   id: "pegar",
-  nombre: "Pegar del portapapeles",
+  nombre: "Portapapeles: get texto",
+  alias: ["Pegar del portapapeles"],
   velneo: "Portapapeles: get texto",
   carpeta: SISTEMA,
   descripcion: "Lee el texto del portapapeles del usuario (el navegador le pide permiso la primera vez). «Si no da permiso» si lo niega.",

@@ -26,6 +26,11 @@ export interface LineaTexto {
   tipo?: TipoSubrama;
   ayuda?: string;
   vacia?: boolean;
+  /**
+   * Hueco de un bloque sin rótulo (el cuerpo de un If, un For, un While…) que está vacío: una fila sin número
+   * («vacío: añade aquí») para poder meterle la primera línea. Solo en el editor; el texto Velneo no la lleva.
+   */
+  hueco?: boolean;
   /** Subramas que contienen la línea, de fuera adentro: su nivel (para dibujar la guía) y su tipo. */
   guias?: { nivel: number; tipo: TipoSubrama }[];
 }
@@ -53,6 +58,9 @@ export function lineasVelneo(instrucciones: readonly Instruccion[]): LineaTexto[
           const vacia = !s.lista.some((x) => !x.desactivada);
           out.push({ numero: null, nivel: nivel + 1, texto: `${s.etiqueta}:`, ruta: [...ruta, s.clave], cabecera: true, tipo, ...(ayuda ? { ayuda } : {}), ...(vacia ? { vacia } : {}), ...(desactivada ? { desactivada } : {}), ...(guias.length ? { guias } : {}) });
         }
+        else if (!s.lista.length) {
+          out.push({ numero: null, nivel: nivel + 1, texto: "", ruta: [...ruta, s.clave], cabecera: true, hueco: true, vacia: true, tipo, ...(desactivada ? { desactivada } : {}), guias: dentro });
+        }
         recorrer(s.lista, nivel + (s.etiqueta ? 2 : 1), [...ruta, s.clave], desactivada, dentro);
       }
     });
@@ -63,6 +71,7 @@ export function lineasVelneo(instrucciones: readonly Instruccion[]): LineaTexto[
 
 export function textoVelneo(instrucciones: readonly Instruccion[]): string {
   return lineasVelneo(instrucciones)
+    .filter((l) => !l.hueco)
     .map((l) => `${"    ".repeat(l.nivel)}${l.desactivada ? "// [desactivada] " : ""}${l.texto}`)
     .join("\n");
 }

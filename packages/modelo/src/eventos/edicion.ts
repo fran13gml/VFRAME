@@ -68,6 +68,107 @@ export function insertarInstrucciones(
   return { lista: raiz, ruta: [...d.dentro, d.clave, 0] };
 }
 
+/** La subrama donde «entra» lo que se mete en un bloque: su cuerpo sin rótulo o, si no tiene, la última. */
+function subramaDeBloque(i: Instruccion): string | null {
+  const d = buscarComando(i.cmd);
+  const subs = d?.subramas ?? [];
+  if (!subs.length) return null;
+  return (subs.find((x) => !x.etiqueta) ?? subs.at(-1)!).clave;
+}
+
+/** Si la instrucción es un bloque con cuerpo sin rótulo (If, For, While, Intentar…): la clave de ese cuerpo. */
+export function cuerpoDeBloque(cmd: string): string | null {
+  return buscarComando(cmd)?.subramas?.find((x) => !x.etiqueta)?.clave ?? null;
+}
+
+/**
+ * Dónde añadir un comando nuevo, como en un editor de código (decisión de Frankie, 2026-12-30):
+ * - en un hueco o una cabecera de subrama: al principio de esa subrama;
+ * - con un bloque seleccionado cuyo cuerpo está vacío (un If recién puesto): dentro de él;
+ * - un comando que solo puede seguir a otros (Else, Else if) y la selección está DENTRO de uno de ellos: detrás de
+ *   ese bloque (y detrás de sus Else if, si es un Else), al nivel del If;
+ * - si no, detrás de la línea seleccionada (o al final, sin selección).
+ */
+export function dondeAnadir(
+  lista: readonly Instruccion[],
+  sel: { tipo: "linea"; ruta: RutaInstruccion } | { tipo: "cabecera"; dentro: RutaInstruccion; clave: string } | null,
+  cmd: string,
+): RutaInstruccion | { dentro: RutaInstruccion; clave: string } | null {
+  if (!sel) return null;
+  if (sel.tipo === "cabecera") return { dentro: sel.dentro, clave: sel.clave };
+  const d = buscarComando(cmd);
+  const aqui = instruccionEnRuta(lista, sel.ruta);
+  if (d?.sigueA?.length) {
+    if (aqui && d.sigueA.includes(aqui.cmd)) return trasCadena(lista, sel.ruta, cmd);
+    // Subir desde la línea hasta un antepasado al que pueda seguir.
+    for (let k = sel.ruta.length - 2; k > 0; k -= 2) {
+      const r = sel.ruta.slice(0, k);
+      const a = instruccionEnRuta(lista, r);
+      if (a && d.sigueA.includes(a.cmd)) return trasCadena(lista, r, cmd);
+    }
+  }
+  if (aqui) {
+    const c = cuerpoDeBloque(aqui.cmd);
+    if (c && !(aqui[c] as Instruccion[] | undefined)?.length) return { dentro: sel.ruta, clave: c };
+  }
+  return sel.ruta;
+}
+
+/** Detrás del bloque de `ruta` y de los Else if que le siguen (un Else o un Else if van al final de la cadena). */
+function trasCadena(lista: readonly Instruccion[], ruta: RutaInstruccion, cmd: string): RutaInstruccion {
+  let r = ruta;
+  if (cmd !== "sino" && cmd !== "sinoSi") return r;
+  for (;;) {
+    const sig = [...r.slice(0, -1), (r.at(-1) as number) + 1];
+    const x = instruccionEnRuta(lista, sig);
+    if (!x || x.cmd !== "sinoSi") break;
+    r = sig;
+  }
+  return r;
+}
+
+function instruccionEnRuta(lista: readonly Instruccion[], ruta: RutaInstruccion): Instruccion | undefined {
+  let l: readonly Instruccion[] | undefined = lista;
+  let i: Instruccion | undefined;
+  for (let k = 0; k < ruta.length; k += 2) {
+    i = l?.[ruta[k] as number];
+    if (!i) return undefined;
+    if (k + 1 < ruta.length) l = i[ruta[k + 1] as string] as Instruccion[] | undefined;
+  }
+  return i;
+}
+
+/**
+ * Tab: mete la instrucción al final del bloque que tiene justo encima (su cuerpo, o su última subrama si todas
+ * tienen rótulo). null si encima no hay un bloque.
+ */
+export function meterEnBloque(lista: readonly Instruccion[], ruta: RutaInstruccion): { lista: Instruccion[]; ruta: RutaInstruccion } | null {
+  const k = ruta.at(-1) as number;
+  if (k === 0) return null;
+  const raiz = copia(lista) as Instruccion[];
+  const { lista: l, indice } = lugar(raiz, ruta);
+  const arriba = l[indice - 1]!;
+  const clave = subramaDeBloque(arriba);
+  if (!clave) return null;
+  const [mover] = l.splice(indice, 1);
+  if (!Array.isArray(arriba[clave])) arriba[clave] = [];
+  const destino = arriba[clave] as Instruccion[];
+  destino.push(mover!);
+  return { lista: raiz, ruta: [...ruta.slice(0, -1), indice - 1, clave, destino.length - 1] };
+}
+
+/** Mayús+Tab: saca la instrucción de su bloque y la pone justo detrás de él. null si ya está en el primer nivel. */
+export function sacarDeBloque(lista: readonly Instruccion[], ruta: RutaInstruccion): { lista: Instruccion[]; ruta: RutaInstruccion } | null {
+  if (ruta.length < 3) return null;
+  const raiz = copia(lista) as Instruccion[];
+  const { lista: l, indice } = lugar(raiz, ruta);
+  const [mover] = l.splice(indice, 1);
+  const padre = ruta.slice(0, -2);
+  const { lista: lp, indice: ip } = lugar(raiz, padre);
+  lp.splice(ip + 1, 0, mover!);
+  return { lista: raiz, ruta: [...padre.slice(0, -1), ip + 1] };
+}
+
 export function quitarInstruccion(lista: readonly Instruccion[], ruta: RutaInstruccion): Instruccion[] {
   const raiz = copia(lista) as Instruccion[];
   const { lista: l, indice } = lugar(raiz, ruta);

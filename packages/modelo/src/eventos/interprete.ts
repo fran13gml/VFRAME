@@ -64,7 +64,7 @@ export interface Anfitrion {
   datos?(p: PeticionServidor, valores: ValoresDatos): Promise<RespuestaDatos>;
   /** Registro de auditoría del servidor (texto ya calculado). */
   auditar?(p: PeticionServidor, texto: string): Promise<void>;
-  /** Diálogo «Pedir datos»: los valores por variable, o null si cancela. */
+  /** Diálogo «Pedir dato»: los valores por variable, o null si cancela. */
   pedirDatos?(spec: EspecPedirDatos): Promise<Record<string, unknown> | null>;
   confirmarEscribiendo?(texto: string, palabra: string): Promise<boolean>;
   recargar?(): void;
@@ -87,7 +87,7 @@ export interface Anfitrion {
   /** Modificar o eliminar filas de una rejilla: el servidor saca la tabla de la rejilla de la definición. */
   filasRejilla?(p: PeticionServidor, valores: { fuente: string; claves: unknown[]; valores?: Record<string, unknown> }): Promise<{ hechas: number }>;
   /**
-   * «Procesar rejilla»: leer fichas (por claves o, con «todas», un bloque de lo que ve el usuario a partir de
+   * «Interfaz: Procesar»: leer fichas (por claves o, con «todas», un bloque de lo que ve el usuario a partir de
    * `offset`) y grabar los cambios. El servidor saca rejilla, tabla y campos de la definición.
    */
   procesarRejilla?(
@@ -99,7 +99,7 @@ export interface Anfitrion {
   ): Promise<{ fichas?: { clave: string | number; registro: Record<string, unknown> }[]; hayMas?: boolean; total?: number | null; hechas?: number }>;
   /** «Modificar campo» fuera de un Procesar: pone los valores en la ficha (formulario) abierta del evento. */
   ponerEnFicha?(valores: Record<string, Primitivo>): Promise<void> | void;
-  /** «Disparar señal de un control»: ejecuta su manejador como si el usuario la lanzara. */
+  /** «Interfaz: ejecutar acción»: ejecuta su manejador como si el usuario la lanzara. */
   dispararSenal?(control: string, senal: string): Promise<{ error: { mensaje: string; codigo?: string | number } | null; cancelado?: boolean } | null>;
   /** «Cambiar texto» / «Destacar»: null vuelve a lo de la definición. */
   aspectoControl?(id: string, cambio: { texto?: string | null; estilo?: string | null }): void;
@@ -282,7 +282,7 @@ interface Marco {
   error: { mensaje: string; codigo: string | number } | undefined;
   /** Manejadores de objeto creados en este manejador (como en Velneo, viven lo que el manejador). */
   objetos: Map<string, ObjetoVivo>;
-  /** Dentro de «Procesar rejilla»: la ficha que se recorre y los cambios pendientes de grabar. */
+  /** Dentro de «Interfaz: Procesar»: la ficha que se recorre y los cambios pendientes de grabar. */
   procesar?:
     | {
         actual: { clave: string | number; registro: Record<string, unknown> } | null;
@@ -473,7 +473,7 @@ async function uno(
       const desde = Number(valor(i.desde, m, e));
       const hasta = Number(valor(i.hasta, m, e));
       const paso = i.paso === undefined ? 1 : Number(valor(i.paso, m, e));
-      if (!paso || Number.isNaN(paso)) throw new ErrorManejador("«Para» con un paso de 0");
+      if (!paso || Number.isNaN(paso)) throw new ErrorManejador("«For» con un paso de 0");
       for (let v = desde; paso > 0 ? v <= hasta : v >= hasta; v += paso) {
         asignar(s("variable"), v, m, e);
         if (!(await bucle(() => sub("cuerpo", true)))) break;
@@ -912,7 +912,7 @@ async function uno(
     }
     case "eliminarFicha": {
       const p = m.procesar;
-      if (!p?.actual) throw new ErrorManejador("«Eliminar ficha» solo vale dentro de «Procesar rejilla»");
+      if (!p?.actual) throw new ErrorManejador("«Eliminar ficha» solo vale dentro de «Interfaz: Procesar»");
       p.eliminar.set(String(p.actual.clave), p.actual.clave);
       return;
     }
@@ -980,7 +980,7 @@ async function uno(
       const nuevos = Object.entries((i.valores as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))] as const);
       if (!p?.actual) {
         // Fuera de un Procesar: en la ficha abierta (se ve al momento; se graba con Guardar).
-        if (!a.ponerEnFicha) throw new ErrorManejador("«Modificar campo» va dentro de «Procesar rejilla» o en un evento de una ficha");
+        if (!a.ponerEnFicha) throw new ErrorManejador("«Modificar campo» va dentro de «Interfaz: Procesar» o en un evento de una ficha");
         await a.ponerEnFicha(Object.fromEntries(nuevos));
         if (m.registro) for (const [k, v] of nuevos) m.registro[k] = v;
         return;
@@ -1149,7 +1149,7 @@ async function uno(
       const f = comoFichero(valor(i.fichero, m, e));
       const clave = primitivo(valor(i.clave, m, e));
       try {
-        if (!f) throw new ErrorManejador("Eso no es un fichero (usa la variable de «Elegir ficheros», «Hacer foto» o «Generar código»)", "valor");
+        if (!f) throw new ErrorManejador("Eso no es un fichero (usa la variable de «Ventana de selección de fichero», «Hacer foto» o «Generar código»)", "valor");
         if (clave === null || clave === "") throw new ErrorManejador("La clave del registro está vacía", "valor");
         await a.guardarFichero({ cadena: m.cadena, ruta }, { clave, fichero: f });
       } catch (x) {
@@ -1272,7 +1272,7 @@ async function uno(
     case "partirLista": {
       const l = listaDe(leerVariable(s("variable"), m, e));
       const n = Math.trunc(Number(valor(i.tamano, m, e)) || 0);
-      if (n < 1) throw new ErrorManejador("«Partir lista»: el tamaño de cada trozo tiene que ser 1 o más");
+      if (n < 1) throw new ErrorManejador("«Multipartir lista»: el tamaño de cada trozo tiene que ser 1 o más");
       const trozos: unknown[][] = [];
       for (let k = 0; k < l.length; k += n) trozos.push(l.slice(k, k + n));
       asignar(s("destino"), trozos, m, e);
@@ -1303,7 +1303,7 @@ async function uno(
       return;
     }
     case "enParalelo": {
-      // Cada línea de la subrama, a la vez. «Si no» o «Si falla» sueltos no tienen sentido aquí (el validador avisa).
+      // Cada línea de la subrama, a la vez. «Else» o «Si falla» sueltos no tienen sentido aquí (el validador avisa).
       const cuerpo = Array.isArray(i.cuerpo) ? (i.cuerpo as Instruccion[]) : [];
       // Cada línea, sola (las demás como desactivadas, para conservar su número y su ruta).
       const solas = cuerpo.flatMap((x, k) => (x.desactivada ? [] : [cuerpo.map((y, j) => (j === k ? y : { ...y, desactivada: true }))]));
@@ -1565,7 +1565,7 @@ async function comandoDisco(cmd: ComandoDisco, i: Instruccion, ruta: RutaInstruc
     if (cmd === "listarDisco") op.maximo = Math.max(1, Math.min(5000, Math.trunc(Number(i.maximo ?? 500)) || 500));
     if (cmd === "subirAlDisco") {
       const f = comoFichero(valor(i.fichero, m, e));
-      if (!f) throw new ErrorManejador("Eso no es un fichero (usa la variable de «Elegir ficheros», «Hacer foto» o «Generar código»)", "valor");
+      if (!f) throw new ErrorManejador("Eso no es un fichero (usa la variable de «Ventana de selección de fichero», «Hacer foto» o «Generar código»)", "valor");
       op.fichero = f;
       op.sobrescribir = i.sobrescribir === true;
     }

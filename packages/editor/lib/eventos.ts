@@ -6,7 +6,7 @@ import type { EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { buscarNodo, buscarComando, conexionesDe, describirTipo, subramasDe, type Instruccion, type Pagina, type RutaInstruccion } from "@velneo-builder/modelo";
 import { tablaDeFuente, tablaFicha, type ProblemaUbicado } from "./contexto";
 
-/** Tabla del registro que trae la señal (ficha o fila de rejilla); también para los llamados con «Ejecutar manejador». */
+/** Tabla del registro que trae la señal (ficha o fila de rejilla); también para los llamados con «Interfaz: ejecutar manejador de evento». */
 export function tablaDeManejador(pagina: Pagina, id: string, esquema: EsquemaLock | null, vistos = new Set<string>()): TablaEsquema | null {
   if (vistos.has(id)) return null;
   vistos.add(id);

@@ -107,7 +107,7 @@ export const LineaEstados = definirComponente({
     {
       id: "alElegirEstado",
       nombre: "Al elegir un estado",
-      descripcion: "Al pulsar un estado. #ESTADO_NUEVO es el elegido y #ESTADO_ANTERIOR el que tenía; #CAMPO, la ficha. Lo normal: «Ejecutar proceso» que lo cambia en Velneo y «Refrescar».",
+      descripcion: "Al pulsar un estado. #ESTADO_NUEVO es el elegido y #ESTADO_ANTERIOR el que tenía; #CAMPO, la ficha. Lo normal: «Ejecutar proceso» que lo cambia en Velneo y «Interfaz: refrescar».",
       registro: "ficha",
       cancelable: true,
     },
@@ -158,7 +158,7 @@ export const Actividad = definirComponente({
     "El historial de la ficha en una línea de tiempo: quién la cambió y cuándo (auditoría de VFRAME, sin valores) y las notas de una tabla de Velneo, con caja para escribir una nota.",
   icono: "actividad",
   hijos: false,
-  senales: [{ id: "alEnviarNota", nombre: "Al escribir una nota", descripcion: "Al enviar una nota. #TEXTO es lo escrito; #CAMPO, la ficha. Conecta «Crear registro» en la tabla de notas y «Refrescar».", registro: "ficha" }],
+  senales: [{ id: "alEnviarNota", nombre: "Al escribir una nota", descripcion: "Al enviar una nota. #TEXTO es lo escrito; #CAMPO, la ficha. Conecta «Crear registro» en la tabla de notas y «Interfaz: refrescar».", registro: "ficha" }],
   propiedades: z.object({
     cambios: prop.booleano({ etiqueta: "Ver los cambios (auditoría)", ayuda: "Altas, modificaciones y procesos hechos desde VFRAME, con los campos tocados. Lo cambiado en vClient no está.", defecto: true, grupo: "Datos" }),
     diasCambios: prop.numero({ etiqueta: "Días de cambios", min: 1, max: 365, entero: true, defecto: 90, grupo: "Datos" }),
