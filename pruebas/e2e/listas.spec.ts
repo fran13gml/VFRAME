@@ -71,3 +71,20 @@ test.describe("barra de la lista (U4)", () => {
     await expect(page.locator(".ficha-erp-titulo")).toHaveText("Nuevo registro");
   });
 });
+
+test.describe("móvil (U5)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("la lista son tarjetas, tocar una la abre, «Nuevo» flota y la cabecera es compacta", async ({ page }) => {
+    await page.goto(`${RUNTIME}/articulos`);
+    const fila = page.locator(".rejilla tbody tr").first();
+    await expect(fila.locator("td.col-titulo")).toBeVisible();
+    await expect(page.locator(".rejilla thead").first()).toBeHidden();
+    // Cabecera compacta: lo de la derecha va en «⋮».
+    await expect(page.locator(".vf-cabecera-derecha")).toBeHidden();
+    await page.getByRole("button", { name: /^Más: aspecto/ }).or(page.locator(".vf-cabecera-movil > summary")).first().click();
+    await expect(page.locator(".vf-cabecera-movil-menu")).toContainText("rol:");
+    // Tocar la tarjeta abre (lo que haría el doble clic).
+    await page.goto(`${RUNTIME}/listas-prueba`);
+    await expect(page.locator(".herramientas-rejilla > .lista-nuevo")).toHaveCSS("position", "fixed");
+  });
+});

@@ -102,6 +102,41 @@ export function Marco(p: PropsMarco) {
             <span className="vf-usuario-dev">rol: {p.rol}</span>
           )}
         </div>
+        {/* En el móvil (< 720 px) la cabecera es compacta: menú, título y búsqueda; lo demás, en «⋮». */}
+        <details className="vf-cabecera-movil">
+          <summary aria-label="Más: aspecto, favorito, empresa y usuario">⋮</summary>
+          <div className="vf-cabecera-movil-menu">
+          {!p.diseno && <BotonAspecto />}
+          {p.actual && !p.diseno && <BotonFavorito href={p.actual} inicial={esFavorito} />}
+          {p.empresas && p.empresas.length > 1 && !p.diseno ? (
+            <SelectorEmpresa empresas={p.empresas} actual={p.empresa} accion={cambiarEmpresa} />
+          ) : empresaActual ? (
+            <span className="vf-empresa" title="Empresa">
+              <IconoVf nombre="building-2" tamano={16} /> {empresaActual.nombre}
+            </span>
+          ) : null}
+          {p.usuario ? (
+            <details className="vf-usuario" open>
+              <summary>
+                <IconoVf nombre="circle-user" tamano={18} /> <span>{p.usuario}</span>
+              </summary>
+              <div className="vf-usuario-menu">
+                <div className="vf-usuario-rol">{p.rol}</div>
+                <form action={salir}>
+                  <button type="submit">Salir</button>
+                </form>
+                <form action={salirDeTodo}>
+                  <button type="submit" title="Cierra tu sesión también en los demás ordenadores y móviles">
+                    Salir en todos los dispositivos
+                  </button>
+                </form>
+              </div>
+            </details>
+          ) : (
+            <span className="vf-usuario-dev">rol: {p.rol}</span>
+          )}
+                  </div>
+        </details>
       </header>
       {conMenu && (
         <nav className="vf-lateral" aria-label="Menú">

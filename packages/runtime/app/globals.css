@@ -1115,3 +1115,65 @@ button.vf-fichero-nombre:hover:not(:disabled) { text-decoration: underline; }
 }
 .lista-mas-panel button, .lista-mas-panel a { text-align: left; justify-content: flex-start; }
 .barra-fila > .boton, .buscar-rejilla select { min-height: 38px; }
+
+/* ---------- móvil (U5, UX-EDITOR-Y-APP.md §2.3) ---------- */
+.vf-cabecera-movil { display: none; position: relative; margin-left: auto; }
+.vf-cabecera-movil > summary { list-style: none; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px; font-weight: 700; color: var(--sobre-cabecera); border-radius: var(--radio-p); }
+.vf-cabecera-movil > summary::-webkit-details-marker { display: none; }
+.vf-cabecera-movil-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 240px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px; background: var(--superficie); color: var(--texto); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: 0 12px 28px rgba(0, 0, 0, .18); }
+.vf-cabecera-movil-menu :is(.vf-favorito, .vf-boton-aspecto, button) { color: var(--texto); }
+.vf-cabecera-movil-menu .vf-usuario > summary { display: none; }
+.vf-cabecera-movil-menu .vf-usuario-menu { position: static; box-shadow: none; border: 0; padding: 0; }
+@media (max-width: 720px) {
+  .vf-cabecera-derecha { display: none; }
+  .vf-cabecera-movil { display: block; }
+  .cabecera { gap: 8px; padding: 6px 8px; }
+  .vf-marca { max-width: 46vw; }
+  .pie { display: none; }
+
+  /* Objetivos táctiles de 44 px. */
+  /* (No en la barra de acciones: mide sus botones para decidir cuáles pasan a «Más»; ya tiene su propio tamaño.) */
+  .boton:not(.vf-barra *), .vf-contenido button:not(.chip button):not(.vf-barra *), .vf-contenido select, .vf-contenido input:not([type=checkbox]):not([type=radio]) { min-height: 44px; }
+  .vf-contenido input, .vf-contenido select, .vf-contenido textarea { font-size: 16px; } /* sin zoom al enfocar en iOS */
+
+  /* Lista → tarjetas: cada fila es una tarjeta con su título y los demás datos como «etiqueta: valor». */
+  .rejilla table, .rejilla tbody, .rejilla tr, .rejilla td { display: block; width: 100%; }
+  .rejilla thead { display: none; }
+  .rejilla tbody { display: grid; gap: 10px; }
+  .rejilla tbody tr { position: relative; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px 14px; cursor: pointer; }
+  .rejilla tbody tr:hover td { background: none; }
+  .rejilla tbody td { border: 0 !important; padding: 2px 0 !important; text-align: left !important; display: flex; gap: 8px; font-size: 15px; min-height: 0; }
+  .rejilla tbody td[data-titulo]::before { content: attr(data-titulo); color: var(--suave); min-width: 38%; flex: none; }
+  .rejilla tbody td.col-titulo { order: -1; font-weight: 600; font-size: 17px; padding-bottom: 6px !important; }
+  .rejilla tbody td.col-titulo::before { display: none; }
+  .rejilla tbody tr { display: flex; flex-direction: column; }
+  .rejilla tbody td.col-seleccion { position: absolute; top: 10px; right: 12px; width: auto; }
+  .rejilla tbody td.acciones { order: 99; padding-top: 8px !important; flex-wrap: wrap; }
+  .rejilla tbody td.vacio { text-align: center !important; justify-content: center; flex-wrap: wrap; }
+  .rejilla tbody td:empty { display: none; }
+  .rejilla tfoot { display: block; }
+  .rejilla tfoot tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0; }
+  .rejilla tfoot td { width: auto; display: inline; border: 0; }
+  .rejilla tfoot td:empty { display: none; }
+  .rejilla-tabla { overflow: visible; }
+  /* «+ Nuevo» flota abajo a la derecha. */
+  .herramientas-rejilla > .lista-nuevo { position: fixed; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 30; min-height: 52px; padding: 0 22px; border-radius: 99px; box-shadow: 0 6px 16px rgba(0, 0, 0, .25); }
+  .vf-contenido { padding-bottom: 88px; }
+}
+/* En el menú «⋮» del móvil, los botones de icono llevan su texto al lado. */
+.vf-cabecera-movil-menu > :is(button, span, details) { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; border-radius: var(--radio-p); justify-content: flex-start; width: 100%; background: none; border: 0; font: inherit; color: var(--texto); }
+.vf-cabecera-movil-menu > .vf-boton-menu::after { content: attr(aria-label); }
+.vf-cabecera-movil-menu > .vf-favorito::after { content: attr(title); }
+.vf-cabecera-movil-menu > .vf-usuario-dev { color: var(--suave); }
+@media (max-width: 720px) {
+  .herramientas-rejilla { position: relative; }
+  .buscar-rejilla { flex: 1 1 100%; max-width: none; }
+  .buscar-rejilla input[type=search] { flex: 1 1 60%; }
+  .buscar-rejilla select { flex: 0 1 40%; min-width: 0; }
+  /* Junto a la búsqueda, «⋯» va a la derecha de la última fila de la barra; sin búsqueda, en su sitio. */
+  .herramientas-rejilla:has(> .barra-rejilla) > .lista-mas { position: absolute; right: 0; bottom: 10px; }
+  .herramientas-rejilla:not(:has(> .barra-rejilla)) > .lista-mas { margin-left: auto; }
+}
+@media (max-width: 720px) {
+  .herramientas-rejilla:has(> .lista-mas) > .barra-rejilla { padding-right: 52px; }
+}

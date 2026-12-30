@@ -101,6 +101,8 @@ export function FocoRejilla(p: { control: string; fuente: string; filas: Registr
   const alPulsar = (e: MouseEvent) => {
     const n = filaDe(e.target);
     if (n !== null) ir(n);
+    // En el móvil no hay doble clic: tocar la tarjeta la abre (UX-EDITOR-Y-APP.md §2.3).
+    if (n !== null && !enControl(e.target) && window.matchMedia("(max-width: 720px)").matches) senal("alDobleClic", n);
   };
   const alDoble = (e: MouseEvent) => {
     const n = filaDe(e.target);

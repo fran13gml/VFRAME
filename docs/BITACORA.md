@@ -5,6 +5,19 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Móvil (U5)
+
+- **En < 720 px, las apps generadas cambian así:**
+  - **La lista son tarjetas:** el título es el «nombre» (NAME o el primer texto que no sea código) y debajo van los demás datos como «etiqueta: valor» (`td[data-titulo]`). La casilla de selección queda arriba a la derecha, las acciones de fila al pie y los totales en línea.
+  - **Tocar una tarjeta la abre:** dispara lo que haría el doble clic, que en el móvil no existe.
+  - **«+ Nuevo» flota** abajo a la derecha.
+  - **La barra se recoloca:** la búsqueda ocupa la fila entera y «⋯» queda a la derecha de la última fila.
+  - **Cabecera compacta:** menú, título y búsqueda. Aspecto, favorito, empresa, rol y usuario pasan a «⋮», con su texto al lado de cada icono. El pie de «modo desarrollo» se oculta.
+  - **Objetivos táctiles de 44 px** en botones y campos, salvo la barra de acciones, que mide sus botones para decidir cuáles pasan a «Más». Campos a 16 px para que iOS no haga zoom al enfocar.
+- **Ficha ERP:** ya tenía la barra inferior fija (U3).
+- **Pruebas:** `listas.spec.ts › móvil`.
+- **Arreglado por el camino:** «⋯» de una rejilla sin búsqueda tapaba el «Más» de la barra del cuadro de mando a 520 px. Ahora solo se coloca a la derecha cuando hay barra de búsqueda.
+
 ## 2026-12-30 · Lista (U4) y lo pendiente de la ficha ERP
 
 - **Ficha ERP, lo pendiente:**

@@ -362,6 +362,8 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
     const s = q.toString();
     return s ? `?${s}` : ctx.camino;
   };
+  // En el móvil cada fila es una tarjeta: su título es el «nombre» (NAME o el primer texto que no sea código).
+  const colTitulo = (cols.find((c) => c.campo === "NAME") ?? cols.find((c) => c.def?.tipo === "texto" && !/^(ID|COD|REF)/i.test(c.campo)) ?? cols[0])?.campo;
   const usuario = datos.usuario;
   // Selección: hace falta la clave del registro (nunca el _dir).
   const conSeleccion = (p0.seleccion ?? "ninguna") !== "ninguna" && !!datos.campoClave;
@@ -498,7 +500,7 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
                   const v = fila[c.campo];
                   const esObjeto = c.def?.tipo === "objeto" || c.def?.tipo === "imagen";
                   return (
-                    <td key={c.campo} style={{ textAlign: alineacion(c.def) }} className={c.ajustar ? "ajustar" : undefined}>
+                    <td key={c.campo} style={{ textAlign: alineacion(c.def) }} className={[c.ajustar ? "ajustar" : "", c.campo === colTitulo ? "col-titulo" : ""].filter(Boolean).join(" ") || undefined} data-titulo={c.titulo}>
                       {esObjeto ? (
                         v && datos.campoClave ? (
                           <ObjetoCelda
