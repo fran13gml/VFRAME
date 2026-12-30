@@ -21,6 +21,7 @@ import { MapaApp } from "./mapa";
 import { VistaPlan } from "./plan";
 import { VistaPropios } from "./propios";
 import { VistaListas } from "./listas";
+import { Coherencia } from "./coherencia";
 import { VistaContextos } from "./contextos";
 import { VistaLogica } from "./logica";
 import { VistaMenu } from "./menu";
@@ -174,6 +175,7 @@ function Barra(p: { origen: string }) {
       <div className="barra-grupo barra-derecha">
         {e.mensaje && <span className={`mensaje mensaje-${e.mensaje.tipo}`}>{e.mensaje.texto}</span>}
         <VigilanteEsquema appId={e.appId} />
+        <Coherencia />
         <Problemas origen={p.origen} />
         <BotonPublicar />
         <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title="Guardar (Ctrl+S)">

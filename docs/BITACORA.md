@@ -5,6 +5,21 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 — Director de orquesta: coherencia de la app como un todo
+
+Diseño en `claude/COHERENCIA-APP.md` (aprobado: «dale»).
+- **Modelo:**
+  - `coherencia.ts` (`coherenciaApp`, `problemasDeCoherencia`), dentro del validador:
+    - **el contexto viaja**: error si una lista o página con contexto abre una ficha sin él, con arreglo; error si choca con otro contexto;
+    - **la lógica en toda la app**: las reglas «sobran» se comprueban también en listas reutilizables, rejillas y líneas;
+    - nota 0–100;
+  - los avisos de lógica pasan del panel de revisión al validador, así que ya no salen repetidos;
+  - **sin IA**: `valoresInicialesDeLogica`, y en la ficha generada el botón de la acción principal (proceso), dentro de la ficha.
+- **Runtime:** las fichas nuevas aplican los valores iniciales de la lógica de negocio.
+- **Editor:** en la barra, la nota «Coherencia N %» con la lista de problemas y «Arreglar».
+- **Pruebas:** `modelo/test/coherencia.test.ts` (4) y e2e en `contextos.spec.ts`: perder el contexto baja a 90 % y «Arreglar» lo devuelve a 100 %.
+- **Fuera, por ahora:** los campos que exige Velneo al grabar. Los exige un trigger; queda pendiente ver si el inspector puede leer sus mensajes [VALIDAR].
+
 ## 2026-12-30 — A1 del generador por agentes: registro, tabla de modelos y límites de coste
 
 Diseño en `claude/AGENTES-Y-MCP.md` (aprobado: 4 llamadas a la vez, aviso a 0,50 €, tope de 2 €, rúbrica con Opus).

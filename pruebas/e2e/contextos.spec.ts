@@ -57,4 +57,18 @@ test.describe("contextos de datos", () => {
     await logica.getByRole("button", { name: "Añadir" }).click();
     await expect(logica.locator("[data-regla]").nth(1).getByLabel(/Efecto de la regla/)).toHaveValue("requiereVelneo");
   });
+
+  test("director de orquesta: si la ficha pierde el contexto de su lista baja la coherencia, y «Arreglar» lo devuelve", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    const nota = page.getByRole("button", { name: /^Coherencia de la app/ });
+    await expect(nota).toHaveText(/100 %/);
+    await page.getByRole("navigation", { name: "Páginas de la app" }).getByText("Artículo caro", { exact: true }).click();
+    await page.getByLabel("Contexto Artículos caros").uncheck();
+    await expect(nota).toHaveText(/90 %/);
+    await nota.click();
+    const lista = page.getByRole("dialog", { name: "Coherencia de la app" });
+    await expect(lista).toContainText("no tiene ese contexto");
+    await lista.getByRole("button", { name: "Poner «Artículos caros» en la ficha" }).click();
+    await expect(nota).toHaveText(/100 %/);
+  });
 });

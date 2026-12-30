@@ -27,7 +27,7 @@ import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
 import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
-import { rutaMaestro, valoresIniciales, COMPONENTES_CAMPO, construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
+import { rutaMaestro, valoresIniciales, valoresInicialesDeLogica, COMPONENTES_CAMPO, construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
 import { FiltrosPanelCliente, type FiltroCliente } from "./FiltrosPanel";
 import { AcordeonCliente, PasosCliente, PilaCliente, type ElementoPilaCliente, type PasoCliente, type SeccionCliente } from "./Contenedores";
 import { BarraAccionesCliente, type ElementoBarra } from "./BarraAcciones";
@@ -582,7 +582,8 @@ function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; es
   // Los hijos ven el registro en sus fórmulas (#CAMPO) y saben que están en una ficha.
   const clave = registro && datos.campoClave ? (registro[datos.campoClave] as string | number | null) : null;
   // Ficha nueva: los campos empiezan con su contenido inicial de Velneo (p. ej. la fecha de hoy).
-  const iniciales = registro ? undefined : valoresIniciales(tabla, ctx.valores);
+  // … y los valores iniciales que pide la lógica de negocio de la app (reglas «valor inicial» de esta tabla).
+  const iniciales = registro ? undefined : { ...valoresIniciales(tabla, ctx.valores), ...(tabla ? (valoresInicialesDeLogica(ctx.app.app, tabla.id, ctx.valores.contextosDatos ?? [], (f) => evaluarValor(f, ctx.valores)) as ReturnType<typeof valoresIniciales>) : {}) };
   const hijo: ContextoRender = { ...ctx, valores: { ...ctx.valores, fila: registro ?? iniciales ?? {} }, formulario: { tabla, registro, clave, ...(iniciales ? { iniciales } : {}) } };
   return (
     <FormularioCliente

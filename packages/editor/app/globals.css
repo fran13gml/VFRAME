@@ -1386,3 +1386,12 @@ select.entrada { padding-right: 26px; }
 .ia-gasto-cuerpo { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
 .ia-gasto table { border-collapse: collapse; }
 .ia-gasto th, .ia-gasto td { padding: 2px 8px; text-align: left; border-bottom: 1px solid var(--borde, #8883); white-space: nowrap; }
+
+/* Coherencia de la app («director de orquesta») */
+.estado-coherencia { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 12px; border: 1px solid var(--borde, #8883); background: transparent; font-size: 12px; cursor: pointer; color: inherit; }
+.estado-coherencia.bien { color: #2f855a; }
+.estado-coherencia.regular { color: #b7791f; }
+.estado-coherencia.mal { color: #c53030; }
+.coherencia-lista ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.coherencia-lista li { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.coherencia-lista li.error > .boton-texto { color: #c53030; }

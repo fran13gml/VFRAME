@@ -196,6 +196,28 @@ function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: s
     } else if (tipo === "actividad") campos.push({ id: "actividad", tipo: "actividad", props: {} } as Nodo);
   }
   campos.push(...lineasDe(t, esquema, clave));
+  // Acción principal que pide la lógica de negocio (un proceso de Velneo sobre el registro), visible con registro.
+  for (const r of reglas) {
+    if (r.efecto!.tipo !== "accionPrincipal" || !r.efecto!.proceso) continue;
+    const e = r.efecto!;
+    // Dentro de la ficha (ahí #CLAVE es el registro abierto); el primero, para que se vea.
+    campos.unshift({ id: "accion_principal", tipo: "boton", visibleSi: `!isEmpty(#${clave})`, props: { texto: e.texto, variante: "principal" } } as Nodo);
+    ev.manejadores.ACCION_PRINCIPAL = {
+      lenguaje: "velneo",
+      variables: {},
+      instrucciones: [
+        {
+          cmd: "ejecutarProceso",
+          proceso: e.proceso!,
+          argumentos: { [clave]: `#${clave}` },
+          siOk: [{ cmd: "notificar", texto: `'${e.texto.replace(/'/g, "''")}: hecho'`, tipo: "exito" }],
+          siError: [{ cmd: "notificar", texto: "error.mensaje", tipo: "error" }],
+        },
+      ],
+    } as unknown as (typeof ev.manejadores)[string];
+    ev.conexiones.push({ control: "accion_principal", senal: "alPulsar", manejador: "ACCION_PRINCIPAL" });
+    break;
+  }
   hijos.push({
     id: "ficha",
     tipo: "formulario",

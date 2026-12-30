@@ -454,13 +454,35 @@ export function proponerEfecto(texto: string, t: TablaEsquema | undefined, vocab
 }
 
 /** «Dónde ha influido» una regla con efecto: páginas de su tabla donde se cumple o no (para la pestaña Lógica). */
-export function cumplimientoRegla(r: ReglaLogica, app: Pick<App, "contextos">, paginas: readonly Pagina[]): { pagina: string; cumple: boolean; detalle: string }[] {
+export function cumplimientoRegla(r: ReglaLogica, app: Pick<App, "contextos" | "listas">, paginas: readonly Pagina[]): { pagina: string; cumple: boolean; detalle: string }[] {
   const e = r.efecto;
   if (!e || !r.activa) return [];
   const tabla = r.ambito.tabla ?? (r.ambito.contexto ? app.contextos?.[r.ambito.contexto]?.tabla : undefined);
   if (!tabla) return [];
   const out: { pagina: string; cumple: boolean; detalle: string }[] = [];
+  // Listas reutilizables de la tabla: una columna que sobra se ve en todas las páginas que la usan.
+  if (e.tipo === "camposSobran")
+    for (const [id, l] of Object.entries(app.listas ?? {})) {
+      if (l.tabla !== tabla || (r.ambito.contexto && l.contexto !== r.ambito.contexto)) continue;
+      const cols = l.columnas.map((x) => (typeof x === "string" ? x : x.campo));
+      const estan = e.campos.filter((x) => cols.includes(x));
+      out.push({ pagina: `listas/${id}`, cumple: !estan.length, detalle: estan.length ? `La lista «${l.nombre}» enseña ${estan.join(", ")}` : `Lista «${l.nombre}» sin ${e.campos.join(", ")}` });
+    }
   for (const p of paginas) {
+    // Rejillas y líneas de la tabla (también dentro de fichas de otras tablas).
+    if (e.tipo === "camposSobran" && !(r.ambito.contexto && !(p.contextos ?? []).includes(r.ambito.contexto))) {
+      const ver = (n: Nodo) => {
+        const pr = (n.props ?? {}) as { fuente?: string; tabla?: string; columnas?: unknown[] };
+        const deTabla = n.tipo === "subrejilla" ? pr.tabla === tabla : n.tipo === "rejilla" ? (p.fuentes[pr.fuente ?? ""] as { tabla?: string } | undefined)?.tabla === tabla : false;
+        if (deTabla) {
+          const cols = (pr.columnas ?? []).map((x) => (typeof x === "string" ? x : (x as { campo?: string }).campo));
+          const estan = e.campos.filter((x) => cols.includes(x));
+          if (estan.length) out.push({ pagina: p.id, cumple: false, detalle: `${n.tipo === "subrejilla" ? "Las líneas" : "La rejilla"} ${n.id} enseña${estan.length > 1 ? "n" : ""} ${estan.join(", ")}` });
+        }
+        (n.hijos ?? []).forEach(ver);
+      };
+      ver(p.raiz);
+    }
     const fichas: Nodo[] = [];
     const ver = (n: Nodo) => {
       if (n.tipo === "formulario") {
@@ -493,4 +515,25 @@ export function cumplimientoRegla(r: ReglaLogica, app: Pick<App, "contextos">, p
     }
   }
   return out;
+}
+
+/**
+ * Valores iniciales de una ficha nueva que pide la lógica de negocio («la fecha de entrega es hoy»): reglas activas
+ * con efecto `valorInicial` de esta tabla (o de un contexto de la página). Fórmulas; lo que no se sepa evaluar se
+ * deja vacío. Nunca tumba la ficha.
+ */
+export function valoresInicialesDeLogica(app: Pick<App, "logica" | "contextos">, tabla: string, contextosPagina: readonly string[], evaluar: (formula: string) => unknown): Record<string, unknown> {
+  const r: Record<string, unknown> = {};
+  for (const x of app.logica ?? []) {
+    if (x.activa === false || x.efecto?.tipo !== "valorInicial") continue;
+    const ok = x.ambito.contexto ? contextosPagina.includes(x.ambito.contexto) && app.contextos?.[x.ambito.contexto]?.tabla === tabla : x.ambito.tabla === tabla;
+    if (!ok) continue;
+    try {
+      const v = typeof x.efecto.valor === "string" ? evaluar(x.efecto.valor) : x.efecto.valor;
+      if (v !== null && v !== undefined && v !== "" && typeof v !== "object") r[x.efecto.campo] = v;
+    } catch {
+      /* fórmula que no se sabe evaluar */
+    }
+  }
+  return r;
 }

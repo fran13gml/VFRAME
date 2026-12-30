@@ -32,6 +32,7 @@ import { parametrosRuta, segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
 import { validarListas } from "./listas.js";
 import { validarContextos, validarLogica } from "./validar-contextos.js";
+import { problemasDeCoherencia } from "./coherencia.js";
 import { CONTENEDORES_FORMULARIO, esFormulario, expandirPagina, formulariosDe, rutaFormulario } from "./formularios.js";
 import { buscarNodo } from "./operaciones.js";
 import { campoClaveDurable } from "./plan-datos.js";
@@ -338,7 +339,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
   // Componentes y comandos propios (propios.ts): sus definiciones aquí; su contenido, expandido en cada página.
   for (const pr of validarPropios(c.app, (t) => !!declaracion(t), (id) => !!buscarComando(id))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of validarListas(c.app.listas as Record<string, unknown> | undefined, esquema, c.paginas)) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
-  for (const pr of [...validarContextos(c.app, esquema, c.paginas), ...validarLogica(c.app, esquema)]) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
+  for (const pr of [...validarContextos(c.app, esquema, c.paginas), ...validarLogica(c.app, esquema), ...problemasDeCoherencia(c, esquema)]) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pSinExpandir of c.paginas) {
     paginaActual = esFormulario(pSinExpandir) ? null : pSinExpandir.id;
     const base = `${esFormulario(pSinExpandir) ? "formularios" : "paginas"}/${pSinExpandir.id}.json`;
