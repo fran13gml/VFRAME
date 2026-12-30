@@ -5,6 +5,18 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Selector de comandos por carpetas (dentro de U3)
+
+- **Petición de Frankie:** «aparecen todos apelotonados en vez de en carpetas como en vDevelop». El selector (Mayús+F4, Insert o «+ Comando») era una sola lista larga de 136 comandos, con los grupos en el orden en que se registraron.
+- **Ahora, como en vDevelop:**
+  - **Izquierda, las carpetas:** Básicos, Interfaz, Velneo y Sistema, con sus subcarpetas y cuentas, en un orden fijo.
+  - **Derecha:** los comandos de la carpeta y, abajo, la ficha del marcado (qué hace, equivalente en Velneo y dónde corre).
+  - **«Recientes»:** los últimos 8 usados, en este navegador. Se recuerda la última carpeta.
+  - **Al escribir:** busca en todas las carpetas y dice de cuál es cada comando.
+  - **Teclado:** ↑↓, ←→ entre carpetas, Intro y Esc.
+- **Lo funcional queda para después** (lo dijo Frankie). Quizá subcarpetas en «Controles de flujo», que tiene 22 comandos.
+- **Pruebas:** `selector-comandos.spec.ts`.
+
 ## 2026-12-30 · Proyecto a la izquierda y buscador Ctrl+K (U1)
 
 - **Centro:** solo una página tiene pestañas (Vista previa, Diseño y Eventos, con su ruta al lado). Las vistas de la app ya no son pestañas: se abren desde la izquierda y ocupan el centro con una cabecera («Contextos») y un botón para volver a la página abierta.

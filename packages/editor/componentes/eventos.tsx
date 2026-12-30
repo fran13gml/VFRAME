@@ -1037,17 +1037,77 @@ function Parametros(p: {
 
 // ---------------------------------------------------------------- selector de comandos (Mayús+F4 en vDevelop)
 
-function SelectorComando(p: {
-  alElegir: (cmd: string) => void;
-  alCerrar: () => void;
-}) {
+/**
+ * Selector de comandos como en vDevelop: carpetas a la izquierda (Básicos, Interfaz, Velneo, Sistema y sus
+ * subcarpetas, con su cuenta) y los comandos de la carpeta a la derecha, con la ficha del marcado abajo.
+ * «Recientes» guarda los últimos usados (en este navegador). Al escribir, busca en todas las carpetas.
+ * Teclado: ↑↓ en la lista, ←→ cambia de carpeta, Intro añade, Esc cierra.
+ */
+const ORDEN_CARPETAS: Record<string, string[]> = {
+  Básicos: ["Controles de flujo", "Variables", "Ejecución", "Listas y JSON", "Depuración"],
+  Interfaz: ["Navegación", "Ventana", "Diálogos", "Controles", "Rejillas", "Objeto"],
+  Velneo: ["Datos", "Procesos", "Disco del servidor"],
+  Sistema: ["", "Sesión y auditoría", "Preferencias del usuario", "Ficheros", "Dispositivo", "Lectores"],
+};
+const RECIENTES = "vframe:comandos-recientes";
+const CARPETA_ULTIMA = "vframe:comandos-carpeta";
+
+function leerLocal(clave: string): string | null {
+  try {
+    return localStorage.getItem(clave);
+  } catch {
+    return null;
+  }
+}
+function escribirLocal(clave: string, valor: string) {
+  try {
+    localStorage.setItem(clave, valor);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+interface CarpetaComandos {
+  clave: string;
+  raiz: string;
+  sub: string;
+  comandos: DeclaracionComando[];
+}
+
+export function carpetasDeComandos(todos: readonly DeclaracionComando[]): CarpetaComandos[] {
+  const m = new Map<string, CarpetaComandos>();
+  for (const d of todos) {
+    const raiz = d.carpeta[0] ?? "Otros";
+    const sub = d.carpeta.slice(1).join(" › ");
+    const clave = d.carpeta.join(" › ") || "Otros";
+    if (!m.has(clave)) m.set(clave, { clave, raiz, sub, comandos: [] });
+    m.get(clave)!.comandos.push(d);
+  }
+  const raices = Object.keys(ORDEN_CARPETAS);
+  const pos = (c: CarpetaComandos) => {
+    const r = raices.indexOf(c.raiz);
+    const s = r >= 0 ? ORDEN_CARPETAS[c.raiz]!.indexOf(c.sub) : -1;
+    return (r < 0 ? 99 : r) * 100 + (s < 0 ? 50 : s);
+  };
+  return [...m.values()].sort((a, b) => pos(a) - pos(b) || a.clave.localeCompare(b.clave));
+}
+
+function SelectorComando(p: { alElegir: (cmd: string) => void; alCerrar: () => void }) {
+  const todos = useMemo(() => comandosRegistrados(), []);
+  const carpetas = useMemo(() => carpetasDeComandos(todos), [todos]);
+  const recientes = useMemo(() => {
+    const ids = (leerLocal(RECIENTES) ?? "").split(",").filter(Boolean);
+    return ids.map((id) => todos.find((d) => d.id === id)).filter((d): d is DeclaracionComando => !!d);
+  }, [todos]);
+  const [carpeta, setCarpeta] = useState<string>(() => {
+    const c = leerLocal(CARPETA_ULTIMA);
+    return c && (c === "Recientes" || carpetas.some((x) => x.clave === c)) ? c : recientes.length ? "Recientes" : carpetas[0]?.clave ?? "";
+  });
   const [filtro, setFiltro] = useState("");
   const [marcado, setMarcado] = useState(0);
-  const todos = useMemo(() => comandosRegistrados(), []);
   const f = filtro.trim().toLowerCase();
   // Al buscar, por relevancia: nombre que empieza igual > nombre > equivalente de Velneo > id > carpeta > descripción.
   const puntos = (d: DeclaracionComando): number => {
-    if (!f) return 1;
     const n = d.nombre.toLowerCase();
     if (n.startsWith(f)) return 100;
     if (n.includes(f)) return 80;
@@ -1057,106 +1117,120 @@ function SelectorComando(p: {
     if (d.descripcion.toLowerCase().includes(f)) return 10;
     return 0;
   };
-  const lista = todos
-    .map((d) => ({ d, p: puntos(d) }))
-    .filter((x) => x.p > 0)
-    .sort((a, b) => b.p - a.p)
-    .map((x) => x.d);
-  const grupos = new Map<string, DeclaracionComando[]>();
-  for (const d of lista) {
-    const g = f ? "Resultados" : d.carpeta.join(" › ");
-    if (!grupos.has(g)) grupos.set(g, []);
-    grupos.get(g)!.push(d);
-  }
-  const orden = [...grupos.values()].flat();
-  useEffect(() => {
+  const lista: DeclaracionComando[] = f
+    ? todos
+        .map((d) => ({ d, p: puntos(d) }))
+        .filter((x) => x.p > 0)
+        .sort((a, b) => b.p - a.p)
+        .map((x) => x.d)
+    : carpeta === "Recientes"
+      ? recientes
+      : (carpetas.find((c) => c.clave === carpeta)?.comandos ?? []);
+  const elegido = lista[marcado];
+  const orden = ["Recientes", ...carpetas.map((c) => c.clave)].filter((c) => c !== "Recientes" || recientes.length);
+
+  const abrirCarpeta = (c: string) => {
+    setCarpeta(c);
+    setFiltro("");
     setMarcado(0);
-  }, [filtro]);
+    escribirLocal(CARPETA_ULTIMA, c);
+  };
+  const elegir = (d: DeclaracionComando | undefined) => {
+    if (!d) return;
+    escribirLocal(RECIENTES, [d.id, ...recientes.map((x) => x.id).filter((x) => x !== d.id)].slice(0, 8).join(","));
+    p.alElegir(d.id);
+  };
+  useEffect(() => setMarcado(0), [filtro]);
   useEffect(() => {
-    document
-      .querySelector(".selector-comando .marcado")
-      ?.scrollIntoView({ block: "nearest" });
-  }, [marcado]);
+    document.querySelector(".selector-comando .marcado")?.scrollIntoView({ block: "nearest" });
+  }, [marcado, carpeta]);
+
+  let raizAnterior = "";
   return createPortal(
-    <div
-      className="ventana-fondo"
-      onMouseDown={(e) => e.target === e.currentTarget && p.alCerrar()}
-    >
-      <div
-        className="ventana selector-comando"
-        role="dialog"
-        aria-label="Añadir comando"
-      >
+    <div className="ventana-fondo" onMouseDown={(e) => e.target === e.currentTarget && p.alCerrar()}>
+      <div className="ventana selector-comando" role="dialog" aria-label="Añadir comando">
         <div className="ventana-cabecera">
           <Search size={15} />
           <input
             className="entrada"
             autoFocus
+            aria-label="Buscar un comando"
             placeholder="Busca un comando: si, proceso, mensaje, bucle…"
             value={filtro}
             onChange={(e) => setFiltro(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
                 e.preventDefault();
-                setMarcado((m) => Math.min(orden.length - 1, m + 1));
+                setMarcado((m) => Math.min(lista.length - 1, m + 1));
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setMarcado((m) => Math.max(0, m - 1));
-              } else if (e.key === "Enter" && orden[marcado])
-                p.alElegir(orden[marcado]!.id);
+              } else if (!f && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !filtro) {
+                e.preventDefault();
+                const i = orden.indexOf(carpeta);
+                const j = Math.max(0, Math.min(orden.length - 1, i + (e.key === "ArrowRight" ? 1 : -1)));
+                abrirCarpeta(orden[j]!);
+              } else if (e.key === "Enter") elegir(elegido);
               else if (e.key === "Escape") p.alCerrar();
             }}
           />
-          <button
-            type="button"
-            className="boton-icono"
-            onClick={p.alCerrar}
-            aria-label="Cerrar"
-          >
+          <button type="button" className="boton-icono" onClick={p.alCerrar} aria-label="Cerrar">
             <X size={15} />
           </button>
         </div>
-        <div className="selector-comando-lista">
-          {orden.length === 0 && (
-            <div className="prop-ayuda">Ningún comando coincide.</div>
-          )}
-          {[...grupos.entries()].map(([g, ds]) => (
-            <div key={g}>
-              <div className="catalogo-grupo">{g}</div>
-              {ds.map((d) => {
-                const n = orden.indexOf(d);
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    className={`selector-comando-item ${n === marcado ? "marcado" : ""}`}
-                    onMouseEnter={() => setMarcado(n)}
-                    onClick={() => p.alElegir(d.id)}
-                  >
-                    <span className="selector-comando-nombre">
-                      {d.nombre}
-                      {d.velneo === null && (
-                        <span className="chip chip-nuevo">nuevo web</span>
-                      )}
-                      {d.corre !== "navegador" && (
-                        <span className={`chip chip-${d.corre}`}>
-                          {DONDE_CORRE[d.corre]}
-                        </span>
-                      )}
-                    </span>
-                    <small>
-                      {f && (
-                        <span className="selector-comando-carpeta">
-                          {d.carpeta.join(" › ")} ·{" "}
-                        </span>
-                      )}
-                      {d.descripcion}
-                    </small>
+        <div className="selector-comando-cuerpo">
+          <nav className="selector-comando-carpetas" aria-label="Carpetas de comandos">
+            {recientes.length > 0 && (
+              <button type="button" className={`selector-carpeta ${!f && carpeta === "Recientes" ? "activa" : ""}`} aria-current={!f && carpeta === "Recientes" ? "true" : undefined} onClick={() => abrirCarpeta("Recientes")}>
+                <span>Recientes</span>
+                <span className="selector-carpeta-cuenta">{recientes.length}</span>
+              </button>
+            )}
+            {carpetas.map((c) => {
+              const titulo = c.raiz !== raizAnterior ? (raizAnterior = c.raiz) : null;
+              const activa = !f && carpeta === c.clave;
+              return (
+                <div key={c.clave}>
+                  {titulo && <div className="selector-carpeta-raiz">{titulo}</div>}
+                  <button type="button" className={`selector-carpeta ${c.sub ? "sub" : ""} ${activa ? "activa" : ""}`} aria-current={activa ? "true" : undefined} onClick={() => abrirCarpeta(c.clave)}>
+                    <span>{c.sub || "General"}</span>
+                    <span className="selector-carpeta-cuenta">{c.comandos.length}</span>
                   </button>
-                );
-              })}
+                </div>
+              );
+            })}
+          </nav>
+          <div className="selector-comando-derecha">
+            <div className="selector-comando-titulo">{f ? `${lista.length} resultados para «${filtro.trim()}»` : carpeta}</div>
+            <div className="selector-comando-lista" role="listbox" aria-label="Comandos">
+              {lista.length === 0 && <div className="prop-ayuda">Ningún comando coincide.</div>}
+              {lista.map((d, n) => (
+                <button key={d.id} type="button" role="option" aria-selected={n === marcado} className={`selector-comando-item ${n === marcado ? "marcado" : ""}`} onMouseEnter={() => setMarcado(n)} onClick={() => elegir(d)}>
+                  <span className="selector-comando-nombre">
+                    {d.nombre}
+                    {d.velneo === null && <span className="chip chip-nuevo">nuevo web</span>}
+                    {d.corre !== "navegador" && <span className={`chip chip-${d.corre}`}>{DONDE_CORRE[d.corre]}</span>}
+                  </span>
+                  {f && <small className="selector-comando-carpeta">{d.carpeta.join(" › ")}</small>}
+                </button>
+              ))}
             </div>
-          ))}
+            {elegido && (
+              <div className="selector-comando-ficha" aria-live="polite">
+                <strong>{elegido.nombre}</strong>
+                <p>{elegido.descripcion}</p>
+                <small>
+                  {elegido.velneo ? <>En Velneo: {elegido.velneo}</> : <>Nuevo de la web (no existe en Velneo)</>} · {DONDE_CORRE[elegido.corre]}
+                </small>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="selector-comando-pie">
+          <span>↑↓ comando</span>
+          <span>←→ carpeta</span>
+          <span>Intro añadir</span>
+          <span>Esc cerrar</span>
         </div>
       </div>
     </div>,

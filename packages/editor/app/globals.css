@@ -628,10 +628,25 @@ select.entrada { padding-right: 26px; }
 .ev-traza-aviso { color: var(--aviso); }
 .ev-traza-inicio, .ev-traza-fin { color: var(--texto-2); }
 
-.selector-comando { width: min(640px, 100%); grid-template-rows: auto minmax(0, 1fr); height: min(620px, calc(100vh - 48px)); }
+.selector-comando { width: min(860px, 100%); grid-template-rows: auto minmax(0, 1fr) auto; height: min(640px, calc(100vh - 48px)); }
 .selector-comando .ventana-cabecera { align-items: center; gap: 8px; }
 .selector-comando .ventana-cabecera .entrada { flex: 1; }
-.selector-comando-lista { overflow: auto; padding: 4px 8px 12px; }
+.selector-comando-cuerpo { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 0; border-top: 1px solid var(--borde); }
+.selector-comando-carpetas { overflow: auto; padding: 8px; border-right: 1px solid var(--borde); background: var(--panel-2); }
+.selector-carpeta-raiz { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--texto-2); padding: 12px 8px 4px; }
+.selector-carpeta { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: none; font-size: 13px; color: var(--texto); text-align: left; cursor: pointer; }
+.selector-carpeta.sub { padding-left: 16px; }
+.selector-carpeta:hover { background: #eef0f3; }
+.selector-carpeta.activa { background: #ffe4dc; color: #7c2d12; font-weight: 600; }
+.selector-carpeta-cuenta { margin-left: auto; font-size: 12px; color: var(--texto-2); font-weight: 400; }
+.selector-carpeta.activa .selector-carpeta-cuenta { color: #9a3412; }
+.selector-comando-derecha { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.selector-comando-titulo { padding: 12px 16px 6px; font: 700 14px var(--titulo); }
+.selector-comando-lista { overflow: auto; padding: 0 8px 8px; }
+.selector-comando-ficha { border-top: 1px solid var(--borde); padding: 12px 16px; display: grid; gap: 4px; background: var(--panel-2); }
+.selector-comando-ficha p { margin: 0; font-size: 13px; color: var(--texto); }
+.selector-comando-ficha small { color: var(--texto-2); font-size: 12px; }
+.selector-comando-pie { display: flex; gap: 18px; padding: 8px 16px; border-top: 1px solid var(--borde); font-size: 12px; color: var(--texto-2); }
 .selector-comando-item { display: grid; gap: 2px; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
 .selector-comando-item.marcado { background: var(--acento-suave); }
 .selector-comando-nombre { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
