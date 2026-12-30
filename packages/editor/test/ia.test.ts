@@ -21,6 +21,34 @@ async function todo(peticion: string, paginaAbierta?: string) {
   return eventos;
 }
 
+describe("coste y límites del generador", () => {
+  it("suma el coste con el precio del modelo, avisa y para en el tope entregando lo hecho", async () => {
+    const proveedor = new ProveedorSimulado();
+    const orig = proveedor.conversar.bind(proveedor);
+    // Cada llamada: 100.000 de entrada con Opus (0,40 $) → en la 2.ª pasa el aviso; con tope 0,60 € para en la 2.ª.
+    proveedor.conversar = async (p) => ({ ...(await orig(p)), modelo: "claude-opus-5-5", uso: { entrada: 100_000, salida: 0, cache: 0 } });
+    const uso = { entrada: 0, salida: 0, cache: 0 };
+    const parada = { tope: false };
+    const ev = [];
+    for await (const e of generar({ proveedor, app: app(), esquema: esquema(), historial: [], peticion: "quiero una pantalla con los artículos y su precio", uso, parada, limites: { avisoEUR: 0.3, topeEUR: 0.6, diarioEUR: 10, paralelo: 4, cambio: 1 } })) ev.push(e);
+    expect(ev.some((e) => e.tipo === "estado" && /^Lleva 0,40 € en esta petición/.test(e.texto))).toBe(true);
+    expect(parada.tope).toBe(true);
+    expect((uso as { costeUSD?: number }).costeUSD).toBeCloseTo(0.8, 6);
+    const f = ev.at(-1)!;
+    expect(f.tipo === "error" ? f.mensaje : f.tipo === "propuesta" ? f.propuesta.notaIA : "").toMatch(/Parada por el tope de coste: lleva 0,80 €/);
+  });
+
+  it("un modelo sin precio no suma coste y queda marcado", async () => {
+    const proveedor = new ProveedorSimulado();
+    const orig = proveedor.conversar.bind(proveedor);
+    proveedor.conversar = async (p) => ({ ...(await orig(p)), modelo: "modelo-local" });
+    const uso: { entrada: number; salida: number; cache: number; costeUSD?: number; sinPrecio?: boolean } = { entrada: 0, salida: 0, cache: 0 };
+    for await (const _ of generar({ proveedor, app: app(), esquema: esquema(), historial: [], peticion: "una lista de ART_M", uso })) void _;
+    expect(uso.sinPrecio).toBe(true);
+    expect(uso.costeUSD ?? 0).toBe(0);
+  });
+});
+
 describe("bucle del generador", () => {
   it("un campo mal escrito lo arregla VFRAME sin otra vuelta de la IA", async () => {
     const ev = await todo("una pantalla de artículos con un campo mal escrito");
@@ -118,6 +146,7 @@ describe("proveedor Claude (API de mensajes)", () => {
     expect(c.cuerpo.tools[0]).toEqual({ name: "ver_tablas", description: "d", input_schema: { type: "object" } });
     expect(c.cuerpo.messages[2].content[0]).toEqual({ type: "tool_result", tool_use_id: "a", content: "no", is_error: true, cache_control: { type: "ephemeral" } });
     expect(r).toEqual({
+      modelo: "claude-sonnet-5-5",
       bloques: [{ tipo: "texto", texto: "Miro" }, { tipo: "herramienta", id: "tu1", nombre: "ver_tablas", entrada: { tablas: ["ART_M"] } }],
       parada: "herramienta",
       uso: { entrada: 10, salida: 5, cache: 900, cacheEscrita: 0 },

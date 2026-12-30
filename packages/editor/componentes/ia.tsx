@@ -7,8 +7,8 @@
 import { AlertTriangle, BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Copy, Database, Download, Hand, Loader2, Network, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { aplicarOperaciones, rolesQueFaltan, declaradoDeApp, estadoTareas, generarTodo, mezclarDeclarado, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaConOpciones, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
-import { accionActualizarEsquema, enviarBorrador } from "@/app/acciones";
+import { aplicarOperaciones, euros, rolesQueFaltan, declaradoDeApp, estadoTareas, generarTodo, mezclarDeclarado, NOMBRES_TIPO_PAGINA, type PlanApp, type PreguntaConOpciones, tareasComoTexto, validarApp, type DeclaradoVelneo, type EstadoTarea, type Impacto, type Operacion, type Problema, type TareaVelneo } from "@velneo-builder/modelo";
+import { accionActualizarEsquema, accionGastoIA, enviarBorrador } from "@/app/acciones";
 import { useEditor } from "./estado";
 import { descargarTexto } from "@/lib/descargar";
 import { Ventana } from "./ventana";
@@ -50,11 +50,13 @@ export interface UsoIA {
   cache: number;
   cacheEscrita?: number;
   llamadas?: number;
+  costeUSD?: number;
+  sinPrecio?: boolean;
 }
 const num = (n: number) => n.toLocaleString("es-ES");
 /** Total de lo gastado en este chat (para medir cuánto cuesta una app). */
 function totalUso(chat: Entrada[]) {
-  const t = { peticiones: 0, entrada: 0, salida: 0, cache: 0, cacheEscrita: 0, llamadas: 0, ms: 0 };
+  const t = { peticiones: 0, entrada: 0, salida: 0, cache: 0, cacheEscrita: 0, llamadas: 0, ms: 0, costeUSD: 0 };
   for (const e of chat)
     if (e.rol === "asistente" && e.tipo === "uso") {
       t.peticiones++;
@@ -64,6 +66,7 @@ function totalUso(chat: Entrada[]) {
       t.cacheEscrita += e.uso.cacheEscrita ?? 0;
       t.llamadas += e.uso.llamadas ?? 0;
       t.ms += e.ms;
+      t.costeUSD += e.uso.costeUSD ?? 0;
     }
   return t;
 }
@@ -234,9 +237,10 @@ function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setC
   };
 
   return (
-    <Ventana titulo="Crear con IA" sub={disponible?.disponible ? `${disponible.nombre} · solo ve la estructura (tablas, campos, páginas), nunca tus datos${(() => { const t = totalUso(chat); return t.peticiones ? ` · en este chat: ${t.peticiones} peticiones, ${num(t.entrada + t.cache + t.cacheEscrita)} tokens de entrada (${num(t.cache)} de caché), ${num(t.salida)} de salida` : ""; })()}` : "Pide pantallas o cambios con tus palabras"} alCerrar={alCerrar} ancho={1180} pie={<PieIA ocupado={!!estado} alCancelar={() => cancelar.current?.abort()} />}>
+    <Ventana titulo="Crear con IA" sub={disponible?.disponible ? `${disponible.nombre} · solo ve la estructura (tablas, campos, páginas), nunca tus datos${(() => { const t = totalUso(chat); return t.peticiones ? ` · en este chat: ${t.peticiones} peticiones, ${euros(t.costeUSD)}, ${num(t.entrada + t.cache + t.cacheEscrita)} tokens de entrada (${num(t.cache)} de caché), ${num(t.salida)} de salida` : ""; })()}` : "Pide pantallas o cambios con tus palabras"} alCerrar={alCerrar} ancho={1180} pie={<PieIA ocupado={!!estado} alCancelar={() => cancelar.current?.abort()} />}>
       <div className="ia-cuerpo">
         <div className="ia-chat">
+          <GastoIA />
           <div className="ia-mensajes" aria-live="polite">
             {disponible && !disponible.disponible && (
               <div className="ia-aviso">
@@ -317,8 +321,9 @@ function MensajeChat({ e, alAceptar, alDescartar, alResponder, alPedir, alAcepta
   if (e.rol === "usuario") return <div className="ia-msg ia-usuario">{e.texto}</div>;
   if (e.tipo === "uso")
     return (
-      <div className="ia-uso" title="Tokens de la API de Anthropic en esta petición. La caché leída cuesta una décima parte; la escrita, un 25 % más.">
-        {e.uso.llamadas ?? 0} llamada{e.uso.llamadas === 1 ? "" : "s"} · entrada {num(e.uso.entrada)} + caché {num(e.uso.cache)} leída{e.uso.cacheEscrita ? ` / ${num(e.uso.cacheEscrita)} escrita` : ""} · salida {num(e.uso.salida)} · {(e.ms / 1000).toFixed(1)} s
+      <div className="ia-uso" title="Coste aproximado (precios públicos de la API, en euros al cambio configurado) y tokens de esta petición. La caché leída cuesta un 5 % de la entrada; la escrita, un 25 % más.">
+        <strong>{euros(e.uso.costeUSD)}</strong>
+        {e.uso.sinPrecio ? " (+ modelos sin precio)" : ""} · {e.uso.llamadas ?? 0} llamada{e.uso.llamadas === 1 ? "" : "s"} · entrada {num(e.uso.entrada)} + caché {num(e.uso.cache)} leída{e.uso.cacheEscrita ? ` / ${num(e.uso.cacheEscrita)} escrita` : ""} · salida {num(e.uso.salida)} · {(e.ms / 1000).toFixed(1)} s
       </div>
     );
   if (e.tipo === "error")
@@ -680,5 +685,76 @@ function NuevosPropios({ esbozo }: { esbozo: unknown }) {
       </ul>
       <div className="prop-ayuda">Si aceptas, quedan en la pestaña «Propios», disponibles en toda la app.</div>
     </div>
+  );
+}
+
+/** Gasto de la IA en esta app (registro del servidor): hoy frente al tope diario, por día y las últimas peticiones. */
+function GastoIA() {
+  const { appId } = useEditor();
+  const [d, setD] = useState<Awaited<ReturnType<typeof accionGastoIA>> | null>(null);
+  return (
+    <details className="ia-gasto" onToggle={async (e) => (e.currentTarget as HTMLDetailsElement).open && setD(await accionGastoIA(appId))}>
+      <summary>Gasto de la IA en esta app</summary>
+      {d ? (
+        <div className="ia-gasto-cuerpo">
+          <p>
+            Hoy: <strong>{euros(d.hoyUSD, d.limites.cambio)}</strong> de {d.limites.diarioEUR.toFixed(2).replace(".", ",")} € · aviso por petición a {d.limites.avisoEUR.toFixed(2).replace(".", ",")} €, tope {d.limites.topeEUR.toFixed(2).replace(".", ",")} €
+          </p>
+          {d.porDia.length > 0 && (
+            <table>
+              <thead>
+                <tr>
+                  <th>Día</th>
+                  <th>Peticiones</th>
+                  <th>Coste</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.porDia.slice(0, 10).map((x) => (
+                  <tr key={x.dia}>
+                    <td>{x.dia}</td>
+                    <td>{x.peticiones}</td>
+                    <td>{euros(x.costeUSD, d.limites.cambio)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {d.ultimas.length > 0 && (
+            <table aria-label="Últimas peticiones a la IA">
+              <thead>
+                <tr>
+                  <th>Cuándo</th>
+                  <th>Modelo</th>
+                  <th>Resultado</th>
+                  <th>Llamadas</th>
+                  <th>Coste</th>
+                  <th>Tiempo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.ultimas.map((x, i) => (
+                  <tr key={i}>
+                    <td>{new Date(x.cuando).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</td>
+                    <td>{x.modelo.replace(/^claude-/, "")}</td>
+                    <td>
+                      {x.resultado}
+                      {x.errores ? ` (${x.errores} errores)` : ""}
+                    </td>
+                    <td>{x.llamadas}</td>
+                    <td>{euros(x.costeUSD, d.limites.cambio)}</td>
+                    <td>{(x.ms / 1000).toFixed(1)} s</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {!d.ultimas.length && <p className="prop-ayuda">Aún no hay peticiones registradas.</p>}
+          <p className="prop-ayuda">El registro guarda solo cifras (modelo, tokens, coste, tiempo y resultado), nunca lo que pides ni tus datos.</p>
+        </div>
+      ) : (
+        <p className="prop-ayuda">Cargando…</p>
+      )}
+    </details>
   );
 }

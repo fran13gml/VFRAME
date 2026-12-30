@@ -6,6 +6,7 @@
 import "server-only";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { aplicarReemplazos, autoCorregir, compilarEsbozo, conPistas, contextoDePeticion, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, leerPreguntas, revisarPlan, sistemaIA, type PlanApp, type PreguntaConOpciones, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo } from "@velneo-builder/modelo";
+import { costeUSD, euros, LIMITES_POR_DEFECTO, type LimitesIA } from "@velneo-builder/modelo";
 import { buscarDocVelneo, docVelneoActiva, leerDocVelneo } from "./doc-velneo";
 import { ErrorProveedor, type BloqueIA, type MensajeIA, type ProveedorIA, type UsoIA } from "./proveedor";
 
@@ -64,7 +65,26 @@ const listaProblemas = (ps: Problema[]) =>
     .map((p) => `- [${p.nivel}] ${p.donde}: ${p.mensaje}`)
     .join("\n") + (ps.length > 25 ? `\n… y ${ps.length - 25} más` : "");
 
-export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fetch; app: AppCargada; esquema: EsquemaLock | null; paginaAbierta?: string; historial: TurnoChat[]; peticion: string; senal?: AbortSignal; /** Se va sumando aquí lo gastado (también si la petición acaba en error). */ uso?: UsoIA }): AsyncGenerator<EventoIA> {
+export async function* generar(o: {
+  proveedor: ProveedorIA;
+  fetchDoc?: typeof fetch;
+  app: AppCargada;
+  esquema: EsquemaLock | null;
+  paginaAbierta?: string;
+  historial: TurnoChat[];
+  peticion: string;
+  senal?: AbortSignal;
+  /** Se va sumando aquí lo gastado (también si la petición acaba en error). */
+  uso?: UsoIA;
+  /** Aviso y tope de coste por petición (AGENTES-Y-MCP §1.3). */
+  limites?: LimitesIA;
+  /** Modelo de la conversación (tabla de modelos); sin él, el del proveedor. */
+  modelo?: string;
+  /** Se pone a true si la petición se para por el tope de coste. */
+  parada?: { tope: boolean };
+}): AsyncGenerator<EventoIA> {
+  const limites = o.limites ?? LIMITES_POR_DEFECTO;
+  let avisado = false;
   const sistema = sistemaIA(o.app, o.esquema, o.paginaAbierta && o.app.paginas.some((p) => p.id === o.paginaAbierta) ? o.paginaAbierta : undefined);
   // El historial se pasa como texto; los turnos seguidos del mismo rol se juntan (la API pide alternarlos).
   const mensajes: MensajeIA[] = [];
@@ -91,7 +111,7 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
   for (let llamada = 0; llamada < MAX_LLAMADAS; llamada++) {
     let r;
     try {
-      r = await o.proveedor.conversar({ sistema, mensajes, herramientas, maxTokens: 16000, ...(o.senal ? { senal: o.senal } : {}) });
+      r = await o.proveedor.conversar({ sistema, mensajes, herramientas, maxTokens: 16000, ...(o.senal ? { senal: o.senal } : {}), ...(o.modelo ? { modelo: o.modelo } : {}) });
     } catch (e) {
       yield { tipo: "error", mensaje: e instanceof ErrorProveedor ? e.message : `Fallo de la IA: ${e instanceof Error ? e.message : String(e)}` };
       return;
@@ -101,7 +121,22 @@ export async function* generar(o: { proveedor: ProveedorIA; fetchDoc?: typeof fe
     uso.cache += r.uso.cache;
     uso.cacheEscrita = (uso.cacheEscrita ?? 0) + (r.uso.cacheEscrita ?? 0);
     uso.llamadas = (uso.llamadas ?? 0) + 1;
+    const coste = costeUSD(r.modelo ?? o.modelo ?? o.proveedor.modelo, r.uso);
+    if (coste === null) uso.sinPrecio = true;
+    else uso.costeUSD = (uso.costeUSD ?? 0) + coste;
+    const gastadoEUR = (uso.costeUSD ?? 0) * limites.cambio;
     mensajes.push({ rol: "asistente", bloques: r.bloques });
+    if (gastadoEUR >= limites.topeEUR) {
+      // Tope por petición: se para y se entrega lo que haya (el desarrollador puede pedir que siga).
+      if (o.parada) o.parada.tope = true;
+      const aviso = `Parada por el tope de coste: lleva ${euros(uso.costeUSD, limites.cambio)} (tope ${euros(limites.topeEUR / limites.cambio, limites.cambio)} por petición). Pide «sigue» para continuar o sube VFRAME_IA_TOPE_EUR.`;
+      yield ultima ? { tipo: "propuesta", propuesta: { ...ultima, notaIA: [ultima.notaIA, aviso].filter(Boolean).join("\n") }, uso } : { tipo: "error", mensaje: aviso };
+      return;
+    }
+    if (!avisado && gastadoEUR >= limites.avisoEUR) {
+      avisado = true;
+      yield { tipo: "estado", texto: `Lleva ${euros(uso.costeUSD, limites.cambio)} en esta petición (aviso a ${euros(limites.avisoEUR / limites.cambio, limites.cambio)}); sigue…` };
+    }
     const llamadas = r.bloques.filter((b): b is Extract<BloqueIA, { tipo: "herramienta" }> => b.tipo === "herramienta");
     if (!llamadas.length) {
       if (ultima) {

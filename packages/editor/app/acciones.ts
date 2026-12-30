@@ -140,3 +140,25 @@ export async function accionMedirContexto(id: string, contexto: unknown) {
 export async function accionValoresMaestro(id: string, tabla: string, texto: string) {
   return valoresMaestro(id, tabla, texto);
 }
+
+/** Gasto de la IA en una app (registro): hoy, por día (30 días) y las últimas peticiones. Solo cifras. */
+export async function accionGastoIA(id: string) {
+  const { leerRegistroIA } = await import("@/lib/ia/registro");
+  const { leerLimites } = await import("@velneo-builder/modelo");
+  const r = await leerRegistroIA(id, 30);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const porDia = new Map<string, { peticiones: number; costeUSD: number }>();
+  for (const e of r) {
+    const d = e.cuando.slice(0, 10);
+    const x = porDia.get(d) ?? { peticiones: 0, costeUSD: 0 };
+    x.peticiones++;
+    x.costeUSD += e.costeUSD ?? 0;
+    porDia.set(d, x);
+  }
+  return {
+    limites: leerLimites(process.env),
+    hoyUSD: porDia.get(hoy)?.costeUSD ?? 0,
+    porDia: [...porDia.entries()].map(([dia, x]) => ({ dia, ...x })).reverse(),
+    ultimas: r.slice(-20).reverse(),
+  };
+}

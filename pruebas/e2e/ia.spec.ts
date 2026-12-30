@@ -90,7 +90,14 @@ test.describe("la IA crea lo que falta (componentes propios)", () => {
     await expect(nuevos).toContainText("ninguno dibuja huecos");
     // Lo que gasta cada petición y el total del chat (para medir cuánto cuesta una app).
     await expect(v.locator(".ia-uso").last()).toContainText("llamada");
+    await expect(v.locator(".ia-uso").last()).toContainText("€");
     await expect(v).toContainText("en este chat: 1 peticiones");
+    // El registro de la app: gasto de hoy y la petición, sin su texto.
+    await v.getByText("Gasto de la IA en esta app").click();
+    const ultimas = v.getByRole("table", { name: "Últimas peticiones a la IA" });
+    await expect(ultimas).toContainText("sonnet-5-5");
+    await expect(ultimas).toContainText("propuesta");
+    await expect(ultimas).not.toContainText("plano del almacén");
     await v.locator("[data-propuesta]").last().getByRole("button", { name: "Aceptar" }).click();
     await v.getByRole("button", { name: /^Cerrar/ }).click();
     await page.getByRole("tab", { name: "Propios" }).click();

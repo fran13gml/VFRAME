@@ -1379,3 +1379,10 @@ select.entrada { padding-right: 26px; }
 .logica-cumple .ok { color: #2f855a; }
 .logica-cumple .no { color: #c53030; }
 .logica-velneo pre { white-space: pre-wrap; font-size: 11px; margin: 4px 0 8px; }
+
+/* Gasto de la IA */
+.ia-gasto { margin: 0 0 8px; font-size: 12px; border: 1px solid var(--borde, #8883); border-radius: 6px; padding: 4px 8px; }
+.ia-gasto summary { cursor: pointer; color: var(--suave, inherit); }
+.ia-gasto-cuerpo { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
+.ia-gasto table { border-collapse: collapse; }
+.ia-gasto th, .ia-gasto td { padding: 2px 8px; text-align: left; border-bottom: 1px solid var(--borde, #8883); white-space: nowrap; }

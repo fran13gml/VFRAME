@@ -44,6 +44,8 @@ const PROCESO = [{ id: "ART_RECALCULAR_IA", objetivo: "Recalcular los precios de
 
 export class ProveedorSimulado implements ProveedorIA {
   readonly nombre = "IA simulada (pruebas)";
+  /** Con el precio de Sonnet, para probar el coste y el registro (los tokens son de mentira). */
+  readonly modelo = "claude-sonnet-5-5";
 
   async conversar(p: PeticionIA): Promise<RespuestaIA> {
     const ultima = p.mensajes.at(-1)!;

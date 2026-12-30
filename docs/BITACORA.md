@@ -5,6 +5,32 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 — A1 del generador por agentes: registro, tabla de modelos y límites de coste
+
+Diseño en `claude/AGENTES-Y-MCP.md` (aprobado: 4 llamadas a la vez, aviso a 0,50 €, tope de 2 €, rúbrica con Opus).
+- **Modelo** (`ia/modelos.ts`):
+  - tabla tarea → modelo: plan con Opus, página y corrección con Sonnet, rúbrica con Opus, tareas pequeñas con Haiku;
+  - sustituciones con `VFRAME_IA_MODELOS` (JSON);
+  - precios públicos en USD por millón de tokens (2026-12) y `costeUSD`;
+  - límites con `leerLimites` y `euros`.
+- **Editor:**
+  - el proveedor admite un modelo por llamada y dice cuál respondió;
+  - el bucle suma el coste de cada llamada. Avisa al pasar el aviso y **para en el tope**, entregando lo hecho con una nota;
+  - la ruta corta antes de empezar si la app ha llegado al **tope diario**;
+  - registro (`lib/ia/registro.ts`): una línea JSON por petición en `<apps>/.vframe-ia/<app>/<día>.jsonl`. Lleva modelo, tokens, coste, tiempo, resultado y errores; **nunca la petición ni datos**;
+  - en «Crear con IA»: el coste de cada petición y del chat, y un desplegable «Gasto de la IA en esta app» (hoy frente al tope, por día y las últimas peticiones).
+- **Variables** (todas opcionales):
+  - `VFRAME_IA_AVISO_EUR` (0,5), `VFRAME_IA_TOPE_EUR` (2), `VFRAME_IA_DIARIO_EUR` (10);
+  - `VFRAME_IA_PARALELO` (4, para A3);
+  - `VFRAME_IA_CAMBIO` (0,92 EUR/USD, aproximado);
+  - `VFRAME_IA_MODELOS`;
+  - `VFRAME_IA_MODELO` (de antes) sigue mandando para la conversación.
+- **Pruebas:** `modelo/test/modelos-ia.test.ts` (3), `editor/test/registro-ia.test.ts` (2), `editor/test/ia.test.ts` (+2: aviso, tope y modelo sin precio), e2e `ia.spec.ts` (coste y registro).
+- **Deuda:**
+  - los límites se configuran por variables de entorno, todavía no en la pantalla del editor;
+  - el cambio EUR/USD es fijo y aproximado;
+  - el registro no se rota, aunque solo se leen los últimos 30 días.
+
 ## 2026-12-29 — Paso 2 del plan: contextos de datos y lógica de negocio
 
 Diseño en `claude/CONTEXTOS-DATOS.md` (revisión 2, aprobado: «está todo ok, dale»). Por la regla 1, las pruebas del paso 1 en Velneo siguen pendientes.

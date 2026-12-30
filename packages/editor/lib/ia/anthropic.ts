@@ -32,13 +32,15 @@ const deApi = (b: BloqueApi): BloqueIA | null =>
 
 export class ProveedorAnthropic implements ProveedorIA {
   readonly nombre: string;
+  readonly modelo: string;
   constructor(private o: Opciones) {
     this.nombre = `Claude (${o.modelo})`;
+    this.modelo = o.modelo;
   }
 
   async conversar(p: PeticionIA): Promise<RespuestaIA> {
     const cuerpo = {
-      model: this.o.modelo,
+      model: p.modelo ?? this.o.modelo,
       max_tokens: p.maxTokens,
       system: p.sistema.map((s) => ({ type: "text", text: s.texto, ...(s.cachear ? { cache_control: { type: "ephemeral" } } : {}) })),
       tools: p.herramientas.map((h) => ({ name: h.nombre, description: h.descripcion, input_schema: h.entrada })),
@@ -68,6 +70,7 @@ export class ProveedorAnthropic implements ProveedorIA {
       if (r.ok) {
         const d = (await r.json()) as { content: BloqueApi[]; stop_reason: string; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } };
         return {
+          modelo: p.modelo ?? this.o.modelo,
           bloques: d.content.map(deApi).filter((b): b is BloqueIA => !!b),
           parada: d.stop_reason === "tool_use" ? "herramienta" : d.stop_reason === "max_tokens" ? "limite" : "fin",
           uso: { entrada: d.usage?.input_tokens ?? 0, salida: d.usage?.output_tokens ?? 0, cache: d.usage?.cache_read_input_tokens ?? 0, cacheEscrita: d.usage?.cache_creation_input_tokens ?? 0 },

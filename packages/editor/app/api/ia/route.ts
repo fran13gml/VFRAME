@@ -2,12 +2,13 @@
  * Generador por intención (GENERADOR-IA.md): POST con la petición y el borrador → líneas JSON (NDJSON) con el
  * progreso y, al final, la propuesta. La clave de la IA solo vive aquí (servidor del editor). GET dice si hay IA.
  */
-import { validarEstructura, ficheroDe } from "@velneo-builder/modelo";
+import { euros, ficheroDe, leerLimites, leerSustitucionesModelos, modeloPara, validarEstructura } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
 import type { UsoIA } from "@/lib/ia/proveedor";
 import { generar, type TurnoChat } from "@/lib/ia/bucle";
 import { proveedorConfigurado } from "@/lib/ia/proveedor";
 import { iaPermitida as permitido, mismoOrigen } from "@/lib/ia/acceso";
+import { anotarIA, gastoDeHoyIA, type EntradaRegistroIA } from "@/lib/ia/registro";
 
 export const dynamic = "force-dynamic";
 
@@ -46,21 +47,50 @@ export async function POST(req: Request) {
         return (o.rol === "usuario" || o.rol === "asistente") && typeof o.texto === "string" ? [{ rol: o.rol, texto: o.texto.slice(0, 60_000) }] : [];
       })
     : [];
+  const limites = leerLimites(process.env);
+  // Tope diario por app (registro): antes de gastar nada.
+  const hoy = await gastoDeHoyIA(cuerpo.appId).catch(() => 0);
+  if (hoy * limites.cambio >= limites.diarioEUR)
+    return Response.json({ error: `Tope diario de la IA alcanzado en esta app: ${euros(hoy, limites.cambio)} (tope ${euros(limites.diarioEUR / limites.cambio, limites.cambio)}). Sube VFRAME_IA_DIARIO_EUR o espera a mañana.` }, { status: 429 });
+  const modelo = process.env.VFRAME_IA_MODELO || modeloPara("pagina", leerSustitucionesModelos(process.env.VFRAME_IA_MODELOS));
+  const appId = cuerpo.appId;
   const codificar = new TextEncoder();
   const cuerpoRespuesta = new ReadableStream<Uint8Array>({
     async start(c) {
-      const uso: UsoIA = { entrada: 0, salida: 0, cache: 0, cacheEscrita: 0, llamadas: 0 };
+      const uso: UsoIA = { entrada: 0, salida: 0, cache: 0, cacheEscrita: 0, llamadas: 0, costeUSD: 0 };
       const t0 = Date.now();
+      const parada = { tope: false };
+      let resultado: EntradaRegistroIA["resultado"] = "error";
+      let errores: number | undefined;
       try {
-        for await (const ev of generar({ proveedor, app: r.cargada!, esquema, ...(typeof cuerpo.paginaAbierta === "string" ? { paginaAbierta: cuerpo.paginaAbierta } : {}), historial, peticion, senal: req.signal, uso })) {
+        for await (const ev of generar({ proveedor, app: r.cargada!, esquema, ...(typeof cuerpo.paginaAbierta === "string" ? { paginaAbierta: cuerpo.paginaAbierta } : {}), historial, peticion, senal: req.signal, uso, limites, modelo, parada })) {
+          if (ev.tipo === "propuesta") ((resultado = "propuesta"), (errores = ev.propuesta.problemas.filter((p) => p.nivel === "error").length));
+          else if (ev.tipo === "plan" || ev.tipo === "preguntas" || ev.tipo === "texto" || ev.tipo === "error") resultado = ev.tipo;
           c.enqueue(codificar.encode(`${JSON.stringify(ev)}\n`));
         }
       } catch (e) {
         c.enqueue(codificar.encode(`${JSON.stringify({ tipo: "error", mensaje: e instanceof Error ? e.message : String(e) })}\n`));
       } finally {
         const ms = Date.now() - t0;
+        if (parada.tope) resultado = "tope";
+        else if (req.signal.aborted) resultado = "cancelada";
+        // Registro (sin la petición ni datos): modelo, tokens, coste, tiempo y resultado.
+        await anotarIA(appId, {
+          cuando: new Date(t0).toISOString(),
+          agente: "generador",
+          modelo,
+          llamadas: uso.llamadas ?? 0,
+          entrada: uso.entrada,
+          salida: uso.salida,
+          cache: uso.cache,
+          cacheEscrita: uso.cacheEscrita ?? 0,
+          costeUSD: uso.sinPrecio && !uso.costeUSD ? null : (uso.costeUSD ?? 0),
+          ms,
+          resultado,
+          ...(errores !== undefined ? { errores } : {}),
+        }).catch(() => undefined);
         // Para medir lo que gasta la IA: una línea por petición en la consola del editor (sin la petición ni datos).
-        console.log(`[vframe] IA ${proveedor.nombre}: ${uso.llamadas} llamadas, entrada ${uso.entrada} (+${uso.cache} de caché leída, +${uso.cacheEscrita} escrita), salida ${uso.salida}, ${(ms / 1000).toFixed(1)} s`);
+        console.log(`[vframe] IA ${modelo}: ${uso.llamadas} llamadas, entrada ${uso.entrada} (+${uso.cache} de caché leída, +${uso.cacheEscrita} escrita), salida ${uso.salida}, ${euros(uso.costeUSD, limites.cambio)}, ${(ms / 1000).toFixed(1)} s`);
         try {
           c.enqueue(codificar.encode(`${JSON.stringify({ tipo: "uso", uso, ms })}\n`));
         } catch {
