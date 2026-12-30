@@ -98,7 +98,7 @@ describe("preparar la grabación", () => {
     const campos = camposDeFormulario(formulario, RAIZ, tabla, ctx({}));
     const v = valores({ ID: "99", NAME: "Tornillo", PVP: "1,5", "p:OFF": "1", FCH: "", EXS_DIS: "7", OTRO: "x" });
     const g = prepararGrabacion(campos, v.leer, (c) => c === "OFF", null);
-    expect(g).toEqual({ cambios: { NAME: "Tornillo", PVP: 1.5 }, errores: [] });
+    expect(g).toEqual({ cambios: { NAME: "Tornillo", PVP: 1.5 }, errores: [], porCampo: [] });
   });
 
   it("modificación: solo lo que cambia (el check desmarcado sí cuenta)", () => {
@@ -106,7 +106,7 @@ describe("preparar la grabación", () => {
     const campos = camposDeFormulario(formulario, RAIZ, tabla, ctx(actual));
     const v = valores({ NAME: "Tornillo", FCH: "2026-12-08" });
     const g = prepararGrabacion(campos, v.leer, (c) => c === "OFF", actual);
-    expect(g).toEqual({ cambios: { OFF: false }, errores: [] });
+    expect(g).toEqual({ cambios: { OFF: false }, errores: [], porCampo: [] });
   });
 
   it("obligatorios y valores no válidos", () => {
@@ -118,7 +118,7 @@ describe("preparar la grabación", () => {
   it("un campo que no vino no se toca", () => {
     const actual = { _dir: 5, ID: 5, NAME: "Tornillo", PVP: 2, OFF: false };
     const campos = camposDeFormulario(formulario, RAIZ, tabla, ctx(actual));
-    expect(prepararGrabacion(campos, () => null, () => false, actual)).toEqual({ cambios: {}, errores: [] });
+    expect(prepararGrabacion(campos, () => null, () => false, actual)).toEqual({ cambios: {}, errores: [], porCampo: [] });
   });
 });
 

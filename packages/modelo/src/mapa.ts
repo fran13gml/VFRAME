@@ -95,6 +95,8 @@ function etiquetaDe(n: Nodo | null, c: Conexion): string {
     return `Fila: ${accion?.texto ?? c.subcontrol}`;
   }
   if (n.tipo === "boton" && c.senal === "alPulsar") return `Botón ${texto(n) ?? n.id}`;
+  // «+ Nuevo» de la barra de una lista (U4): para el usuario es un botón más.
+  if (c.senal === "alNuevo") return `Botón ${String((n.props as Record<string, unknown> | undefined)?.textoNuevo ?? "Nuevo")}`;
   const quien = `${NOMBRE_TIPO[n.tipo] ?? n.tipo}${texto(n) ? ` ${texto(n)}` : ""}`;
   return `${quien} · ${(SEÑALES[c.senal] ?? c.senal).toLowerCase()}`;
 }

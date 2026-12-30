@@ -102,7 +102,7 @@ describe("mapa de la app", () => {
     expect(col("ficha_articulos")).toBe(1);
     expect(col("proveedores")).toBe(2);
     // Esquema de la tarjeta: lo que hay en la página, en orden.
-    expect(m.tarjetas.find((t) => t.pagina.id === "articulos")!.esquema.map((e) => e.tipo)).toEqual(["boton", "lista"]);
+    expect(m.tarjetas.find((t) => t.pagina.id === "articulos")!.esquema.map((e) => e.tipo)).toEqual(["lista"]);
     expect(m.tarjetas.find((t) => t.pagina.id === "articulos")!.tablas).toEqual(["ART_M"]);
   });
 });
