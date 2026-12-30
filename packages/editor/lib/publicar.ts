@@ -9,9 +9,9 @@
  *      ├─ .env                       VFRAME_DESTINO_<ID>_TOKEN=…   (token de cada destino; nunca en git)
  *      └─ publicadas/0007.vframe.json  versiones congeladas (historial; para volver atrás aunque el servidor ya no la tenga)
  */
+import { autorEditor } from "./autor";
 import "server-only";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { userInfo } from "node:os";
 import { join, relative, sep } from "node:path";
 import { componentesUsados, MAX_RECURSOS, nombreVersion, PaqueteVersion, validarApp, validarEstructura, VERSION_MODELO, VERSION_RUNTIME, ficheroDe, type PaqueteSinFirmar, type Problema } from "@velneo-builder/modelo";
 import { firmarPaquete, generarClaves, huellaClave, publicaDe } from "@velneo-builder/modelo/servidor";
@@ -212,7 +212,7 @@ export async function congelarVersion(id: string, nota: string, minimo = 0): Pro
     version,
     nota: nota.trim().slice(0, 500),
     publicada: new Date().toISOString(),
-    por: (process.env.VFRAME_AUTOR || userInfo().username || "editor").slice(0, 100),
+    por: autorEditor(),
     modelo: VERSION_MODELO,
     runtimeMinimo: VERSION_RUNTIME,
     componentes: componentesUsados(r.cargada.paginas),

@@ -1,16 +1,21 @@
 /**
  * Registro de la IA (AGENTES-Y-MCP.md §1.6): una línea JSON por petición (y, con el generador por agentes, por
  * agente), con modelo, tokens, coste, tiempo y resultado. NUNCA la petición, la respuesta ni datos de negocio: solo
- * estructura y cifras. Va fuera de la definición de la app: `<apps>/.vframe-ia/<app>/<AAAA-MM-DD>.jsonl`.
+ * estructura y cifras. Va junto al diario, dentro de la carpeta de la app pero fuera de la definición:
+ * `<app>/.vframe/ia/<AAAA-MM>/<autor>.jsonl` (viaja con git; un fichero por persona para no chocar). Antes iba en
+ * `<apps>/.vframe-ia/<app>/<AAAA-MM-DD>.jsonl`: se sigue leyendo.
  */
 import "server-only";
 import { appendFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { carpetaApps, carpetaDe } from "../apps";
+import { autorEditor, ficheroDeAutor } from "../autor";
 
 export interface EntradaRegistroIA {
   /** ISO. */
   cuando: string;
+  /** Quién la pidió (EQUIPO-Y-NEGOCIO: gasto por persona y día). Las antiguas no lo llevan. */
+  autor?: string;
   /** Qué agente o flujo: «generador», y con el generador por agentes «desglosar», «pagina:<id>», «rubrica:<id>»… */
   agente: string;
   /** Ámbito de la petición (IA-EN-CONTEXTO): app, pagina, manejador… Sin él, la app. */
@@ -37,41 +42,52 @@ export interface EntradaRegistroIA {
 
 const dia = (d: Date) => d.toISOString().slice(0, 10);
 
-function carpeta(appId: string): string {
+/** Donde iba antes (se sigue leyendo). */
+function carpetaAntigua(appId: string): string {
   carpetaDe(appId); // valida el id
   return join(carpetaApps(), ".vframe-ia", appId);
 }
+const carpetaNueva = (appId: string) => join(carpetaDe(appId), ".vframe", "ia");
 
 export async function anotarIA(appId: string, e: EntradaRegistroIA): Promise<void> {
-  const c = carpeta(appId);
+  const conAutor = { ...e, autor: e.autor ?? autorEditor() };
+  const c = join(carpetaNueva(appId), conAutor.cuando.slice(0, 7));
   await mkdir(c, { recursive: true });
-  await appendFile(join(c, `${dia(new Date(e.cuando))}.jsonl`), `${JSON.stringify(e)}\n`, "utf8");
+  await appendFile(join(c, `${ficheroDeAutor(conAutor.autor)}.jsonl`), `${JSON.stringify(conAutor)}\n`, "utf8");
 }
 
-/** Las entradas de los últimos `dias` días (la más reciente al final). */
-export async function leerRegistroIA(appId: string, dias = 30): Promise<EntradaRegistroIA[]> {
-  const c = carpeta(appId);
-  let ficheros: string[];
-  try {
-    ficheros = (await readdir(c)).filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort();
-  } catch {
-    return [];
-  }
-  const desde = dia(new Date(Date.now() - (dias - 1) * 86_400_000));
-  const out: EntradaRegistroIA[] = [];
-  for (const f of ficheros) {
-    if (f.slice(0, 10) < desde) continue;
-    const texto = await readFile(join(c, f), "utf8");
-    for (const l of texto.split("\n")) {
-      if (!l.trim()) continue;
-      try {
-        out.push(JSON.parse(l) as EntradaRegistroIA);
-      } catch {
-        /* línea rota: se ignora */
-      }
+async function lineas(fichero: string, out: EntradaRegistroIA[], desde: string) {
+  const texto = await readFile(fichero, "utf8");
+  for (const l of texto.split("\n")) {
+    if (!l.trim()) continue;
+    try {
+      const e = JSON.parse(l) as EntradaRegistroIA;
+      if (e.cuando.slice(0, 10) >= desde) out.push(e);
+    } catch {
+      /* línea rota: se ignora */
     }
   }
-  return out;
+}
+
+/** Las entradas de los últimos `dias` días, de todas las personas (la más reciente al final). */
+export async function leerRegistroIA(appId: string, dias = 30): Promise<EntradaRegistroIA[]> {
+  const desde = dia(new Date(Date.now() - (dias - 1) * 86_400_000));
+  const out: EntradaRegistroIA[] = [];
+  // Antiguo: un fichero por día.
+  try {
+    const c = carpetaAntigua(appId);
+    for (const f of (await readdir(c)).filter((x) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(x) && x.slice(0, 10) >= desde)) await lineas(join(c, f), out, desde);
+  } catch {
+    /* no hay */
+  }
+  // Nuevo: por mes y persona.
+  try {
+    const base = carpetaNueva(appId);
+    for (const m of (await readdir(base)).filter((x) => /^\d{4}-\d{2}$/.test(x) && x >= desde.slice(0, 7))) for (const f of (await readdir(join(base, m))).filter((x) => x.endsWith(".jsonl"))) await lineas(join(base, m, f), out, desde);
+  } catch {
+    /* no hay */
+  }
+  return out.sort((a, b) => a.cuando.localeCompare(b.cuando));
 }
 
 /** Lo gastado hoy (USD) en una app. */

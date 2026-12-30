@@ -5,6 +5,27 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Equipo E1: diario del equipo, autor en cada cambio y gasto de IA por persona
+
+Propuesta aprobada por Frankie (`claude/EQUIPO-Y-NEGOCIO.md`): un historial que se lee, Salud del equipo, propuestas de cambio y centro de negocio. Cada uno ve lo suyo y el propietario el equipo, sin clasificaciones entre personas; las horas se cuentan «de alguna manera» sin obsesionarse. E1 es la base.
+
+- **Modelo** (`diario.ts`, puro):
+  - `resumirCambios(antes, después)`: lo que cambió en castellano (páginas, componentes nuevos, cambiados o quitados con qué propiedades, líneas de cada evento, fuentes, variables, ajustes de página y de la app);
+  - `agruparSesiones`: una pausa de más de 15 minutos sin guardar cierra la sesión; tiempo aproximado = del primer al último guardado + 5 minutos; Salud al empezar y al acabar;
+  - `ultimoCambioDe`: para «¿Quién tocó esto?».
+- **Editor (servidor):**
+  - al guardar se lee lo que había en disco, se guarda y se anota una línea en `<app>/.vframe/diario/<AAAA-MM>/<autor>.jsonl` (cambios, etiquetas de lo hecho desde el último guardado, Salud). Va dentro de la carpeta de la app para que viaje con git, y un fichero por persona para que dos no choquen. Si el diario falla, el guardado sigue. `VFRAME_DIARIO=0` lo apaga;
+  - autor: `VFRAME_AUTOR` o el usuario del sistema (`lib/autor.ts`, también para Publicar);
+  - **el registro de la IA pasa junto al diario** (`<app>/.vframe/ia/<AAAA-MM>/<autor>.jsonl`) con el autor de cada petición; lo de antes (`<apps>/.vframe-ia/…`) se sigue leyendo.
+- **Editor (vista «Diario del equipo»** en Vistas de la app):
+  - filtros por persona, página, periodo y «solo con IA»;
+  - tabla por persona y día (sesiones, tiempo aproximado, cambios, gasto de IA);
+  - sesiones con sus páginas, cambios, cuántos con IA y Salud antes → después;
+  - «¿Quién tocó esto?» en el panel del componente y en el evento.
+- **Arreglo de accesibilidad:** la etiqueta de cada propiedad del panel apuntaba a un `div`, así que los campos no tenían nombre para un lector de pantalla. Ahora nombra el primer control de dentro.
+- **Pruebas:** `diario.test.ts` (4), `registro-ia.test.ts` (3) y `diario.spec.ts` (e2e).
+- **Pendiente para E2** (EQUIPO-Y-NEGOCIO §6): presupuesto de IA por persona, tablero del equipo, deshacer una sesión pasada y máquina del tiempo. Con cuentas en la nube, cada persona verá lo suyo y el propietario, el equipo; en modo ficheros todos ven todo.
+
 ## 2026-12-30 · For como el de Velneo (formato 0.5) y «Finalizar bucle»
 
 Frankie confirma y la documentación de vDevelop lo dice: el For lleva variable numérica, valor inicial, **condición** e incremento (1 por defecto). Se escribe `For ( BUCLE, 0, BUCLE < (VECES + 1), 1 )`.

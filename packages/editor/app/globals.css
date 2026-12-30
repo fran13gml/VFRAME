@@ -1640,3 +1640,27 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 /* Bloques: hueco de un cuerpo vacío (If, For, While…), para meterle la primera línea. */
 .ev-hueco { color: var(--texto-3); font-style: italic; font-size: 12px; border: 1px dashed #d1d5db; border-radius: 4px; padding: 0 8px; line-height: 18px; }
 .ev-linea-hueco.activa .ev-hueco { color: var(--acento); border-color: var(--acento); }
+
+/* ---------------------------------------------------------------- Diario del equipo (EQUIPO-Y-NEGOCIO, E1) */
+.vista-diario { padding: 20px 28px 40px; overflow: auto; height: 100%; display: flex; flex-direction: column; gap: 18px; }
+.vista-diario h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font: 600 18px var(--titulos, inherit); }
+.vista-diario h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--texto-2); }
+.diario-filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.diario-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--texto-2); }
+.diario-filtros .diario-check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
+.tabla-diario { border-collapse: collapse; width: 100%; max-width: 760px; font-size: 13px; }
+.tabla-diario th, .tabla-diario td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--borde); }
+.tabla-diario th { font-size: 11px; color: var(--texto-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.tabla-diario td:nth-child(n + 3) { font-variant-numeric: tabular-nums; }
+.diario-sesiones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 900px; }
+.diario-sesion { border: 1px solid var(--borde); border-radius: var(--radio); background: var(--panel); padding: 10px 14px; }
+.diario-sesion-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.diario-sesion-cabecera > span:first-of-type { color: var(--texto-2); }
+.diario-salud { margin-left: auto; font: 600 12px var(--mono); color: #15803d; }
+.diario-salud.baja { color: #b42318; }
+.diario-cambios { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--texto-2); display: grid; gap: 2px; }
+.diario-cambio.a-nuevo::marker { color: #16a34a; }
+.diario-cambio.a-quita::marker { color: #b42318; }
+.chip.chip-ia { display: inline-flex; align-items: center; gap: 3px; background: var(--acento-suave); color: var(--acento); }
+.quien-toco { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--texto-3); }
+.quien-toco strong { color: var(--texto-2); font-weight: 600; }

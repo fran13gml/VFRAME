@@ -13,6 +13,9 @@ import { useEditor } from "./estado";
 
 const TITULO: Record<NivelSalud, string> = { bloquea: "Bloquea publicar", conviene: "Conviene arreglar", sugerencia: "Sugerencias" };
 
+/** Última nota de la Salud calculada (para el diario al guardar). */
+export let notaSaludActual: number | null = null;
+
 export function Salud() {
   const { app, esquema, problemas, validando, hacer, seleccionar, setCentro, centro } = useEditor();
   const [abierto, setAbierto] = useState(false);
@@ -23,6 +26,8 @@ export function Salud() {
     return cargada ? coherenciaApp(cargada, esquema).problemas : [];
   }, [app, esquema]);
   const s = useMemo(() => saludApp<ProblemaUbicado>(problemas, arreglos), [problemas, arreglos]);
+  // La nota va al diario al guardar (EQUIPO-Y-NEGOCIO: Salud de cada sesión).
+  notaSaludActual = s.nota;
 
   // Si aparecen errores nuevos, el botón destella; NO se abre solo: mientras se edita (un «If» recién puesto, sin
   // condición todavía) taparía lo que se está haciendo.

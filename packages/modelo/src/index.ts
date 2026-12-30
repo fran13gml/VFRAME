@@ -53,3 +53,4 @@ export * from "./contextos.js";
 export * from "./validar-contextos.js";
 export * from "./coherencia.js";
 export * from "./salud.js";
+export * from "./diario.js";

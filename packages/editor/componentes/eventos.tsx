@@ -93,6 +93,7 @@ import { tablaDeFuente } from "@/lib/contexto";
 import { EditorPropiedad, EntradaFormula } from "./controles";
 import { useEditor, type LineaConsola } from "./estado";
 import { PedirIA, TarjetaPropuestaIA } from "./pedir-ia";
+import { QuienTocoEsto } from "./diario";
 import { usePropuestaEnCurso } from "@/lib/ia/en-curso";
 import { claveAmbito, diferenciaLineas } from "@velneo-builder/modelo";
 
@@ -573,6 +574,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
         )}
       />
       <div className="ev-ia">
+        <QuienTocoEsto pagina={pagina.id} manejador={id} />
         <PedirIA
           ambito={{ tipo: "manejador", pagina: pagina.id, manejador: id }}
           etiqueta={`Evento · ${id}`}

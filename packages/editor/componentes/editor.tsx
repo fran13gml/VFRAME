@@ -1,6 +1,6 @@
 "use client";
 import { SimboloVframe } from "./marca";
-import { Salud } from "./salud";
+import { notaSaludActual, Salud } from "./salud";
 import { BotonBuscar, Buscador, esVistaDePagina, nombreVista } from "./proyecto";
 import { BotonIA } from "./ia";
 import { BotonPublicar } from "./publicar";
@@ -32,6 +32,7 @@ import { VigilanteEsquema } from "./vigilante-esquema";
 import { Lienzo } from "./lienzo";
 import { Panel } from "./panel";
 import { EVENTO_FOCO_IA } from "./pedir-ia";
+import { EVENTO_GUARDADO, VistaDiario } from "./diario";
 
 export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[] }) {
   return (
@@ -102,6 +103,7 @@ function Marco(p: { origen: string; avisos: string[] }) {
           {centro === "contextos" && <VistaContextos />}
           {centro === "logica" && <VistaLogica />}
           {centro === "roles" && <VistaRoles />}
+          {centro === "diario" && <VistaDiario />}
           {centro === "eventos" &&
             (dividir ? (
               <div className="centro-dividido">
@@ -129,8 +131,14 @@ function Barra(p: { origen: string }) {
   const siguiente = e.historial.futuro[0]?.etiqueta;
   const guardar = () =>
     iniciar(async () => {
-      const r = await guardarDefinicion(e.appId, e.app.app as unknown as Record<string, unknown>, e.app.paginas as unknown as Record<string, unknown>[]);
-      if (r.ok) e.marcarGuardado();
+      const r = await guardarDefinicion(e.appId, e.app.app as unknown as Record<string, unknown>, e.app.paginas as unknown as Record<string, unknown>[], {
+        etiquetas: e.etiquetas,
+        ...(notaSaludActual !== null ? { salud: notaSaludActual } : {}),
+      });
+      if (r.ok) {
+        e.marcarGuardado();
+        window.dispatchEvent(new Event(EVENTO_GUARDADO));
+      }
       else e.avisar({ tipo: "error", texto: r.mensaje });
     });
   // Ctrl+S desde los atajos.

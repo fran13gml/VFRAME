@@ -3,8 +3,10 @@
  * Acciones de servidor del editor. Solo escuchan en 127.0.0.1 (este ordenador).
  * Las claves llegan aquí para escribirse en el .env de la app y nunca se devuelven al navegador.
  */
-import { ficheroDe, validarEstructura } from "@velneo-builder/modelo";
+import { ficheroDe, resumirCambios, validarEstructura } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
+import { autorEditor } from "@/lib/autor";
+import { anotarDiario, diarioActivo, leerDiario } from "@/lib/diario";
 import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
@@ -12,16 +14,60 @@ import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuev
 
 export type ResultadoGuardar = { ok: true; momento: string } | { ok: false; mensaje: string };
 
-export async function guardarDefinicion(id: string, app: Record<string, unknown>, paginas: Record<string, unknown>[]): Promise<ResultadoGuardar> {
+export async function guardarDefinicion(
+  id: string,
+  app: Record<string, unknown>,
+  paginas: Record<string, unknown>[],
+  /** Para el diario: lo hecho desde el último guardado (etiquetas del deshacer) y la nota de la Salud. */
+  info: { etiquetas?: string[]; salud?: number } = {},
+): Promise<ResultadoGuardar> {
   // Se guarda aunque haya errores de esquema (es un borrador), pero nunca algo con la estructura rota.
   const r = validarEstructura(app, paginas.map((p) => ({ fichero: ficheroDe(p), datos: p })));
   if (!r.cargada) return { ok: false, mensaje: `No se guarda: ${r.problemas.map((p) => `${p.donde}: ${p.mensaje}`).join(" · ")}` };
+  const a = almacen(id);
+  // Lo que había en disco, para contar en el diario lo que cambia (si no se puede leer, el guardado sigue).
+  let antes: { app: Record<string, unknown>; paginas: Record<string, unknown>[] } | null = null;
+  if (diarioActivo())
+    try {
+      const d = await a.cargar();
+      antes = { app: d.app, paginas: d.paginas };
+    } catch {
+      antes = null;
+    }
   try {
-    await almacen(id).guardar(app, paginas);
-    return { ok: true, momento: new Date().toISOString() };
+    await a.guardar(app, paginas);
   } catch (e) {
     return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
   }
+  const momento = new Date().toISOString();
+  if (antes)
+    try {
+      const cambios = resumirCambios(antes, { app, paginas });
+      if (cambios.length)
+        await anotarDiario(id, {
+          v: 1,
+          cuando: momento,
+          autor: autorEditor(),
+          cambios,
+          ...(info.etiquetas?.length ? { etiquetas: info.etiquetas.slice(0, 50).map((x) => String(x).slice(0, 120)) } : {}),
+          ...(typeof info.salud === "number" && info.salud >= 0 && info.salud <= 100 ? { salud: Math.round(info.salud) } : {}),
+        });
+    } catch {
+      /* el diario es informativo: nunca impide guardar */
+    }
+  return { ok: true, momento };
+}
+
+/** El diario (EQUIPO-Y-NEGOCIO.md §2.1) y el gasto de la IA por persona: solo estructura y cifras. */
+export async function accionDiario(id: string) {
+  const { leerRegistroIA } = await import("@/lib/ia/registro");
+  const [entradas, ia] = await Promise.all([leerDiario(id, 3), leerRegistroIA(id, 92)]);
+  return {
+    activo: diarioActivo(),
+    yo: autorEditor(),
+    entradas,
+    ia: ia.map((e) => ({ cuando: e.cuando, autor: e.autor ?? "(sin autor)", costeUSD: e.costeUSD ?? 0, ambito: e.ambito ?? "app" })),
+  };
 }
 
 export async function accionProbarConexion(d: DatosConexion): Promise<ResultadoConexion> {

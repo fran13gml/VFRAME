@@ -32,6 +32,7 @@ import { datosDeNodo, operacionesAnadirCampos, tabla, tablaDeFuente, tablaFicha,
 import { GrupoEventos, VariablesPagina } from "./eventos";
 import { BotonesFila, EditorPropiedad, EntradaFormula, Fila, mover, Selector, SelectorCampo, SelectorRoles } from "./controles";
 import { PedirIA, TarjetaPropuestaIA } from "./pedir-ia";
+import { QuienTocoEsto } from "./diario";
 import { useEditor } from "./estado";
 import { Icono } from "./iconos";
 
@@ -130,6 +131,7 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
       </header>
 
       <div className="panel-ia">
+        <QuienTocoEsto pagina={pagina.id} nodo={nodo.id} />
         <PedirIA ambito={{ tipo: "nodo", pagina: pagina.id, nodo: nodo.id }} etiqueta={`Componente · ${nodo.id}`} placeholder="Pídeselo: «que solo se vea si…», «en rojo si…»" />
         <TarjetaPropuestaIA ambito={{ tipo: "nodo", pagina: pagina.id, nodo: nodo.id }} />
       </div>

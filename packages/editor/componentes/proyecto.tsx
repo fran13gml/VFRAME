@@ -8,6 +8,7 @@
  * página abierta o tabla de Velneo, más vistas y acciones.
  */
 import {
+  History,
   ChevronDown,
   ChevronRight,
   Database,
@@ -93,6 +94,12 @@ export const VISTAS: {
     icono: <Database size={14} />,
     ayuda: "Qué pide la página abierta a Velneo, por rol",
   },
+  {
+    centro: "diario",
+    nombre: "Diario del equipo",
+    icono: <History size={14} />,
+    ayuda: "Quién cambió qué y cuándo, sesiones de trabajo, tiempo y gasto de IA por persona",
+  },
 ];
 
 export const nombreVista = (c: Centro) =>
@@ -125,6 +132,7 @@ function useCuentas() {
       plan: { n: a.plan ? 1 : 0, sinCuenta: true },
       mapa: { n: 0, sinCuenta: true },
       datos: { n: 0, sinCuenta: true },
+      diario: { n: 0, sinCuenta: true },
     } as Record<string, { n: number; punto?: boolean; sinCuenta?: boolean }>;
   }, [app, problemas]);
 }

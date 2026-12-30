@@ -37,9 +37,16 @@ export interface EntornoProp {
 
 export function Fila(props: { etiqueta: string; ayuda?: string | undefined; requerida?: boolean; problemas?: ProblemaUbicado[]; children: ReactNode; ancho?: boolean }) {
   const id = useId();
+  const idEtiqueta = `${id}-etiqueta`;
+  // La etiqueta nombra el primer control de dentro (campo, selector, interruptor…), sea cual sea: antes apuntaba
+  // a un div y los campos del panel no tenían nombre para un lector de pantalla.
+  useEffect(() => {
+    const el = document.getElementById(id)?.querySelector<HTMLElement>("input, textarea, select, [role=combobox], [role=switch], [role=radiogroup]");
+    if (el && !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")) el.setAttribute("aria-labelledby", idEtiqueta);
+  });
   return (
     <div className={`prop ${props.ancho ? "prop-ancha" : ""}`}>
-      <label className="prop-etiqueta" htmlFor={id} title={props.ayuda}>
+      <label className="prop-etiqueta" id={idEtiqueta} title={props.ayuda}>
         {props.etiqueta}
         {props.requerida && <span className="prop-requerida">*</span>}
       </label>

@@ -24,6 +24,8 @@ interface Estado {
   cambios: number;
   /** Se incrementa al guardar: recarga la vista previa. */
   guardados: number;
+  /** Lo hecho desde el último guardado (etiquetas del deshacer), para el diario. */
+  etiquetas: string[];
   mensaje: { tipo: "ok" | "error" | "info"; texto: string } | null;
 }
 
@@ -40,22 +42,22 @@ function reductor(s: Estado, a: Accion): Estado {
     switch (a.tipo) {
       case "hacer": {
         const r = s.historial.hacer(s.app, a.ops, a.etiqueta);
-        return { ...s, app: r.app, historial: r.historial, cambios: s.cambios + 1, seleccion: a.seleccionar ?? s.seleccion, mensaje: null };
+        return { ...s, app: r.app, historial: r.historial, cambios: s.cambios + 1, etiquetas: [...s.etiquetas, a.etiqueta], seleccion: a.seleccionar ?? s.seleccion, mensaje: null };
       }
       case "deshacer": {
         const r = s.historial.deshacer(s.app);
         if (!r) return s;
-        return { ...s, app: r.app, historial: r.historial, cambios: s.cambios + 1, seleccion: seleccionValida(r.app, s.seleccion), mensaje: { tipo: "info", texto: `Deshecho: ${r.etiqueta}` } };
+        return { ...s, app: r.app, historial: r.historial, cambios: s.cambios + 1, etiquetas: s.etiquetas.length ? s.etiquetas.slice(0, -1) : [`Deshacer: ${r.etiqueta}`], seleccion: seleccionValida(r.app, s.seleccion), mensaje: { tipo: "info", texto: `Deshecho: ${r.etiqueta}` } };
       }
       case "rehacer": {
         const r = s.historial.rehacer(s.app);
         if (!r) return s;
-        return { ...s, app: r.app, historial: r.historial, cambios: s.cambios + 1, seleccion: seleccionValida(r.app, s.seleccion), mensaje: { tipo: "info", texto: `Rehecho: ${r.etiqueta}` } };
+        return { ...s, app: r.app, historial: r.historial, cambios: s.cambios + 1, etiquetas: [...s.etiquetas, r.etiqueta], seleccion: seleccionValida(r.app, s.seleccion), mensaje: { tipo: "info", texto: `Rehecho: ${r.etiqueta}` } };
       }
       case "seleccionar":
         return { ...s, seleccion: a.seleccion };
       case "guardado":
-        return { ...s, cambios: 0, guardados: s.guardados + 1, mensaje: { tipo: "ok", texto: "Guardado" } };
+        return { ...s, cambios: 0, guardados: s.guardados + 1, etiquetas: [], mensaje: { tipo: "ok", texto: "Guardado" } };
       case "mensaje":
         return { ...s, mensaje: a.mensaje };
     }
@@ -87,6 +89,8 @@ export interface ContextoEditor {
   historial: Historial;
   cambios: number;
   guardados: number;
+  /** Lo hecho desde el último guardado (para el diario). */
+  etiquetas: string[];
   mensaje: Estado["mensaje"];
   runtimeUrl: string;
   hacer(ops: Operacion | Operacion[], etiqueta: string, seleccionar?: Seleccion): void;
@@ -117,7 +121,7 @@ export interface ContextoEditor {
   abrirLista(id: string | null): void;
 }
 
-export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas" | "contextos" | "logica";
+export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas" | "contextos" | "logica" | "diario";
 
 export interface LineaConsola {
   n: number;
@@ -254,6 +258,7 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     historial: new Historial(),
     seleccion: props.app.paginas[0] ? ({ tipo: "pagina", pagina: props.app.paginas[0].id } as Seleccion) : ({ tipo: "app" } as Seleccion),
     cambios: 0,
+    etiquetas: [],
     guardados: 0,
     mensaje: null,
   }));
@@ -304,6 +309,7 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     historial: s.historial,
     cambios: s.cambios,
     guardados: s.guardados,
+    etiquetas: s.etiquetas,
     mensaje: s.mensaje,
     runtimeUrl: props.runtimeUrl,
     hacer,
