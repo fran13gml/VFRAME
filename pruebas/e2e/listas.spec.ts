@@ -29,7 +29,7 @@ test.describe("listas reutilizables", () => {
 
   test("editor: crear una lista, cambiar su carga, medirla, ver sus usos y deshacer", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
-    await page.getByRole("tab", { name: "Listas" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Listas/ }).click();
     const vista = page.getByRole("region", { name: "Listas reutilizables" });
     await expect(vista.locator(".propios-item").first()).toContainText("Artículos (buscar)");
     await expect(vista.locator(".lista-usos")).toContainText("Listas reutilizables › buscador");

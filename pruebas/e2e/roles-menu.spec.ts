@@ -4,7 +4,7 @@ import { EDITOR, expect, test } from "./apoyo";
 test.describe("roles y menú", () => {
   test("crear un rol, ver su alcance y lo pendiente en Velneo; borrarlo y deshacer", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
-    await page.getByRole("tab", { name: "Roles" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Roles/ }).click();
     const vista = page.getByRole("region", { name: "Roles de la app" });
     // El rol de la app: lo que ve y lo que permite su clave (permisos del esquema de pruebas).
     await expect(vista.getByLabel("Nombre del rol", { exact: true })).toBeVisible();
@@ -23,7 +23,7 @@ test.describe("roles y menú", () => {
     await vista.getByRole("button", { name: /Ver la app como/ }).click();
     await expect(page.getByLabel("Ver como el rol")).toHaveValue("jefe_de_almacen");
 
-    await page.getByRole("tab", { name: "Roles" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Roles/ }).click();
     await vista.locator("[data-rol=jefe_de_almacen]").click();
     await vista.getByRole("button", { name: "Borrar el rol" }).click();
     await vista.getByRole("button", { name: "Borrar", exact: true }).click();
@@ -34,7 +34,7 @@ test.describe("roles y menú", () => {
 
   test("menú: añadir una página, cambiar texto y grupo, ordenar y quitar", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
-    await page.getByRole("tab", { name: "Menú" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Menú/ }).click();
     const vista = page.getByRole("region", { name: "Menú de la app" });
     const previa = vista.getByRole("navigation", { name: "Así se verá el menú" });
     const antes = await previa.locator("[data-menu]").count();

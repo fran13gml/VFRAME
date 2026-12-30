@@ -5,6 +5,22 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Proyecto a la izquierda y buscador Ctrl+K (U1)
+
+- **Centro:** solo una página tiene pestañas (Vista previa, Diseño y Eventos, con su ruta al lado). Las vistas de la app ya no son pestañas: se abren desde la izquierda y ocupan el centro con una cabecera («Contextos») y un botón para volver a la página abierta.
+- **Izquierda, bloque «Proyecto»** entre las páginas y las capas:
+  - Listas, Contextos, Lógica de negocio, Roles, Menú, Componentes propios y Plan, cada uno con su cuenta y un punto ámbar si hay algo que arreglar;
+  - «Velneo: tablas y procesos», que cambia la columna a la pestaña Velneo;
+  - «Vistas de la app»: el Mapa y los Datos de la página.
+  - El bloque se pliega y se recuerda.
+  - Los componentes de la página pasan a llamarse «Capas».
+- **Buscador (Ctrl+K, o el botón de la barra):**
+  - **Busca:** páginas, listas, contextos, reglas, componentes de la página abierta, tablas de Velneo, vistas y acciones (guardar, deshacer, rehacer).
+  - **Teclado:** flechas, Intro y Esc.
+  - **Orden de los resultados:** primero lo que empieza por lo escrito, luego lo que coincide al principio de una palabra.
+- **Pruebas:** nuevas pruebas de punta a punta (`proyecto.spec.ts`). Las que abrían pestañas del centro ahora usan la navegación «Proyecto».
+- **Pendiente (U6):** la tabla elegida en el buscador abre la pestaña Velneo, pero aún no la marca.
+
 ## 2026-12-30 · Salud de la app (U2)
 
 - **Qué:** un único botón en la barra, «● Salud N %», sustituye a «Coherencia N %» y a «Sin errores · N avisos». Al abrirlo muestra tres niveles:

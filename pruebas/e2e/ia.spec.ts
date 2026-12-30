@@ -100,7 +100,7 @@ test.describe("la IA crea lo que falta (componentes propios)", () => {
     await expect(ultimas).not.toContainText("plano del almacén");
     await v.locator("[data-propuesta]").last().getByRole("button", { name: "Aceptar" }).click();
     await v.getByRole("button", { name: /^Cerrar/ }).click();
-    await page.getByRole("tab", { name: "Propios" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Componentes propios/ }).click();
     const propios = page.getByRole("region", { name: "Componentes y comandos propios" });
     const item = propios.getByRole("button", { name: /Plano del almacén/ });
     await expect(item.getByLabel("Hecho por la IA")).toBeVisible();

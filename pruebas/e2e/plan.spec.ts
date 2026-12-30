@@ -4,7 +4,7 @@ import { EDITOR, expect, test } from "./apoyo";
 test.describe("plan de la app", () => {
   test("crear el plan, tareas de un rol, un módulo con Lista + ficha y una página para la IA; generar y deshacer", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
-    await page.getByRole("tab", { name: "Plan" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Plan/ }).click();
     await page.getByRole("button", { name: "Plan vacío" }).click();
 
     const plan = page.getByRole("region", { name: "Plan de la app" });
@@ -42,13 +42,13 @@ test.describe("plan de la app", () => {
 
     // Deshacer: las páginas desaparecen y el plan vuelve a «pendiente».
     await page.getByRole("button", { name: /^Deshacer: Generar el módulo Catálogo/ }).click();
-    await page.getByRole("tab", { name: "Plan" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Plan/ }).click();
     await expect(plan).toContainText("0 de 2 páginas hechas");
   });
 
   test("empezar con preguntas (sin IA): objetivo, rol, dispositivo, tareas y tablas → propuesta automática", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
-    await page.getByRole("tab", { name: "Plan" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Plan/ }).click();
     await page.getByRole("button", { name: "Empezar con unas preguntas" }).click();
     const chat = page.getByRole("region", { name: "Empezar el plan" });
     await chat.getByRole("radio", { name: "Controlar el almacén y el stock" }).click();
@@ -91,7 +91,7 @@ test.describe("plan de la app", () => {
     await expect(v.locator(".ia-asistente").last()).toContainText("Hechas 2 páginas");
     await v.getByRole("button", { name: /^Cerrar/ }).click();
 
-    await page.getByRole("tab", { name: "Plan" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Plan/ }).click();
     const modulo = page.locator("[data-modulo=catalogo]");
     await expect(modulo.locator("[data-pagina-plan]")).toHaveCount(2);
     await modulo.getByRole("button", { name: "Pedir 1 página a la IA" }).click();
@@ -99,7 +99,7 @@ test.describe("plan de la app", () => {
     await expect(v2.locator(".ia-usuario").last()).toContainText("id resumen_catalogo");
     await v2.locator("[data-propuesta]").last().getByRole("button", { name: /Aceptar/ }).click();
     await v2.getByRole("button", { name: /^Cerrar/ }).click();
-    await page.getByRole("tab", { name: "Plan" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Plan/ }).click();
     await expect(page.locator("[data-pagina-plan=resumen_catalogo] .plan-accion-hecha")).toBeVisible();
   });
 });
@@ -107,7 +107,7 @@ test.describe("plan de la app", () => {
 test.describe("revisión del conjunto", () => {
   test("hallazgos por grupo con la petición para la IA, y las tareas de Velneo de toda la app", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
-    await page.getByRole("tab", { name: "Plan" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Plan/ }).click();
     await page.getByRole("button", { name: "Revisar la app" }).click();
     const v = page.getByRole("dialog", { name: "Revisión de la app" });
     await expect(v.getByRole("region", { name: "Hallazgos" })).toContainText("Buenas prácticas");

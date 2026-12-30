@@ -4,7 +4,7 @@ test.describe("datos de la página (editor)", () => {
   test("qué pide cada página a Velneo: llamadas, lecturas enteras aparte, avisos y saltar al componente", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
     await page.click(".paginas-carpetas .arbol-principal[title^='/graficos']");
-    await page.click("[role=tab] >> text=Datos");
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Datos de la página/ }).click();
     const d = page.locator("[aria-label='Datos de la página']");
     // Cuatro gráficos de la misma fuente: una sola lectura entera, con la unión de campos.
     const entera = d.locator("tr[data-tipo='completa']");
@@ -16,7 +16,7 @@ test.describe("datos de la página (editor)", () => {
     // Clic en quien la usa: se selecciona ese componente.
     await entera.locator(".dp-usos button").first().click();
     await expect(page.locator(".lado-der, .panel").first()).toBeVisible();
-    await page.click("[role=tab] >> text=Datos");
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Datos de la página/ }).click();
 
     await page.click(".paginas-carpetas .arbol-principal[title^='/pestanas']");
     await expect(d.locator(".dp-resumen")).toContainText("sin pedir");

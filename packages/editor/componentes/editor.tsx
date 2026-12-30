@@ -1,6 +1,7 @@
 "use client";
 import { SimboloVframe } from "./marca";
 import { Salud } from "./salud";
+import { BotonBuscar, Buscador, esVistaDePagina, nombreVista } from "./proyecto";
 import { BotonIA } from "./ia";
 import { BotonPublicar } from "./publicar";
 import { BotonEstilo } from "./estilo";
@@ -10,7 +11,7 @@ import { BotonEstilo } from "./estilo";
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle, Users, Menu as MenuIcono, Rows3, Filter, Scale } from "lucide-react";
+import { ArrowLeft, AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle, Users, Menu as MenuIcono, Rows3, Filter, Scale } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
@@ -61,49 +62,34 @@ function Marco(p: { origen: string; avisos: string[] }) {
           <Arbol />
         </aside>
         <main className="centro">
-          <div className="pestanas pestanas-centro" role="tablist">
-            <button type="button" role="tab" aria-selected={centro === "vista"} className={centro === "vista" ? "activa" : ""} onClick={() => setCentro("vista")}>
-              <Eye size={14} /> Vista previa
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "diseno"} className={centro === "diseno" ? "activa" : ""} onClick={() => setCentro("diseno")}>
-              <PenTool size={14} /> Diseño
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "eventos"} className={centro === "eventos" ? "activa" : ""} onClick={() => setCentro("eventos")}>
-              <Zap size={14} /> Eventos {nManejadores > 0 && <span className="contador">{nManejadores}</span>}
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "mapa"} className={centro === "mapa" ? "activa" : ""} onClick={() => setCentro("mapa")}>
-              <Network size={14} /> Mapa
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "plan"} className={centro === "plan" ? "activa" : ""} onClick={() => setCentro("plan")} title="El guion de la app: personas, módulos y páginas">
-              <ListChecks size={14} /> Plan
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "propios"} className={centro === "propios" ? "activa" : ""} onClick={() => setCentro("propios")} title="Componentes y comandos propios de esta app">
-              <Puzzle size={14} /> Propios
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "listas"} className={centro === "listas" ? "activa" : ""} onClick={() => setCentro("listas")} title="Listas reutilizables: columnas, qué traen al abrirse, búsqueda, filtros y vistas">
-              <Rows3 size={14} /> Listas
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "contextos"} className={centro === "contextos" ? "activa" : ""} onClick={() => setCentro("contextos")} title="Contextos de datos: partes de una tabla («Artículos de EPIS») con sus campos">
-              <Filter size={14} /> Contextos
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "logica"} className={centro === "logica" ? "activa" : ""} onClick={() => setCentro("logica")} title="Lógica de negocio: reglas que VFRAME tiene en cuenta al generar, y lo que hace Velneo solo">
-              <Scale size={14} /> Lógica
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "menu"} className={centro === "menu" ? "activa" : ""} onClick={() => setCentro("menu")} title="El menú de la app: grupos, orden, iconos y quién ve cada opción">
-              <MenuIcono size={14} /> Menú
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "roles"} className={centro === "roles" ? "activa" : ""} onClick={() => setCentro("roles")} title="Roles: qué ve cada uno, qué permite su clave en Velneo y qué falta">
-              <Users size={14} /> Roles
-            </button>
-            <button type="button" role="tab" aria-selected={centro === "datos"} className={centro === "datos" ? "activa" : ""} onClick={() => setCentro("datos")} title="Qué pide esta página a Velneo, por rol">
-              <Database size={14} /> Datos
-            </button>
-            {centro === "eventos" && (
-              <button type="button" className={`pestana-accion ${dividir ? "activa" : ""}`} aria-pressed={dividir} title="Ver el código y la vista previa a la vez (para probar)" onClick={() => setDividir(!dividir)}>
-                <Columns2 size={14} /> Dividir
+          {esVistaDePagina(centro) ? (
+            <div className="pestanas pestanas-centro" role="tablist" aria-label="Vistas de la página">
+              <button type="button" role="tab" aria-selected={centro === "vista"} className={centro === "vista" ? "activa" : ""} onClick={() => setCentro("vista")}>
+                <Eye size={14} /> Vista previa
               </button>
-            )}
-          </div>
+              <button type="button" role="tab" aria-selected={centro === "diseno"} className={centro === "diseno" ? "activa" : ""} onClick={() => setCentro("diseno")}>
+                <PenTool size={14} /> Diseño
+              </button>
+              <button type="button" role="tab" aria-selected={centro === "eventos"} className={centro === "eventos" ? "activa" : ""} onClick={() => setCentro("eventos")}>
+                <Zap size={14} /> Eventos {nManejadores > 0 && <span className="contador">{nManejadores}</span>}
+              </button>
+              {pagina && <span className="centro-ruta">{pagina.ruta}</span>}
+              {centro === "eventos" && (
+                <button type="button" className={`pestana-accion ${dividir ? "activa" : ""}`} aria-pressed={dividir} title="Ver el código y la vista previa a la vez (para probar)" onClick={() => setDividir(!dividir)}>
+                  <Columns2 size={14} /> Dividir
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="centro-cabecera">
+              <h2>{nombreVista(centro)}</h2>
+              {pagina && (
+                <button type="button" className="boton-secundario boton-pequeno" onClick={() => setCentro("vista")} title="Volver a la página abierta">
+                  <ArrowLeft size={13} /> {pagina.titulo ?? pagina.id}
+                </button>
+              )}
+            </div>
+          )}
           {centro === "vista" && <VistaPrevia />}
           {centro === "diseno" && <Lienzo />}
           {centro === "mapa" && <MapaApp alAbrirVistaPrevia={() => setCentro("vista")} />}
@@ -128,6 +114,7 @@ function Marco(p: { origen: string; avisos: string[] }) {
         <aside className="lado lado-der">{enFoco ? <Inspector plegado={inspector === "plegado"} plegar={(v) => setInspector(v ? "plegado" : "abierto")} /> : <Panel />}</aside>
       </div>
       <Atajos />
+      <Buscador />
     </div>
   );
 }
@@ -176,6 +163,7 @@ function Barra(p: { origen: string }) {
       <div className="barra-grupo barra-derecha">
         {e.mensaje && <span className={`mensaje mensaje-${e.mensaje.tipo}`}>{e.mensaje.texto}</span>}
         <VigilanteEsquema appId={e.appId} />
+        <BotonBuscar />
         <Salud />
         <BotonPublicar />
         <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title="Guardar (Ctrl+S)">

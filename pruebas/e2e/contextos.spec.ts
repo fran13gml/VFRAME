@@ -26,7 +26,7 @@ test.describe("contextos de datos", () => {
 
   test("editor: deducir «artículos de EPIS» sin clasificador propone crear ES_EPI; reglas de negocio con su efecto", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
-    await page.getByRole("tab", { name: "Contextos" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Contextos/ }).click();
     const vista = page.getByRole("region", { name: "Contextos de datos" });
     await expect(vista.locator("[data-contexto=articulos_caros]")).toContainText("Artículos caros");
 
@@ -44,7 +44,7 @@ test.describe("contextos de datos", () => {
     await expect(vista.getByLabel("Perfil de PVP", { exact: true })).toHaveValue("sobra");
 
     // Lógica de negocio: una regla con efecto y su cumplimiento en las fichas.
-    await page.getByRole("tab", { name: "Lógica" }).click();
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Lógica de negocio/ }).click();
     const logica = page.getByRole("region", { name: "Lógica de negocio" });
     await logica.getByLabel("Nueva regla", { exact: true }).fill("Todo artículo lleva la firma de quien lo da de alta");
     await logica.getByLabel("Ámbito de la nueva regla").selectOption("t:ART_M");

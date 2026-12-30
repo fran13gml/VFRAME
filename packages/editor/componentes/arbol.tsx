@@ -14,10 +14,17 @@ import { BotonProbarConexion } from "./conexion";
 import { arrastrarCampos, finArrastre } from "./lienzo";
 import { Icono } from "./iconos";
 import { PaginasYCarpetas } from "./paginas";
+import { GruposProyecto } from "./proyecto";
 
 export function Arbol() {
   const { esquema } = useEditor();
   const [pestana, setPestana] = useState<"estructura" | "velneo">("estructura");
+  // Desde el buscador (Ctrl+K): una tabla de Velneo abre esta pestaña.
+  useEffect(() => {
+    const ver = () => setPestana("velneo");
+    window.addEventListener("vframe:ver-velneo", ver);
+    return () => window.removeEventListener("vframe:ver-velneo", ver);
+  }, []);
   return (
     <div className="lado-pestanas">
       <div className="pestanas pestanas-lado" role="tablist">
@@ -28,7 +35,7 @@ export function Arbol() {
           Velneo {esquema && <span className="contador">{esquema.tablas.length}</span>}
         </button>
       </div>
-      <div className="lado-contenido">{pestana === "estructura" ? <Estructura /> : <Velneo />}</div>
+      <div className="lado-contenido">{pestana === "estructura" ? <Estructura alVerVelneo={() => setPestana("velneo")} nTablas={esquema?.tablas.length ?? 0} /> : <Velneo />}</div>
     </div>
   );
 }
@@ -37,12 +44,13 @@ export function Arbol() {
  * Estructura: arriba las carpetas y páginas; abajo, los componentes de la página abierta (como en vDevelop,
  * donde se abre un objeto y se trabaja en él sin ver el interior de los demás).
  */
-function Estructura() {
+function Estructura(p: { alVerVelneo: () => void; nTablas: number }) {
   return (
     <div className="estructura">
       <nav className="estructura-paginas" aria-label="Páginas de la app">
         <PaginasYCarpetas />
       </nav>
+      <GruposProyecto alVerVelneo={p.alVerVelneo} nTablas={p.nTablas} />
       <ArbolComponentes />
     </div>
   );
@@ -55,7 +63,7 @@ export function ArbolComponentes(p: { sinTitulo?: boolean } = {}) {
     <nav className="estructura-componentes" aria-label="Componentes de la página">
       {!p.sinTitulo && (
         <div className="arbol-titulo">
-          <span>{pagina ? `Componentes · ${pagina.titulo ?? pagina.id}` : "Componentes"}</span>
+          <span>{pagina ? `Capas · ${pagina.titulo ?? pagina.id}` : "Capas"}</span>
         </div>
       )}
       {pagina ? (
