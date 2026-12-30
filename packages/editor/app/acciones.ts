@@ -3,10 +3,11 @@
  * Acciones de servidor del editor. Solo escuchan en 127.0.0.1 (este ordenador).
  * Las claves llegan aquí para escribirse en el .env de la app y nunca se devuelven al navegador.
  */
-import { ficheroDe, resumirCambios, validarEstructura } from "@velneo-builder/modelo";
+import { deshacerGuardados, documentosCambiados, ficheroDe, leerLimites, reconstruirEn, resumirCambios, validarEstructura, type AppCargada, type AppJson } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
 import { autorEditor } from "@/lib/autor";
 import { anotarDiario, diarioActivo, leerDiario } from "@/lib/diario";
+import { anotarHistorial, leerHistorial } from "@/lib/historial";
 import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
@@ -43,6 +44,8 @@ export async function guardarDefinicion(
   if (antes)
     try {
       const cambios = resumirCambios(antes, { app, paginas });
+      const docs = documentosCambiados(antes, { app, paginas });
+      if (docs.length) await anotarHistorial(id, { v: 1, cuando: momento, autor: autorEditor(), docs });
       if (cambios.length)
         await anotarDiario(id, {
           v: 1,
@@ -65,6 +68,8 @@ export async function accionDiario(id: string) {
   return {
     activo: diarioActivo(),
     yo: autorEditor(),
+    limites: leerLimites(process.env),
+    versiones: versionesLocales(id),
     entradas,
     ia: ia.map((e) => ({ cuando: e.cuando, autor: e.autor ?? "(sin autor)", costeUSD: e.costeUSD ?? 0, ambito: e.ambito ?? "app" })),
   };
@@ -207,4 +212,52 @@ export async function accionGastoIA(id: string) {
     porDia: [...porDia.entries()].map(([dia, x]) => ({ dia, ...x })).reverse(),
     ultimas: r.slice(-20).reverse(),
   };
+}
+
+// ---------------------------------------------------------------- máquina del tiempo y deshacer una sesión (E2)
+
+type ResultadoHistorial = { ok: true; app: AppCargada; revertidos?: string[]; conflictos?: string[]; aproximado: boolean } | { ok: false; mensaje: string };
+
+/** La definición guardada en disco, cruda (como el historial). */
+async function enDisco(id: string): Promise<AppJson> {
+  const d = await almacen(id).cargar();
+  return { app: d.app, paginas: d.paginas };
+}
+/**
+ * Comprueba que la app reconstruida es válida y la devuelve tal cual (en crudo, como la abre el editor): la
+ * versión validada rellena valores por defecto y saldrían falsos cambios al compararla con la del editor.
+ */
+function validada(a: AppJson): AppCargada | string {
+  const r = validarEstructura(a.app, a.paginas.map((p) => ({ fichero: ficheroDe(p), datos: p })));
+  return r.cargada ? (a as unknown as AppCargada) : r.problemas.map((p) => `${p.donde}: ${p.mensaje}`).slice(0, 3).join(" · ");
+}
+
+/** La app como estaba en `cuando` (lo guardado, deshaciendo los guardados posteriores). */
+export async function accionAppEn(id: string, cuando: string): Promise<ResultadoHistorial> {
+  try {
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(cuando)) return { ok: false, mensaje: "Fecha no válida" };
+    const [actual, guardados] = await Promise.all([enDisco(id), leerHistorial(id, cuando)]);
+    const v = validada(reconstruirEn(actual, guardados, cuando));
+    if (typeof v === "string") return { ok: false, mensaje: `No se puede reconstruir: ${v}` };
+    // Aproximado si el historial empieza después de ese momento (cambios de antes de E2 no tienen historial).
+    const todos = await leerHistorial(id);
+    return { ok: true, app: v, aproximado: !todos.length || todos[0]!.cuando > cuando };
+  } catch (e) {
+    return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Deshacer la sesión de `autor` entre `desde` y `hasta` (incluidos): lo que tocó vuelve a como estaba antes. */
+export async function accionDeshacerSesion(id: string, autor: string, desde: string, hasta: string): Promise<ResultadoHistorial> {
+  try {
+    const [actual, guardados] = await Promise.all([enDisco(id), leerHistorial(id, desde)]);
+    const deLaSesion = guardados.filter((g) => g.autor === autor && g.cuando >= desde && g.cuando <= hasta);
+    if (!deLaSesion.length) return { ok: false, mensaje: "Esa sesión no tiene historial (es de antes de que existiera): no se puede deshacer sola" };
+    const r = deshacerGuardados(actual, deLaSesion);
+    const v = validada(r.app);
+    if (typeof v === "string") return { ok: false, mensaje: `Deshacerla dejaría la app rota: ${v}` };
+    return { ok: true, app: v, revertidos: r.revertidos, conflictos: r.conflictos, aproximado: false };
+  } catch (e) {
+    return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
+  }
 }

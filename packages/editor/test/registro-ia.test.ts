@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 process.env.VFRAME_APPS = mkdtempSync(join(tmpdir(), "vframe-ia-"));
 process.env.VFRAME_AUTOR = "Ana Pérez";
-const { anotarIA, gastoDeHoyIA, leerRegistroIA } = await import("../lib/ia/registro");
+const { anotarIA, gastoDeHoyIA, gastoDeHoyPersona, leerRegistroIA } = await import("../lib/ia/registro");
 
 const entrada = (costeUSD: number | null, cuando = new Date().toISOString()) => ({ cuando, agente: "generador", modelo: "claude-sonnet-5-5", llamadas: 2, entrada: 1000, salida: 200, cache: 5000, cacheEscrita: 0, costeUSD, ms: 1200, resultado: "propuesta" as const });
 
@@ -37,6 +37,14 @@ describe("registro de la IA", () => {
     const r = await leerRegistroIA("vieja", 30);
     expect(r).toHaveLength(1);
     expect(r[0]!.autor).toBeUndefined();
+  });
+
+  it("el gasto de hoy de una persona suma todas sus apps (y no el de otros)", async () => {
+    await anotarIA("otra", entrada(0.2));
+    await anotarIA("otra", { ...entrada(0.7), autor: "Fran" });
+    // demo: 0,12 de hoy (Ana); otra: 0,2 (Ana) + 0,7 (Fran).
+    expect(await gastoDeHoyPersona("Ana Pérez")).toBeCloseTo(0.32, 6);
+    expect(await gastoDeHoyPersona("Fran")).toBeCloseTo(0.7, 6);
   });
 
   it("un id de app raro no escribe fuera", async () => {

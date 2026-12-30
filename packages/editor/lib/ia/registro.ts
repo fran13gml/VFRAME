@@ -95,3 +95,37 @@ export async function gastoDeHoyIA(appId: string): Promise<number> {
   const hoy = dia(new Date());
   return (await leerRegistroIA(appId, 1)).filter((e) => e.cuando.slice(0, 10) === hoy).reduce((s, e) => s + (e.costeUSD ?? 0), 0);
 }
+
+/**
+ * Lo gastado hoy (USD) por una persona, sumando todas las apps de la carpeta de trabajo (presupuesto por persona,
+ * EQUIPO-Y-NEGOCIO E2). Solo cuenta lo que lleva autor (lo de antes no lo llevaba).
+ */
+export async function gastoDeHoyPersona(autor: string): Promise<number> {
+  const hoy = dia(new Date());
+  const fichero = `${ficheroDeAutor(autor)}.jsonl`;
+  let apps: string[] = [];
+  try {
+    apps = (await readdir(carpetaApps(), { withFileTypes: true })).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name);
+  } catch {
+    return 0;
+  }
+  let total = 0;
+  for (const a of apps) {
+    let texto = "";
+    try {
+      texto = await readFile(join(carpetaApps(), a, ".vframe", "ia", hoy.slice(0, 7), fichero), "utf8");
+    } catch {
+      continue;
+    }
+    for (const l of texto.split("\n")) {
+      if (!l.trim()) continue;
+      try {
+        const e = JSON.parse(l) as EntradaRegistroIA;
+        if (e.cuando.slice(0, 10) === hoy && e.autor === autor) total += e.costeUSD ?? 0;
+      } catch {
+        /* línea rota */
+      }
+    }
+  }
+  return total;
+}

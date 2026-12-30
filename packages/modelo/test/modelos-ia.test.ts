@@ -23,7 +23,8 @@ describe("modelos y coste de la IA", () => {
   });
 
   it("límites por defecto y desde el entorno; lo absurdo se ignora", () => {
-    expect(leerLimites({})).toEqual({ avisoEUR: 0.5, topeEUR: 2, diarioEUR: 10, paralelo: 4, cambio: 0.92 });
+    expect(leerLimites({})).toEqual({ avisoEUR: 0.5, topeEUR: 2, diarioEUR: 10, personaEUR: 5, paralelo: 4, cambio: 0.92 });
+    expect(leerLimites({ VFRAME_IA_PERSONA_EUR: "3" }).personaEUR).toBe(3);
     expect(leerLimites({ VFRAME_IA_TOPE_EUR: "5", VFRAME_IA_PARALELO: "99", VFRAME_IA_AVISO_EUR: "abc" })).toMatchObject({ topeEUR: 5, paralelo: 4, avisoEUR: 0.5 });
   });
 });

@@ -70,15 +70,17 @@ export interface LimitesIA {
   topeEUR: number;
   /** Tope diario por app (EUR). */
   diarioEUR: number;
+  /** Tope diario por persona (EUR), sumando todas sus apps (EQUIPO-Y-NEGOCIO: presupuesto por persona). */
+  personaEUR: number;
   /** Llamadas simultáneas (generador por páginas). */
   paralelo: number;
   /** EUR por USD (aproximado; la API factura en USD). */
   cambio: number;
 }
 
-export const LIMITES_POR_DEFECTO: LimitesIA = { avisoEUR: 0.5, topeEUR: 2, diarioEUR: 10, paralelo: 4, cambio: 0.92 };
+export const LIMITES_POR_DEFECTO: LimitesIA = { avisoEUR: 0.5, topeEUR: 2, diarioEUR: 10, personaEUR: 5, paralelo: 4, cambio: 0.92 };
 
-/** Límites con las variables de entorno (VFRAME_IA_AVISO_EUR, _TOPE_EUR, _DIARIO_EUR, _PARALELO, _CAMBIO). */
+/** Límites con las variables de entorno (VFRAME_IA_AVISO_EUR, _TOPE_EUR, _DIARIO_EUR, _PERSONA_EUR, _PARALELO, _CAMBIO). */
 export function leerLimites(env: Record<string, string | undefined>): LimitesIA {
   const num = (k: string, d: number, min: number, max: number) => {
     const v = Number(env[k]);
@@ -89,6 +91,7 @@ export function leerLimites(env: Record<string, string | undefined>): LimitesIA 
     avisoEUR: num("VFRAME_IA_AVISO_EUR", d.avisoEUR, 0, 1000),
     topeEUR: num("VFRAME_IA_TOPE_EUR", d.topeEUR, 0.01, 1000),
     diarioEUR: num("VFRAME_IA_DIARIO_EUR", d.diarioEUR, 0.01, 10000),
+    personaEUR: num("VFRAME_IA_PERSONA_EUR", d.personaEUR, 0.01, 10000),
     paralelo: Math.round(num("VFRAME_IA_PARALELO", d.paralelo, 1, 16)),
     cambio: num("VFRAME_IA_CAMBIO", d.cambio, 0.1, 10),
   };

@@ -5,6 +5,37 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Equipo E2: historial de documentos, deshacer una sesión, máquina del tiempo y tablero del equipo
+
+- **Historial de documentos** (modelo `historial.ts`, puro): cada guardado anota, por documento tocado (ajustes de la app o una página), cómo estaba antes y después. Se guarda en `<app>/.vframe/historial/<AAAA-MM>/<autor>.jsonl`, junto al diario, y viaja con git. Funciones:
+  - `documentosCambiados` y `reconstruirEn` (la app en un momento);
+  - `deshacerGuardados` (deshacer una sesión) y `operacionesHacia` (convierte la diferencia en operaciones del editor);
+  - la comparación no tiene en cuenta el orden de las claves.
+- **Deshacer esta sesión** (botón en cada sesión del diario):
+  - lo que tocó la sesión vuelve a como estaba antes de ella;
+  - si alguien lo cambió después, no se toca y se avisa por nombre;
+  - se pide confirmación, exige no tener cambios sin guardar y entra como un paso de deshacer (Ctrl+Z lo revierte; hay que guardar para que quede).
+- **Máquina del tiempo («Ver la app así»):**
+  - reconstruye la app al acabar la sesión y la abre en la vista previa con datos de muestra y selector de página;
+  - «Volver la app a este punto» también es un paso de deshacer;
+  - si el historial empieza después de ese momento, se marca como aproximado.
+- **Presupuesto de IA por persona y día:** `VFRAME_IA_PERSONA_EUR` (5 € por defecto), sumando todas las apps de esa persona. Al pasarlo, la petición se rechaza (429) con un mensaje claro.
+- **Tablero del equipo** (pestaña del diario):
+  - Salud y problemas que bloquean publicar;
+  - tareas pendientes en Velneo y la última publicación (versión, quién y nota);
+  - gasto de IA de hoy y del mes frente al tope, y presupuesto por persona;
+  - el equipo en 30 días (sesiones, tiempo, cambios, con IA, gasto y publicaciones);
+  - «Comprobar destinos»: qué versión corre en cada servidor.
+- **Error encontrado en la prueba:** la app reconstruida se devolvía ya validada, con valores por defecto rellenados, y salían decenas de falsos cambios frente a la del editor. Ahora se valida, pero se devuelve en crudo, como la abre el editor.
+- **Pruebas:**
+  - `historial.test.ts` (5);
+  - `registro-ia.test.ts` (4, con el gasto por persona);
+  - e2e `diario.spec.ts`: deshacer una sesión, máquina del tiempo y tablero.
+- **Deuda:**
+  - el historial crece sin compactar [A DECIDIR: compactar a instantáneas mensuales];
+  - en modo ficheros todos ven todo (con cuentas en la nube, cada persona lo suyo).
+- **Siguiente:** E3, propuestas de cambio (revisión antes de entrar).
+
 ## 2026-12-30 · Equipo E1: diario del equipo, autor en cada cambio y gasto de IA por persona
 
 Propuesta aprobada por Frankie (`claude/EQUIPO-Y-NEGOCIO.md`): un historial que se lee, Salud del equipo, propuestas de cambio y centro de negocio. Cada uno ve lo suyo y el propietario el equipo, sin clasificaciones entre personas; las horas se cuentan «de alguna manera» sin obsesionarse. E1 es la base.

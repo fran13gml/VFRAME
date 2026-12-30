@@ -1664,3 +1664,32 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .chip.chip-ia { display: inline-flex; align-items: center; gap: 3px; background: var(--acento-suave); color: var(--acento); }
 .quien-toco { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--texto-3); }
 .quien-toco strong { color: var(--texto-2); font-weight: 600; }
+
+/* Diario (E2): pestañas, acciones de sesión, máquina del tiempo y tablero del equipo. */
+.diario-pestanas { display: flex; gap: 4px; border-bottom: 1px solid var(--borde); }
+.diario-pestanas button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--texto-2); font: inherit; font-size: 13px; cursor: pointer; }
+.diario-pestanas button.activa { color: var(--texto); border-bottom-color: var(--coral); font-weight: 600; }
+.diario-sesion-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.boton.boton-chico { height: 28px; padding: 0 10px; font-size: 12px; }
+.diario-confirmar { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--texto-2); }
+.ventana.maquina-tiempo { width: min(1200px, 94vw); height: min(820px, 90vh); display: flex; flex-direction: column; }
+.maquina-tiempo .ventana-cabecera { display: flex; align-items: center; gap: 8px; }
+.maquina-tiempo .ventana-cabecera strong { flex: 1; font-size: 14px; }
+.maquina-barra { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--borde); }
+.maquina-barra label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--texto-2); }
+.maquina-barra .prop-ayuda { flex: 1; min-width: 200px; }
+.maquina-marco { flex: 1; width: 100%; border: 0; background: var(--panel-2); }
+.maquina-estado { padding: 16px; margin: 0; }
+.equipo-tablero { display: flex; flex-direction: column; gap: 18px; }
+.equipo-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; max-width: 1000px; }
+.equipo-tarjeta { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--panel); }
+.equipo-tarjeta h4 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--texto-3); }
+.equipo-cifra { font: 600 24px/1.2 var(--mono); color: var(--texto); }
+.equipo-medidor { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; min-width: 120px; }
+.equipo-medidor > i { display: block; height: 100%; background: #16a34a; }
+.equipo-medidor.cerca > i { background: #d97706; }
+.equipo-personas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 560px; }
+.equipo-personas li { display: grid; grid-template-columns: 160px 1fr 80px; align-items: center; gap: 10px; font-size: 13px; }
+.equipo-destinos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.equipo-destinos li { display: flex; gap: 10px; }
+.equipo-destinos li.mal span { color: #b42318; }

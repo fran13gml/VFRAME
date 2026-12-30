@@ -30,7 +30,7 @@ describe("coste y límites del generador", () => {
     const uso = { entrada: 0, salida: 0, cache: 0 };
     const parada = { tope: false };
     const ev = [];
-    for await (const e of generar({ proveedor, app: app(), esquema: esquema(), historial: [], peticion: "quiero una pantalla con los artículos y su precio", uso, parada, limites: { avisoEUR: 0.3, topeEUR: 0.6, diarioEUR: 10, paralelo: 4, cambio: 1 } })) ev.push(e);
+    for await (const e of generar({ proveedor, app: app(), esquema: esquema(), historial: [], peticion: "quiero una pantalla con los artículos y su precio", uso, parada, limites: { avisoEUR: 0.3, topeEUR: 0.6, diarioEUR: 10, personaEUR: 5, paralelo: 4, cambio: 1 } })) ev.push(e);
     expect(ev.some((e) => e.tipo === "estado" && /^Lleva 0,40 € en esta petición/.test(e.texto))).toBe(true);
     expect(parada.tope).toBe(true);
     expect((uso as { costeUSD?: number }).costeUSD).toBeCloseTo(0.8, 6);

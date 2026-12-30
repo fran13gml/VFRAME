@@ -366,3 +366,10 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 **Cambiado**
 - Instrucción `para` (For): `{ variable, desde, hasta, paso? }` → `{ variable, desde (valor inicial), condicion, paso? (incremento, 1 por defecto) }`. Se repite mientras se cumpla `condicion`.
 - **Migración 0.4 → 0.5:** `hasta: H` → `condicion: "VAR <= (H)"` (o `>=` si `paso` es un número negativo literal). Si `paso` es una fórmula, aviso para revisar.
+
+## 0.5 — 2026-12-30 (menor) — Historial de documentos y presupuesto de IA por persona
+
+**Añadido** (el formato de las apps no cambia)
+- `historial.ts`: `documentosCambiados`, `reconstruirEn`, `deshacerGuardados`, `operacionesHacia`, `nombreDocumento`; tipos `AppJson`, `GuardadoHistorial`, `CambioDocumento`.
+- `LimitesIA.personaEUR` (tope diario de IA por persona, `VFRAME_IA_PERSONA_EUR`, 5 € por defecto).
+- **Migración:** ninguna.
