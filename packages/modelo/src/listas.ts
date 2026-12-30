@@ -42,6 +42,15 @@ export const NOMBRES_CARGA: Record<CargaLista["modo"], string> = {
   todo: "Todos los registros",
 };
 
+/**
+ * Nombre corto de la pestaña de la carga principal: la explicación si es corta («Últimos 30 días») y si no, uno
+ * por modo («Buscar», «Todos»…). La explicación larga va en «Mostrando: …», no en la pestaña.
+ */
+export function nombrePestanaCarga(c: CargaLista): string {
+  if (c.explicacion && c.explicacion.length <= 24) return c.explicacion;
+  return { filtro: "Principal", busqueda: "Búsqueda", indice: "Por índice", buscarPrimero: "Buscar", todo: "Todos" }[c.modo];
+}
+
 /** Texto que ve el usuario sobre la lista («Mostrando: …»). */
 export function explicacionCarga(c: CargaLista): string {
   if (c.explicacion) return c.explicacion;
@@ -174,7 +183,7 @@ export function expandirListas(p: Pagina, listas: Record<string, unknown> | unde
         fuente: n.id,
         columnas: l.columnas,
         mostrando: explicacionCarga(principal),
-        ...(otras.length ? { textoVistaPrincipal: explicacionCarga(principal), vistas: otras.map((v) => ({ id: v.id, texto: v.nombre, fuente: `${n.id}_${v.id}`, mostrando: explicacionCarga(v.carga), ...(v.roles ? { roles: v.roles } : {}) })) } : {}),
+        ...(otras.length ? { textoVistaPrincipal: nombrePestanaCarga(principal), vistas: otras.map((v) => ({ id: v.id, texto: v.nombre, fuente: `${n.id}_${v.id}`, mostrando: explicacionCarga(v.carga), ...(v.roles ? { roles: v.roles } : {}) })) } : {}),
         ...(l.buscar.length ? { busquedaRapida: l.buscar } : {}),
         ...(l.filtros.length ? { filtrosUsuario: l.filtros } : {}),
         ...(acciones.length ? { accionesFila: acciones } : {}),
