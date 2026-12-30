@@ -1,4 +1,6 @@
 "use client";
+import { SimboloVframe } from "./marca";
+import { Salud } from "./salud";
 import { BotonIA } from "./ia";
 import { BotonPublicar } from "./publicar";
 import { BotonEstilo } from "./estilo";
@@ -21,7 +23,6 @@ import { MapaApp } from "./mapa";
 import { VistaPlan } from "./plan";
 import { VistaPropios } from "./propios";
 import { VistaListas } from "./listas";
-import { Coherencia } from "./coherencia";
 import { VistaContextos } from "./contextos";
 import { VistaLogica } from "./logica";
 import { VistaMenu } from "./menu";
@@ -155,7 +156,7 @@ function Barra(p: { origen: string }) {
       <div className="marca-vframe">
         {/* Enlace normal (no de Next): si hay cambios sin guardar, el navegador pregunta antes de salir. */}
         <a href="/" className="volver-apps" title="Volver a la lista de apps">
-          <span className="logo">V</span> VFRAME
+          <SimboloVframe tam={22} fondo="oscuro" /> VFRAME
         </a>
         <span className="barra-app">{e.app.app.nombre}</span>
       </div>
@@ -175,8 +176,7 @@ function Barra(p: { origen: string }) {
       <div className="barra-grupo barra-derecha">
         {e.mensaje && <span className={`mensaje mensaje-${e.mensaje.tipo}`}>{e.mensaje.texto}</span>}
         <VigilanteEsquema appId={e.appId} />
-        <Coherencia />
-        <Problemas origen={p.origen} />
+        <Salud />
         <BotonPublicar />
         <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title="Guardar (Ctrl+S)">
           {guardando ? <Loader2 size={15} className="gira" /> : <Save size={15} />} Guardar
@@ -336,86 +336,6 @@ function VistaPrevia() {
       </div>
       {url ? <iframe key={`${url}|${guardados}|${recargas}`} className="vista-marco" src={url} title={`Vista previa de ${pagina.id}`} /> : <div className="vista-previa vacia">{error}</div>}
     </section>
-  );
-}
-
-// ---------------------------------------------------------------- problemas
-
-/**
- * Problemas de la app: un botón en la barra superior («Sin errores» / «2 errores · 5 avisos») que despliega la
- * lista. No ocupa alto del lienzo. Se abre solo si aparecen errores nuevos.
- */
-function Problemas(p: { origen: string }) {
-  const { problemas, validando, seleccionar, setCentro, centro } = useEditor();
-  const [abierto, setAbierto] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const errores = problemas.filter((x) => x.nivel === "error");
-  const avisos = problemas.filter((x) => x.nivel === "aviso");
-  const antes = useRef(errores.length);
-  useEffect(() => {
-    if (errores.length > antes.current) setAbierto(true);
-    antes.current = errores.length;
-  }, [errores.length]);
-  useEffect(() => {
-    if (!abierto) return;
-    const fuera = (ev: PointerEvent) => {
-      if (ref.current && !ref.current.contains(ev.target as Node)) setAbierto(false);
-    };
-    const esc = (ev: KeyboardEvent) => ev.key === "Escape" && setAbierto(false);
-    document.addEventListener("pointerdown", fuera);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", fuera);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [abierto]);
-  const texto = errores.length ? `${errores.length} ${errores.length === 1 ? "error" : "errores"}` : "Sin errores";
-  return (
-    <div className="problemas-boton" ref={ref}>
-      <button
-        type="button"
-        className={`estado-validacion ${errores.length ? "con-errores" : ""} ${validando ? "validando" : ""}`}
-        aria-expanded={abierto}
-        aria-busy={validando}
-        data-validando={validando ? "1" : undefined}
-        title={`Problemas de la app · ${p.origen}`}
-        onClick={() => setAbierto(!abierto)}
-      >
-        {errores.length ? <AlertCircle size={14} /> : <CheckCircle2 size={14} />} {texto}
-        {avisos.length > 0 && <span className="estado-avisos">· {avisos.length} {avisos.length === 1 ? "aviso" : "avisos"}</span>}
-        <ChevronDown size={13} />
-      </button>
-      {abierto && (
-        <section className="problemas-pop" aria-label="Problemas">
-          <header>
-            <strong>Problemas</strong>
-            <span className="marca marca-error">{errores.length}</span>
-            <span className="marca marca-aviso">{avisos.length}</span>
-          </header>
-          <div className="problemas-lista">
-            {problemas.length === 0 && <div className="prop-ayuda">Todo correcto: la app valida contra el esquema de Velneo.</div>}
-            {[...errores, ...avisos].map((x, i) => (
-              <button
-                key={i}
-                type="button"
-                className={`problema problema-${x.nivel}`}
-                onClick={() => {
-                  if (x.pagina && x.nodo) seleccionar({ tipo: "nodo", pagina: x.pagina, nodo: x.nodo });
-                  else if (x.pagina) seleccionar({ tipo: "pagina", pagina: x.pagina });
-                  else seleccionar({ tipo: "app" });
-                  if (centro === "mapa") setCentro("diseno");
-                  setAbierto(false);
-                }}
-              >
-                {x.nivel === "error" ? <AlertCircle size={13} /> : <AlertTriangle size={13} />}
-                <span className="problema-texto">{x.mensaje}</span>
-                <span className="problema-donde">{x.donde}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
   );
 }
 

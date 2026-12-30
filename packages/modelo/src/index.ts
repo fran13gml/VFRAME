@@ -52,3 +52,4 @@ export * from "./listas-convertir.js";
 export * from "./contextos.js";
 export * from "./validar-contextos.js";
 export * from "./coherencia.js";
+export * from "./salud.js";

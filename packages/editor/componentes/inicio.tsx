@@ -1,4 +1,5 @@
 "use client";
+import { SimboloVframe } from "./marca";
 /**
  * Pantalla de inicio del editor: tus apps (carpeta de trabajo), «Nueva app» y «Añadir una app existente».
  *
@@ -32,7 +33,7 @@ export function Inicio(p: { apps: ResumenApp[]; carpeta: string }) {
     <div className="inicio">
       <header className="inicio-cabecera">
         <div className="marca-vframe">
-          <span className="logo">V</span> VFRAME
+          <SimboloVframe tam={24} fondo="claro" /> VFRAME
         </div>
         <span className="prop-ayuda" title="Carpeta de trabajo (variable VFRAME_APPS)">
           Apps en <code>{p.carpeta}</code>

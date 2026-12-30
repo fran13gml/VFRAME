@@ -93,7 +93,7 @@ test.describe("editor", () => {
     await expect(page.locator(".formularios-reutilizables .arbol-principal", { hasText: "por pasos" })).toHaveCount(1);
     await aDiseno(page);
     await expect(lienzo(page).locator(".vf-pasos-indicador")).toBeVisible();
-    await expect(page.locator(".estado-validacion").first()).toContainText("Sin errores");
+    await expect(page.locator(".estado-salud")).toHaveAttribute("data-errores", "0");
     // La validación de cada cambio va en segundo plano (Web Worker), sin bloquear la pantalla.
     expect(page.workers().some((w) => w.url().includes("validador_worker"))).toBe(true);
     await expect(page.locator(".estado-validacion").first()).toHaveAttribute("aria-busy", "false");
@@ -118,7 +118,7 @@ test.describe("editor", () => {
     await expect(enMenu).not.toBeChecked();
     await enMenu.check();
     await expect(enMenu).toBeChecked();
-    await expect(page.locator(".estado-validacion").first()).toContainText("Sin errores");
+    await expect(page.locator(".estado-salud")).toHaveAttribute("data-errores", "0");
     await enMenu.blur(); // con el foco en una casilla, Ctrl+Z es del navegador
     await page.keyboard.press("Control+z");
     await expect(enMenu).not.toBeChecked();

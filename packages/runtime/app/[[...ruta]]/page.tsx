@@ -132,21 +132,9 @@ export default async function PaginaApp({ params, searchParams }: Props) {
   );
   // En una ventana, la página va sola: el título y el × los pone la ventana que la aloja.
   if (ventana) return <main className="vf-ventana-pagina">{cuerpo}</main>;
-  const avisos = app.problemas.filter((p) => p.nivel === "aviso");
+  // Sin franja de avisos dentro de la app (UX-EDITOR-Y-APP.md §1.2): la salud de la definición se ve en el editor.
   return (
     <Marco {...marco}>
-      {avisos.length > 0 && process.env.NODE_ENV !== "production" && (
-        <details className="aviso aviso-aviso">
-          <summary>{avisos.length} avisos de la definición</summary>
-          <ul>
-            {avisos.map((a, i) => (
-              <li key={i}>
-                <code>{a.donde}</code>: {a.mensaje}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
       {cuerpo}
     </Marco>
   );

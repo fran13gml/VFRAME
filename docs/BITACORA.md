@@ -5,6 +5,32 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Salud de la app (U2)
+
+- **Qué:** un único botón en la barra, «● Salud N %», sustituye a «Coherencia N %» y a «Sin errores · N avisos». Al abrirlo muestra tres niveles:
+  - **Bloquea publicar:** los errores.
+  - **Conviene arreglar:** los avisos con impacto.
+  - **Sugerencias:** plegadas; no cuentan en la nota.
+- **Agrupación y arreglos:** los problemas van **agrupados por causa**, con «Ir», «Arreglar» y «Arreglar todo». Este último aplica en una sola operación, con deshacer, los arreglos claros de la coherencia.
+- **Nota:** 100 − 10 por error − 3 por aviso que conviene arreglar. La ventana se abre sola si aparece un error nuevo.
+- **Modelo:** `salud.ts` (`saludApp`, `clasificarProblema`), con pruebas.
+  - **Deuda:** el validador no da códigos, así que la causa sale de una tabla de patrones sobre el texto. Lo que no encaja va a «Otros avisos» (que conviene arreglar) y no se pierde.
+- **Runtime:** fuera la franja «N avisos de la definición» dentro de la app; la salud se ve en el editor.
+  - **Pendiente menor:** el punto discreto en la vista previa que abra la salud del editor.
+- **Pruebas:** punta a punta de contextos (la ficha que pierde el contexto bloquea, «Arreglar» lo devuelve y la nota vuelve) y del editor, cambiadas al botón nuevo.
+
+## 2026-12-30 · Identidad visual en el editor (U0)
+
+- **Qué:** el editor estrena la identidad aprobada (`IDENTIDAD-VFRAME.md`): símbolo de tres piezas iguales (dos esquinas de selección y la V), barra superior en grafito, acento coral fuerte `#C2410C` en lugar del azul y fuentes Space Grotesk (títulos), Inter (interfaz) y JetBrains Mono (ids de Velneo).
+- **Piezas:**
+  - `componentes/marca.tsx` (`SimboloVframe`, con el grueso según el tamaño);
+  - `app/icon.svg` (favicon);
+  - `docs/marca/` (símbolo claro y oscuro, icono de app y logotipo).
+- **Fuentes servidas por el propio servidor** con `@fontsource` (licencia OFL). Sin Google en ejecución, coherente con «datos en casa del cliente». Es dependencia nueva solo del editor.
+- **Lienzo:** la selección, las asas y las guías pasan del índigo al coral.
+- **Fuera de este paso:** el tema por defecto de las apps generadas sigue siendo el actual (azul). Cambia con U3/U4 y, en cada cliente, desde Estilo.
+- **Maquetas aprobadas** de las tandas 1 y 2: https://claude.ai/artifact/8o4fy2rsFbpQRK75J1cFE6. Decisión: las capas de la página van en el árbol del proyecto, bajo la página abierta.
+
 ## 2026-12-30 — Director de orquesta: coherencia de la app como un todo
 
 Diseño en `claude/COHERENCIA-APP.md` (aprobado: «dale»).

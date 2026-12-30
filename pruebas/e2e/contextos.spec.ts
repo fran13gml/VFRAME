@@ -58,17 +58,23 @@ test.describe("contextos de datos", () => {
     await expect(logica.locator("[data-regla]").nth(1).getByLabel(/Efecto de la regla/)).toHaveValue("requiereVelneo");
   });
 
-  test("director de orquesta: si la ficha pierde el contexto de su lista baja la coherencia, y «Arreglar» lo devuelve", async ({ page }) => {
+  test("salud de la app: si la ficha pierde el contexto de su lista, bloquea publicar, y «Arreglar» lo devuelve", async ({ page }) => {
     await page.goto(`${EDITOR}/app/art`);
-    const nota = page.getByRole("button", { name: /^Coherencia de la app/ });
-    await expect(nota).toHaveText(/100 %/);
+    const salud = page.getByRole("button", { name: /^Salud de la app/ });
+    await expect(salud).toHaveAttribute("data-errores", "0");
+    const antes = Number((await salud.getAttribute("aria-label"))!.match(/(\d+) %/)![1]);
     await page.getByRole("navigation", { name: "Páginas de la app" }).getByText("Artículo caro", { exact: true }).click();
     await page.getByLabel("Contexto Artículos caros").uncheck();
-    await expect(nota).toHaveText(/90 %/);
-    await nota.click();
-    const lista = page.getByRole("dialog", { name: "Coherencia de la app" });
-    await expect(lista).toContainText("no tiene ese contexto");
+    await expect(salud).toHaveAttribute("data-errores", "1");
+    await expect(salud).toHaveAttribute("aria-label", `Salud de la app: ${Math.max(0, antes - 10)} %`);
+    const lista = page.getByRole("dialog", { name: "Salud de la app" });
+    // Un error nuevo abre la salud sola.
+    await expect(lista).toBeVisible();
+    await expect(lista).toContainText("Bloquea publicar");
+    await expect(lista.getByRole("region", { name: "Contexto perdido entre páginas" })).toContainText("no tiene ese contexto");
+    await expect(lista.getByRole("button", { name: "Arreglar todo (1)" })).toBeVisible();
     await lista.getByRole("button", { name: "Poner «Artículos caros» en la ficha" }).click();
-    await expect(nota).toHaveText(/100 %/);
+    await expect(salud).toHaveAttribute("data-errores", "0");
+    await expect(salud).toHaveAttribute("aria-label", `Salud de la app: ${antes} %`);
   });
 });
