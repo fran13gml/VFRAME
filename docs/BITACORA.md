@@ -5,6 +5,19 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Acabado del editor (U6)
+
+- **Selector propio** (`Selector` de `controles.tsx`, que usan 50 propiedades del panel):
+  - un botón con lo elegido que abre una lista en un portal con posición fija, para que no la recorten los paneles;
+  - buscador si hay más de 8 opciones;
+  - teclado: ↑↓, Intro, Esc y escribir para filtrar;
+  - ✓ en la opción elegida y aviso si el valor no existe.
+  - Los desplegables nativos que quedan (unos 60, en vistas concretas) tienen el mismo aspecto (flecha propia, altura de 32 px).
+- **Perfil de campos de un contexto en tres columnas** (Importan, Neutros y Sobran): se arrastran de una a otra o se mueven con sus flechas (teclado y lectores de pantalla), el motivo sale al pasar el ratón y hay buscador si hay más de 12 campos.
+- **Selección del lienzo** con las dos esquinas del símbolo (coral) y un borde fino.
+- **Pruebas:** la de contextos mueve un campo de «Sobran» a «Neutros».
+- **Pendiente:** convertir los desplegables nativos restantes según se toquen sus vistas.
+
 ## 2026-12-30 · Móvil (U5)
 
 - **En < 720 px, las apps generadas cambian así:**

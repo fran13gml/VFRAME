@@ -1517,3 +1517,44 @@ select.entrada { padding-right: 26px; }
 .ctrlk-vacio { padding: 18px 10px; color: var(--texto-2); }
 .ctrlk-pie { display: flex; gap: 18px; padding: 9px 18px; border-top: 1px solid var(--borde); background: var(--panel-2); font-size: 12px; color: var(--texto-2); }
 .ctrlk-nombre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- controles propios (U6) ---------- */
+/* Todos los controles del editor, a la misma altura. Los desplegables nativos que quedan, con el mismo aspecto. */
+.entrada { min-height: 32px; }
+select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; background-size: 14px; cursor: pointer; }
+.selector { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; cursor: pointer; background: var(--panel); color: var(--texto); }
+.selector .selector-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selector > svg { flex: none; color: var(--texto-2); }
+.selector-vacio .selector-texto { color: var(--texto-3); }
+.selector[aria-expanded="true"] { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); }
+.selector-lista { position: fixed; z-index: 1000; max-height: 320px; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; box-shadow: var(--sombra-alta); padding: 4px; }
+.selector-lista.arriba { transform: translateY(-100%); }
+.selector-lista [role=listbox] { overflow: auto; outline: none; }
+.selector-buscar { margin: 2px 2px 6px; }
+.selector-opcion { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.selector-opcion.marcada { background: var(--acento-suave); color: #7c2d12; }
+.selector-opcion.vacia { color: var(--texto-3); }
+.selector-opcion > svg { color: var(--acento); flex: none; }
+.selector-nada { padding: 8px; color: var(--texto-2); font-size: 13px; }
+/* Perfil de campos de un contexto en tres columnas (U6). */
+.perfil-columnas-caja { display: grid; gap: 8px; }
+.perfil-columnas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.perfil-columna { border: 1px solid var(--borde); border-radius: 8px; background: var(--panel-2); min-height: 120px; display: flex; flex-direction: column; }
+.perfil-columna.encima { border-color: var(--acento); background: var(--acento-suave); }
+.perfil-columna header { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--borde); }
+.perfil-columna header small { width: 100%; color: var(--texto-2); font-size: 11px; }
+.perfil-importa header strong { color: #065f46; }
+.perfil-sobra header strong { color: #9a3412; }
+.perfil-cuenta { font-size: 12px; color: var(--texto-2); }
+.perfil-columna ul { list-style: none; margin: 0; padding: 6px; display: grid; gap: 4px; max-height: 360px; overflow: auto; }
+.perfil-campo { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; background: var(--panel); border: 1px solid var(--borde); border-radius: 6px; cursor: grab; font-size: 12px; }
+.perfil-campo:active { cursor: grabbing; }
+.perfil-campo-textos { display: grid; min-width: 0; flex: 1; }
+.perfil-campo-textos span { color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perfil-mover { display: flex; flex: none; }
+.perfil-vacia { color: var(--texto-3); font-size: 12px; padding: 10px; text-align: center; border: 1px dashed var(--borde-fuerte); border-radius: 6px; }
+/* Selección del lienzo con las dos esquinas del símbolo de VFRAME (IDENTIDAD-VFRAME.md §2, U6). */
+.lz-seleccion { border: 1px solid rgba(255, 107, 74, .7); }
+.lz-seleccion::before, .lz-seleccion::after { content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none; border: 0 solid #ff6b4a; }
+.lz-seleccion::before { left: -5px; top: -5px; border-top-width: 3px; border-left-width: 3px; }
+.lz-seleccion::after { right: -5px; bottom: -5px; border-bottom-width: 3px; border-right-width: 3px; }

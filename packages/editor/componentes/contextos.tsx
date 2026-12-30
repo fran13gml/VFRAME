@@ -7,7 +7,7 @@
  * - Perfil de campos: importa / neutro / sobra, con su porqué.
  * Todo es app.json › contextos (cambiarApp): se deshace con Ctrl+Z.
  */
-import { Check, Copy, Gauge, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Gauge, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Contexto, contextosDePagina, deducirContexto, idDeTitulo, jsMarcarContexto, paginaClasificar, pasosCampoContexto, pendientesContexto, plantilla, propuestaPagina, type Operacion } from "@velneo-builder/modelo";
 import { accionMedirContexto, accionValoresMaestro } from "@/app/acciones";
@@ -282,20 +282,7 @@ function EditorContexto(p: { id: string; c: Ctx; alCambiar: (c: Ctx, que: string
 
       <h3 className="lista-seccion">Qué campos importan</h3>
       <p className="prop-ayuda">Las fichas y listas que se generen para este contexto llevan primero los que importan y no llevan los que sobran.</p>
-      <div className="contexto-perfil">
-        {(t?.campos ?? []).map((x) => (
-          <div key={x.id} className={`contexto-campo ${estado(x.id)}`} data-campo={x.id}>
-            <code>{x.id}</code>
-            <span>{x.nombre}</span>
-            <select className="entrada" aria-label={`Perfil de ${x.id}`} value={estado(x.id)} onChange={(e) => ponerEstado(x.id, e.target.value)}>
-              <option value="importa">Importa</option>
-              <option value="neutro">Neutro</option>
-              <option value="sobra">Sobra</option>
-            </select>
-            <small className="prop-ayuda">{c.campos.motivos[x.id] ?? ""}</small>
-          </div>
-        ))}
-      </div>
+      <PerfilColumnas campos={t?.campos ?? []} estado={estado} ponerEstado={ponerEstado} motivos={c.campos.motivos} />
 
       <h3 className="lista-seccion">Páginas</h3>
       {usos.length ? (
@@ -436,6 +423,80 @@ function ElegirValor(p: { c: Ctx; campo: string; tabla: string | undefined; busc
         </div>
       )}
       <p className="prop-ayuda">Los registros que ves aquí no se envían a la IA.</p>
+    </div>
+  );
+}
+
+/**
+ * Perfil de campos en tres columnas (UX-EDITOR-Y-APP.md §1.3, paso U6): Importan, Neutros y Sobran. Los campos se
+ * arrastran de una a otra, o se mueven con sus flechas (teclado). El motivo sale al pasar el ratón.
+ */
+const COLUMNAS_PERFIL = [
+  { id: "importa", titulo: "Importan", ayuda: "Primero en fichas y listas" },
+  { id: "neutro", titulo: "Neutros", ayuda: "En «Más datos»" },
+  { id: "sobra", titulo: "Sobran", ayuda: "No se ponen" },
+] as const;
+
+function PerfilColumnas(p: { campos: readonly { id: string; nombre: string }[]; estado: (c: string) => string; ponerEstado: (c: string, e: string) => void; motivos: Record<string, string> }) {
+  const [filtro, setFiltro] = useState("");
+  const [encima, setEncima] = useState<string | null>(null);
+  const f = filtro.trim().toLowerCase();
+  const visibles = p.campos.filter((x) => !f || x.id.toLowerCase().includes(f) || x.nombre.toLowerCase().includes(f));
+  return (
+    <div className="perfil-columnas-caja">
+      {p.campos.length > 12 && <input className="entrada perfil-filtro" placeholder="Buscar campo…" aria-label="Buscar campo del perfil" value={filtro} onChange={(e) => setFiltro(e.target.value)} />}
+      <div className="perfil-columnas">
+        {COLUMNAS_PERFIL.map((col, i) => {
+          const campos = visibles.filter((x) => p.estado(x.id) === col.id);
+          return (
+            <section
+              key={col.id}
+              className={`perfil-columna perfil-${col.id} ${encima === col.id ? "encima" : ""}`}
+              data-columna={col.id}
+              aria-label={col.titulo}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setEncima(col.id);
+              }}
+              onDragLeave={() => setEncima((x) => (x === col.id ? null : x))}
+              onDrop={(e) => {
+                e.preventDefault();
+                setEncima(null);
+                const campo = e.dataTransfer.getData("text/vframe-campo");
+                if (campo) p.ponerEstado(campo, col.id);
+              }}
+            >
+              <header>
+                <strong>{col.titulo}</strong> <span className="perfil-cuenta">{campos.length}</span>
+                <small>{col.ayuda}</small>
+              </header>
+              <ul>
+                {campos.map((x) => (
+                  <li key={x.id} className="perfil-campo" data-campo={x.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/vframe-campo", x.id)} title={p.motivos[x.id] || undefined}>
+                    <span className="perfil-campo-textos">
+                      <code>{x.id}</code>
+                      <span>{x.nombre}</span>
+                    </span>
+                    <span className="perfil-mover">
+                      {i > 0 && (
+                        <button type="button" className="boton-icono" aria-label={`Pasar ${x.id} a ${COLUMNAS_PERFIL[i - 1]!.titulo}`} onClick={() => p.ponerEstado(x.id, COLUMNAS_PERFIL[i - 1]!.id)}>
+                          <ChevronLeft size={13} />
+                        </button>
+                      )}
+                      {i < COLUMNAS_PERFIL.length - 1 && (
+                        <button type="button" className="boton-icono" aria-label={`Pasar ${x.id} a ${COLUMNAS_PERFIL[i + 1]!.titulo}`} onClick={() => p.ponerEstado(x.id, COLUMNAS_PERFIL[i + 1]!.id)}>
+                          <ChevronRight size={13} />
+                        </button>
+                      )}
+                    </span>
+                  </li>
+                ))}
+                {campos.length === 0 && <li className="perfil-vacia">Arrastra campos aquí</li>}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

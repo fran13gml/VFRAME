@@ -7,7 +7,8 @@ import { SelectorIcono } from "./selector-icono";
 import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
 import { columnasMaestro, buscarNodo, controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type FiltroPanel, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { etiquetaCampo, tablaDeFuente, type ProblemaUbicado } from "@/lib/contexto";
 import { useEditor } from "./estado";
 import { EntradaFormula } from "./formula";
@@ -640,18 +641,130 @@ function Segmentado(p: { opciones: readonly { valor: string; etiqueta: string }[
   );
 }
 
-export function Selector(p: { opciones: readonly { valor: string; etiqueta: string }[]; valor: string | undefined; vacio?: string; alCambiar: (v: string | undefined) => void }) {
+/**
+ * Selector propio del editor (UX-EDITOR-Y-APP.md §1.3, paso U6): un botón con la opción elegida que abre una lista
+ * con búsqueda (si hay más de 7 opciones). Teclado: ↑↓, Intro, Esc y escribir para filtrar. La lista va en un
+ * portal con posición fija para que no la recorten los paneles con desplazamiento.
+ */
+export function Selector(p: { opciones: readonly { valor: string; etiqueta: string }[]; valor: string | undefined; vacio?: string; alCambiar: (v: string | undefined) => void; etiqueta?: string }) {
   const conocido = p.valor === undefined || p.opciones.some((o) => o.valor === p.valor);
+  const [abierto, setAbierto] = useState(false);
+  const [q, setQ] = useState("");
+  const [marcado, setMarcado] = useState(0);
+  const [caja, setCaja] = useState<{ x: number; y: number; w: number; arriba: boolean } | null>(null);
+  const boton = useRef<HTMLButtonElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const todas = [{ valor: "", etiqueta: p.vacio ?? "—" }, ...(conocido ? [] : [{ valor: p.valor!, etiqueta: `${p.valor} (no existe)` }]), ...p.opciones];
+  const f = q.trim().toLowerCase();
+  const visibles = f ? todas.filter((o) => o.valor !== "" && (o.etiqueta.toLowerCase().includes(f) || o.valor.toLowerCase().includes(f))) : todas;
+  const conBusqueda = todas.length > 8;
+  const elegida = todas.find((o) => o.valor === (p.valor ?? ""));
+
+  const abrir = () => {
+    const r = boton.current!.getBoundingClientRect();
+    const alto = Math.min(320, todas.length * 32 + (conBusqueda ? 48 : 8));
+    const arriba = r.bottom + alto + 8 > window.innerHeight && r.top > alto + 8;
+    setCaja({ x: r.left, y: arriba ? r.top - 4 : r.bottom + 4, w: Math.max(r.width, 220), arriba });
+    setQ("");
+    setMarcado(Math.max(0, todas.findIndex((o) => o.valor === (p.valor ?? ""))));
+    setAbierto(true);
+  };
+  const cerrar = (foco = true) => {
+    setAbierto(false);
+    if (foco) setTimeout(() => boton.current?.focus(), 0);
+  };
+  const elegir = (v: string) => {
+    p.alCambiar(v || undefined);
+    cerrar();
+  };
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!lista.current?.contains(t) && !boton.current?.contains(t)) cerrar(false);
+    };
+    const mover = () => cerrar(false);
+    document.addEventListener("pointerdown", fuera);
+    window.addEventListener("resize", mover);
+    return () => {
+      document.removeEventListener("pointerdown", fuera);
+      window.removeEventListener("resize", mover);
+    };
+  }, [abierto]);
+  useEffect(() => setMarcado(0), [f]);
+  useEffect(() => {
+    lista.current?.querySelector(`[data-i="${marcado}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [marcado, abierto]);
+  const tecla = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!abierto) return abrir();
+      setMarcado((m) => Math.min(visibles.length - 1, m + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setMarcado((m) => Math.max(0, m - 1));
+    } else if (e.key === "Enter" && abierto) {
+      e.preventDefault();
+      const o = visibles[marcado];
+      if (o) elegir(o.valor);
+    } else if (e.key === "Escape" && abierto) {
+      e.preventDefault();
+      e.stopPropagation();
+      cerrar();
+    }
+  };
   return (
-    <select className={`entrada ${conocido ? "" : "entrada-error"}`} value={p.valor ?? ""} onChange={(e) => p.alCambiar(e.target.value || undefined)}>
-      <option value="">{p.vacio ?? "—"}</option>
-      {!conocido && <option value={p.valor}>{p.valor} (no existe)</option>}
-      {p.opciones.map((o) => (
-        <option key={o.valor} value={o.valor}>
-          {o.etiqueta}
-        </option>
-      ))}
-    </select>
+    <>
+      <button
+        ref={boton}
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={abierto}
+        aria-controls={abierto ? `${id}-lista` : undefined}
+        aria-label={p.etiqueta}
+        className={`entrada selector ${conocido ? "" : "entrada-error"} ${p.valor === undefined ? "selector-vacio" : ""}`}
+        onClick={() => (abierto ? cerrar() : abrir())}
+        onKeyDown={tecla}
+      >
+        <span className="selector-texto">{elegida?.etiqueta ?? p.valor}</span>
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      {abierto &&
+        caja &&
+        createPortal(
+          <div
+            ref={lista}
+            className={`selector-lista ${caja.arriba ? "arriba" : ""}`}
+            style={{ left: caja.x, top: caja.y, width: caja.w }}
+          >
+            {conBusqueda && (
+              <input className="entrada selector-buscar" autoFocus placeholder="Buscar…" aria-label="Buscar en la lista" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={tecla} />
+            )}
+            <div role="listbox" id={`${id}-lista`} aria-label={p.etiqueta ?? "Opciones"} tabIndex={-1} onKeyDown={tecla} ref={(el) => {
+                if (!conBusqueda) el?.focus();
+              }}>
+              {visibles.length === 0 && <div className="selector-nada">Nada con «{q}»</div>}
+              {visibles.map((o, i) => (
+                <div
+                  key={o.valor || "__vacio"}
+                  data-i={i}
+                  role="option"
+                  aria-selected={o.valor === (p.valor ?? "")}
+                  className={`selector-opcion ${i === marcado ? "marcada" : ""} ${o.valor === "" ? "vacia" : ""}`}
+                  onPointerMove={() => setMarcado(i)}
+                  onClick={() => elegir(o.valor)}
+                >
+                  {o.etiqueta}
+                  {o.valor === (p.valor ?? "") && <Check size={13} aria-hidden />}
+                </div>
+              ))}
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 

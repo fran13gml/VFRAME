@@ -41,7 +41,10 @@ test.describe("contextos de datos", () => {
     await expect(espera).toContainText("Tipo booleano");
     await expect(espera).toContainText("Cuando exista el campo");
     // Perfil: los de venta sobran.
-    await expect(vista.getByLabel("Perfil de PVP", { exact: true })).toHaveValue("sobra");
+    await expect(vista.locator("[data-columna='sobra'] [data-campo='PVP']")).toHaveCount(1);
+    // Se mueve con sus flechas (o arrastrando): de «Sobran» a «Neutros».
+    await vista.getByRole("button", { name: "Pasar PVP a Neutros" }).click();
+    await expect(vista.locator("[data-columna='neutro'] [data-campo='PVP']")).toHaveCount(1);
 
     // Lógica de negocio: una regla con efecto y su cumplimiento en las fichas.
     await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Lógica de negocio/ }).click();
