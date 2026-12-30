@@ -5,6 +5,13 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Comandos de flujo nuevos de la web, con su nombre internacional
+
+Frankie: «ponlos con While y sus nombres originales; los desarrolladores lo reconocen fácil». Los comandos de flujo que no existen en Velneo usan la palabra clave de siempre: **For each, While, Continue, Try, Catch, Finally, Throw, Switch, Case y Default**. El nombre anterior queda como alias («mientras» encuentra While).
+- La línea se escribe igual: `For each X in ( … )`, `While ( … )`, `Throw ( … )`.
+- «Si falla» como rótulo de rama de otros comandos (Ejecutar proceso › Si falla…) no cambia: solo el comando que sigue a Try pasa a llamarse Catch.
+- Conservan nombre propio, porque no hay palabra clave universal: «En paralelo», «Repetir si falla» y «Con tiempo límite».
+
 ## 2026-12-30 · Comandos: nombres de Velneo y bloques como en un editor de código
 
 Frankie vio que en los eventos «Si no» no deja claro qué va dentro de cada bloque y pidió los nombres originales de Velneo, que todo el mundo conoce. Al reproducirlo salieron tres fallos más.

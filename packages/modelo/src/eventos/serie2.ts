@@ -358,7 +358,7 @@ definirComando({
   alias: ["Leer JSON"],
   velneo: "Crear o modificar ficha desde JSON",
   carpeta: LISTAS,
-  descripcion: "Convierte un texto JSON en objeto, lista o registro. Si el texto no es JSON válido, falla (con «Intentar» se puede atrapar).",
+  descripcion: "Convierte un texto JSON en objeto, lista o registro. Si el texto no es JSON válido, falla (con «Try» se puede atrapar).",
   parametros: z.object({
     texto: prop.formula({ etiqueta: "Texto JSON", contexto: "evento", requerida: true }),
     variable: prop.variable({ etiqueta: "Guardar en", ambito: "local", requerida: true }),
@@ -412,7 +412,7 @@ definirComando({
   nombre: "Con tiempo límite",
   velneo: null,
   carpeta: FLUJO,
-  descripcion: "Ejecuta su subrama; si tarda más de lo indicado, falla con «Se ha pasado el tiempo» (atrápalo con «Intentar»). Lo que ya estuviera en marcha en Velneo no se para.",
+  descripcion: "Ejecuta su subrama; si tarda más de lo indicado, falla con «Se ha pasado el tiempo» (atrápalo con «Try»). Lo que ya estuviera en marcha en Velneo no se para.",
   parametros: z.object({ milisegundos: prop.numero({ etiqueta: "Milisegundos", min: 100, max: 600_000, entero: true, defecto: 10_000 }) }),
   subramas: cuerpo,
   corre: "navegador",

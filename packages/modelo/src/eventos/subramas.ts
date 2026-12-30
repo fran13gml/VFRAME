@@ -27,7 +27,7 @@ const AYUDAS: Record<string, string> = {
   "caso.cuerpo": "si el valor es igual a este",
   "otroCaso.cuerpo": "si ningún caso coincide",
   "intentar.cuerpo": "lo que puede fallar",
-  "siFalla.cuerpo": "si lo de «Intentar» falla; error.mensaje dice qué pasó",
+  "siFalla.cuerpo": "si lo de «Try» falla; error.mensaje dice qué pasó",
   "alFinal.cuerpo": "siempre, haya fallado o no",
   "cargando.cuerpo": "mientras se ve el indicador de carga",
   "enParalelo.cuerpo": "cada línea a la vez; sigue cuando acaban todas",

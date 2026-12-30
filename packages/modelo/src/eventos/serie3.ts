@@ -212,45 +212,48 @@ definirComando({
 
 definirComando({
   id: "segun",
-  nombre: "Según",
+  nombre: "Switch",
+  alias: ["Switch"],
   velneo: null,
   carpeta: FLUJO,
-  descripcion: "Compara un valor con los «Caso» que le siguen y ejecuta el primero que coincide; si ninguno, «Otro caso». Números y textos se comparan como en Velneo ('7' = 7).",
+  descripcion: "Compara un valor con los «Case» que le siguen y ejecuta el primero que coincide; si ninguno, «Default». Números y textos se comparan como en Velneo ('7' = 7).",
   parametros: z.object({ valor: prop.formula({ etiqueta: "Valor", contexto: "evento", requerida: true }) }),
   corre: "navegador",
   implementacion: "switch",
-  texto: (i, e) => `Según ( ${e.f(i.valor)} )`,
+  texto: (i, e) => `Switch ( ${e.f(i.valor)} )`,
   ts: (i, e) => `const segun = ${e.f(i.valor)}; if (false) {}`,
   ejemplo: "Según ( #ESTADO )",
 });
 
 definirComando({
   id: "caso",
-  nombre: "Caso",
+  nombre: "Case",
+  alias: ["Case"],
   velneo: null,
   carpeta: FLUJO,
-  descripcion: "Una rama de «Según»: se ejecuta si el valor es igual a este (o a alguno de la lista).",
+  descripcion: "Una rama de «Switch»: se ejecuta si el valor es igual a este (o a alguno de la lista).",
   parametros: z.object({ valores: prop.formula({ etiqueta: "Igual a", contexto: "evento", requerida: true, ayuda: "Un valor o una lista: listNew('A', 'B')." }) }),
   subramas: cuerpo,
   sigueA: ["segun", "caso"],
   corre: "navegador",
   implementacion: "case",
-  texto: (i, e) => `Caso ( ${e.f(i.valores)} )`,
+  texto: (i, e) => `Case ( ${e.f(i.valores)} )`,
   ts: (i, e) => `else if (vf.coincide(segun, ${e.f(i.valores)})) {{cuerpo}}`,
 });
 
 definirComando({
   id: "otroCaso",
-  nombre: "Otro caso",
+  nombre: "Default",
+  alias: ["Default"],
   velneo: null,
   carpeta: FLUJO,
-  descripcion: "La rama de «Según» que se ejecuta si ningún «Caso» coincide.",
+  descripcion: "La rama de «Switch» que se ejecuta si ningún «Case» coincide.",
   parametros: sinParametros,
   subramas: cuerpo,
   sigueA: ["caso"],
   corre: "navegador",
   implementacion: "default",
-  texto: () => "Otro caso",
+  texto: () => "Default",
   ts: () => "else {{cuerpo}}",
 });
 

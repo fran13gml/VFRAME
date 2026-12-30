@@ -7,7 +7,7 @@
  *   · Las líneas desactivadas no existen.
  *   · «Si / Si no si / Si no» e «Intentar / Si falla / Al final» son líneas hermanas: la primera manda.
  *   · Un comando que falla ejecuta su «Si falla» y SIGUE con la línea siguiente, como en Velneo (para parar,
- *     «Finalizar» dentro; formato 0.4). Sin «Si falla», el error sube al «Intentar» más cercano o, si no hay,
+ *     «Finalizar» dentro; formato 0.4). Sin «Si falla», el error sube al «Try» más cercano o, si no hay,
  *     se muestra al usuario y el manejador termina.
  *   · Variables locales sin prefijo (MAYÚSCULAS); las declaradas en la página son de la página.
  */
@@ -492,7 +492,7 @@ async function uno(
     case "mientras": {
       let vueltas = 0;
       while (verdadero(i.condicion, m, e)) {
-        if (++vueltas > MAX_VUELTAS_MIENTRAS) throw new ErrorManejador(`«Mientras» cortado tras ${MAX_VUELTAS_MIENTRAS} vueltas`);
+        if (++vueltas > MAX_VUELTAS_MIENTRAS) throw new ErrorManejador(`«While» cortado tras ${MAX_VUELTAS_MIENTRAS} vueltas`);
         if (!(await bucle(() => sub("cuerpo", true)))) break;
       }
       return;
@@ -1477,7 +1477,7 @@ function rejillaDe(a: Anfitrion, control: string): ApiRejilla {
   return r;
 }
 
-/** Igualdad de «Según», como el = de Velneo ('7' = 7; distingue mayúsculas). Con una lista, vale cualquiera de ella. */
+/** Igualdad de «Switch», como el = de Velneo ('7' = 7; distingue mayúsculas). Con una lista, vale cualquiera de ella. */
 export function coincide(v: unknown, casos: unknown): boolean {
   const lista = Array.isArray(casos) ? casos : [casos];
   return lista.some((c) => {

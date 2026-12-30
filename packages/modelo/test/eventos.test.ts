@@ -263,7 +263,7 @@ describe("validador de manejadores y conexiones", () => {
       "error: CODIGOS es Lista de Número y aquí va un valor de tipo Número",
       "error: Para leer dentro de PEDIDO usa jsonGet(PEDIDO, 'cliente')",
       "error: La variable de un «For» tiene que ser Número (I es Texto)",
-      "error: «Para cada» recorre una lista y aquí va Texto",
+      "error: «For each» recorre una lista y aquí va Texto",
       "error: TXT es Texto: este comando trabaja con listas",
     ]);
   });

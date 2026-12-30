@@ -1513,7 +1513,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
         err(`${d} › variable`, `La variable de un «For» tiene que ser Número (${i.variable as string} es ${describirTipo(decl)})`);
       } else if (i.cmd === "paraCada") {
         const t = inferirTipo(i.lista, e.decls, e.tabla);
-        if (!compatibles("lista", t)) err(`${d} › lista`, `«Para cada» recorre una lista y aquí va ${nombre(t)}`);
+        if (!compatibles("lista", t)) err(`${d} › lista`, `«For each» recorre una lista y aquí va ${nombre(t)}`);
       } else if (["anadirALista", "quitarDeLista", "ordenarLista", "filtrarLista"].includes(i.cmd) && decl.tipo !== "lista" && decl.tipo !== "listaRegistros") {
         err(`${d} › variable`, `${i.variable as string} es ${describirTipo(decl)}: este comando trabaja con listas`);
       } else if (i.cmd === "ponerPropiedad" && !["objeto", "registro", "lista"].includes(decl.tipo)) {

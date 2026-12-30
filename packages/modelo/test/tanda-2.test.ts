@@ -473,6 +473,6 @@ describe("validador de los comandos de rejilla", () => {
     const lock = esquema();
     lock.roles.admin!.tablas.ART_M = ["GET", "PATCH"];
     expect(errores([{ cmd: "eliminarFilasRejilla", control: "rj" }], "varias", lock).join("|")).toMatch(/No puede eliminar en ART_M \(manejador M\)/);
-    expect(errores([{ cmd: "segun", valor: "1" }, { cmd: "otroCaso", cuerpo: [] }])[0]).toMatch(/justo después de «Caso»/);
+    expect(errores([{ cmd: "segun", valor: "1" }, { cmd: "otroCaso", cuerpo: [] }])[0]).toMatch(/justo después de «Case»/);
   });
 });

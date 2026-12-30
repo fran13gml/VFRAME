@@ -102,7 +102,8 @@ definirComando({
 
 definirComando({
   id: "paraCada",
-  nombre: "Para cada",
+  nombre: "For each",
+  alias: ["For each"],
   velneo: null,
   carpeta: FLUJO,
   descripcion: "Repite su subrama una vez por cada elemento de una lista, que queda en la variable (declarada del tipo de los elementos).",
@@ -115,13 +116,14 @@ definirComando({
   creaVariables: ["variable"],
   corre: "navegador",
   implementacion: "for…of",
-  texto: (i, e) => `Para cada ${s(i, "variable")} en ( ${e.f(i.lista)} )`,
+  texto: (i, e) => `For each ${s(i, "variable")} in ( ${e.f(i.lista)} )`,
   ts: (i, e) => `for (${e.v(s(i, "variable"))} of vf.lista(${e.f(i.lista)})) {{cuerpo}}`,
 });
 
 definirComando({
   id: "mientras",
-  nombre: "Mientras",
+  nombre: "While",
+  alias: ["While"],
   velneo: null,
   carpeta: FLUJO,
   descripcion: "Repite su subrama mientras se cumpla la condición. Se corta tras 10.000 vueltas para no colgar la página.",
@@ -130,7 +132,7 @@ definirComando({
   bucle: true,
   corre: "navegador",
   implementacion: "while",
-  texto: (i, e) => `Mientras ( ${e.f(i.condicion)} )`,
+  texto: (i, e) => `While ( ${e.f(i.condicion)} )`,
   ts: (i, e) => `while (${e.f(i.condicion)}) {{cuerpo}}`,
 });
 
@@ -151,7 +153,8 @@ definirComando({
 
 definirComando({
   id: "siguienteVuelta",
-  nombre: "Siguiente vuelta",
+  nombre: "Continue",
+  alias: ["Continue"],
   velneo: null,
   carpeta: FLUJO,
   descripcion: "Salta al principio de la siguiente vuelta del bucle.",
@@ -159,64 +162,68 @@ definirComando({
   enBucle: true,
   corre: "navegador",
   implementacion: "continue",
-  texto: () => "Siguiente vuelta",
+  texto: () => "Continue",
   ts: () => "continue;",
 });
 
 definirComando({
   id: "intentar",
-  nombre: "Intentar",
+  nombre: "Try",
+  alias: ["Try"],
   velneo: null,
   carpeta: FLUJO,
-  descripcion: "Ejecuta su subrama; si algo falla (un proceso, «Lanzar error»…), en vez de parar salta al «Si falla» que le sigue.",
+  descripcion: "Ejecuta su subrama; si algo falla (un proceso, «Throw»…), en vez de parar salta al «Si falla» que le sigue.",
   parametros: sinParametros,
   subramas: cuerpo,
   corre: "navegador",
   implementacion: "try",
-  texto: () => "Intentar",
+  texto: () => "Try",
   ts: () => "try {{cuerpo}}",
 });
 
 definirComando({
   id: "siFalla",
-  nombre: "Si falla",
+  nombre: "Catch",
+  alias: ["Catch"],
   velneo: null,
   carpeta: FLUJO,
-  descripcion: "Se ejecuta si falló el «Intentar» anterior. error.mensaje y error.codigo dicen qué pasó.",
+  descripcion: "Se ejecuta si falló el «Try» anterior. error.mensaje y error.codigo dicen qué pasó.",
   parametros: sinParametros,
   subramas: cuerpo,
   sigueA: ["intentar"],
   corre: "navegador",
   implementacion: "catch",
-  texto: () => "Si falla",
+  texto: () => "Catch",
   ts: () => "catch (error) {{cuerpo}}",
 });
 
 definirComando({
   id: "alFinal",
-  nombre: "Al final",
+  nombre: "Finally",
+  alias: ["Finally"],
   velneo: null,
   carpeta: FLUJO,
-  descripcion: "Se ejecuta siempre al terminar el «Intentar» (haya fallado o no).",
+  descripcion: "Se ejecuta siempre al terminar el «Try» (haya fallado o no).",
   parametros: sinParametros,
   subramas: cuerpo,
   sigueA: ["intentar", "siFalla"],
   corre: "navegador",
   implementacion: "finally",
-  texto: () => "Al final",
+  texto: () => "Finally",
   ts: () => "finally {{cuerpo}}",
 });
 
 definirComando({
   id: "lanzarError",
-  nombre: "Lanzar error",
+  nombre: "Throw",
+  alias: ["Throw"],
   velneo: null,
   carpeta: FLUJO,
   descripcion: "Provoca un error con ese mensaje: lo recoge el «Si falla» más cercano o, si no hay, se muestra al usuario.",
   parametros: z.object({ mensaje: prop.formula({ etiqueta: "Mensaje", contexto: "evento", requerida: true }) }),
   corre: "navegador",
   implementacion: "vf.error",
-  texto: (i, e) => `Lanzar error ( ${e.f(i.mensaje)} )`,
+  texto: (i, e) => `Throw ( ${e.f(i.mensaje)} )`,
   ts: (i, e) => `throw vf.error(${e.f(i.mensaje)});`,
 });
 
