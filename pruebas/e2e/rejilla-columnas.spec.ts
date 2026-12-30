@@ -1,15 +1,18 @@
-import { expect, RUNTIME, test } from "./apoyo";
+import { expect, RUNTIME, test, abrirMasLista } from "./apoyo";
 
 type Page = import("@playwright/test").Page;
 const abrirPanel = async (p: Page, pestana?: string) => {
-  if (!(await p.locator(".panel-columnas").count())) await p.click(".personalizar > button");
+  if (!(await p.locator(".panel-columnas").count())) {
+    await abrirMasLista(p);
+    await p.click(".personalizar > button");
+  }
   if (pestana) await p.click(`.pestanas-panel >> text=${pestana}`);
 };
 
 test.describe("rejilla: detalle de columnas, aspecto, resaltar y exportar", () => {
   test("decimales, total al pie, título, densidad, filas fijas, reglas; se recuerdan; exportar CSV respeta filtros", async ({ page }) => {
     await page.goto(`${RUNTIME}/articulos?rejilla.mv=-`);
-    await expect(page.locator(".personalizar")).toBeVisible();
+    await expect(page.locator(".personalizar")).toBeAttached();
     await abrirPanel(page);
     await page.click("button[aria-label='Opciones de Precio']");
     await page.selectOption(".detalle-columna select", "2");
@@ -46,7 +49,7 @@ test.describe("rejilla: detalle de columnas, aspecto, resaltar y exportar", () =
     expect(lineas).toHaveLength(3); // cabecera + 100 y 30
 
     await page.reload();
-    await expect(page.locator(".personalizar")).toBeVisible();
+    await expect(page.locator(".personalizar")).toBeAttached();
     await expect(page.locator(".rejilla tbody tr.resaltado-rojo")).toHaveCount(1);
   });
 });

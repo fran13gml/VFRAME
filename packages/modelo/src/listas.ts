@@ -10,7 +10,7 @@
  * se puede usar varias veces en la misma página: sus nombres llevan el id del uso.
  */
 import { z } from "zod";
-import { definirComponente } from "./componentes.js";
+import { definirComponente, PROP_TEXTO_NUEVO, SENAL_NUEVO } from "./componentes.js";
 import { prop } from "./props.js";
 import { Lista, type CargaLista, type Fuente, type Nodo, type Pagina } from "./esquemas.js";
 import type { Instruccion, Manejador } from "./eventos/tipos.js";
@@ -24,8 +24,10 @@ export const NodoLista = definirComponente({
   descripcion: "Una lista de la app (pestaña Listas): tabla, columnas, carga inicial, búsqueda, filtros y vistas definidos una vez. Si la lista cambia, cambia en todas las páginas que la usan.",
   icono: "rejilla",
   hijos: false,
+  senales: [SENAL_NUEVO],
   propiedades: z.object({
     lista: prop.listaReutilizable({ etiqueta: "Lista" }),
+    textoNuevo: PROP_TEXTO_NUEVO,
     entradas: prop.entradasLista({ etiqueta: "Entradas", propLista: "lista" }),
     titulo: prop.texto({ etiqueta: "Título", ayuda: "Opcional: encima de la lista." }),
     vista: prop.texto({ etiqueta: "Vista inicial", ayuda: "Id de una de sus vistas para empezar en ella (vacío = la carga principal)." }),
@@ -189,6 +191,7 @@ export function expandirListas(p: Pagina, listas: Record<string, unknown> | unde
         ...(acciones.length ? { accionesFila: acciones } : {}),
         ...(l.fila.seleccion ? { seleccion: l.fila.seleccion } : {}),
         ...(l.fila.exportar !== undefined ? { exportar: l.fila.exportar } : {}),
+        ...(n.props?.textoNuevo ? { textoNuevo: String(n.props.textoNuevo) } : {}),
         listaOrigen: id,
       },
     } as Nodo;

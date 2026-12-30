@@ -134,13 +134,13 @@ function base(d: { id: string; ruta: string; titulo: string; carpeta?: string | 
 function paginaLista(d: DatosNuevaPagina, t: TablaEsquema, ficha: { id: string } | null, lista: string): Pagina {
   const hijos: Nodo[] = [];
   const ev = sinEventos();
+  // «+ Nuevo» va en la barra de la lista, junto a la búsqueda (UX-EDITOR-Y-APP.md §2.2), y en la lista vacía.
   if (ficha) {
-    hijos.push({ id: "nuevo", tipo: "boton", props: { texto: "+ Nuevo" } } as Nodo);
     ev.manejadores.NUEVO_AL_PULSAR = { lenguaje: "velneo", variables: {}, instrucciones: [{ cmd: "navegar", pagina: ficha.id }] };
-    ev.conexiones.push({ control: "nuevo", senal: "alPulsar", manejador: "NUEVO_AL_PULSAR" });
+    ev.conexiones.push({ control: "rejilla", senal: "alNuevo", manejador: "NUEVO_AL_PULSAR" });
   }
   // La lista es un objeto reutilizable (LISTAS-OBJETO.md): columnas, carga inicial y «Abrir» van en ella.
-  hijos.push({ id: "rejilla", tipo: "lista", props: { lista, entradas: {} } } as Nodo);
+  hijos.push({ id: "rejilla", tipo: "lista", props: { lista, entradas: {}, ...(ficha ? { textoNuevo: "+ Nuevo" } : {}) } } as Nodo);
   return base(d, {} as Pagina["fuentes"], hijos, ev);
 }
 

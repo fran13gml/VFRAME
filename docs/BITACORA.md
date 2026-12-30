@@ -5,6 +5,24 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Lista (U4) y lo pendiente de la ficha ERP
+
+- **Ficha ERP, lo pendiente:**
+  - **Errores junto a cada campo:** el servidor dice de qué nodo es cada error (`Aviso.nodo` y `mensaje`; `Grabacion.porCampo`). El campo se marca con borde rojo, `aria-invalid` y el mensaje debajo, y la marca se quita al escribir. Arriba sale un resumen con enlaces que llevan al campo. Las fichas ERP usan `noValidate`: los obligatorios los dice el servidor, no el globo del navegador.
+  - **Esc** vuelve atrás y, si hay cambios, pregunta («Salir sin guardar» / «Seguir editando»). No actúa con una ventana o un menú abiertos ni dentro de una ventana.
+  - **Número de líneas en su pestaña:** las líneas lo publican en `data-lineas` y la ficha lo vigila.
+- **Lista:**
+  - **Siempre a la vista:** la búsqueda (más ancha), Filtros y el botón principal «+ Nuevo…», que es una prop nueva `textoNuevo` y la señal `alNuevo` en la rejilla y en el nodo lista.
+  - **En «⋯»:** vistas guardadas, Exportar y Columnas. Siguen montadas, así que no pierden su estado. Esc cierra el menú.
+  - **«Mostrando: …»** es un chip bajo la barra. Los filtros activos ya eran chips con ✕.
+  - **Lista vacía:** si no hay registros, «Sin registros» lleva su botón «Nuevo» al lado.
+  - **Fila destacada al pasar** y pie de totales en negrita.
+- **Generación:**
+  - las páginas lista+ficha ponen «+ Nuevo» en la barra de la lista, conectado a `alNuevo`, en vez de un botón suelto;
+  - las listas generadas suman al pie los importes y las cantidades (`ColumnaLista.total`). Los precios y los stocks no suman.
+- **Pruebas:** las de vistas y columnas abren «⋯» primero (`abrirMasLista`). Nuevas pruebas de la barra (`listas.spec.ts`) y de la ficha (errores, Esc y líneas).
+- **Pendiente:** la vista guardada activa no se ve si «⋯» está cerrado (solo «Mostrando»). Se podría añadir un chip «Vista: X».
+
 ## 2026-12-30 · Ficha de calidad ERP (U3) y tema por defecto de las apps
 
 - **Formulario con `disposicion: "erp"`:**

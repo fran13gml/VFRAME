@@ -29,6 +29,32 @@ test.describe("ficha ERP (U3)", () => {
     await expect(ficha.getByRole("menuitem", { name: "Eliminar" })).toBeVisible();
   });
 
+  test("errores junto al campo, Esc avisa si hay cambios y las líneas cuentan en su pestaña", async ({ page }) => {
+    await page.goto(`${RUNTIME}/ficha-erp/1`);
+    const ficha = page.locator(".ficha-erp");
+    // Las líneas van en su pestaña, con la cuenta.
+    const pestana = ficha.getByRole("tab", { name: /Líneas/ });
+    await expect(pestana.locator(".ficha-erp-cuenta-pestana")).toHaveText(/^\d+$/);
+    // Obligatorio vacío: el error sale junto al campo y en el resumen; al escribir, se va.
+    await page.locator("[data-nodo='campo_nom_tpv'] input").fill("");
+    await page.keyboard.press("Control+s");
+    const campo = page.locator("[data-nodo='campo_nom_tpv']");
+    await expect(campo).toHaveAttribute("data-error-campo", "es obligatorio");
+    await expect(campo.locator("input")).toHaveAttribute("aria-invalid", "true");
+    await expect(ficha.locator(".ficha-errores")).toContainText("es obligatorio");
+    await ficha.locator(".ficha-errores").getByRole("button").click();
+    await expect(campo.locator("input")).toBeFocused();
+    await page.keyboard.type("TPV");
+    await expect(campo).not.toHaveAttribute("data-error-campo");
+    // Esc con cambios: pregunta; «Seguir editando» se queda.
+    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("Escape");
+    const pregunta = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+    await expect(pregunta).toContainText("Hay cambios sin guardar");
+    await pregunta.getByRole("button", { name: "Seguir editando" }).click();
+    await expect(page).toHaveURL(/ficha-erp\/1/);
+  });
+
   test("alta: «Nuevo registro» y chip «Nuevo»", async ({ page }) => {
     await page.goto(`${RUNTIME}/ficha-erp`);
     const ficha = page.locator(".ficha-erp");

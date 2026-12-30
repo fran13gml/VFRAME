@@ -3,8 +3,25 @@
   "ruta": "/listas-prueba",
   "titulo": "Listas reutilizables",
   "fuentes": {},
-  "manejadores": {},
-  "conexiones": [],
+  "manejadores": {
+    "NUEVO_ARTICULO": {
+      "lenguaje": "velneo",
+      "variables": {},
+      "instrucciones": [
+        {
+          "cmd": "navegar",
+          "pagina": "ficha_erp"
+        }
+      ]
+    }
+  },
+  "conexiones": [
+    {
+      "control": "buscador",
+      "senal": "alNuevo",
+      "manejador": "NUEVO_ARTICULO"
+    }
+  ],
   "raiz": {
     "id": "principal",
     "tipo": "seccion",
@@ -17,7 +34,8 @@
           "entradas": {
             "MINIMO": "50"
           },
-          "titulo": "Artículos"
+          "titulo": "Artículos",
+          "textoNuevo": "+ Nuevo artículo"
         }
       }
     ]

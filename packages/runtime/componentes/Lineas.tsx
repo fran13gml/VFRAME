@@ -258,7 +258,7 @@ export function LineasCliente(p: {
   );
 
   return (
-    <div className="vf-lineas-caja">
+    <div className="vf-lineas-caja" data-lineas={p.datos.filas.length}>
       {p.titulo && <h3 className="vf-lineas-titulo">{p.titulo}</h3>}
       <div className="vf-lineas-scroll">
         <table ref={tabla} className="vf-lineas-tabla">

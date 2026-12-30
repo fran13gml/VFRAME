@@ -50,3 +50,24 @@ test.describe("listas reutilizables", () => {
     await expect(vista.locator(".propios-item")).toHaveCount(2);
   });
 });
+
+test.describe("barra de la lista (U4)", () => {
+  test("a la vista buscar, filtros y «Nuevo»; vistas, columnas y exportar en «⋯»; «Mostrando» como chip", async ({ page }) => {
+    await page.goto(`${RUNTIME}/listas-prueba`);
+    const barra = page.locator("[data-nodo='buscador'] .herramientas-rejilla");
+    await expect(barra.getByRole("button", { name: "+ Nuevo artículo" })).toBeVisible();
+    const mas = barra.getByRole("button", { name: /Más opciones de la lista/ });
+    await expect(mas).toHaveAttribute("aria-expanded", "false");
+    await expect(barra.locator(".lista-mas-panel")).toBeHidden();
+    await mas.click();
+    await expect(barra.locator(".lista-mas-panel")).toBeVisible();
+    await expect(barra.locator(".lista-mas-panel a.exportar")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(barra.locator(".lista-mas-panel")).toBeHidden();
+    await expect(page.locator("[data-nodo='buscador'] .vf-mostrando-chip")).toContainText("Mostrando:");
+    // «Nuevo» abre la ficha vacía (el manejador conectado a «Al pulsar «Nuevo»»).
+    await barra.getByRole("button", { name: "+ Nuevo artículo" }).click();
+    await page.waitForURL(/ficha-erp$/);
+    await expect(page.locator(".ficha-erp-titulo")).toHaveText("Nuevo registro");
+  });
+});

@@ -25,6 +25,7 @@ import { FijarColumnas } from "./FijarColumnas";
 import { FiltroCabecera } from "./FiltroCabecera";
 import { BotonPagina } from "./BotonPagina";
 import { FormularioCliente } from "./FormularioCliente";
+import { BotonNuevoLista, MasOpcionesLista } from "./HerramientasLista";
 import { Controlado } from "./eventos/Controlado";
 import { alineacion, formatear } from "./formato";
 import { rutaMaestro, valoresIniciales, valoresInicialesDeLogica, COMPONENTES_CAMPO, construirRuta, cumpleCondicion, evaluarValor, PLANTILLAS_TARJETA, type ResultadoPanel, ATAJOS_PANEL, controlDeFiltro, ETIQUETAS_ATAJO_PANEL, type FiltroPanel } from "@velneo-builder/modelo";
@@ -232,6 +233,8 @@ interface PropsRejilla {
   vistas?: VistaDecl[];
   seleccion?: "ninguna" | "una" | "varias";
   variableSeleccion?: string;
+  /** Texto del botón principal de la barra («+ Nuevo»); dispara «alNuevo». */
+  textoNuevo?: string;
 }
 
 function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
@@ -377,17 +380,14 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
     <div className={clases("rejilla", estado) + densidad + (nodo.props?.rayas === true ? " vf-rejilla-rayas" : "") + (nodo.props?.densa === true ? " vf-rejilla-densa" : "")} data-nodo={nodo.id}>
       {pestanas}
       {formBusqueda}
-      {(vista.id ? vista.mostrando : p.mostrando) && (
-        <p className="vf-mostrando" title="Lo que trae la lista al abrirse; busca o filtra para ver otros registros">
-          Mostrando: {vista.id ? vista.mostrando : p.mostrando}
-        </p>
-      )}
       <div className="herramientas-rejilla">
         {(busqueda.length > 0 || filtros.length > 0) && (
           <Suspense>
             <BarraRejilla fuente={p.fuente} busqueda={busqueda} filtros={filtros} activos={usuario?.activos ?? []} avisos={usuario?.avisos ?? []} />
           </Suspense>
         )}
+        {(vistasUsuario || exportable || panelColumnas) && (
+        <MasOpcionesLista>
         {vistasUsuario && (
           <Suspense>
             <MisVistas
@@ -411,7 +411,15 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
           </a>
         )}
         {panelColumnas}
+        </MasOpcionesLista>
+        )}
+        {p.textoNuevo && <BotonNuevoLista nodo={nodo.id} texto={p.textoNuevo} activo={estado.activo && !estado.soloLectura} />}
       </div>
+      {(vista.id ? vista.mostrando : p.mostrando) && (
+        <p className="vf-mostrando" title="Lo que trae la lista al abrirse; busca o filtra para ver otros registros">
+          <span className="vf-mostrando-chip">Mostrando: {vista.id ? vista.mostrando : p.mostrando}</span>
+        </p>
+      )}
       <SeleccionRejilla
         control={nodo.id}
         modo={p0.seleccion ?? "ninguna"}
@@ -472,6 +480,8 @@ function Rejilla({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estad
             <tr>
               <td colSpan={cols.length + 1 + (conSeleccion ? 1 : 0)} className="vacio">
                 {datos?.esperando ? "Busca o filtra para ver resultados" : usuario?.activos.length ? "Ningún registro cumple los filtros" : "Sin registros"}
+                {/* Estado vacío con una acción (UX §2.4): crear el primero. */}
+                {!datos?.esperando && !usuario?.activos.length && p.textoNuevo && <BotonNuevoLista nodo={nodo.id} texto={p.textoNuevo} activo={estado.activo && !estado.soloLectura} vacia />}
               </td>
             </tr>
           )}

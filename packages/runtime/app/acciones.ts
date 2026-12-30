@@ -43,6 +43,9 @@ function recortar(c: Contexto, fuente: string, tabla: string, r: Registro | null
 export interface Aviso {
   tipo: "exito" | "info" | "aviso" | "error";
   texto: string;
+  /** Si el aviso es de un campo: su nodo y el mensaje corto, para enseñarlo junto al campo. */
+  nodo?: string;
+  mensaje?: string;
 }
 
 /** Resultado de guardar o eliminar: el registro (tras grabar, o el borrado) o los avisos de por qué no. */
@@ -171,7 +174,7 @@ export async function guardarFormulario(datos: FormData): Promise<RespuestaFicha
     const g = actual
       ? grabacionConcurrente(campos, leer, presente, actual, leerOriginal(datos), new Set(String(datos.get("__forzar") ?? "").split(",").filter(Boolean)))
       : { ...prepararGrabacion(campos, leer, presente, null), conflictos: [] };
-    if (g.errores.length) return { ok: false, avisos: g.errores.map((texto) => ({ tipo: "error" as const, texto })) };
+    if (g.errores.length) return { ok: false, avisos: g.errores.map((texto, i) => ({ tipo: "error" as const, texto, ...("porCampo" in g && g.porCampo?.[i] ? g.porCampo[i] : {}) })) };
     if (g.conflictos.length)
       return {
         ok: false,
@@ -187,7 +190,7 @@ export async function guardarFormulario(datos: FormData): Promise<RespuestaFicha
       // En un número, 0 es «sin elegir» (puntero vacío).
       const elegido = v === null || v === undefined || (cf.def?.tipo === "numero" && v === 0) ? "" : String(v);
       const ok = await valorPermitido(c.app, prOp, c.rol, { ...c.valores, fila }, elegido);
-      if (!ok) return fallo(`${cf.etiqueta}: lo elegido no es una de las opciones`);
+      if (!ok) return { ok: false, avisos: [{ tipo: "error", texto: `${cf.etiqueta}: lo elegido no es una de las opciones`, nodo: cf.nodo.id, mensaje: "lo elegido no es una de las opciones" }] };
     }
 
     if (ficha.clave && Object.keys(g.cambios).length === 0) return { ok: true, registro: await recortarConMaestros(c, velneo, String(c.nodo.props?.fuente), ficha.fuente.tabla, actual), sinCambios: true };

@@ -616,7 +616,8 @@ export type CargaLista = z.infer<typeof CargaLista>;
 
 export const ColumnaLista = z.union([
   z.string().regex(/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){0,3}$/),
-  z.object({ campo: z.string().regex(/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){0,3}$/), titulo: z.string().optional(), ancho: z.number().optional() }),
+  // total: el pie de la lista (importes y cantidades, UX §2.2). Mismos valores que en la rejilla, sin «fórmula».
+  z.object({ campo: z.string().regex(/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){0,3}$/), titulo: z.string().optional(), ancho: z.number().optional(), total: z.enum(["suma", "media", "cuenta", "minimo", "maximo"]).optional() }),
 ]);
 
 export const Lista = z.object({

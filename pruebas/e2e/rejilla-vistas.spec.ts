@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { consulta, expect, RUNTIME, test } from "./apoyo";
+import { consulta, expect, RUNTIME, test, abrirMasLista } from "./apoyo";
 // @ts-expect-error módulo .mjs sin tipos
 import { CARPETA_PREFERENCIAS } from "./rutas.mjs";
 
@@ -43,19 +43,23 @@ test.describe("rejilla: búsquedas, vistas, selección, columnas y mis vistas", 
 
   test("columnas del usuario: quitar, añadir (sin campos prohibidos), mover, ancho; se recuerdan", async ({ page }) => {
     await page.goto(`${RUNTIME}/articulos`);
-    await expect(page.locator(".personalizar")).toBeVisible();
+    await expect(page.locator(".personalizar")).toBeAttached();
     const inicio = await cabecera(page);
     expect(inicio).toContain("Foto");
+    await abrirMasLista(page);
     await page.click("text=Columnas");
     await page.uncheck(".panel-columnas li:has-text('Foto') input");
     await expect.poll(() => cabecera(page)).not.toContain("Foto");
-    if (!(await page.locator(".panel-columnas").count())) await page.click("text=Columnas");
+    if (!(await page.locator(".panel-columnas").count())) {
+      await abrirMasLista(page);
+      await page.click("text=Columnas");
+    }
     const opciones = await page.locator("[aria-label='Añadir campo'] option").allTextContents();
     expect(opciones.some((o) => /\(EMP\)/.test(o)), "EMP no se ofrece").toBe(false);
     await page.selectOption("[aria-label='Añadir campo']", "NOM_TPV");
     await expect.poll(() => cabecera(page)).toContain("Nombre TPV");
     await page.reload();
-    await expect(page.locator(".personalizar")).toBeVisible();
+    await expect(page.locator(".personalizar")).toBeAttached();
     const recordadas = await cabecera(page);
     expect(recordadas).toContain("Nombre TPV");
     expect(recordadas).not.toContain("Foto");
@@ -65,6 +69,7 @@ test.describe("rejilla: búsquedas, vistas, selección, columnas y mis vistas", 
     const prefs = ficheros.map((f) => readFileSync(join(CARPETA_PREFERENCIAS, f), "utf8")).join("\n");
     expect(prefs).toContain("NOM_TPV");
     expect(prefs).not.toContain('"EMP"');
+    await abrirMasLista(page);
     await page.click("text=Columnas");
     await page.click("text=Restablecer");
     await expect.poll(() => cabecera(page)).toEqual(inicio);
@@ -73,24 +78,27 @@ test.describe("rejilla: búsquedas, vistas, selección, columnas y mis vistas", 
   test("mis vistas: filtro desde la cabecera, guardar, por defecto, original", async ({ page }) => {
     page.on("dialog", (d) => d.accept());
     await page.goto(`${RUNTIME}/articulos`);
-    await expect(page.locator(".mis-vistas")).toBeVisible();
+    await expect(page.locator(".mis-vistas")).toBeAttached();
     await page.click("button[aria-label='Filtrar Código']");
     await page.fill(".popover-filtro input >> nth=0", "2");
     await page.fill(".popover-filtro input >> nth=1", "3");
     await page.click(".popover-filtro >> text=Aplicar");
     await page.waitForURL(/articulos\.f\.ID\.d=2/);
     await expect(page.locator(".rejilla tbody tr")).toHaveCount(2);
+    await abrirMasLista(page);
     await page.click(".mis-vistas > button");
     await page.fill("[aria-label='Nombre de la nueva vista']", "Del 2 al 3");
     await page.click(".nueva-vista button");
     await page.waitForURL(/rejilla\.mv=/);
     await expect(page.locator(".mis-vistas > button")).toContainText("Del 2 al 3");
+    await abrirMasLista(page);
     await page.click(".mis-vistas > button");
     await page.click("text=☆ Usar por defecto");
     await page.waitForTimeout(500);
     await page.goto(`${RUNTIME}/articulos`);
     await expect(page.locator(".rejilla tbody tr")).toHaveCount(2);
     expect(consulta(page)).toContain("");
+    await abrirMasLista(page);
     await page.click(".mis-vistas > button");
     await page.click(".panel-vistas >> text=Original");
     await page.waitForURL(/rejilla\.mv=-/);

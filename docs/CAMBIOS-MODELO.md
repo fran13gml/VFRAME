@@ -324,3 +324,11 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - Tema de serie `vframe` (grafito y coral, cabecera clara y menú oscuro), el primero de la lista: es el que ven las apps **sin** `tema.sistema`.
   - Los demás sistemas siguen montándose sobre el azul de antes (`vframe-azul`), que sigue disponible.
 - **Migración:** ninguna. **Ojo:** una app sin sistema de diseño elegido pasa del azul al grafito y coral. Quien quiera el de antes elige «Azul VFRAME» en Estilo.
+
+## 0.4 — 2026-12-30 (menor) — barra de la lista
+
+**Añadido**
+- `rejilla.props.textoNuevo` y `lista.props.textoNuevo`: el botón principal de la barra. La expansión de la lista lo pasa a la rejilla.
+- Señal `alNuevo` («Al pulsar «Nuevo»») en la rejilla y en el nodo lista.
+- `ColumnaLista` (objeto) admite `total` (`suma`, `media`, `cuenta`, `minimo` o `maximo`).
+- **Migración:** ninguna.

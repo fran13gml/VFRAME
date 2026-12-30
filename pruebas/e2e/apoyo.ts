@@ -91,3 +91,10 @@ export const test = base.extend<{ errores: string[]; ignorarErrores: RegExp[]; l
 
 /** Texto de la URL actual, decodificado (para comprobar parámetros). */
 export const consulta = (p: Page) => decodeURIComponent(new URL(p.url()).search);
+
+/** Las opciones de la lista (vistas, columnas, exportar) van en «⋯» (U4). */
+export async function abrirMasLista(p: import("@playwright/test").Page): Promise<void> {
+  const b = p.locator(".lista-mas-boton").first();
+  await b.waitFor();
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+}

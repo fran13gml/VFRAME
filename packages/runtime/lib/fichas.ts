@@ -128,6 +128,8 @@ export interface Grabacion {
   cambios: CamposGrabar;
   /** Errores para el usuario: "Nombre: es obligatorio". */
   errores: string[];
+  /** Los mismos, con el nodo del campo (para enseñarlos junto a él): { nodo: "campo_name", mensaje: "es obligatorio" }. */
+  porCampo?: { nodo: string; mensaje: string }[];
 }
 
 /**
@@ -143,6 +145,7 @@ export function prepararGrabacion(
 ): Grabacion {
   const cambios: CamposGrabar = {};
   const errores: string[] = [];
+  const porCampo: { nodo: string; mensaje: string }[] = [];
   for (const c of campos) {
     if (!c.def) continue;
     const valorActual = actual ? actual[c.campo] : undefined;
@@ -152,6 +155,7 @@ export function prepararGrabacion(
       const r = convertir(c.def, leer(c.campo));
       if (!r.ok) {
         errores.push(`${c.etiqueta}: ${r.mensaje}`);
+        porCampo.push({ nodo: c.nodo.id, mensaje: r.mensaje });
         continue;
       }
       valor = r.valor;
@@ -162,9 +166,10 @@ export function prepararGrabacion(
     }
     if (c.estado.obligatorio && (vacio(valor) || (c.def.tipo === "numero" && Number(valor) === 0 && leer(c.campo)?.trim() === ""))) {
       errores.push(`${c.etiqueta}: es obligatorio`);
+      porCampo.push({ nodo: c.nodo.id, mensaje: "es obligatorio" });
     }
   }
-  return { cambios, errores };
+  return { cambios, errores, porCampo };
 }
 
 /** Un campo que el usuario cambió y que otra persona también cambió mientras tanto. */

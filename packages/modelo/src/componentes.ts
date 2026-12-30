@@ -504,6 +504,15 @@ export const Imagen = definirComponente({
 
 // ---------------------------------------------------------------- datos
 
+/** Botón «Nuevo» de la barra de una lista (UX-EDITOR-Y-APP.md §2.2): a la derecha de la búsqueda y en la lista vacía. */
+export const SENAL_NUEVO = {
+  id: "alNuevo",
+  nombre: "Al pulsar «Nuevo»",
+  descripcion: "El botón «Nuevo» de la barra de la lista (o de la lista vacía). Lo típico: abrir la ficha vacía.",
+  registro: "ninguno",
+} as const;
+export const PROP_TEXTO_NUEVO = prop.texto({ etiqueta: "Botón «Nuevo»", ayuda: "Texto del botón principal de la barra (p. ej. «+ Nuevo artículo»). Vacío: sin botón. Conecta «Al pulsar «Nuevo»».", grupo: "Barra" });
+
 export const Rejilla = definirComponente({
   tipo: "rejilla",
   nombre: "Rejilla",
@@ -541,9 +550,11 @@ export const Rejilla = definirComponente({
       descripcion: "Doble clic en una fila, o Intro sobre la fila en curso. #CAMPO es esa fila. Lo típico: abrir su ficha.",
       registro: "fila",
     },
+    SENAL_NUEVO,
   ],
   propiedades: z.object({
     fuente: prop.fuente({ etiqueta: "Fuente de datos", tipos: ["lista", "busqueda"], requerida: true, grupo: "Datos" }),
+    textoNuevo: PROP_TEXTO_NUEVO,
     textoVistaPrincipal: prop.texto({ etiqueta: "Pestaña de la fuente principal", ayuda: "Solo se ve si hay más vistas.", defecto: "Todos", grupo: "Vistas" }),
     vistas: prop.lista({
       etiqueta: "Más vistas",

@@ -129,12 +129,17 @@ export function listaDeTabla(t: TablaEsquema, esquema: EsquemaLock | null, o: { 
     const orden = [pz.nombre ?? k];
     carga = pequena || (!buscar.length && !filtros.length) ? { modo: "todo", orden, explicacion: "Todos" } : { modo: "buscarPrimero", orden, explicacion: "Busca para ver resultados" };
   }
+  // Totales al pie (UX §2.2): importes y cantidades suman; precios unitarios y stocks no (no tiene sentido sumarlos).
+  const conTotal = columnas.map((c) => {
+    const def = t.campos.find((x) => x.id === c);
+    return def?.tipo === "numero" && /^(IMP|TOT|CAN|UDS|UNI|KIL|PES|HOR)/i.test(c) && !/^(PRE|PVP)/i.test(c) ? { campo: c, total: "suma" as const } : c;
+  });
   return {
     nombre: o.nombre ?? t.nombre,
     tabla: t.id,
     campoClave: k,
     entradas: {},
-    columnas,
+    columnas: conTotal,
     carga,
     buscar,
     filtros,
