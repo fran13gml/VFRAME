@@ -571,7 +571,7 @@ const conCampos = (n: Nodo): boolean => (n.hijos ?? []).some((h) => COMPONENTES_
 const conPasos = (n: Nodo): boolean => (n.hijos ?? []).some((h) => h.tipo === "pasos" || conPasos(h));
 
 function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
-  const p = nodo.props as { fuente: string; textoGuardar?: string; permitirEliminar?: boolean; textoEliminar?: string; confirmarEliminar?: string };
+  const p = nodo.props as { fuente: string; textoGuardar?: string; permitirEliminar?: boolean; textoEliminar?: string; confirmarEliminar?: string; disposicion?: "simple" | "erp"; campoTitulo?: string };
   const datos = ctx.datos[p.fuente];
   if (!datos) return <div className="aviso aviso-error">Fuente inexistente: {p.fuente}</div>;
   if (datos.error) {
@@ -600,10 +600,54 @@ function Formulario({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; es
       // Una ficha sin nada que escribir (p. ej. un formulario reutilizable que solo enseña datos) no lleva «Guardar».
       soloLectura={estado.soloLectura || !estado.activo || !conCampos(nodo)}
       conPasos={conPasos(nodo)}
+      {...(p.disposicion === "erp" ? { erp: partesErp(nodo, hijo, registro, p.campoTitulo) } : {})}
     >
-      <Hijos nodo={nodo} ctx={hijo} />
+      <Hijos nodo={p.disposicion === "erp" ? { ...nodo, hijos: (nodo.hijos ?? []).filter((h) => parteErp(h) === "datos") } : nodo} ctx={hijo} />
     </FormularioCliente>
   );
+}
+
+/** Ancho en la rejilla de la ficha ERP según el tipo: corto (código, número, fecha, sí/no), medio o largo (textos largos). */
+function anchoCampo(def: CampoEsquema | undefined): "corto" | "medio" | "largo" {
+  if (!def) return "medio";
+  if (def.tipo === "texto") return def.velneo.longitud > 200 ? "largo" : def.velneo.longitud > 0 && def.velneo.longitud <= 12 ? "corto" : "medio";
+  if (def.tipo === "numero" || def.tipo === "fecha" || def.tipo === "hora" || def.tipo === "booleano") return "corto";
+  if (def.tipo === "objeto" || def.tipo === "textoLargo" || def.tipo === "textoEnriquecido") return "largo";
+  return "medio";
+}
+
+/**
+ * Ficha ERP (UX-EDITOR-Y-APP.md §2.1): cada hijo va a una parte. La identificación arriba, los botones principales en
+ * la barra fija, las líneas, la actividad y los documentos en pestañas, «Más datos» plegado y el resto en el cuerpo.
+ */
+const PESTANAS_ERP: Record<string, string> = { subrejilla: "Líneas", actividad: "Actividad", documentos: "Documentos" };
+type ParteErp = "identificacion" | "acciones" | "datos" | "mas" | "pestana";
+function parteErp(h: Nodo): ParteErp {
+  if (h.seccion === "identificacion") return "identificacion";
+  if (h.seccion === "mas") return "mas";
+  if (h.seccion === "importa") return "datos";
+  if (h.tipo === "boton" && (h.props as { variante?: string } | undefined)?.variante === "principal") return "acciones";
+  if (PESTANAS_ERP[h.tipo]) return "pestana";
+  return "datos";
+}
+function partesErp(nodo: Nodo, ctx: ContextoRender, registro: Registro | null, campoTitulo?: string) {
+  const hijos = nodo.hijos ?? [];
+  const de = (parte: ParteErp) => hijos.filter((h) => parteErp(h) === parte);
+  const solo = (hs: Nodo[]) => (hs.length ? <Hijos nodo={{ ...nodo, hijos: hs }} ctx={ctx} /> : null);
+  const valorTitulo = registro && campoTitulo ? registro[campoTitulo] : null;
+  return {
+    titulo: valorTitulo != null && String(valorTitulo).trim() ? String(valorTitulo) : registro ? (ctx.pagina.titulo ?? "Registro") : "Nuevo registro",
+    migas: ctx.pagina.titulo ?? "",
+    acciones: solo(de("acciones")),
+    identificacion: solo(de("identificacion")),
+    mas: solo(de("mas")),
+    nMas: de("mas").length,
+    pestanas: de("pestana").map((h) => ({
+      id: h.id,
+      titulo: String((h.props as { titulo?: string } | undefined)?.titulo || PESTANAS_ERP[h.tipo]),
+      contenido: solo([h])!,
+    })),
+  };
 }
 
 function Campo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado: EstadoNodo }) {
@@ -648,7 +692,7 @@ function Campo({ nodo, ctx, estado }: { nodo: Nodo; ctx: ContextoRender; estado:
     );
   }
   return (
-    <div className={clases(`campo campo-${def?.tipo ?? "desconocido"}`, estado)} data-nodo={nodo.id}>
+    <div className={clases(`campo campo-${def?.tipo ?? "desconocido"} campo-ancho-${anchoCampo(def)}`, estado)} data-nodo={nodo.id}>
       <label htmlFor={id}>
         {etiqueta}
         {editable && estado.obligatorio && <span className="obligatorio"> *</span>}

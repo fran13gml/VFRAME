@@ -4,7 +4,7 @@
  * Señales: antesDeGuardar (se puede cancelar) → graba en el servidor → alGuardar; igual con eliminar.
  */
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { eliminarFormulario, guardarFormulario, type Aviso, type ConflictoFicha } from "@/app/acciones";
 import { useEventos } from "./eventos/Anfitrion";
 import { FichaCtx, leerFicha } from "./eventos/Ficha";
@@ -22,6 +22,16 @@ interface Props {
   soloLectura: boolean;
   /** Con unos Pasos dentro: «Finalizar» del último paso es el que guarda (no se pinta «Guardar»). */
   conPasos?: boolean;
+  /** Ficha ERP (UX-EDITOR-Y-APP.md §2.1): las partes que no van en el cuerpo. Sin esto, la ficha simple de siempre. */
+  erp?: {
+    titulo: string;
+    migas: string;
+    acciones: ReactNode;
+    identificacion: ReactNode;
+    mas: ReactNode;
+    nMas: number;
+    pestanas: { id: string; titulo: string; contenido: ReactNode }[];
+  };
   children: ReactNode;
 }
 
@@ -34,6 +44,22 @@ export function FormularioCliente(p: Props) {
   const [ocupado, setOcupado] = useState<"guardar" | "eliminar" | null>(null);
   /** Campos que otra persona cambió mientras se editaba (concurrencia optimista). */
   const [conflictos, setConflictos] = useState<ConflictoFicha[]>([]);
+  /** Ficha ERP: hay cambios sin guardar (se escribió algo desde que se abrió o se guardó). */
+  const [sucio, setSucio] = useState(false);
+  const [pestana, setPestana] = useState("datos");
+  const [menu, setMenu] = useState(false);
+  // Ficha ERP: Ctrl+S guarda (como en vClient), esté donde esté el foco.
+  useEffect(() => {
+    if (!p.erp || p.soloLectura) return;
+    const h = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        form.current?.requestSubmit();
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [p.erp, p.soloLectura]);
   const senal = (s: string) => ({ control: p.nodo, senal: s });
   const ficha = useMemo(() => ({ leer: () => (form.current ? leerFicha(form.current, p.registro, p.tipos) : { ...(p.registro ?? {}) }), ocupado: ocupado !== null }), [p.registro, p.tipos, ocupado]);
 
@@ -64,6 +90,7 @@ export function FormularioCliente(p: Props) {
       }
       setAvisos([]);
       setConflictos([]);
+      setSucio(false);
       if (r.sinCambios) return notificar("No hay cambios que guardar", "info");
       router.refresh();
       if (ev?.tiene(senal(despues!))) await ev.disparar(senal(despues!), r.registro);
@@ -83,11 +110,8 @@ export function FormularioCliente(p: Props) {
     void correr("guardar");
   };
 
-  return (
-    <FichaCtx.Provider value={ficha}>
-      <div className="ficha" data-nodo={p.nodo}>
-        <form ref={form} onSubmit={enviar} className="ficha-form" aria-busy={ocupado !== null || undefined}>
-          <div className="ficha-campos">{p.children}</div>
+  const mensajes = (
+    <>
           {avisos.map((a, i) => (
             <div key={i} className={`aviso aviso-${a.tipo}`} role={a.tipo === "error" ? "alert" : "status"}>
               {a.texto}
@@ -136,6 +160,105 @@ export function FormularioCliente(p: Props) {
               </div>
             </div>
           )}
+    </>
+  );
+  const eliminar = async () => {
+    const seguro = ev ? await ev.preguntar(p.eliminar!.confirmar, p.eliminar!.texto, "Cancelar") : window.confirm(p.eliminar!.confirmar);
+    if (seguro) void correr("eliminar");
+  };
+
+  if (p.erp) {
+    const e = p.erp;
+    const conPestanas = e.pestanas.length > 0;
+    return (
+      <FichaCtx.Provider value={ficha}>
+        <div className="ficha ficha-erp" data-nodo={p.nodo}>
+          <form ref={form} onSubmit={enviar} className="ficha-form" aria-busy={ocupado !== null || undefined} onInput={() => setSucio(true)} onChange={() => setSucio(true)}>
+            <header className="ficha-erp-cabecera">
+              {e.migas && <div className="ficha-erp-migas">{e.migas}</div>}
+              <div className="ficha-erp-fila">
+                <h2 className="ficha-erp-titulo">{e.titulo}</h2>
+                {p.alta && <span className="ficha-erp-chip ficha-erp-nuevo">Nuevo</span>}
+                {sucio && !p.soloLectura && (
+                  <span className="ficha-erp-chip ficha-erp-sucio" role="status">
+                    Cambios sin guardar
+                  </span>
+                )}
+                <div className="ficha-erp-acciones">
+                  {e.acciones}
+                  {!p.soloLectura && !p.conPasos && (
+                    <button type="submit" className="boton" disabled={ocupado !== null} title="Guardar (Ctrl+S)">
+                      {ocupado === "guardar" ? "Guardando…" : p.textoGuardar} <kbd>Ctrl S</kbd>
+                    </button>
+                  )}
+                  {p.eliminar && !p.alta && !p.soloLectura && (
+                    <div className="ficha-erp-mas-acciones">
+                      <button type="button" className="boton boton-secundario" aria-label="Más acciones" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+                        ⋯
+                      </button>
+                      {menu && (
+                        <div className="ficha-erp-menu" role="menu" onKeyDown={(ev) => ev.key === "Escape" && setMenu(false)}>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="ficha-erp-menu-peligro"
+                            disabled={ocupado !== null}
+                            onClick={() => {
+                              setMenu(false);
+                              void eliminar();
+                            }}
+                          >
+                            {ocupado === "eliminar" ? "Eliminando…" : p.eliminar.texto}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </header>
+            {mensajes}
+            {e.identificacion && <div className="ficha-erp-identificacion">{e.identificacion}</div>}
+            {conPestanas && (
+              <div className="ficha-erp-pestanas" role="tablist" aria-label="Secciones de la ficha">
+                {[{ id: "datos", titulo: "Datos" }, ...e.pestanas].map((t) => (
+                  <button key={t.id} type="button" role="tab" id={`pst-${p.nodo}-${t.id}`} aria-selected={pestana === t.id} aria-controls={`pnl-${p.nodo}-${t.id}`} className={pestana === t.id ? "activa" : ""} onClick={() => setPestana(t.id)}>
+                    {t.titulo}
+                  </button>
+                ))}
+              </div>
+            )}
+            {/* Todas las pestañas siguen montadas (ocultas): lo escrito en cualquiera se guarda con el mismo «Guardar». */}
+            <div className="ficha-erp-panel" role={conPestanas ? "tabpanel" : undefined} id={`pnl-${p.nodo}-datos`} aria-labelledby={conPestanas ? `pst-${p.nodo}-datos` : undefined} hidden={pestana !== "datos"}>
+              <section className="ficha-erp-seccion" aria-label="Lo que importa">
+                <div className="ficha-campos ficha-erp-rejilla">{p.children}</div>
+              </section>
+              {e.mas && (
+                <details className="ficha-erp-seccion ficha-erp-plegable">
+                  <summary>
+                    Más datos <span className="ficha-erp-cuenta">{e.nMas} campos</span>
+                  </summary>
+                  <div className="ficha-campos ficha-erp-rejilla">{e.mas}</div>
+                </details>
+              )}
+            </div>
+            {e.pestanas.map((t) => (
+              <div key={t.id} className="ficha-erp-panel" role="tabpanel" id={`pnl-${p.nodo}-${t.id}`} aria-labelledby={`pst-${p.nodo}-${t.id}`} hidden={pestana !== t.id}>
+                {t.contenido}
+              </div>
+            ))}
+          </form>
+        </div>
+      </FichaCtx.Provider>
+    );
+  }
+
+  return (
+    <FichaCtx.Provider value={ficha}>
+      <div className="ficha" data-nodo={p.nodo}>
+        <form ref={form} onSubmit={enviar} className="ficha-form" aria-busy={ocupado !== null || undefined}>
+          <div className="ficha-campos">{p.children}</div>
+          {mensajes}
           <div className="ficha-botones">
             {!p.soloLectura && !p.conPasos && (
               <button type="submit" className="boton" disabled={ocupado !== null}>
@@ -147,10 +270,7 @@ export function FormularioCliente(p: Props) {
                 type="button"
                 className="boton boton-peligro"
                 disabled={ocupado !== null}
-                onClick={async () => {
-                  const seguro = ev ? await ev.preguntar(p.eliminar!.confirmar, p.eliminar!.texto, "Cancelar") : window.confirm(p.eliminar!.confirmar);
-                  if (seguro) void correr("eliminar");
-                }}
+                onClick={() => void eliminar()}
               >
                 {ocupado === "eliminar" ? "Eliminando…" : p.eliminar.texto}
               </button>

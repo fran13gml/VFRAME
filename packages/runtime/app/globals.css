@@ -1032,3 +1032,54 @@ button.vf-fichero-nombre:hover:not(:disabled) { text-decoration: underline; }
 .vf-firma-botones { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .vf-firma-botones .boton, .vf-cal-navegar .boton, .vf-actividad-nueva .boton { min-height: 32px; }
 .vf-propio-marco { width: 100%; border: 0; display: block; background: transparent; }
+
+/* ---------- ficha ERP (UX-EDITOR-Y-APP.md §2.1) ---------- */
+.ficha-erp { gap: 0; margin-top: 0; }
+.ficha-erp .ficha-form { display: grid; gap: 16px; }
+.ficha-erp-cabecera { position: sticky; top: var(--alto-cabecera, 56px); z-index: 20; background: var(--superficie); padding: 10px 0 12px; border-bottom: 1px solid var(--borde); display: grid; gap: 4px; }
+.ficha-erp-migas { font-size: 0.85em; color: var(--suave); }
+.ficha-erp-fila { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ficha-erp-titulo { margin: 0; font-size: 1.55em; line-height: 1.2; letter-spacing: -0.01em; min-width: 0; overflow-wrap: anywhere; }
+.ficha-erp-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 0.8em; font-weight: 600; }
+.ficha-erp-nuevo { background: var(--principal-suave); color: var(--principal); }
+.ficha-erp-sucio { background: var(--aviso-suave); color: var(--aviso); }
+.ficha-erp-sucio::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: currentColor; }
+.ficha-erp-acciones { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ficha-erp-acciones .boton { min-height: 38px; }
+.ficha-erp-acciones kbd { font: 0.72em ui-monospace, monospace; opacity: 0.85; margin-left: 4px; }
+.ficha-erp-mas-acciones { position: relative; }
+.ficha-erp-mas-acciones > .boton { min-width: 38px; justify-content: center; font-weight: 700; }
+.ficha-erp-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 180px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: 0 10px 24px rgba(0, 0, 0, .14); padding: 4px; z-index: 30; }
+.ficha-erp-menu button { width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: var(--radio-p); cursor: pointer; font: inherit; color: var(--texto); }
+.ficha-erp-menu button:hover { background: var(--hover, var(--superficie-2)); }
+.ficha-erp-menu-peligro { color: var(--error) !important; }
+.ficha-erp-identificacion { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: flex-start; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px 18px; }
+.ficha-erp-identificacion > :not(.controlado), .ficha-erp-identificacion > .controlado > * { flex: 1 1 240px; min-width: 0; }
+.ficha-erp-identificacion > .campo-ancho-corto, .ficha-erp-identificacion > .controlado > .campo-ancho-corto { flex: 0 1 150px; }
+.ficha-erp-pestanas { display: flex; gap: 22px; border-bottom: 1px solid var(--borde); overflow-x: auto; }
+.ficha-erp-pestanas button { border: 0; background: none; padding: 10px 0; font: inherit; font-weight: 500; color: var(--suave); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; min-height: 44px; }
+.ficha-erp-pestanas button.activa { color: var(--texto); font-weight: 600; border-bottom-color: var(--principal); }
+.ficha-erp-panel { display: grid; gap: 14px; }
+.ficha-erp-panel[hidden] { display: none; }
+.ficha-erp-seccion { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 18px 20px; }
+.ficha-erp-plegable > summary { cursor: pointer; font-weight: 600; min-height: 28px; display: flex; align-items: center; gap: 8px; }
+.ficha-erp-plegable[open] > summary { margin-bottom: 14px; }
+.ficha-erp-cuenta { font-weight: 400; color: var(--suave); font-size: 0.9em; }
+/* Cuatro columnas: lo corto (código, número, fecha, sí/no) ocupa una, lo normal dos y los textos largos toda la fila. */
+.ficha-erp-rejilla { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Los hijos pueden ir envueltos en .controlado (display: contents): la celda es lo de dentro. */
+.ficha-erp-rejilla > :not(.controlado), .ficha-erp-rejilla > .controlado > * { grid-column: span 2; }
+.ficha-erp-rejilla > .campo-ancho-corto, .ficha-erp-rejilla > .controlado > .campo-ancho-corto { grid-column: span 1; }
+.ficha-erp-rejilla > .campo-ancho-largo, .ficha-erp-rejilla > .controlado > .campo-ancho-largo { grid-column: 1 / -1; }
+.ficha-erp .campo-numero input, .ficha-erp input.numero { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .ficha-erp-rejilla { grid-template-columns: minmax(0, 1fr); }
+  .ficha-erp-rejilla > :not(.controlado), .ficha-erp-rejilla > .controlado > * { grid-column: 1 / -1 !important; }
+  /* En el móvil, las acciones van en una barra fija abajo (U5) y la cabecera no se pega arriba. */
+  .ficha-erp-cabecera { position: static; }
+  .ficha-erp-acciones { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--superficie); border-top: 1px solid var(--borde); justify-content: flex-end; }
+  .ficha-erp-acciones .boton { min-height: 44px; }
+  .ficha-erp-acciones kbd { display: none; }
+  .ficha-erp-menu { top: auto; bottom: calc(100% + 6px); }
+  .ficha-erp .ficha-form { padding-bottom: 76px; }
+}

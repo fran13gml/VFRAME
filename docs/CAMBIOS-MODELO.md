@@ -309,3 +309,18 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - Esbozo de la IA: `contextosNuevos` y `logicaNueva`.
 - `ContextoValores.contextosDatos`: solo lo pone el servidor; no se ve en las fórmulas.
 - **Migración:** ninguna.
+
+## 0.4 — 2026-12-30 (menor) — ficha ERP y tema por defecto
+
+**Añadido**
+- `formulario.props.disposicion`: `"simple"` (por defecto, la ficha de siempre) o `"erp"`:
+  - cabecera fija con el título del registro, «Cambios sin guardar», Guardar (Ctrl+S) y «⋯» con Eliminar;
+  - identificación arriba y «Más datos» plegado;
+  - las líneas, la actividad y los documentos en pestañas;
+  - los botones `variante: "principal"` en la barra.
+- `formulario.props.campoTitulo`: el campo del registro que da el título de la ficha ERP.
+- Común a todos los nodos: `seccion` (`identificacion`, `importa` o `mas`). Solo tiene efecto en los hijos directos de una ficha ERP; sin él, «importa».
+- Las fichas nuevas (asistente, plantillas e IA) salen en disposición ERP. Las existentes no cambian.
+- Tema de serie `vframe` (grafito y coral, cabecera clara y menú oscuro), el primero de la lista: es el que ven las apps **sin** `tema.sistema`.
+  - Los demás sistemas siguen montándose sobre el azul de antes (`vframe-azul`), que sigue disponible.
+- **Migración:** ninguna. **Ojo:** una app sin sistema de diseño elegido pasa del azul al grafito y coral. Quien quiera el de antes elige «Azul VFRAME» en Estilo.

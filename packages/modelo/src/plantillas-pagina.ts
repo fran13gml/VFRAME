@@ -17,7 +17,7 @@ import type { Contexto, Lista, ReglaLogica } from "./esquemas.js";
 import { camposFijados, camposPorPerfil, perfilCampos } from "./contextos.js";
 import { encajarRuta } from "./rutas.js";
 import { idLibre } from "./operaciones.js";
-import type { Nodo, Pagina } from "./esquemas.js";
+import type { Nodo, Pagina, SeccionFicha } from "./esquemas.js";
 
 export type TipoPlantilla = "blanco" | "lista" | "ficha" | "listaFicha";
 
@@ -144,6 +144,16 @@ function paginaLista(d: DatosNuevaPagina, t: TablaEsquema, ficha: { id: string }
   return base(d, {} as Pagina["fuentes"], hijos, ev);
 }
 
+/** Campos que van en el cuerpo de una ficha ERP; el resto, plegados en «Más datos». */
+export const MAX_IMPORTA = 8;
+
+/** El campo que da nombre al registro (título de la ficha ERP): NAME o el primer texto «nombre/descripción». */
+export function campoTituloDe(t: TablaEsquema, campos: readonly string[]): string | undefined {
+  const def = (id: string) => t.campos.find((c) => c.id === id);
+  const textos = campos.filter((c) => def(c)?.tipo === "texto");
+  return textos.find((c) => c === "NAME") ?? textos.find((c) => /NOM|NAME|DESC|TITULO/i.test(c)) ?? textos[0];
+}
+
 function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: string }, t: TablaEsquema, lista: { id: string } | null): Pagina {
   const clave = campoClave(t);
   const hijos: Nodo[] = [];
@@ -181,10 +191,19 @@ function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: s
     : perfilCampos(t, [], [], undefined, reglas);
   const elegidos = conPerfil ? camposPorPerfil(t, perfil) : camposFicha(t);
   const obligatorios = new Set(reglas.flatMap((r) => (r.efecto!.tipo === "campoObligatorio" ? [r.efecto!.campo] : [])));
-  const campos: Nodo[] = (elegidos.includes(clave) ? elegidos : [clave, ...elegidos]).map((c) =>
+  // Ficha ERP (UX-EDITOR-Y-APP.md §2.1): identificación arriba (clave, el campo del título y una referencia),
+  // lo que importa en el cuerpo (los 8 primeros del perfil) y el resto plegado en «Más datos».
+  const ordenados = elegidos.includes(clave) ? elegidos : [clave, ...elegidos];
+  const titulo = campoTituloDe(t, ordenados);
+  const referencia = ordenados.find((c) => c !== clave && c !== titulo && /^(REF|COD_?BAR|EAN|NIF|CIF|DNI|MATRICULA)/i.test(c));
+  const identificacion = new Set([clave, titulo, referencia].filter((c): c is string => !!c));
+  const resto = ordenados.filter((c) => !identificacion.has(c));
+  const seccionDe = (c: string): SeccionFicha => (identificacion.has(c) ? "identificacion" : resto.indexOf(c) < MAX_IMPORTA ? "importa" : "mas");
+  const conSeccion = (n: Nodo, c: string): Nodo => (seccionDe(c) === "importa" ? n : { ...n, seccion: seccionDe(c) });
+  const campos: Nodo[] = [...ordenados.filter((c) => identificacion.has(c)), ...resto].map((c) =>
     c === clave
-      ? ({ id: `campo_${c.toLowerCase()}`, tipo: "campo", visibleSi: `!isEmpty(#${c})`, soloLecturaSi: "true", props: { campo: c } } as Nodo)
-      : ({ id: `campo_${c.toLowerCase()}`, ...nodoParaCampo(esquema, t, c), ...(obligatorios.has(c) ? { obligatorioSi: "true" } : {}) } as Nodo),
+      ? conSeccion({ id: `campo_${c.toLowerCase()}`, tipo: "campo", visibleSi: `!isEmpty(#${c})`, soloLecturaSi: "true", props: { campo: c } } as Nodo, c)
+      : conSeccion({ id: `campo_${c.toLowerCase()}`, ...nodoParaCampo(esquema, t, c), ...(obligatorios.has(c) ? { obligatorioSi: "true" } : {}) } as Nodo, c),
   );
   // Componentes que pide la lógica de negocio («toda entrega lleva la firma»).
   for (const r of reglas) {
@@ -223,6 +242,8 @@ function paginaFicha(d: DatosNuevaPagina & { id: string; ruta: string; titulo: s
     tipo: "formulario",
     props: {
       fuente: "registro",
+      disposicion: "erp",
+      ...(titulo ? { campoTitulo: titulo } : {}),
       permitirEliminar: true,
       confirmarEliminar: "¿Eliminar este registro? No se puede deshacer.",
       ...valoresUsuario(t),

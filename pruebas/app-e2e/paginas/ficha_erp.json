@@ -1,0 +1,35 @@
+{
+  "id": "ficha_erp",
+  "ruta": "/ficha-erp/:clave?",
+  "titulo": "Ficha ERP",
+  "fuentes": {
+    "registro": { "tipo": "registro", "tabla": "ART_M", "clave": "param.clave", "campoClave": "ID" }
+  },
+  "manejadores": {
+    "REVISAR": { "lenguaje": "velneo", "variables": {}, "instrucciones": [{ "cmd": "notificar", "texto": "'Revisado'", "tipo": "exito" }] }
+  },
+  "conexiones": [{ "control": "revisar", "senal": "alPulsar", "manejador": "REVISAR" }],
+  "raiz": {
+    "id": "principal",
+    "tipo": "seccion",
+    "hijos": [
+      {
+        "id": "ficha",
+        "tipo": "formulario",
+        "props": { "fuente": "registro", "disposicion": "erp", "campoTitulo": "NAME", "permitirEliminar": true },
+        "hijos": [
+          { "id": "revisar", "tipo": "boton", "props": { "texto": "Revisar", "variante": "principal" } },
+          { "id": "campo_id", "tipo": "campo", "seccion": "identificacion", "visibleSi": "!isEmpty(#ID)", "soloLecturaSi": "true", "props": { "campo": "ID" } },
+          { "id": "campo_name", "tipo": "campo", "seccion": "identificacion", "props": { "campo": "NAME" } },
+          { "id": "campo_ref", "tipo": "campo", "seccion": "identificacion", "props": { "campo": "REF" } },
+          { "id": "campo_pvp", "tipo": "campo", "props": { "campo": "PVP" } },
+          { "id": "campo_stk_min", "tipo": "campo", "props": { "campo": "STK_MIN" } },
+          { "id": "campo_baj_min", "tipo": "campo", "props": { "campo": "BAJ_MIN" } },
+          { "id": "campo_nom_tpv", "tipo": "campo", "props": { "campo": "NOM_TPV" } },
+          { "id": "campo_cod_bar", "tipo": "campo", "seccion": "mas", "props": { "campo": "COD_BAR" } },
+          { "id": "campo_und", "tipo": "campo", "seccion": "mas", "props": { "campo": "UND" } }
+        ]
+      }
+    ]
+  }
+}

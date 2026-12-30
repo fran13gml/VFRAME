@@ -4,7 +4,7 @@ import { contraste, cssTema, paletaDePixeles, derivarOscuro, resolverTema, Siste
 describe("temas (ESTILOS.md)", () => {
   it("sin tema: el azul de siempre, claro; el formato antiguo sigue valiendo", () => {
     const { tema } = resolverTema(undefined);
-    expect(tema.claro.principal).toBe("#185fa5");
+    expect(tema.claro.principal).toBe("#c2410c");
     expect(tema.modo).toBe("claro");
     const viejo = resolverTema(TemaApp.parse({ base: "oscuro", colorPrincipal: "#aa3300" })).tema;
     expect(viejo.claro.principal).toBe("#aa3300");

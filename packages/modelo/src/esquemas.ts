@@ -405,7 +405,15 @@ export interface PropiedadesComunes {
   tamano?: Tamano;
   /** Posición dentro de un layout «libre». */
   posicion?: Posicion;
+  /**
+   * Sección de una ficha ERP (formulario con disposición «erp», UX-EDITOR-Y-APP.md §2.1): «identificacion» va en la
+   * fila de arriba, «importa» (por defecto) en el cuerpo y «mas» plegado en «Más datos». Fuera de una ficha ERP no hace nada.
+   */
+  seccion?: SeccionFicha;
 }
+
+export const SECCIONES_FICHA = ["identificacion", "importa", "mas"] as const;
+export type SeccionFicha = (typeof SECCIONES_FICHA)[number];
 
 const propiedadesComunes = {
   roles: z.array(idNodo).optional(),
@@ -417,6 +425,7 @@ const propiedadesComunes = {
   estiloSi: z.array(EstiloCondicional).optional(),
   tamano: Tamano.optional(),
   posicion: Posicion.optional(),
+  seccion: z.enum(SECCIONES_FICHA).optional(),
 };
 
 export interface Nodo extends PropiedadesComunes {

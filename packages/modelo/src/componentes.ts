@@ -667,6 +667,15 @@ export const Formulario = definirComponente({
   ],
   propiedades: z.object({
     fuente: prop.fuente({ etiqueta: "Registro", tipos: ["registro"], requerida: true, grupo: "Datos", ayuda: "Fuente de tipo registro. Clave vacía = alta." }),
+    disposicion: prop.opciones({
+      etiqueta: "Disposición",
+      opciones: ["simple", "erp"],
+      etiquetas: { simple: "Simple (una columna)", erp: "Ficha ERP (cabecera fija, secciones y pestañas)" },
+      defecto: "simple",
+      grupo: "Aspecto",
+      ayuda: "ERP: título con el registro, Guardar siempre a la vista (Ctrl+S), identificación arriba, «Más datos» plegado y las líneas en pestañas.",
+    }),
+    campoTitulo: prop.campo({ etiqueta: "Campo del título", de: "ficha", grupo: "Aspecto", ayuda: "En la ficha ERP, el título es este campo del registro (p. ej. NAME)." }),
     textoGuardar: prop.texto({ etiqueta: "Texto de Guardar", defecto: "Guardar", min: 1, grupo: "Botones" }),
     permitirEliminar: prop.booleano({ etiqueta: "Permitir eliminar", defecto: false, grupo: "Botones" }),
     textoEliminar: prop.texto({ etiqueta: "Texto de Eliminar", defecto: "Eliminar", min: 1, grupo: "Botones", avanzada: true }),

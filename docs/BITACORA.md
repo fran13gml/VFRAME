@@ -5,6 +5,29 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · Ficha de calidad ERP (U3) y tema por defecto de las apps
+
+- **Formulario con `disposicion: "erp"`:**
+  - **Cabecera fija:** migas (la página), título con el valor del registro (`campoTitulo`, p. ej. NAME; «Nuevo registro» en un alta, con el chip «Nuevo») y «Cambios sin guardar» en cuanto se escribe.
+  - **Barra de la cabecera:** los botones `principal`, Guardar con Ctrl+S y «⋯» con Eliminar.
+  - **Cuerpo:** identificación arriba (`seccion: "identificacion"`) y lo que importa en una rejilla de 4 columnas, con anchos por tipo: corto (código, número, fecha, sí/no) una columna, medio dos y textos largos la fila entera.
+  - **«Más datos» plegado** (`seccion: "mas"`).
+  - **Pestañas Datos | Líneas | Actividad | Documentos:** las subrejillas, la actividad y los documentos van solos en pestañas. Todo sigue montado, así que un solo Guardar graba todo.
+  - **Avisos al guardar arriba.**
+  - **En el móvil (< 720 px):** una columna y las acciones en una barra fija abajo (adelanta parte de U5).
+- **Generación:**
+  - Las fichas nuevas de plantillas, asistente e IA salen en ERP: identificación (clave, nombre y una referencia), las 8 primeras del perfil en el cuerpo y el resto en «Más datos».
+  - El prompt de la IA lo sabe.
+- **Editor:** en un hijo directo de una ficha ERP, el panel ofrece «En la ficha ERP › Sección».
+- **Tema de serie `vframe` (grafito y coral)** para las apps sin sistema de diseño. Los demás sistemas siguen sobre el azul de antes. Anotado en CAMBIOS-MODELO, con el aviso de que las apps sin sistema cambian de color.
+- **Pruebas:**
+  - modelo: `ficha-erp.test.ts`;
+  - punta a punta: `ficha-erp.spec.ts`, con la página nueva `ficha_erp` en la app de pruebas (`/ficha-erp/:clave?`).
+- **Pendiente:**
+  - Esc para volver avisando si hay cambios;
+  - errores junto a cada campo (hoy, resumen arriba);
+  - el número de líneas en la pestaña.
+
 ## 2026-12-30 · Selector de comandos por carpetas (dentro de U3)
 
 - **Petición de Frankie:** «aparecen todos apelotonados en vez de en carpetas como en vDevelop». El selector (Mayús+F4, Insert o «+ Comando») era una sola lista larga de 136 comandos, con los grupos en el orden en que se registraron.

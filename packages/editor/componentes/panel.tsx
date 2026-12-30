@@ -165,6 +165,26 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
         );
       })()}
 
+      {(() => {
+        // Hijo directo de una ficha ERP: en qué sección va (UX-EDITOR-Y-APP.md §2.1).
+        const camino = caminoA(pagina.raiz, nodo.id);
+        const padre = camino && camino.length > 1 ? camino[camino.length - 2]! : null;
+        if (padre?.tipo !== "formulario" || (padre.props as { disposicion?: string } | undefined)?.disposicion !== "erp") return null;
+        return (
+          <Grupo titulo="En la ficha ERP">
+            <label className="prop">
+              <span className="prop-etiqueta">Sección</span>
+              <select className="entrada" aria-label="Sección de la ficha" value={nodo.seccion ?? "importa"} onChange={(e) => cambiar(["seccion"], e.target.value === "importa" ? undefined : e.target.value, "Sección de la ficha")}>
+                <option value="identificacion">Identificación (arriba)</option>
+                <option value="importa">Lo que importa (cuerpo)</option>
+                <option value="mas">Más datos (plegado)</option>
+              </select>
+              <small className="prop-ayuda">Las líneas, la actividad y los documentos van solos en pestañas; los botones principales, en la barra.</small>
+            </label>
+          </Grupo>
+        );
+      })()}
+
       <Grupo titulo="Seguridad y condiciones" plegado={!(nodo.roles || nodo.visibleSi || nodo.activoSi || nodo.soloLecturaSi || nodo.obligatorioSi || nodo.estiloSi)}>
         {(Object.keys(EDITOR_COMUNES) as (keyof typeof EDITOR_COMUNES)[])
           .filter((k) => k !== "estiloSi" && (!EDITOR_COMUNES[k].soloEditables || decl.editable))
