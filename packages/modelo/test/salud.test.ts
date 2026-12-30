@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clasificarProblema, saludApp } from "../src/salud";
+import { clasificarProblema, saludApp } from "../src/salud.js";
 
 const aviso = (mensaje: string, donde = "paginas/a.json") => ({ nivel: "aviso" as const, mensaje, donde });
 const error = (mensaje: string, donde = "paginas/a.json") => ({ nivel: "error" as const, mensaje, donde });
