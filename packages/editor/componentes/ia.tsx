@@ -12,6 +12,7 @@ import { accionActualizarEsquema, accionGastoIA, enviarBorrador } from "@/app/ac
 import { useEditor } from "./estado";
 import { descargarTexto } from "@/lib/descargar";
 import { Ventana } from "./ventana";
+import { aceptarPropuestaIA, EVENTO_FOCO_IA } from "./pedir-ia";
 import { PreguntasChat, respuestasComoMensaje, type PreguntaChat } from "./opciones-chat";
 
 /** Otras partes del editor (la vista Plan) abren el chat con una petición: `pedirIA("…")`. */
@@ -101,7 +102,17 @@ export function BotonIA() {
       setAbierto(true);
     };
     window.addEventListener(EVENTO_PEDIR_IA, f);
-    return () => window.removeEventListener(EVENTO_PEDIR_IA, f);
+    // Ctrl+I donde no hay caja de la IA (ninguna la ha atendido): el chat grande.
+    const foco = (ev: Event) => {
+      setTimeout(() => {
+        if (!(ev as CustomEvent<{ atendido: boolean }>).detail.atendido) setAbierto(true);
+      }, 0);
+    };
+    window.addEventListener(EVENTO_FOCO_IA, foco);
+    return () => {
+      window.removeEventListener(EVENTO_PEDIR_IA, f);
+      window.removeEventListener(EVENTO_FOCO_IA, foco);
+    };
   }, []);
   return (
     <>
@@ -221,18 +232,14 @@ function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setC
   };
 
   const aceptar = (p: Propuesta) => {
-    // Comprobar antes que encaja en la app actual (pudo cambiar mientras la IA pensaba).
-    try {
-      aplicarOperaciones(ed.app, p.ops);
-    } catch (e) {
-      setChat((c) => [...c, { rol: "asistente", tipo: "error", texto: `La app ha cambiado mientras tanto y la propuesta ya no encaja (${e instanceof Error ? e.message : String(e)}). Vuelve a pedirla.` }]);
-      return;
-    }
-    const pagina = p.creadas[0] ?? p.tocadas[0];
     // Lo que pide en Velneo (procesos con su JS, campos, índices…) queda en la app hasta que el esquema lo tenga:
     // así la revisión del conjunto lo junta todo y no se pierde al cerrar el chat.
-    const extra = p.declarado.procesos.length || p.declarado.cambios.length ? [{ op: "cambiarApp" as const, ruta: ["pendientesVelneo"], valor: mezclarDeclarado(declaradoDeApp(ed.app.app), p.declarado) }] : [];
-    ed.hacer([...p.ops, ...extra], `IA: ${p.resumen.slice(0, 60) || "propuesta"}`, pagina ? { tipo: "pagina", pagina } : undefined);
+    const pagina = p.creadas[0] ?? p.tocadas[0];
+    const error = aceptarPropuestaIA(ed, p, pagina ? { tipo: "pagina", pagina } : undefined);
+    if (error) {
+      setChat((c) => [...c, { rol: "asistente", tipo: "error", texto: error }]);
+      return;
+    }
     marcar(p, "aceptada");
   };
 

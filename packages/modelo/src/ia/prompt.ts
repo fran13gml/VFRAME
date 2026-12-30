@@ -10,6 +10,7 @@ import { VariablePagina } from "../eventos/tipos.js";
 import { verRelaciones } from "./relaciones.js";
 import { verDominio } from "./dominio.js";
 import { leerPlan } from "../plan.js";
+import { textoAmbito, type AmbitoIA } from "./ambito.js";
 import { catalogoComandos, catalogoComponentes, catalogoSenalesPagina, formaDe, resumenApp, resumenEsquema, TIPOS_VARIABLE_IA, verPagina, verProcesos, verTablas } from "./catalogo.js";
 
 export interface BloqueSistema {
@@ -188,6 +189,7 @@ RETOQUE (campo "tipo"):
   {"tipo":"evento","pagina":"p","nodo":"id o \\"\\" para la página","subcontrol"?:"idAccionFila","senal":"alPulsar","evento":{variables,instrucciones}|null}
   {"tipo":"fuente","pagina":"p","id":"f","fuente":{...}|null}   {"tipo":"variable","pagina":"p","id":"V","variable":{...}|null}
   {"tipo":"pagina","pagina":"p","titulo"?,"ruta"?,"roles"?,"carpeta"?}   {"tipo":"navegacion","pagina":"p","navegacion":{...}}
+  {"tipo":"manejador","pagina":"p","manejador":"ID","variables"?:{...},"instrucciones":[INSTRUCCION...]}   // líneas COMPLETAS de un manejador que ya existe
 
 Fórmulas: sintaxis de Velneo. #CAMPO = campo del registro en curso; variables locales y de página por su nombre
 sin #; $VAR = variable de sesión; textos entre comillas simples; funciones de Velneo (isEmpty, currentDate,
@@ -200,12 +202,15 @@ const textoPlan = (app: AppCargada) => {
 };
 
 /** Bloques del sistema: reglas + catálogo (cacheable) y la app con su esquema. */
-export function sistemaIA(app: AppCargada, esquema: EsquemaLock | null, paginaAbierta?: string): BloqueSistema[] {
+export function sistemaIA(app: AppCargada, esquema: EsquemaLock | null, paginaAbierta?: string, ambito?: AmbitoIA): BloqueSistema[] {
   const catalogo = `${REGLAS}\n\n# FUENTES DE DATOS (fuentes de la página: id → una de estas)\n${formaDe(Fuente)}\n\n# VARIABLE DE PÁGINA\n${formaDe(VariablePagina)}\n\n# COMPONENTES\n${catalogoComponentes()}\n\n# SEÑALES DE LA PÁGINA\n${catalogoSenalesPagina()}\n\n# COMANDOS (instrucciones de eventos)\n${catalogoComandos()}`;
   const contexto = [`# LA APP\n${resumenApp(app)}`, `# ESQUEMA DE VELNEO (estructura)\n${resumenEsquema(esquema, { texto: textoPlan(app) })}`, paginaAbierta ? `# PÁGINA ABIERTA EN EL EDITOR: ${paginaAbierta}\n${verPagina(app, paginaAbierta)}` : ""].filter(Boolean).join("\n\n");
+  const enAmbito = ambito ? textoAmbito(app, ambito) : "";
   return [
     { texto: catalogo, cachear: true },
     { texto: contexto, cachear: true },
+    // El ámbito cambia en cada petición: va aparte, sin caché, para no romper la de arriba.
+    ...(enAmbito ? [{ texto: enAmbito }] : []),
   ];
 }
 

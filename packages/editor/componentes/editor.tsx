@@ -31,6 +31,7 @@ import { VistaRoles } from "./roles";
 import { VigilanteEsquema } from "./vigilante-esquema";
 import { Lienzo } from "./lienzo";
 import { Panel } from "./panel";
+import { EVENTO_FOCO_IA } from "./pedir-ia";
 
 export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[] }) {
   return (
@@ -427,6 +428,10 @@ function Atajos() {
       if (mod && ev.key.toLowerCase() === "s") {
         ev.preventDefault();
         window.dispatchEvent(new Event("vframe:guardar"));
+      } else if (mod && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === "i") {
+        // Ctrl+I: pedir a la IA sobre lo que tienes delante (IA-EN-CONTEXTO).
+        ev.preventDefault();
+        window.dispatchEvent(new CustomEvent(EVENTO_FOCO_IA, { detail: { atendido: false } }));
       } else if (mod && !escribiendo && ev.key.toLowerCase() === "z") {
         ev.preventDefault();
         if (ev.shiftKey) e.rehacer();

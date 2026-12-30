@@ -86,6 +86,9 @@ import {
 import { tablaDeFuente } from "@/lib/contexto";
 import { EditorPropiedad, EntradaFormula } from "./controles";
 import { useEditor, type LineaConsola } from "./estado";
+import { PedirIA, TarjetaPropuestaIA } from "./pedir-ia";
+import { usePropuestaEnCurso } from "@/lib/ia/en-curso";
+import { claveAmbito, diferenciaLineas } from "@velneo-builder/modelo";
 
 type Vista = "lineas" | "velneo" | "ts" | "lado";
 type Sel =
@@ -221,9 +224,25 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
   const [renombrando, setRenombrando] = useState<string | null>(null);
   const lineasRef = useRef<HTMLDivElement>(null);
 
+  // Propuesta de la IA para este manejador (IA-EN-CONTEXTO): sus líneas se enseñan en lugar de las actuales, las
+  // nuevas en fantasma; no se edita hasta aceptar o descartar.
+  const propuestaIA = usePropuestaEnCurso(
+    claveAmbito({ tipo: "manejador", pagina: pagina.id, manejador: id }),
+  );
+  const propuestas =
+    propuestaIA?.app.paginas.find((x) => x.id === pagina.id)?.manejadores[id]
+      ?.instrucciones ?? null;
+  const instrucciones = propuestas ?? m.instrucciones;
+  const nuevasIA = useMemo(
+    () =>
+      propuestas
+        ? new Set(diferenciaLineas(m.instrucciones, propuestas).nuevas)
+        : null,
+    [propuestas, m.instrucciones],
+  );
   const lineas = useMemo(
-    () => lineasVelneo(m.instrucciones),
-    [m.instrucciones],
+    () => lineasVelneo(instrucciones),
+    [instrucciones],
   );
   const porLinea = useMemo(
     () => problemasPorLinea(problemas, pagina, id),
@@ -329,6 +348,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
     );
 
   const teclas = (e: KeyboardEvent) => {
+    if (nuevasIA) return;
     const mod = e.ctrlKey || e.metaKey;
     if (e.key === "ArrowDown" && !e.altKey) {
       e.preventDefault();
@@ -523,7 +543,24 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
             x.mensaje.includes("no está declarada"),
         )}
       />
-      <div className={`ev-cuerpo vista-${vista}`}>
+      <div className="ev-ia">
+        <PedirIA
+          ambito={{ tipo: "manejador", pagina: pagina.id, manejador: id }}
+          etiqueta={`Evento · ${id}`}
+          placeholder="¿Qué debe hacer este evento? La IA escribe los comandos"
+          sugerencias={
+            instrucciones.length
+              ? ["Añade tratamiento de errores", "Pide confirmación antes"]
+              : undefined
+          }
+        />
+        <TarjetaPropuestaIA
+          ambito={{ tipo: "manejador", pagina: pagina.id, manejador: id }}
+        />
+      </div>
+      <div
+        className={`ev-cuerpo vista-${vista} ${nuevasIA ? "con-propuesta-ia" : ""}`}
+      >
         {(vista === "lineas" || vista === "lado") && (
           <div className="ev-codigo">
             <div className="ev-herramientas">
@@ -531,6 +568,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                 type="button"
                 className="boton boton-secundario boton-pequeno"
                 onClick={() => setSelector(true)}
+                disabled={!!nuevasIA}
                 title="Añadir comando (Insert · Ctrl+Intro · Mayús+F4)"
               >
                 <Plus size={13} /> Comando
@@ -538,7 +576,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
               <button
                 type="button"
                 className="boton-icono"
-                disabled={sel?.tipo !== "linea"}
+                disabled={sel?.tipo !== "linea" || !!nuevasIA}
                 title="Subir (Alt+↑)"
                 onClick={() => desplazar(-1)}
               >
@@ -547,7 +585,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
               <button
                 type="button"
                 className="boton-icono"
-                disabled={sel?.tipo !== "linea"}
+                disabled={sel?.tipo !== "linea" || !!nuevasIA}
                 title="Bajar (Alt+↓)"
                 onClick={() => desplazar(1)}
               >
@@ -556,7 +594,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
               <button
                 type="button"
                 className="boton-icono"
-                disabled={sel?.tipo !== "linea"}
+                disabled={sel?.tipo !== "linea" || !!nuevasIA}
                 title="Desactivar / activar (Ctrl+/)"
                 onClick={desactivar}
               >
@@ -565,7 +603,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
               <button
                 type="button"
                 className="boton-icono"
-                disabled={sel?.tipo !== "linea"}
+                disabled={sel?.tipo !== "linea" || !!nuevasIA}
                 title="Quitar (Supr)"
                 onClick={quitar}
               >
@@ -614,8 +652,9 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                     key={(l.cabecera ? "c:" : "l:") + k}
                     role="option"
                     aria-selected={activa}
-                    className={`ev-linea ${activa ? "activa" : ""} ${l.cabecera ? "ev-cabecera" : ""} ${l.vacia ? "vacia" : ""} ${l.desactivada ? "desactivada" : ""} ${ejecutadas.has(k) ? "ejecutada" : ""}`}
-                    onMouseDown={() => elegirFila(l)}
+                    className={`ev-linea ${activa && !nuevasIA ? "activa" : ""} ${l.cabecera ? "ev-cabecera" : ""} ${l.vacia ? "vacia" : ""} ${l.desactivada ? "desactivada" : ""} ${ejecutadas.has(k) && !nuevasIA ? "ejecutada" : ""} ${nuevasIA?.has(Number(l.ruta[0])) ? "ev-linea-ia" : ""}`}
+                    data-linea-ia={nuevasIA?.has(Number(l.ruta[0])) ? "" : undefined}
+                    onMouseDown={() => !nuevasIA && elegirFila(l)}
                     onDoubleClick={() =>
                       l.cabecera
                         ? setSelector(true)
@@ -663,7 +702,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
                         <TextoLinea
                           texto={l.texto}
                           cmd={
-                            instruccionEn(m.instrucciones, l.ruta)?.cmd ?? ""
+                            instruccionEn(instrucciones, l.ruta)?.cmd ?? ""
                           }
                         />
                       )}
@@ -684,7 +723,7 @@ function EditorManejador(p: { pagina: Pagina; id: string }) {
         {(vista === "ts" || vista === "lado") && (
           <Texto titulo="TypeScript (generado, solo lectura)" texto={ts} ts />
         )}
-        {(vista === "lineas" || vista === "lado") && (
+        {(vista === "lineas" || vista === "lado") && !nuevasIA && (
           <Parametros
             pagina={pagina}
             id={id}

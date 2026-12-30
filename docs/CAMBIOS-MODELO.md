@@ -332,3 +332,10 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - Señal `alNuevo` («Al pulsar «Nuevo»») en la rejilla y en el nodo lista.
 - `ColumnaLista` (objeto) admite `total` (`suma`, `media`, `cuenta`, `minimo` o `maximo`).
 - **Migración:** ninguna.
+
+## 0.4 — 2026-12-30 (menor) — IA en contexto (esbozo)
+
+**Añadido** (formato del esbozo de la IA, no de la app)
+- Retoque `{"tipo":"manejador","pagina","manejador","variables"?,"instrucciones"}`: las líneas completas de un manejador que ya existe; las variables se suman a las suyas.
+- `AmbitoIA` (`app`, `pagina` o `manejador`), y en el registro de la IA el campo `ambito` (solo el tipo).
+- **Migración:** ninguna. Las apps no cambian.

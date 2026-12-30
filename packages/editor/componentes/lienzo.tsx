@@ -88,6 +88,9 @@ import {
   type ModoAlinear,
 } from "@/lib/lienzo";
 import { useEditor } from "./estado";
+import { PedirIA, TarjetaPropuestaIA } from "./pedir-ia";
+import { usePropuestaEnCurso } from "@/lib/ia/en-curso";
+import { claveAmbito, diferenciaPagina } from "@velneo-builder/modelo";
 import { Icono } from "./iconos";
 
 // ================================================================== constantes y tipos
@@ -200,16 +203,27 @@ export function Lienzo() {
   const ed = useEditor();
   const { pagina, seleccion, seleccionar, hacer, avisar, esquema, runtimeUrl, appId, foco, setFoco, problemas } = ed;
 
+  // ---- propuesta de la IA sobre esta página (IA-EN-CONTEXTO): se pinta en el runtime en lugar del borrador, con lo
+  // nuevo marcado, hasta que se acepta o se descarta.
+  const propuestaIA = usePropuestaEnCurso(pagina ? claveAmbito({ tipo: "pagina", pagina: pagina.id }) : null);
+  const appMostrada = propuestaIA?.app ?? ed.app;
+  const difIA = useMemo(() => (propuestaIA && pagina ? diferenciaPagina(pagina, propuestaIA.app.paginas.find((x) => x.id === pagina.id)) : null), [propuestaIA, pagina]);
+
   // ---- borrador → runtime
   const [token, setToken] = useState<string | null>(null);
   const [errorBorrador, setErrorBorrador] = useState<string | null>(null);
   const marco = useRef<HTMLIFrameElement>(null);
   const version = useRef(0);
+  const conIA = useRef(false);
   useEffect(() => {
     let vivo = true;
     const t = setTimeout(
       async () => {
-        const r = await enviarBorrador(appId, token, ed.app.app as unknown as Record<string, unknown>, ed.app.paginas as unknown as Record<string, unknown>[]);
+        // Al entrar o salir de una propuesta de la IA, borrador nuevo: el marco se recarga entero (el refresco suave
+        // no siempre recoge un cambio de página tan grande).
+        const cambioIA = conIA.current !== !!propuestaIA;
+        conIA.current = !!propuestaIA;
+        const r = await enviarBorrador(appId, cambioIA ? null : token, appMostrada.app as unknown as Record<string, unknown>, appMostrada.paginas as unknown as Record<string, unknown>[]);
         if (!vivo) return;
         if (!r.ok) return setErrorBorrador(r.mensaje);
         setErrorBorrador(null);
@@ -223,7 +237,7 @@ export function Lienzo() {
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ed.app, appId]);
+  }, [appMostrada, appId]);
 
   // ---- pestañas abiertas en el lienzo (id de las pestañas → pestaña): se abre la de lo elegido
   const [abiertas, setAbiertas] = useState<Record<string, string>>({});
@@ -1336,6 +1350,25 @@ export function Lienzo() {
               )}
               {insertar && <InsertarRapido ancla={insertar} elegir={insertarTipo} cerrar={() => setInsertar(null)} />}
             </div>
+            {/* Propuesta de la IA: lo nuevo y lo que cambia, marcado; el lienzo no se edita hasta aceptar o descartar. */}
+            {difIA && (
+              <div className="lz-ia-capa" title="Propuesta de la IA: acéptala o descártala abajo">
+                {difIA.nuevos
+                  .filter((id) => rect(id))
+                  .map((id) => (
+                    <div key={`ian-${id}`} className="lz-ia-nuevo" data-ia-nuevo={id} style={R(rect(id)!)}>
+                      <span>nuevo</span>
+                    </div>
+                  ))}
+                {difIA.cambiados
+                  .filter((id) => rect(id) && !difIA.nuevos.includes(id))
+                  .map((id) => (
+                    <div key={`iac-${id}`} className="lz-ia-cambiado" data-ia-cambiado={id} style={R(rect(id)!)}>
+                      <span>cambia</span>
+                    </div>
+                  ))}
+              </div>
+            )}
             <div
               className="lz-borde-pantalla"
               title="Arrastra para cambiar el ancho de la pantalla"
@@ -1354,6 +1387,10 @@ export function Lienzo() {
             />
           </div>
         </div>
+      </div>
+      <div className="lienzo-ia">
+        <TarjetaPropuestaIA ambito={{ tipo: "pagina", pagina: pagina.id }} />
+        <PedirIA ambito={{ tipo: "pagina", pagina: pagina.id }} etiqueta={`Página · ${pagina.titulo ?? pagina.id}`} placeholder="Pídeselo a la IA: «añade un filtro por familia», «pon el total abajo»…" />
       </div>
     </div>
   );

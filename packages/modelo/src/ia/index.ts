@@ -7,3 +7,4 @@ export * from "./relaciones.js";
 export * from "./dominio.js";
 export * from "./correcciones.js";
 export * from "./modelos.js";
+export * from "./ambito.js";

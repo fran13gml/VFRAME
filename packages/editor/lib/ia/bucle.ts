@@ -5,7 +5,7 @@
  */
 import "server-only";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { aplicarReemplazos, autoCorregir, compilarEsbozo, conPistas, contextoDePeticion, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, leerPreguntas, revisarPlan, sistemaIA, type PlanApp, type PreguntaConOpciones, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo } from "@velneo-builder/modelo";
+import { aplicarReemplazos, autoCorregir, compilarEsbozo, conPistas, contextoDePeticion, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, leerPreguntas, revisarPlan, sistemaIA, type PlanApp, type PreguntaConOpciones, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo, fueraDeAmbito, paginaDeAmbito, type AmbitoIA } from "@velneo-builder/modelo";
 import { costeUSD, euros, LIMITES_POR_DEFECTO, type LimitesIA } from "@velneo-builder/modelo";
 import { buscarDocVelneo, docVelneoActiva, leerDocVelneo } from "./doc-velneo";
 import { ErrorProveedor, type BloqueIA, type MensajeIA, type ProveedorIA, type UsoIA } from "./proveedor";
@@ -33,6 +33,8 @@ export interface PropuestaIA {
   notaIA?: string;
   /** El esbozo, para la conversación (siguientes retoques) y para depurar. */
   esbozo: unknown;
+  /** Lo que cambia fuera del ámbito de la petición (se enseña aparte en la tarjeta; IA-EN-CONTEXTO §7.1). */
+  fuera: string[];
 }
 
 export type EventoIA =
@@ -71,6 +73,8 @@ export async function* generar(o: {
   app: AppCargada;
   esquema: EsquemaLock | null;
   paginaAbierta?: string;
+  /** Sobre qué trabaja (la app, una página, un manejador). Sin él, la app con la página abierta, como siempre. */
+  ambito?: AmbitoIA;
   historial: TurnoChat[];
   peticion: string;
   senal?: AbortSignal;
@@ -85,7 +89,8 @@ export async function* generar(o: {
 }): AsyncGenerator<EventoIA> {
   const limites = o.limites ?? LIMITES_POR_DEFECTO;
   let avisado = false;
-  const sistema = sistemaIA(o.app, o.esquema, o.paginaAbierta && o.app.paginas.some((p) => p.id === o.paginaAbierta) ? o.paginaAbierta : undefined);
+  const abierta = paginaDeAmbito(o.ambito) ?? o.paginaAbierta;
+  const sistema = sistemaIA(o.app, o.esquema, abierta && o.app.paginas.some((p) => p.id === abierta) ? abierta : undefined, o.ambito);
   // El historial se pasa como texto; los turnos seguidos del mismo rol se juntan (la API pide alternarlos).
   const mensajes: MensajeIA[] = [];
   for (const t of [...o.historial.slice(-12), { rol: "usuario" as const, texto: o.peticion }]) {
@@ -222,6 +227,7 @@ export async function* generar(o: {
         tareasVelneo: c.tareasVelneo,
         declarado: { procesos: Array.isArray(e.procesosNecesarios) ? e.procesosNecesarios : [], cambios: Array.isArray(e.cambiosVelneo) ? e.cambiosVelneo : [] },
         esbozo,
+        fuera: fueraDeAmbito(o.ambito, c.ops),
         impactos: c.ops.length ? impactoDeCambios(o.app, c.app, { creadas: c.creadas, tocadas: c.tocadas, declarado: { procesos: Array.isArray(e.procesosNecesarios) ? e.procesosNecesarios : [], cambios: Array.isArray(e.cambiosVelneo) ? e.cambiosVelneo : [] } }) : [],
       };
       if ((errores.length || !c.ops.length) && correcciones < MAX_CORRECCIONES) {
@@ -231,7 +237,8 @@ export async function* generar(o: {
         continue;
       }
       // Válida: antes de entregarla, una vuelta para que mire a qué más afecta (la app es un todo).
-      if (!errores.length && ultima.impactos.length && !impactoOfrecido) {
+      // Con un ámbito estrecho (una página, un manejador) no se pide la vuelta de impacto: lo de fuera se enseña aparte.
+      if (!errores.length && ultima.impactos.length && !impactoOfrecido && (!o.ambito || o.ambito.tipo === "app")) {
         impactoOfrecido = true;
         yield { tipo: "estado", texto: `Revisando a qué más afecta (${ultima.impactos.length})…` };
         resultados.push({

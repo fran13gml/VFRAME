@@ -13,6 +13,8 @@ export interface EntradaRegistroIA {
   cuando: string;
   /** Qué agente o flujo: «generador», y con el generador por agentes «desglosar», «pagina:<id>», «rubrica:<id>»… */
   agente: string;
+  /** Ámbito de la petición (IA-EN-CONTEXTO): app, pagina, manejador… Sin él, la app. */
+  ambito?: string;
   modelo: string;
   llamadas: number;
   entrada: number;

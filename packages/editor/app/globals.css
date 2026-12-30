@@ -1558,3 +1558,54 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .lz-seleccion::before, .lz-seleccion::after { content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none; border: 0 solid #ff6b4a; }
 .lz-seleccion::before { left: -5px; top: -5px; border-top-width: 3px; border-left-width: 3px; }
 .lz-seleccion::after { right: -5px; bottom: -5px; border-bottom-width: 3px; border-right-width: 3px; }
+
+/* ---------------------------------------------------------------- IA en contexto (IA-EN-CONTEXTO.md) */
+.pedir-ia { display: flex; flex-direction: column; gap: 6px; }
+.pedir-ia-caja { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 6px 0 10px; border: 1px solid var(--acento-borde); border-radius: var(--radio); background: var(--panel); box-shadow: var(--sombra); }
+.pedir-ia-caja:focus-within { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave), var(--sombra); }
+.pedir-ia-caja.ocupada { background: var(--panel-2); }
+.pedir-ia-chispa { color: var(--coral); flex: none; }
+.pedir-ia-ambito { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 4px; background: var(--acento-suave); color: var(--acento); font: 600 11px/1.6 var(--mono); }
+.pedir-ia-entrada { flex: 1; min-width: 0; height: 34px; border: 0; outline: 0; background: transparent; font: inherit; color: var(--texto); }
+.pedir-ia-entrada::placeholder { color: var(--texto-3); }
+.pedir-ia-atajo { flex: none; padding: 1px 6px; border: 1px solid var(--borde); border-radius: 4px; background: var(--panel-2); color: var(--texto-3); font: 11px/1.5 var(--mono); }
+.pedir-ia-estado { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto-2); font-size: 12px; }
+.pedir-ia-sugerencias { display: flex; flex-wrap: wrap; gap: 6px; }
+.pedir-ia-respuesta { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: var(--radio); background: var(--panel-2); border: 1px solid var(--borde); color: var(--texto-2); font-size: 13px; }
+.pedir-ia-respuesta > span { flex: 1; white-space: pre-wrap; }
+.pedir-ia-respuesta.error { background: var(--error-suave); border-color: #f5c2c2; color: #8f1f1f; }
+
+.tarjeta-ia { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid #bbe5c8; border-radius: var(--radio); background: var(--panel); box-shadow: var(--sombra-alta); max-height: 42vh; overflow: auto; }
+.tarjeta-ia-cabecera { display: flex; align-items: center; gap: 8px; }
+.tarjeta-ia-cabecera > svg { color: var(--coral); flex: none; }
+.tarjeta-ia-cabecera > strong { font-size: 13px; }
+.tarjeta-ia-cifras { margin-left: auto; color: var(--texto-3); font-size: 12px; white-space: nowrap; }
+.tarjeta-ia-resumen, .tarjeta-ia-nota { margin: 0; color: var(--texto-2); font-size: 13px; }
+.tarjeta-ia-nota { font-style: italic; }
+.tarjeta-ia-lista, .tarjeta-ia-problemas { margin: 0; padding-left: 18px; font-size: 12px; color: var(--texto-2); }
+.tarjeta-ia-problemas { color: #8f1f1f; }
+.tarjeta-ia-mal { color: #b42318; }
+.tarjeta-ia-fuera { display: flex; gap: 8px; padding: 8px 10px; border-radius: 6px; background: var(--aviso-suave); color: #7a4d06; font-size: 12px; }
+.tarjeta-ia-fuera > svg { flex: none; margin-top: 2px; }
+.tarjeta-ia-fuera ul { margin: 4px 0 0; padding-left: 16px; }
+.tarjeta-ia-velneo { margin: 0; font-size: 12px; color: var(--texto-2); }
+.tarjeta-ia-botones { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tarjeta-ia-botones .prop-ayuda { margin-left: auto; }
+
+/* Lienzo: la barra de la IA abajo y lo propuesto marcado encima del runtime. */
+.lienzo-ia { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 10px; border-top: 1px solid var(--borde); background: var(--panel-2); }
+.lz-ia-capa { position: absolute; inset: 0; z-index: 6; cursor: not-allowed; background: rgb(255 255 255 / 0.18); }
+.lz-ia-nuevo, .lz-ia-cambiado { position: absolute; border: 2px dashed #16a34a; border-radius: 4px; background: rgb(22 163 74 / 0.08); pointer-events: none; }
+.lz-ia-cambiado { border-color: #15803d; background: rgb(21 128 61 / 0.04); }
+.lz-ia-nuevo > span, .lz-ia-cambiado > span { position: absolute; top: -10px; right: 6px; padding: 0 6px; border-radius: 3px; background: #15803d; color: #fff; font: 600 10px/16px var(--mono); }
+
+/* Eventos: la caja encima de las líneas y las líneas propuestas en fantasma. */
+.ev-principal { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+.ev-ia { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--borde); background: var(--panel-2); }
+.ev-ia > .tarjeta-ia { max-height: 34vh; }
+.ev-cuerpo.con-propuesta-ia.vista-lineas { grid-template-columns: minmax(0, 1fr); }
+.ev-cuerpo.con-propuesta-ia.vista-lado { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ev-linea.ev-linea-ia { background: #f0fdf4; box-shadow: inset 3px 0 0 #16a34a; }
+.ev-linea.ev-linea-ia .ev-num { color: #15803d; }
+.ev-codigo { display: flex; flex-direction: column; }
+.ev-codigo > .ev-lineas { flex: 1; min-height: 0; }

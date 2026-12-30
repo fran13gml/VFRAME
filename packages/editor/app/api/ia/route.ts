@@ -2,7 +2,7 @@
  * Generador por intención (GENERADOR-IA.md): POST con la petición y el borrador → líneas JSON (NDJSON) con el
  * progreso y, al final, la propuesta. La clave de la IA solo vive aquí (servidor del editor). GET dice si hay IA.
  */
-import { euros, ficheroDe, leerLimites, leerSustitucionesModelos, modeloPara, validarEstructura } from "@velneo-builder/modelo";
+import { AmbitoIA, ambitoValido, euros, ficheroDe, leerLimites, leerSustitucionesModelos, modeloPara, validarEstructura } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
 import type { UsoIA } from "@/lib/ia/proveedor";
 import { generar, type TurnoChat } from "@/lib/ia/bucle";
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const proveedor = proveedorConfigurado();
   if (!proveedor) return Response.json({ error: "Sin IA configurada: pon ANTHROPIC_API_KEY en el .env del editor" }, { status: 503 });
   if (!permitido()) return Response.json({ error: "Demasiadas peticiones a la IA en un minuto. Espera un poco" }, { status: 429 });
-  let cuerpo: { appId?: unknown; app?: unknown; paginas?: unknown; paginaAbierta?: unknown; historial?: unknown; peticion?: unknown };
+  let cuerpo: { appId?: unknown; app?: unknown; paginas?: unknown; paginaAbierta?: unknown; ambito?: unknown; historial?: unknown; peticion?: unknown };
   try {
     cuerpo = await req.json();
   } catch {
@@ -35,6 +35,13 @@ export async function POST(req: Request) {
     (cuerpo.paginas as Record<string, unknown>[]).map((p) => ({ fichero: ficheroDe(p), datos: p })),
   );
   if (!r.cargada) return Response.json({ error: "El borrador tiene la estructura rota: arréglalo antes de pedir nada a la IA" }, { status: 400 });
+  // Ámbito (IA-EN-CONTEXTO): lo que no se entienda o no exista en el borrador se rechaza (nunca se ensancha solo).
+  let ambito: AmbitoIA | undefined;
+  if (cuerpo.ambito !== undefined) {
+    const a = AmbitoIA.safeParse(cuerpo.ambito);
+    if (!a.success || !ambitoValido(r.cargada, a.data)) return Response.json({ error: "El ámbito de la petición no existe en la app (¿se ha borrado la página o el manejador?)" }, { status: 400 });
+    ambito = a.data;
+  }
   let esquema = null;
   try {
     esquema = (await almacen(cuerpo.appId).cargar()).esquema;
@@ -63,7 +70,7 @@ export async function POST(req: Request) {
       let resultado: EntradaRegistroIA["resultado"] = "error";
       let errores: number | undefined;
       try {
-        for await (const ev of generar({ proveedor, app: r.cargada!, esquema, ...(typeof cuerpo.paginaAbierta === "string" ? { paginaAbierta: cuerpo.paginaAbierta } : {}), historial, peticion, senal: req.signal, uso, limites, modelo, parada })) {
+        for await (const ev of generar({ proveedor, app: r.cargada!, esquema, ...(typeof cuerpo.paginaAbierta === "string" ? { paginaAbierta: cuerpo.paginaAbierta } : {}), ...(ambito ? { ambito } : {}), historial, peticion, senal: req.signal, uso, limites, modelo, parada })) {
           if (ev.tipo === "propuesta") ((resultado = "propuesta"), (errores = ev.propuesta.problemas.filter((p) => p.nivel === "error").length));
           else if (ev.tipo === "plan" || ev.tipo === "preguntas" || ev.tipo === "texto" || ev.tipo === "error") resultado = ev.tipo;
           c.enqueue(codificar.encode(`${JSON.stringify(ev)}\n`));
@@ -78,6 +85,8 @@ export async function POST(req: Request) {
         await anotarIA(appId, {
           cuando: new Date(t0).toISOString(),
           agente: "generador",
+          // Solo el tipo de ámbito: ni la página ni el manejador (son estructura, pero no hacen falta para medir).
+          ...(ambito ? { ambito: ambito.tipo } : {}),
           modelo,
           llamadas: uso.llamadas ?? 0,
           entrada: uso.entrada,

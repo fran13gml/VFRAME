@@ -64,6 +64,42 @@ export class ProveedorSimulado implements ProveedorIA {
       return llamar("proponer_tema", { colores: { claro: { principal: "#7a1f2b", acento: "#b8862e", fondo: "#f8f5f1", superficie: "#ffffff", texto: "#2a1d1a" } }, tipografia: { familia: "humanista", titulos: "serif" }, forma: { radio: 4, sombra: "suave" }, cabecera: "principal", menu: "claro" });
     }
 
+    // IA en contexto (IA-EN-CONTEXTO): en un manejador, conserva sus líneas y añade un aviso; con «variable», además
+    // crea una variable de página (fuera del ámbito, para probar que se enseña aparte).
+    const sis = p.sistema.map((s) => s.texto).join("\n");
+    const enManejador = /ÁMBITO: manejador (\S+) de la página (\S+)/.exec(sis);
+    if (enManejador) {
+      if (resultados.length) return { bloques: [{ tipo: "texto", texto: "Hecho." }], parada: "fin", uso };
+      const [, manejador, pagina] = enManejador;
+      const actuales = JSON.parse(/INSTRUCCIONES ACTUALES: (.*)/.exec(sis)?.[1] ?? "[]") as unknown[];
+      const nuevas = [
+        { cmd: "si", condicion: "1 > 0", cuerpo: [{ cmd: "notificar", texto: "'Stock bajo'", tipo: "aviso" }] },
+        { cmd: "notificar", texto: "'Revisado'", tipo: "exito" },
+      ];
+      return llamar("proponer", {
+        esbozo: {
+          resumen: `Aviso de stock bajo en ${manejador}.`,
+          retoques: [
+            { tipo: "manejador", pagina, manejador, instrucciones: [...actuales.slice(0, 1), ...nuevas, ...actuales.slice(1)] },
+            ...(peticion.includes("variable") ? [{ tipo: "variable", pagina, id: "AVISADO", variable: { tipo: "booleano" } }] : []),
+          ],
+        },
+      });
+    }
+    const enPagina = /ÁMBITO: página (\S+)/.exec(sis)?.[1];
+    if (enPagina) {
+      if (resultados.length) return { bloques: [{ tipo: "texto", texto: "Hecho." }], parada: "fin", uso };
+      return llamar("proponer", {
+        esbozo: {
+          resumen: `Añado un aviso arriba en ${enPagina}${peticion.includes("menú") ? " y la pongo en el menú" : ""}.`,
+          retoques: [
+            { tipo: "insertar", pagina: enPagina, dentroDe: "principal", posicion: 0, nodo: { tipo: "texto", id: "avisoIa", props: { texto: "Aviso de la IA" } } },
+            ...(peticion.includes("menú") ? [{ tipo: "navegacion", pagina: enPagina, navegacion: { menu: { grupo: "IA" } } }] : []),
+          ],
+        },
+      });
+    }
+
     if (peticion.includes("pregunta")) return llamar("proponer", { esbozo: { resumen: "Necesito saber más", preguntas: ["¿De qué tabla salen los datos?", "¿Quién la usa?"] } });
     if (peticion.includes("plano") && !resultados.length)
       return llamar("proponer", {

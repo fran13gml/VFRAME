@@ -82,6 +82,8 @@ export const RetoqueEsbozo = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("variable"), pagina: z.string(), id: z.string(), variable: z.unknown() }),
   z.object({ tipo: z.literal("pagina"), pagina: z.string(), titulo: z.string().optional(), ruta: z.string().optional(), roles: z.array(z.string()).nullable().optional(), carpeta: z.string().nullable().optional() }),
   z.object({ tipo: z.literal("navegacion"), pagina: z.string(), navegacion: NavegacionEsbozo }),
+  /** Las líneas de un manejador, COMPLETAS como deben quedar (IA en el evento). Las variables se suman a las suyas. */
+  z.object({ tipo: z.literal("manejador"), pagina: z.string(), manejador: idMay, variables: z.record(z.string(), z.unknown()).optional(), instrucciones: z.array(z.record(z.string(), z.unknown())) }),
 ]);
 export type RetoqueEsbozo = z.infer<typeof RetoqueEsbozo>;
 
@@ -474,6 +476,13 @@ export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, cru
         case "navegacion":
           aplicar(opsNavegacion(actual, p, r.navegacion), donde);
           break;
+        case "manejador": {
+          const previo = p.manejadores[r.manejador];
+          const m = Manejador.safeParse({ ...(previo ?? { lenguaje: "velneo" }), variables: { ...(previo?.variables ?? {}), ...(r.variables ?? {}) }, instrucciones: r.instrucciones });
+          if (!m.success) throw new ErrorEsbozo(donde, m.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; "));
+          aplicar([{ op: "cambiarPagina", pagina: p.id, ruta: ["manejadores", r.manejador], valor: m.data }], donde);
+          break;
+        }
       }
     } catch (e) {
       if (e instanceof ErrorEsbozo) problemas.push({ nivel: "error", donde: e.donde, mensaje: e.message });

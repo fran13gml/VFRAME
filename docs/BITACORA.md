@@ -5,6 +5,30 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · IA en contexto (C1): sobre la página y en el evento
+
+Rumbo aprobado por Frankie (`claude/IA-EN-CONTEXTO.md`): un solo motor de IA y muchas entradas. Lo que se sale del ámbito se propone igualmente, pero marcado aparte; el chat grande pasará a panel lateral (C4); Ctrl+I pide a la IA sobre lo que tengas delante.
+
+- **Modelo** (`ia/ambito.ts`):
+  - `AmbitoIA`: `app`, `pagina` o `manejador` (los demás ámbitos llegan en C2 y C3);
+  - `textoAmbito` va al mensaje de sistema como un tercer bloque sin caché. Con un manejador incluye sus líneas actuales, variables y señales;
+  - `fueraDeAmbito` y `describirOperacion` dicen en castellano lo que se sale;
+  - `diferenciaPagina` (nodos nuevos, cambiados y quitados) y `diferenciaLineas` (subsecuencia común más larga en el primer nivel) sirven para el fantasma;
+  - retoque nuevo `{"tipo":"manejador"}`: las líneas completas de un manejador; las variables se suman a las suyas.
+- **Servidor:** `/api/ia` acepta `ambito`, lo valida contra el borrador y rechaza el que no existe. El registro anota solo el tipo de ámbito. Con ámbito estrecho no se hace la vuelta de impacto, porque lo de fuera ya se enseña aparte.
+- **Editor:**
+  - `PedirIA`: caja de una línea con ✦, el ámbito como chip, sugerencias y Ctrl I. Guarda lo hablado por ámbito;
+  - `TarjetaPropuestaIA`: qué cambia, coste, «También cambia, fuera de…», problemas nuevos, tareas en Velneo, Aceptar y Descartar. Aceptar es un solo paso de deshacer y usa la misma lógica que el chat (`aceptarPropuestaIA`);
+  - **Lienzo:** barra abajo. Mientras hay propuesta, el runtime pinta la página propuesta (borrador nuevo y el marco se recarga), los nodos nuevos y cambiados salen marcados en verde y el lienzo no se edita;
+  - **Eventos:** la caja encima de las líneas. Las líneas propuestas se ven en fantasma (verde) entre las de siempre; mientras tanto no se edita y se ocultan los parámetros;
+  - **Ctrl+I:** enfoca la caja del sitio en que estés; si no hay ninguna, abre el chat grande.
+- **IA simulada:** responde a los dos ámbitos. En el manejador conserva las líneas y añade un «Si» con aviso; con «variable» crea además una variable de página. En la página inserta un texto y, con «menú», toca el menú.
+- **Pruebas:** `ia-ambito.test.ts` (5) y `ia-contexto.spec.ts` (página y evento).
+- **Deuda:**
+  - el refresco suave del lienzo (`router.refresh`) no recogió el cambio a la página propuesta; se recarga el marco entero al entrar y salir de una propuesta. Hay que mirar por qué, por si afecta también a ediciones normales;
+  - «Ver cambios» (diff detallado) queda para C2;
+  - una prueba del runtime falló una vez y pasó al repetirla: es intermitente, sin relación con esto.
+
 ## 2026-12-30 · Acabado del editor (U6)
 
 - **Selector propio** (`Selector` de `controles.tsx`, que usan 50 propiedades del panel):
