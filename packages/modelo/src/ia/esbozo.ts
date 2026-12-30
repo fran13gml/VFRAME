@@ -5,8 +5,8 @@
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { z } from "zod";
-import { ComandoPropio, ComponentePropio, Contexto, Lista, ReglaLogica } from "../esquemas.js";
-import { Manejador, type Conexion } from "../eventos/tipos.js";
+import { ComandoPropio, ComponentePropio, Contexto, Fuente, Lista, ReglaLogica } from "../esquemas.js";
+import { Manejador, VariablePagina, type Conexion } from "../eventos/tipos.js";
 import { Nodo, Pagina } from "../esquemas.js";
 import { navegacionPropuesta, ponerEnMenu } from "../navegacion.js";
 import { aplicarOperaciones, idLibre, type Operacion } from "../operaciones.js";
@@ -459,11 +459,18 @@ export function compilarEsbozo(app: AppCargada, esquema: EsquemaLock | null, cru
           break;
         }
         case "fuente":
-          aplicar([{ op: "cambiarPagina", pagina: p.id, ruta: ["fuentes", r.id], valor: r.fuente ?? undefined }], donde);
+        case "variable": {
+          // Con su esquema (valores por defecto incluidos): lo que la IA omite no debe llegar sin rellenar al validador.
+          const crudo = r.tipo === "fuente" ? r.fuente : r.variable;
+          let valor: unknown;
+          if (crudo !== null && crudo !== undefined) {
+            const v = (r.tipo === "fuente" ? Fuente : VariablePagina).safeParse(crudo);
+            if (!v.success) throw new ErrorEsbozo(donde, v.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; "));
+            valor = v.data;
+          }
+          aplicar([{ op: "cambiarPagina", pagina: p.id, ruta: [r.tipo === "fuente" ? "fuentes" : "variables", r.id], valor }], donde);
           break;
-        case "variable":
-          aplicar([{ op: "cambiarPagina", pagina: p.id, ruta: ["variables", r.id], valor: r.variable ?? undefined }], donde);
-          break;
+        }
         case "pagina": {
           const o: Operacion[] = [];
           if (r.titulo !== undefined) o.push({ op: "cambiarPagina", pagina: p.id, ruta: ["titulo"], valor: r.titulo });

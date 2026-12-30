@@ -24,6 +24,7 @@ import {
   type Sugerencia,
 } from "@/lib/autocompletar";
 import { useEditor } from "./estado";
+import { PedirFormulaIA } from "./pedir-ia";
 
 type Caja = HTMLInputElement | HTMLTextAreaElement;
 
@@ -385,6 +386,7 @@ export function VentanaFormula(p: { titulo: string; valor: string; ins: Insertab
 
         <div className="ventana-cuerpo">
           <div className="ventana-principal">
+            <PedirFormulaIA para={p.titulo} actual={texto} tabla={p.tabla?.id ?? null} campos={p.ins.campos.map((c) => c.id)} variables={p.ins.variables.map((v) => v.id)} alUsar={setTexto} />
             <div className="editor-formula">
               <textarea
                 ref={ref}

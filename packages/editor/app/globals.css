@@ -1609,3 +1609,25 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .ev-linea.ev-linea-ia .ev-num { color: #15803d; }
 .ev-codigo { display: flex; flex-direction: column; }
 .ev-codigo > .ev-lineas { flex: 1; min-height: 0; }
+
+/* IA en contexto (C2): explicar, propiedades que cambian, ver cambios, panel y fórmulas. */
+.pedir-ia-explicar { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); color: var(--texto-2); font-size: 12px; cursor: pointer; }
+.pedir-ia-explicar:hover:not(:disabled) { border-color: var(--acento-borde); color: var(--acento); }
+.pedir-ia-respuesta > svg { flex: none; margin-top: 2px; }
+.tarjeta-ia-props { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tarjeta-ia-props th { text-align: left; font: 600 11px var(--mono); color: var(--texto-2); padding: 3px 6px 3px 0; white-space: nowrap; vertical-align: top; }
+.tarjeta-ia-props td { padding: 3px 4px; vertical-align: top; word-break: break-word; font-family: var(--mono); font-size: 11.5px; }
+.tarjeta-ia-props td.antes { color: var(--texto-3); text-decoration: line-through; }
+.tarjeta-ia-props td.despues { color: #15803d; background: #f0fdf4; border-radius: 3px; }
+.tarjeta-ia-cambios { margin: 0; padding: 8px 8px 8px 26px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--borde); font: 11.5px/1.5 var(--mono); color: var(--texto-2); max-height: 200px; overflow: auto; word-break: break-word; }
+.panel-ia { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--borde); }
+/* En el panel, la cabecera ya dice qué componente es: sin chip (la etiqueta accesible lo sigue diciendo). */
+.panel-ia .pedir-ia-ambito { display: none; }
+.panel-ia .pedir-ia-atajo { display: none; }
+.panel-ia .tarjeta-ia { box-shadow: var(--sombra); }
+.pedir-ia-formula { margin-bottom: 10px; }
+.formula-ia { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 2px dashed #16a34a; border-radius: var(--radio); background: #f0fdf4; }
+.formula-ia > code { font: 13px/1.5 var(--mono); color: #14532d; word-break: break-word; }
+.formula-ia > p { margin: 0; font-size: 12px; color: var(--texto-2); }
+.tarjeta-ia > * { flex-shrink: 0; }
+.panel-ia .tarjeta-ia-botones .prop-ayuda { display: none; }

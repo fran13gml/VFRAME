@@ -89,8 +89,8 @@ import {
 } from "@/lib/lienzo";
 import { useEditor } from "./estado";
 import { PedirIA, TarjetaPropuestaIA } from "./pedir-ia";
-import { usePropuestaEnCurso } from "@/lib/ia/en-curso";
-import { claveAmbito, diferenciaPagina } from "@velneo-builder/modelo";
+import { usePropuestaDePagina } from "@/lib/ia/en-curso";
+import { diferenciaPagina } from "@velneo-builder/modelo";
 import { Icono } from "./iconos";
 
 // ================================================================== constantes y tipos
@@ -203,9 +203,9 @@ export function Lienzo() {
   const ed = useEditor();
   const { pagina, seleccion, seleccionar, hacer, avisar, esquema, runtimeUrl, appId, foco, setFoco, problemas } = ed;
 
-  // ---- propuesta de la IA sobre esta página (IA-EN-CONTEXTO): se pinta en el runtime en lugar del borrador, con lo
+  // ---- propuesta de la IA sobre esta página o uno de sus componentes (IA-EN-CONTEXTO): se pinta en el runtime en lugar del borrador, con lo
   // nuevo marcado, hasta que se acepta o se descarta.
-  const propuestaIA = usePropuestaEnCurso(pagina ? claveAmbito({ tipo: "pagina", pagina: pagina.id }) : null);
+  const propuestaIA = usePropuestaDePagina(pagina?.id ?? null);
   const appMostrada = propuestaIA?.app ?? ed.app;
   const difIA = useMemo(() => (propuestaIA && pagina ? diferenciaPagina(pagina, propuestaIA.app.paginas.find((x) => x.id === pagina.id)) : null), [propuestaIA, pagina]);
 

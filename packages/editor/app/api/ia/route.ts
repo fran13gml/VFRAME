@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const proveedor = proveedorConfigurado();
   if (!proveedor) return Response.json({ error: "Sin IA configurada: pon ANTHROPIC_API_KEY en el .env del editor" }, { status: 503 });
   if (!permitido()) return Response.json({ error: "Demasiadas peticiones a la IA en un minuto. Espera un poco" }, { status: 429 });
-  let cuerpo: { appId?: unknown; app?: unknown; paginas?: unknown; paginaAbierta?: unknown; ambito?: unknown; historial?: unknown; peticion?: unknown };
+  let cuerpo: { appId?: unknown; app?: unknown; paginas?: unknown; paginaAbierta?: unknown; ambito?: unknown; modo?: unknown; historial?: unknown; peticion?: unknown };
   try {
     cuerpo = await req.json();
   } catch {
@@ -59,7 +59,9 @@ export async function POST(req: Request) {
   const hoy = await gastoDeHoyIA(cuerpo.appId).catch(() => 0);
   if (hoy * limites.cambio >= limites.diarioEUR)
     return Response.json({ error: `Tope diario de la IA alcanzado en esta app: ${euros(hoy, limites.cambio)} (tope ${euros(limites.diarioEUR / limites.cambio, limites.cambio)}). Sube VFRAME_IA_DIARIO_EUR o espera a mañana.` }, { status: 429 });
-  const modelo = process.env.VFRAME_IA_MODELO || modeloPara("pagina", leerSustitucionesModelos(process.env.VFRAME_IA_MODELOS));
+  // Explicar es barato: modelo pequeño (IA-EN-CONTEXTO §2).
+  const explicar = cuerpo.modo === "explicar";
+  const modelo = process.env.VFRAME_IA_MODELO || modeloPara(explicar ? "pequena" : "pagina", leerSustitucionesModelos(process.env.VFRAME_IA_MODELOS));
   const appId = cuerpo.appId;
   const codificar = new TextEncoder();
   const cuerpoRespuesta = new ReadableStream<Uint8Array>({
@@ -70,9 +72,9 @@ export async function POST(req: Request) {
       let resultado: EntradaRegistroIA["resultado"] = "error";
       let errores: number | undefined;
       try {
-        for await (const ev of generar({ proveedor, app: r.cargada!, esquema, ...(typeof cuerpo.paginaAbierta === "string" ? { paginaAbierta: cuerpo.paginaAbierta } : {}), ...(ambito ? { ambito } : {}), historial, peticion, senal: req.signal, uso, limites, modelo, parada })) {
+        for await (const ev of generar({ proveedor, app: r.cargada!, esquema, ...(typeof cuerpo.paginaAbierta === "string" ? { paginaAbierta: cuerpo.paginaAbierta } : {}), ...(ambito ? { ambito } : {}), explicar, historial, peticion, senal: req.signal, uso, limites, modelo, parada })) {
           if (ev.tipo === "propuesta") ((resultado = "propuesta"), (errores = ev.propuesta.problemas.filter((p) => p.nivel === "error").length));
-          else if (ev.tipo === "plan" || ev.tipo === "preguntas" || ev.tipo === "texto" || ev.tipo === "error") resultado = ev.tipo;
+          else if (ev.tipo === "plan" || ev.tipo === "preguntas" || ev.tipo === "texto" || ev.tipo === "error" || ev.tipo === "formula") resultado = ev.tipo;
           c.enqueue(codificar.encode(`${JSON.stringify(ev)}\n`));
         }
       } catch (e) {
@@ -87,6 +89,7 @@ export async function POST(req: Request) {
           agente: "generador",
           // Solo el tipo de ámbito: ni la página ni el manejador (son estructura, pero no hacen falta para medir).
           ...(ambito ? { ambito: ambito.tipo } : {}),
+          ...(explicar ? { modo: "explicar" } : {}),
           modelo,
           llamadas: uso.llamadas ?? 0,
           entrada: uso.entrada,

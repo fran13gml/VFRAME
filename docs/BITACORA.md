@@ -5,6 +5,22 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-30 · IA en contexto (C2): componente, fórmula, «Explícamelo» y «Ver cambios»
+
+- **Componente** (ámbito `nodo`):
+  - caja en el panel de propiedades del seleccionado;
+  - «dentro» es el nodo, su subárbol (también lo que se inserte en él) y los eventos de la página (los genera un retoque «evento»); una fuente, una variable o un hermano se salen y se enseñan aparte;
+  - la tarjeta trae una tabla de propiedades `antes → después` (`diferenciaNodo`, que cuenta también las comunes como `visibleSi`);
+  - el lienzo marca en fantasma también las propuestas de un componente (`usePropuestaDePagina`).
+- **Fórmula** (ámbito `formula`):
+  - en el editor de fórmulas, «Descríbela» lleva lo que se puede usar en ese sitio (campos, variables, tabla);
+  - la IA entrega con la herramienta nueva `proponer_formula`, VFRAME la compila (`compilarFormula`) y, si no compila, le devuelve el error para corregirla (hasta 3 veces);
+  - se enseña en verde con su explicación; «Usarla» la pone en el editor y se aplica al aceptar la ventana, como siempre.
+- **«Explícamelo»** en todas las cajas (página, evento y componente) y «Explícamela» en la fórmula: modo `explicar`, solo herramientas de consulta, modelo pequeño (`pequena`) y respuesta de texto. El registro anota `modo: "explicar"`.
+- **«Ver cambios»** en la tarjeta: todas las operaciones con su valor.
+- **Arreglo:** los retoques «fuente» y «variable» de la IA no pasaban por su esquema (`Fuente`, `VariablePagina`), así que una fuente sin `filtros` u `orden` rompía el validador con un TypeError. Ahora se rellenan los valores por defecto y lo que no encaja vuelve a la IA como error.
+- **Pruebas:** `ia-ambito.test.ts` (7) e `ia-contexto.spec.ts` (4: página, evento con explicar, componente y fórmula con corrección).
+
 ## 2026-12-30 · IA en contexto (C1): sobre la página y en el evento
 
 Rumbo aprobado por Frankie (`claude/IA-EN-CONTEXTO.md`): un solo motor de IA y muchas entradas. Lo que se sale del ámbito se propone igualmente, pero marcado aparte; el chat grande pasará a panel lateral (C4); Ctrl+I pide a la IA sobre lo que tengas delante.

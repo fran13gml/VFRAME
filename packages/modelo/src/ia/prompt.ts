@@ -10,7 +10,7 @@ import { VariablePagina } from "../eventos/tipos.js";
 import { verRelaciones } from "./relaciones.js";
 import { verDominio } from "./dominio.js";
 import { leerPlan } from "../plan.js";
-import { textoAmbito, type AmbitoIA } from "./ambito.js";
+import { TEXTO_EXPLICAR, textoAmbito, type AmbitoIA } from "./ambito.js";
 import { catalogoComandos, catalogoComponentes, catalogoSenalesPagina, formaDe, resumenApp, resumenEsquema, TIPOS_VARIABLE_IA, verPagina, verProcesos, verTablas } from "./catalogo.js";
 
 export interface BloqueSistema {
@@ -202,10 +202,10 @@ const textoPlan = (app: AppCargada) => {
 };
 
 /** Bloques del sistema: reglas + catálogo (cacheable) y la app con su esquema. */
-export function sistemaIA(app: AppCargada, esquema: EsquemaLock | null, paginaAbierta?: string, ambito?: AmbitoIA): BloqueSistema[] {
+export function sistemaIA(app: AppCargada, esquema: EsquemaLock | null, paginaAbierta?: string, ambito?: AmbitoIA, explicar = false): BloqueSistema[] {
   const catalogo = `${REGLAS}\n\n# FUENTES DE DATOS (fuentes de la página: id → una de estas)\n${formaDe(Fuente)}\n\n# VARIABLE DE PÁGINA\n${formaDe(VariablePagina)}\n\n# COMPONENTES\n${catalogoComponentes()}\n\n# SEÑALES DE LA PÁGINA\n${catalogoSenalesPagina()}\n\n# COMANDOS (instrucciones de eventos)\n${catalogoComandos()}`;
   const contexto = [`# LA APP\n${resumenApp(app)}`, `# ESQUEMA DE VELNEO (estructura)\n${resumenEsquema(esquema, { texto: textoPlan(app) })}`, paginaAbierta ? `# PÁGINA ABIERTA EN EL EDITOR: ${paginaAbierta}\n${verPagina(app, paginaAbierta)}` : ""].filter(Boolean).join("\n\n");
-  const enAmbito = ambito ? textoAmbito(app, ambito) : "";
+  const enAmbito = [ambito ? textoAmbito(app, ambito) : "", explicar ? TEXTO_EXPLICAR : ""].filter(Boolean).join("\n\n");
   return [
     { texto: catalogo, cachear: true },
     { texto: contexto, cachear: true },
@@ -213,6 +213,13 @@ export function sistemaIA(app: AppCargada, esquema: EsquemaLock | null, paginaAb
     ...(enAmbito ? [{ texto: enAmbito }] : []),
   ];
 }
+
+/** Para el ámbito «fórmula»: la IA entrega una fórmula (VFRAME la compila antes de enseñarla). */
+export const HERRAMIENTA_FORMULA: HerramientaIA = {
+  nombre: "proponer_formula",
+  descripcion: "Entrega la fórmula pedida, en sintaxis de Velneo, y una explicación corta (una o dos frases) de qué calcula.",
+  entrada: { type: "object", properties: { formula: { type: "string" }, explicacion: { type: "string" } }, required: ["formula", "explicacion"] },
+};
 
 export const HERRAMIENTAS_IA: HerramientaIA[] = [
   {

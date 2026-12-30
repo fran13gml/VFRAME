@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ambitoValido, claveAmbito, compilarEsbozo, diferenciaLineas, diferenciaPagina, fueraDeAmbito, sistemaIA, validarEstructura, type AppCargada } from "../src/index.js";
+import { ambitoValido, AmbitoIA, claveAmbito, compilarEsbozo, diferenciaLineas, diferenciaNodo, diferenciaPagina, fueraDeAmbito, sistemaIA, validarEstructura, type AppCargada } from "../src/index.js";
 import { esquema } from "./apoyo.js";
 
 const EJEMPLO = new URL("../../../ejemplos/articulos/", import.meta.url);
@@ -79,5 +79,42 @@ describe("ámbito de la IA", () => {
     expect(diferenciaLineas([x, z], [x, y, z])).toEqual({ nuevas: [1], quitadas: 0, quitadasEn: [] });
     expect(diferenciaLineas([x, z], [y])).toEqual({ nuevas: [0], quitadas: 2, quitadasEn: [0, 1] });
     expect(diferenciaLineas([], [x, y])).toEqual({ nuevas: [0, 1], quitadas: 0, quitadasEn: [] });
+  });
+
+  it("componente: dentro es él y su subárbol (y sus eventos); una fuente o un hermano se salen", () => {
+    const a = app();
+    const ambito = { tipo: "nodo" as const, pagina: "articulos", nodo: "rejilla" };
+    expect(ambitoValido(a, ambito)).toBe(true);
+    expect(ambitoValido(a, { ...ambito, nodo: "no_existe" })).toBe(false);
+    const r = compilarEsbozo(a, esquema(), {
+      resumen: "x",
+      retoques: [
+        { tipo: "cambiar", pagina: "articulos", nodo: "rejilla", props: { textoNuevo: "+ Nuevo" }, comunes: { visibleSi: "1 = 1" } },
+        { tipo: "evento", pagina: "articulos", nodo: "rejilla", senal: "alNuevo", evento: { instrucciones: [{ cmd: "navegar", pagina: "ficha_articulo" }] } },
+        { tipo: "fuente", pagina: "articulos", id: "otra", fuente: { tipo: "lista", tabla: "ART_M" } },
+        { tipo: "cambiar", pagina: "articulos", nodo: "principal", props: { titulo: "x" } },
+      ],
+    });
+    expect(errores(r)).toEqual([]);
+    expect(fueraDeAmbito(ambito, r.ops, a)).toEqual(["Fuente de datos otra en articulos", "Cambia props.titulo de «principal» en articulos"]);
+    const d = diferenciaNodo(
+      a.paginas.find((p) => p.id === "articulos")!.raiz.hijos!.flatMap(function buscar(n): typeof n[] { return n.id === "rejilla" ? [n] : (n.hijos ?? []).flatMap(buscar); })[0],
+      r.app.paginas.find((p) => p.id === "articulos")!.raiz.hijos!.flatMap(function buscar(n): typeof n[] { return n.id === "rejilla" ? [n] : (n.hijos ?? []).flatMap(buscar); })[0],
+    );
+    expect(d).toEqual([
+      { clave: "visibleSi", antes: undefined, despues: "1 = 1" },
+      { clave: "textoNuevo", antes: undefined, despues: "+ Nuevo" },
+    ]);
+  });
+
+  it("fórmula: ámbito sin operaciones, con lo que se puede usar; modo explicar aparte", () => {
+    const f = AmbitoIA.parse({ tipo: "formula", para: "Visible si", tabla: "ART_M", campos: ["NAME", "PVP"], variables: ["SELECCION"] });
+    expect(ambitoValido(app(), f)).toBe(true);
+    expect(claveAmbito(f)).toBe("formula::Visible si");
+    const s = sistemaIA(app(), esquema(), undefined, f, true);
+    expect(s[2]!.texto).toContain("ÁMBITO: fórmula «Visible si»");
+    expect(s[2]!.texto).toContain("Campos que se pueden usar (#CAMPO): NAME, PVP");
+    expect(s[2]!.texto).toContain("MODO EXPLICAR");
+    expect(fueraDeAmbito(f, [{ op: "cambiarApp", ruta: ["menu"], valor: [] }])).toEqual(["El menú de la app"]);
   });
 });

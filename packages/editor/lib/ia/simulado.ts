@@ -67,6 +67,31 @@ export class ProveedorSimulado implements ProveedorIA {
     // IA en contexto (IA-EN-CONTEXTO): en un manejador, conserva sus líneas y añade un aviso; con «variable», además
     // crea una variable de página (fuera del ámbito, para probar que se enseña aparte).
     const sis = p.sistema.map((s) => s.texto).join("\n");
+    // Explicar: texto, sin proponer nada.
+    if (sis.includes("# MODO EXPLICAR")) {
+      const que = /# ÁMBITO: (.+)/.exec(sis)?.[1] ?? "la app";
+      return { bloques: [{ tipo: "texto", texto: `Explicación de ${que}: al pulsar, abre la ficha del artículo. No veo nada raro.` }], parada: "fin", uso };
+    }
+    // Fórmula: con «mal», primero una que no compila (para probar la corrección).
+    if (sis.includes("# ÁMBITO: fórmula")) {
+      if (peticion.includes("mal") && !resultados.length) return llamar("proponer_formula", { formula: "round(#PVP", explicacion: "x" });
+      return llamar("proponer_formula", { formula: "#PVP * 1.21", explicacion: "El precio de venta con el IVA general." });
+    }
+    // Componente: cambia su texto (y con «variable», una variable de página: fuera del ámbito).
+    const enNodo = /ÁMBITO: componente (\S+) \(\S+\) de la página (\S+)/.exec(sis);
+    if (enNodo) {
+      if (resultados.length) return { bloques: [{ tipo: "texto", texto: "Hecho." }], parada: "fin", uso };
+      const [, nodo, pagina] = enNodo;
+      return llamar("proponer", {
+        esbozo: {
+          resumen: `Cambio el texto de ${nodo} y lo oculto si no hay selección.`,
+          retoques: [
+            { tipo: "cambiar", pagina, nodo, props: { texto: "Texto de la IA" }, comunes: { visibleSi: "1 = 1" } },
+            ...(peticion.includes("variable") ? [{ tipo: "variable", pagina, id: "AVISADO", variable: { tipo: "booleano" } }] : []),
+          ],
+        },
+      });
+    }
     const enManejador = /ÁMBITO: manejador (\S+) de la página (\S+)/.exec(sis);
     if (enManejador) {
       if (resultados.length) return { bloques: [{ tipo: "texto", texto: "Hecho." }], parada: "fin", uso };

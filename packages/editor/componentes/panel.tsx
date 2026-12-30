@@ -31,6 +31,7 @@ import { useState, type ReactNode } from "react";
 import { datosDeNodo, operacionesAnadirCampos, tabla, tablaDeFuente, tablaFicha, type ProblemaUbicado } from "@/lib/contexto";
 import { GrupoEventos, VariablesPagina } from "./eventos";
 import { BotonesFila, EditorPropiedad, EntradaFormula, Fila, mover, Selector, SelectorCampo, SelectorRoles } from "./controles";
+import { PedirIA, TarjetaPropuestaIA } from "./pedir-ia";
 import { useEditor } from "./estado";
 import { Icono } from "./iconos";
 
@@ -127,6 +128,11 @@ function PanelNodo(p: { pagina: Pagina; nodo: Nodo }) {
           </div>
         </div>
       </header>
+
+      <div className="panel-ia">
+        <PedirIA ambito={{ tipo: "nodo", pagina: pagina.id, nodo: nodo.id }} etiqueta={`Componente · ${nodo.id}`} placeholder="Pídeselo: «que solo se vea si…», «en rojo si…»" />
+        <TarjetaPropuestaIA ambito={{ tipo: "nodo", pagina: pagina.id, nodo: nodo.id }} />
+      </div>
 
       <DatosTabla pagina={pagina} nodo={nodo} />
       {nodo.tipo === "rejilla" && <ConvertirEnLista pagina={pagina} nodo={nodo} />}

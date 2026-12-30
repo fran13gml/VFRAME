@@ -339,3 +339,14 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - Retoque `{"tipo":"manejador","pagina","manejador","variables"?,"instrucciones"}`: las líneas completas de un manejador que ya existe; las variables se suman a las suyas.
 - `AmbitoIA` (`app`, `pagina` o `manejador`), y en el registro de la IA el campo `ambito` (solo el tipo).
 - **Migración:** ninguna. Las apps no cambian.
+
+## 0.4 — 2026-12-30 (menor) — IA en contexto: componente y fórmula (esbozo)
+
+**Añadido** (formato del esbozo y de la petición a la IA; las apps no cambian)
+- `AmbitoIA` admite `nodo` (`pagina`, `nodo`) y `formula` (`para`, `actual`, `tabla`, `campos`, `variables`, `pagina` opcional).
+- Herramienta `proponer_formula` (`formula`, `explicacion`) para el ámbito fórmula.
+- Petición con `modo: "explicar"`: solo texto.
+
+**Cambiado**
+- Los retoques `fuente` y `variable` se validan con su esquema y rellenan los valores por defecto.
+- **Migración:** ninguna.

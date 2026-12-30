@@ -13,36 +13,84 @@ export const AmbitoIA = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("app") }),
   z.object({ tipo: z.literal("pagina"), pagina: z.string().min(1) }),
   z.object({ tipo: z.literal("manejador"), pagina: z.string().min(1), manejador: z.string().regex(/^[A-Z][A-Z0-9_]*$/) }),
+  /** Un componente (nodo) y lo que tiene dentro. */
+  z.object({ tipo: z.literal("nodo"), pagina: z.string().min(1), nodo: z.string().min(1) }),
+  /**
+   * Una fórmula, donde se esté escribiendo (una propiedad, un parámetro de un comando…). Lleva lo que se puede usar en
+   * ese sitio (los campos y variables que ofrece el editor de fórmulas); la IA entrega una fórmula, no operaciones.
+   */
+  z.object({
+    tipo: z.literal("formula"),
+    pagina: z.string().min(1).optional(),
+    para: z.string().min(1).max(200),
+    actual: z.string().max(4000).default(""),
+    tabla: z.string().max(80).nullable().optional(),
+    campos: z.array(z.string().max(120)).max(400).default([]),
+    variables: z.array(z.string().max(120)).max(200).default([]),
+  }),
 ]);
 export type AmbitoIA = z.infer<typeof AmbitoIA>;
 
 /** Clave estable del ámbito (para el historial de peticiones de cada sitio). */
-export const claveAmbito = (a: AmbitoIA): string => (a.tipo === "app" ? "app" : a.tipo === "pagina" ? `pagina:${a.pagina}` : `manejador:${a.pagina}:${a.manejador}`);
+export const claveAmbito = (a: AmbitoIA): string =>
+  a.tipo === "app" ? "app" : a.tipo === "pagina" ? `pagina:${a.pagina}` : a.tipo === "manejador" ? `manejador:${a.pagina}:${a.manejador}` : a.tipo === "nodo" ? `nodo:${a.pagina}:${a.nodo}` : `formula:${a.pagina ?? ""}:${a.para}`;
 
 /** Si el ámbito existe en la app (la página y, si es un manejador, el manejador). */
 export function ambitoValido(app: AppCargada, a: AmbitoIA): boolean {
   if (a.tipo === "app") return true;
+  if (a.tipo === "formula" && !a.pagina) return true;
   const p = app.paginas.find((x) => x.id === a.pagina);
   if (!p) return false;
-  return a.tipo === "pagina" || !!p.manejadores[a.manejador];
+  if (a.tipo === "manejador") return !!p.manejadores[a.manejador];
+  if (a.tipo === "nodo") return porId(p.raiz).has(a.nodo);
+  return true;
 }
 
 /** La página que la IA debe tener delante con este ámbito. */
 export const paginaDeAmbito = (a: AmbitoIA | undefined): string | undefined => (a && a.tipo !== "app" ? a.pagina : undefined);
+
+/** Lo que se pide al modo «explicar» (IA-EN-CONTEXTO §2): solo texto, sin cambiar nada. */
+export const TEXTO_EXPLICAR = `# MODO EXPLICAR
+NO propongas cambios ni llames a «proponer», «corregir», «proponer_plan» ni «proponer_formula». Explica, en castellano
+llano y para un desarrollador de Velneo, qué hace lo que está en el ÁMBITO (qué datos usa, qué pasa en cada señal, qué
+hace cada línea importante) y, si ves algo raro o que puede fallar, dilo al final en una frase. Máximo 10 frases, sin
+repetir el JSON. Puedes consultar tablas o procesos si te hace falta.`;
 
 const nombreConexion = (c: { control: string; subcontrol?: string | undefined; senal: string }) => `${c.control || "la página"}${c.subcontrol ? `.${c.subcontrol}` : ""} › ${c.senal}`;
 
 /** Lo que la IA tiene que saber del ámbito (va en el mensaje de sistema, sin caché: cambia en cada petición). */
 export function textoAmbito(app: AppCargada, a: AmbitoIA): string {
   if (a.tipo === "app") return "";
+  if (a.tipo === "formula")
+    return `# ÁMBITO: fórmula «${a.para}»${a.pagina ? ` (página ${a.pagina})` : ""}
+Escribes UNA fórmula para ese sitio. Fórmula actual: ${a.actual.trim() ? a.actual : "(vacía)"}
+${a.tabla ? `Registro en curso: tabla ${a.tabla}. Campos que se pueden usar (#CAMPO): ${a.campos.join(", ") || "ninguno"}.` : "Aquí no hay registro en curso: no uses campos (#)."}
+Variables que se pueden usar: ${a.variables.join(", ") || "ninguna"}.
+Entrégala con la herramienta «proponer_formula» (la fórmula y una explicación corta). Sintaxis de Velneo: textos entre
+comillas simples, funciones de Velneo y de VFRAME. VFRAME la compila: si no compila, te devuelve el error para corregirla.`;
   const p = app.paginas.find((x) => x.id === a.pagina);
   if (!p) return "";
+  if (a.tipo === "nodo") {
+    const n = porId(p.raiz).get(a.nodo);
+    if (!n) return "";
+    const ids = porId(n);
+    const con = p.conexiones.filter((c) => ids.has(c.control));
+    const def = JSON.stringify(n);
+    return `# ÁMBITO: componente ${n.id} (${n.tipo}) de la página ${p.id}
+Trabajas SOBRE ESTE COMPONENTE y lo que tiene dentro. Entrega «retoques» con "pagina":"${p.id}" que toquen solo este nodo o
+sus hijos: «cambiar» (props y propiedades comunes como visibleSi, activoSi, estiloSi…), «insertar» dentro de él, «borrar» o
+«mover» dentro de él y «evento» sobre él o sus hijos. Si de verdad hace falta algo fuera (una fuente o una variable de la
+página, otra parte de la página), inclúyelo: VFRAME lo enseña aparte, marcado. Cambia lo justo.
+Definición actual: ${def.length > 8000 ? `${def.slice(0, 8000)}…` : def}
+Sus eventos: ${con.length ? con.map((c) => `${nombreConexion(c)} → ${c.manejador} ${JSON.stringify(p.manejadores[c.manejador]?.instrucciones ?? [])}`).join("; ").slice(0, 4000) : "ninguno"}.`;
+  }
   if (a.tipo === "pagina")
     return `# ÁMBITO: página ${p.id}
 Trabajas SOBRE ESTA PÁGINA (la tienes arriba, en PÁGINA ABIERTA). Entrega solo «retoques» con "pagina":"${p.id}": no crees páginas
 nuevas ni toques otras salvo que sin ello no funcione. Si de verdad hace falta algo fuera de la página (otra página, el menú,
 la app), inclúyelo igualmente: VFRAME se lo enseña aparte al desarrollador, marcado como «fuera de esta página».
 Cambia lo justo: conserva ids, textos y eventos de lo que no te pidan cambiar.`;
+  if (a.tipo !== "manejador") return `# ÁMBITO: página ${p.id}`;
   const m = p.manejadores[a.manejador]!;
   const con = p.conexiones.filter((c) => c.manejador === a.manejador);
   return `# ÁMBITO: manejador ${a.manejador} de la página ${p.id}
@@ -88,20 +136,59 @@ export function describirOperacion(o: Operacion): string {
   }
 }
 
-/** Si la operación cae dentro del ámbito. */
-export function dentroDeAmbito(a: AmbitoIA, o: Operacion): boolean {
-  if (a.tipo === "app") return true;
-  if (o.op === "cambiarApp" || o.op === "crearPagina" || o.op === "borrarPagina") return false;
-  if (o.pagina !== a.pagina) return false;
-  if (a.tipo === "pagina") return true;
-  // Manejador: sus líneas y variables (y conectarlo, si la IA tuvo que hacerlo).
-  return o.op === "cambiarPagina" && o.ruta[0] === "manejadores" && o.ruta[1] === a.manejador;
+/**
+ * Reparte las operaciones entre las que caen dentro del ámbito y las que se salen. Con un componente, «dentro» es él y
+ * su subárbol (también lo que se inserte en él), y los eventos de la página (los que genera un retoque «evento»).
+ * `app` es la app ANTES de la propuesta (para saber qué hay dentro del componente).
+ */
+export function clasificarOperaciones(a: AmbitoIA, ops: Operacion[], app?: AppCargada): { dentro: Operacion[]; fuera: Operacion[] } {
+  const dentro: Operacion[] = [];
+  const fuera: Operacion[] = [];
+  if (a.tipo === "app") return { dentro: [...ops], fuera };
+  if (a.tipo === "formula") return { dentro, fuera: [...ops] };
+  const raiz = app?.paginas.find((p) => p.id === a.pagina)?.raiz;
+  const sub = a.tipo === "nodo" ? new Set(raiz ? [...porId(porId(raiz).get(a.nodo) ?? { id: a.nodo, tipo: "" }).keys()] : [a.nodo]) : null;
+  for (const o of ops) {
+    let en: boolean;
+    if (o.op === "cambiarApp" || o.op === "crearPagina" || o.op === "borrarPagina" || o.pagina !== a.pagina) en = false;
+    else if (a.tipo === "pagina") en = true;
+    else if (a.tipo === "manejador") en = o.op === "cambiarPagina" && o.ruta[0] === "manejadores" && o.ruta[1] === a.manejador;
+    else {
+      // Componente.
+      const s = sub!;
+      if (o.op === "insertarNodo") {
+        en = s.has(o.padre);
+        if (en) for (const id of porId(o.nodo).keys()) s.add(id);
+      } else if (o.op === "cambiarNodo" || o.op === "borrarNodo") en = s.has(o.nodo) && !(o.op === "borrarNodo" && o.nodo === a.nodo);
+      else if (o.op === "moverNodo") en = s.has(o.nodo) && s.has(o.padre);
+      else en = o.op === "cambiarPagina" && (o.ruta[0] === "manejadores" || o.ruta[0] === "conexiones");
+    }
+    (en ? dentro : fuera).push(o);
+  }
+  return { dentro, fuera };
 }
 
+/** Si la operación cae dentro del ámbito (sin contexto: para un componente, solo el nodo mismo). */
+export const dentroDeAmbito = (a: AmbitoIA, o: Operacion): boolean => clasificarOperaciones(a, [o]).dentro.length === 1;
+
 /** Lo que la propuesta cambia fuera del ámbito, en palabras (sin repetir). Vacío si todo cae dentro. */
-export function fueraDeAmbito(a: AmbitoIA | undefined, ops: Operacion[]): string[] {
+export function fueraDeAmbito(a: AmbitoIA | undefined, ops: Operacion[], app?: AppCargada): string[] {
   if (!a || a.tipo === "app") return [];
-  return [...new Set(ops.filter((o) => !dentroDeAmbito(a, o)).map(describirOperacion))];
+  return [...new Set(clasificarOperaciones(a, ops, app).fuera.map(describirOperacion))];
+}
+
+/** Las propiedades de un nodo que cambian (props y comunes), con su valor antes y después (para la tarjeta). */
+export function diferenciaNodo(antes: Nodo | undefined, despues: Nodo | undefined): { clave: string; antes: unknown; despues: unknown }[] {
+  const plano = (n: Nodo | undefined): Record<string, unknown> => {
+    if (!n) return {};
+    const r: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(n)) if (k !== "hijos" && k !== "props" && k !== "id" && k !== "tipo") r[k] = v;
+    for (const [k, v] of Object.entries(n.props ?? {})) r[k] = v;
+    return r;
+  };
+  const a = plano(antes);
+  const d = plano(despues);
+  return [...new Set([...Object.keys(a), ...Object.keys(d)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(d[k])).map((k) => ({ clave: k, antes: a[k], despues: d[k] }));
 }
 
 // ---------------------------------------------------------------- diferencias (para enseñar en fantasma)

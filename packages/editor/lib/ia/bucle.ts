@@ -5,7 +5,7 @@
  */
 import "server-only";
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { aplicarReemplazos, autoCorregir, compilarEsbozo, conPistas, contextoDePeticion, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, leerPreguntas, revisarPlan, sistemaIA, type PlanApp, type PreguntaConOpciones, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo, fueraDeAmbito, paginaDeAmbito, type AmbitoIA } from "@velneo-builder/modelo";
+import { aplicarReemplazos, autoCorregir, compilarEsbozo, conPistas, contextoDePeticion, ejecutarHerramientaConsulta, HERRAMIENTAS_DOC_VELNEO, HERRAMIENTAS_IA, impactoComoTexto, impactoDeCambios, leerPreguntas, revisarPlan, sistemaIA, type PlanApp, type PreguntaConOpciones, type Impacto, type AppCargada, type CambioVelneo, type DeclaradoVelneo, type Operacion, type Problema, type ProcesoNecesario, type TareaVelneo, fueraDeAmbito, paginaDeAmbito, compilarFormula, HERRAMIENTA_FORMULA, type AmbitoIA } from "@velneo-builder/modelo";
 import { costeUSD, euros, LIMITES_POR_DEFECTO, type LimitesIA } from "@velneo-builder/modelo";
 import { buscarDocVelneo, docVelneoActiva, leerDocVelneo } from "./doc-velneo";
 import { ErrorProveedor, type BloqueIA, type MensajeIA, type ProveedorIA, type UsoIA } from "./proveedor";
@@ -43,6 +43,8 @@ export type EventoIA =
   | { tipo: "preguntas"; resumen: string; preguntas: PreguntaConOpciones[]; uso: UsoIA }
   | { tipo: "plan"; resumen: string; plan: PlanApp; avisos: string[]; uso: UsoIA }
   | { tipo: "texto"; texto: string; uso: UsoIA }
+  /** Ámbito «fórmula»: la fórmula propuesta (ya compilada) y su explicación. */
+  | { tipo: "formula"; formula: string; explicacion: string; uso: UsoIA }
   /** Lo gastado en toda la petición (lo manda la ruta al final, haya ido bien o no). */
   | { tipo: "uso"; uso: UsoIA; ms: number }
   | { tipo: "error"; mensaje: string };
@@ -75,6 +77,8 @@ export async function* generar(o: {
   paginaAbierta?: string;
   /** Sobre qué trabaja (la app, una página, un manejador). Sin él, la app con la página abierta, como siempre. */
   ambito?: AmbitoIA;
+  /** Solo explicar lo que hay en el ámbito: texto, sin herramientas de proponer. */
+  explicar?: boolean;
   historial: TurnoChat[];
   peticion: string;
   senal?: AbortSignal;
@@ -90,7 +94,7 @@ export async function* generar(o: {
   const limites = o.limites ?? LIMITES_POR_DEFECTO;
   let avisado = false;
   const abierta = paginaDeAmbito(o.ambito) ?? o.paginaAbierta;
-  const sistema = sistemaIA(o.app, o.esquema, abierta && o.app.paginas.some((p) => p.id === abierta) ? abierta : undefined, o.ambito);
+  const sistema = sistemaIA(o.app, o.esquema, abierta && o.app.paginas.some((p) => p.id === abierta) ? abierta : undefined, o.ambito, o.explicar);
   // El historial se pasa como texto; los turnos seguidos del mismo rol se juntan (la API pide alternarlos).
   const mensajes: MensajeIA[] = [];
   for (const t of [...o.historial.slice(-12), { rol: "usuario" as const, texto: o.peticion }]) {
@@ -110,7 +114,10 @@ export async function* generar(o: {
   let impactoOfrecido = false;
   /** El último esbozo entregado (sobre él se aplican las correcciones de «corregir»). */
   let esbozoAnterior: unknown = null;
-  const herramientas = docVelneoActiva() ? [...HERRAMIENTAS_IA, ...HERRAMIENTAS_DOC_VELNEO] : HERRAMIENTAS_IA;
+  // Explicar: solo consultas. Fórmula: consultas y «proponer_formula» (ni páginas ni retoques).
+  const PROPONER = new Set(["proponer", "corregir", "proponer_plan"]);
+  const base = o.explicar || o.ambito?.tipo === "formula" ? HERRAMIENTAS_IA.filter((h) => !PROPONER.has(h.nombre)) : HERRAMIENTAS_IA;
+  const herramientas = [...base, ...(o.ambito?.tipo === "formula" && !o.explicar ? [HERRAMIENTA_FORMULA] : []), ...(docVelneoActiva() ? HERRAMIENTAS_DOC_VELNEO : [])];
 
   yield { tipo: "estado", texto: `Pensando con ${o.proveedor.nombre}…` };
   for (let llamada = 0; llamada < MAX_LLAMADAS; llamada++) {
@@ -170,6 +177,22 @@ export async function* generar(o: {
         yield { tipo: "plan", resumen: String(h.entrada.resumen ?? ""), plan: rp.plan, avisos: rp.avisos, uso };
         return;
       }
+      if (h.nombre === "proponer_formula") {
+        const formula = String(h.entrada.formula ?? "").trim();
+        const c = compilarFormula(formula);
+        if (!c.ok && correcciones < MAX_CORRECCIONES) {
+          correcciones++;
+          yield { tipo: "estado", texto: "Corrigiendo la fórmula…" };
+          resultados.push({ tipo: "resultado", id: h.id, error: true, contenido: `La fórmula no compila: ${c.error.message}. Corrígela y vuelve a llamar a «proponer_formula».` });
+          continue;
+        }
+        if (!c.ok) {
+          yield { tipo: "error", mensaje: `La IA no ha llegado a una fórmula que compile: ${c.error.message}` };
+          return;
+        }
+        yield { tipo: "formula", formula, explicacion: String(h.entrada.explicacion ?? ""), uso };
+        return;
+      }
       if (h.nombre !== "proponer" && h.nombre !== "corregir") {
         yield { tipo: "estado", texto: describirConsulta(h.nombre, h.entrada) };
         const contenido =
@@ -227,7 +250,7 @@ export async function* generar(o: {
         tareasVelneo: c.tareasVelneo,
         declarado: { procesos: Array.isArray(e.procesosNecesarios) ? e.procesosNecesarios : [], cambios: Array.isArray(e.cambiosVelneo) ? e.cambiosVelneo : [] },
         esbozo,
-        fuera: fueraDeAmbito(o.ambito, c.ops),
+        fuera: fueraDeAmbito(o.ambito, c.ops, o.app),
         impactos: c.ops.length ? impactoDeCambios(o.app, c.app, { creadas: c.creadas, tocadas: c.tocadas, declarado: { procesos: Array.isArray(e.procesosNecesarios) ? e.procesosNecesarios : [], cambios: Array.isArray(e.cambiosVelneo) ? e.cambiosVelneo : [] } }) : [],
       };
       if ((errores.length || !c.ops.length) && correcciones < MAX_CORRECCIONES) {

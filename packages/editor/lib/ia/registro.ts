@@ -15,6 +15,8 @@ export interface EntradaRegistroIA {
   agente: string;
   /** Ámbito de la petición (IA-EN-CONTEXTO): app, pagina, manejador… Sin él, la app. */
   ambito?: string;
+  /** «explicar» cuando solo se pidió una explicación. */
+  modo?: string;
   modelo: string;
   llamadas: number;
   entrada: number;
@@ -24,7 +26,7 @@ export interface EntradaRegistroIA {
   /** null: modelo sin precio conocido. */
   costeUSD: number | null;
   ms: number;
-  resultado: "propuesta" | "plan" | "preguntas" | "texto" | "error" | "tope" | "cancelada";
+  resultado: "propuesta" | "plan" | "preguntas" | "texto" | "formula" | "error" | "tope" | "cancelada";
   /** Problemas que quedan en la propuesta (errores). */
   errores?: number;
   /** Vueltas de corrección. */

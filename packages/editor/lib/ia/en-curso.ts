@@ -61,6 +61,15 @@ export function usePropuestaEnCurso(clave: string | null): PropuestaEnCurso | nu
   );
   return p && p.clave === clave ? p : null;
 }
+/** La propuesta en curso que cambia esta página (de la página entera o de uno de sus componentes): para el lienzo. */
+export function usePropuestaDePagina(pagina: string | null): PropuestaEnCurso | null {
+  const p = useSyncExternalStore(
+    suscribir,
+    () => actual,
+    () => null,
+  );
+  return p && pagina && (p.ambito.tipo === "pagina" || p.ambito.tipo === "nodo") && p.ambito.pagina === pagina ? p : null;
+}
 
 // ---------------------------------------------------------------- lo hablado en cada ámbito
 
