@@ -24,8 +24,8 @@ Rumbo aprobado por Frankie (`claude/IA-EN-CONTEXTO.md`): un solo motor de IA y m
   - **Ctrl+I:** enfoca la caja del sitio en que estés; si no hay ninguna, abre el chat grande.
 - **IA simulada:** responde a los dos ámbitos. En el manejador conserva las líneas y añade un «Si» con aviso; con «variable» crea además una variable de página. En la página inserta un texto y, con «menú», toca el menú.
 - **Pruebas:** `ia-ambito.test.ts` (5) y `ia-contexto.spec.ts` (página y evento).
+- **Arreglo del lienzo (afectaba también a las ediciones normales):** si se cambiaba algo mientras el marco del runtime cargaba, el aviso «refrescar» llegaba antes de que el runtime escuchara y se perdía: el lienzo se quedaba con lo anterior hasta el siguiente cambio. Ahora el lienzo cuenta los «refrescar» mandados y, cuando el runtime avisa «listo», lo repite si hubo alguno. Lo destapó la prueba de la IA en CI (aceptar recarga el marco y Ctrl+Z llega mientras carga). Además, al entrar y salir de una propuesta de la IA el marco se recarga entero.
 - **Deuda:**
-  - el refresco suave del lienzo (`router.refresh`) no recogió el cambio a la página propuesta; se recarga el marco entero al entrar y salir de una propuesta. Hay que mirar por qué, por si afecta también a ediciones normales;
   - «Ver cambios» (diff detallado) queda para C2;
   - una prueba del runtime falló una vez y pasó al repetirla: es intermitente, sin relación con esto.
 

@@ -215,6 +215,8 @@ export function Lienzo() {
   const marco = useRef<HTMLIFrameElement>(null);
   const version = useRef(0);
   const conIA = useRef(false);
+  /** «Refrescar» mandados desde el último «listo» del runtime: si el marco aún cargaba, se perdieron. */
+  const refrescosSinListo = useRef(0);
   useEffect(() => {
     let vivo = true;
     const t = setTimeout(
@@ -228,7 +230,10 @@ export function Lienzo() {
         if (!r.ok) return setErrorBorrador(r.mensaje);
         setErrorBorrador(null);
         if (r.token !== token) setToken(r.token);
-        else marco.current?.contentWindow?.postMessage({ vf: "refrescar", version: ++version.current }, "*");
+        else {
+          refrescosSinListo.current++;
+          marco.current?.contentWindow?.postMessage({ vf: "refrescar", version: ++version.current }, "*");
+        }
       },
       token ? 120 : 0,
     );
@@ -254,7 +259,12 @@ export function Lienzo() {
       if (e.source !== marco.current?.contentWindow || !e.data || typeof e.data !== "object") return;
       if (e.data.vf === "medidas") setMedidas(e.data as Medidas);
       // Lienzo recién cargado: vuelve a abrir las pestañas que estaban abiertas.
-      if (e.data.vf === "listo") marco.current?.contentWindow?.postMessage({ vf: "pestanas", activas: abiertasRef.current }, "*");
+      if (e.data.vf === "listo") {
+        marco.current?.contentWindow?.postMessage({ vf: "pestanas", activas: abiertasRef.current }, "*");
+        // Lo cambiado mientras el marco cargaba no lo vio: se le pide otra vez (el aviso pudo llegar antes de que escuchara).
+        if (refrescosSinListo.current > 0) marco.current?.contentWindow?.postMessage({ vf: "refrescar", version: ++version.current }, "*");
+        refrescosSinListo.current = 0;
+      }
     };
     addEventListener("message", alMensaje);
     return () => removeEventListener("message", alMensaje);
