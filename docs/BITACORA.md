@@ -5,6 +5,43 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-31 · Nube N1.3 (1.ª parte): cuentas, sesiones y que todo compruebe sesión y permiso
+
+Decisiones de Frankie (`claude/NUBE-MINIMA.md` §8): cuentas solo por invitación, contraseña olvidada sin correo (enlace del propietario o comando en el servidor) y segundo factor opcional (SMS, quizá más adelante).
+
+- **Migración 002:**
+  - `cuentas`, `miembros`, `sesiones`, `invitaciones`, `enlaces_clave`, `intentos` y `registro` (auditoría);
+  - `miembros` con seguridad por fila «mi espacio o mi cuenta»;
+  - `espacios` deja ver además los míos, para elegir uno.
+- **`lib/auth/`:**
+  - `claves.ts`: scrypt (2¹⁷, 8, 1), que viene con Node; **no argon2**, para no meter una dependencia nativa (señalado en §8.1). Comparación en tiempo constante, y con un email que no existe tarda lo mismo. Testigos de 32 bytes, de los que solo se guarda la huella SHA-256;
+  - `totp.ts`: RFC 6238 sin dependencias, probado con los vectores del RFC;
+  - `cuentas.ts`:
+    - propietario con enlace para poner la contraseña;
+    - entrar, con límite de 5 fallos por email y 30 por IP en 15 minutos; los mensajes no dicen si el email existe;
+    - segundo factor: un mismo código no vale dos veces;
+    - sesiones que caducan a las 12 horas sin uso y a los 30 días;
+    - invitaciones de un solo uso, aunque dos la usen a la vez;
+    - el espacio nunca se queda sin propietario; quitar a alguien le deja sin acceso al momento;
+    - enlaces de contraseña de una hora; cambiar la contraseña cierra las otras sesiones.
+- **`lib/sesion.ts`:** el contexto de cada petición.
+  - Las **31 acciones del servidor** son ahora `accion(permiso, …)`: lectura, editor o propietario. La sesión, el segundo factor, el espacio y el permiso se comprueban antes de ejecutar nada.
+  - Las páginas van por `exigirPagina`, que manda a `/entrar`, al código o a elegir espacio. Las rutas de la IA van por `exigirRuta` (401 o 403).
+  - `almacenes()` toma el espacio de la sesión: **fuera de un contexto comprobado, en la nube, falla**.
+  - El autor es el nombre de la cuenta.
+  - En modo ficheros, todo como siempre.
+- **Guarda** (`almacenes.test.ts`): toda función exportada de un fichero «use server» tiene que ser `accion(…)`, toda ruta `exigirRuta` y toda página (menos las de entrar) `exigirPagina`. Comprobado metiendo una acción sin comprobar: la prueba falla.
+- **Pruebas:**
+  - `auth.test.ts` (11) y `sesion.test.ts` (5), contra PostgreSQL:
+    - sin sesión no se ejecuta nada;
+    - con lectura no se guarda;
+    - el propietario sí;
+    - otro espacio no ve nada;
+    - con el segundo factor pendiente, nada;
+    - quitado del espacio, solo lo de su cuenta.
+  - Editor: 126 pruebas con PostgreSQL.
+- **Siguiente:** las pantallas: entrar, invitación, restablecer, «Mi cuenta», «Miembros» y elegir espacio, más las pruebas de punta a punta en la nube.
+
 ## 2026-12-31 · Nube N1.2: almacén en PostgreSQL, aislamiento por espacio y dos personas en la misma página
 
 - **Base de datos** (`lib/postgres/`):

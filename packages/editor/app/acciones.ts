@@ -3,6 +3,7 @@
  * Acciones de servidor del editor. Solo escuchan en 127.0.0.1 (este ordenador).
  * Las claves llegan aquí para escribirse en el .env de la app y nunca se devuelven al navegador.
  */
+import { accion } from "@/lib/sesion";
 import { deshacerGuardados, ficheroDe, leerLimites, reconstruirEn, validarEstructura, type AppCargada, type AppJson } from "@velneo-builder/modelo";
 import { almacenes } from "@/lib/almacenes";
 import { autorEditor } from "@/lib/autor";
@@ -15,7 +16,7 @@ import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuev
 
 export type ResultadoGuardar = { ok: true; momento: string; revisiones?: Record<string, number> } | { ok: false; mensaje: string; protegida?: boolean; conflicto?: Conflicto };
 
-export async function guardarDefinicion(
+export const guardarDefinicion = accion("editor", async function guardarDefinicion(
   id: string,
   app: Record<string, unknown>,
   paginas: Record<string, unknown>[],
@@ -27,10 +28,10 @@ export async function guardarDefinicion(
   // App protegida (EQUIPO-Y-NEGOCIO.md §10.2): la app principal solo cambia al fusionar una propuesta.
   if ((await almacenes().app(id).equipo.leer()).proteger) return { ok: false, mensaje: "Esta app está protegida: los cambios van en una propuesta («Guardar en una propuesta»)", protegida: true };
   return guardarPrincipal(id, app, paginas, info, revisiones);
-}
+});
 
 /** El diario (EQUIPO-Y-NEGOCIO.md §2.1) y el gasto de la IA por persona: solo estructura y cifras. */
-export async function accionDiario(id: string) {
+export const accionDiario = accion("lectura", async function accionDiario(id: string) {
   const a = almacenes().app(id);
   const [entradas, ia, versiones] = await Promise.all([a.diario.leer(3), a.ia.leer(92), versionesLocales(id)]);
   return {
@@ -41,28 +42,28 @@ export async function accionDiario(id: string) {
     entradas,
     ia: ia.map((e) => ({ cuando: e.cuando, autor: e.autor ?? "(sin autor)", costeUSD: e.costeUSD ?? 0, ambito: e.ambito ?? "app" })),
   };
-}
+});
 
-export async function accionProbarConexion(d: DatosConexion): Promise<ResultadoConexion> {
+export const accionProbarConexion = accion("editor", async function accionProbarConexion(d: DatosConexion): Promise<ResultadoConexion> {
   return probarConexion(d);
-}
+});
 
 /** Probar la conexión de una app con su .env (paso a paso, sus roles y su login). */
-export async function accionDiagnosticarApp(id: string): Promise<DiagnosticoApp> {
+export const accionDiagnosticarApp = accion("lectura", async function accionDiagnosticarApp(id: string): Promise<DiagnosticoApp> {
   try {
     return await diagnosticarApp(id);
   } catch (e) {
     return { ok: false, sinEmpezar: e instanceof Error ? e.message : String(e), conexion: null, certificadoSinComprobar: false, roles: [], login: null };
   }
-}
+});
 
-export async function accionCrearApp(d: DatosNuevaApp) {
+export const accionCrearApp = accion("editor", async function accionCrearApp(d: DatosNuevaApp) {
   return crearApp(d);
-}
+});
 
-export async function accionCopiarApp(origen: string) {
+export const accionCopiarApp = accion("editor", async function accionCopiarApp(origen: string) {
   return copiarApp(origen);
-}
+});
 
 export type ResultadoBorrador = { ok: true; token: string } | { ok: false; mensaje: string };
 
@@ -70,7 +71,7 @@ export type ResultadoBorrador = { ok: true; token: string } | { ok: false; mensa
  * Manda el borrador (lo que se está editando, sin guardar) al runtime para el lienzo de diseño (LIENZO.md §7).
  * Va de servidor a servidor: el secreto (VFRAME_DISENO_SECRETO) nunca llega al navegador.
  */
-export async function enviarBorrador(appId: string, token: string | null, app: Record<string, unknown>, paginas: Record<string, unknown>[]): Promise<ResultadoBorrador> {
+export const enviarBorrador = accion("lectura", async function enviarBorrador(appId: string, token: string | null, app: Record<string, unknown>, paginas: Record<string, unknown>[]): Promise<ResultadoBorrador> {
   const base = (process.env.VFRAME_RUNTIME_URL ?? "http://localhost:3000").replace(/\/$/, "");
   try {
     const r = await fetch(`${base}/api/diseno`, {
@@ -85,23 +86,23 @@ export async function enviarBorrador(appId: string, token: string | null, app: R
   } catch {
     return { ok: false, mensaje: `No se puede hablar con el runtime en ${base}: ¿está arrancado?` };
   }
-}
+});
 
 /** Vuelve a leer el esquema de Velneo (tras crear procesos, campos o dar permisos) y dice qué ha cambiado. */
-export async function accionActualizarEsquema(id: string, forzar = false): Promise<{ ok: true; cambios: string[]; sinCambios: boolean; segundos: number } | { ok: false; mensaje: string }> {
+export const accionActualizarEsquema = accion("editor", async function accionActualizarEsquema(id: string, forzar: boolean = false): Promise<{ ok: true; cambios: string[]; sinCambios: boolean; segundos: number } | { ok: false; mensaje: string }> {
   const r = await actualizarEsquema(id, undefined, forzar);
   return r.ok ? { ok: true, cambios: r.cambios, sinCambios: r.sinCambios, segundos: r.segundos } : r;
-}
+});
 
 /** Qué claves de rol (VELNEO_KEY_…) tienen valor en el .env de la app. Solo los nombres. */
-export async function accionClavesRoles(id: string): Promise<string[]> {
+export const accionClavesRoles = accion("lectura", async function accionClavesRoles(id: string): Promise<string[]> {
   return clavesPresentes(id);
-}
+});
 
 /** ¿Ha cambiado Velneo desde el último esquema? Barato: lo usa el vigilante del editor. null = no se puede saber. */
-export async function accionComprobarEsquema(id: string): Promise<boolean | null> {
+export const accionComprobarEsquema = accion("lectura", async function accionComprobarEsquema(id: string): Promise<boolean | null> {
   return comprobarEsquema(id);
-}
+});
 
 // ---------------------------------------------------------------- publicar (PUBLICAR-Y-DESPLEGAR.md)
 
@@ -111,58 +112,58 @@ export interface DatosPublicacion {
   clave: { publica: string; huella: string };
 }
 
-export async function accionDatosPublicacion(id: string): Promise<DatosPublicacion> {
+export const accionDatosPublicacion = accion("lectura", async function accionDatosPublicacion(id: string): Promise<DatosPublicacion> {
   const destinos = await leerDestinos(id);
   const [estados, versiones, clave] = await Promise.all([Promise.all(destinos.map((d) => estadoDestino(id, d.id))), versionesLocales(id), clavePublica()]);
   return { destinos: destinos.map((d, i) => ({ ...d, estado: estados[i]! })), versiones, clave };
-}
+});
 
-export async function accionGuardarDestino(id: string, d: { id: string; nombre: string; url: string; token?: string }) {
+export const accionGuardarDestino = accion("editor", async function accionGuardarDestino(id: string, d: { id: string; nombre: string; url: string; token?: string }) {
   return guardarDestino(id, d);
-}
+});
 
-export async function accionQuitarDestino(id: string, destino: string) {
+export const accionQuitarDestino = accion("editor", async function accionQuitarDestino(id: string, destino: string) {
   await quitarDestino(id, destino);
   return { ok: true };
-}
+});
 
-export async function accionPublicar(id: string, nota: string, destinos: string[]) {
+export const accionPublicar = accion("editor", async function accionPublicar(id: string, nota: string, destinos: string[]) {
   return publicar(id, nota, destinos);
-}
+});
 
-export async function accionActivarVersion(id: string, destino: string, version: number) {
+export const accionActivarVersion = accion("editor", async function accionActivarVersion(id: string, destino: string, version: number) {
   return activarEnDestino(id, destino, version);
-}
+});
 
 // ---------------------------------------------------------------- estilos (ESTILOS.md)
 
-export async function accionSistemas(appId: string) {
+export const accionSistemas = accion("lectura", async function accionSistemas(appId: string) {
   const [s, imagenes] = await Promise.all([sistemasDisponibles(), imagenesDe(appId)]);
   return { ...s, imagenes };
-}
+});
 
-export async function accionGuardarSistema(sistema: unknown) {
+export const accionGuardarSistema = accion("editor", async function accionGuardarSistema(sistema: unknown) {
   return guardarSistema(sistema);
-}
+});
 
-export async function accionImagenRecurso(appId: string, ruta: string) {
+export const accionImagenRecurso = accion("lectura", async function accionImagenRecurso(appId: string, ruta: string) {
   return imagenComoDatos(appId, ruta);
-}
+});
 
-export async function accionMedirLista(id: string, lista: unknown, vista: string | null): Promise<MedidaLista> {
+export const accionMedirLista = accion("lectura", async function accionMedirLista(id: string, lista: unknown, vista: string | null): Promise<MedidaLista> {
   return medirLista(id, lista, vista);
-}
+});
 
-export async function accionMedirContexto(id: string, contexto: unknown) {
+export const accionMedirContexto = accion("lectura", async function accionMedirContexto(id: string, contexto: unknown) {
   return medirContexto(id, contexto);
-}
+});
 
-export async function accionValoresMaestro(id: string, tabla: string, texto: string) {
+export const accionValoresMaestro = accion("lectura", async function accionValoresMaestro(id: string, tabla: string, texto: string) {
   return valoresMaestro(id, tabla, texto);
-}
+});
 
 /** Gasto de la IA en una app (registro): hoy, por día (30 días) y las últimas peticiones. Solo cifras. */
-export async function accionGastoIA(id: string) {
+export const accionGastoIA = accion("lectura", async function accionGastoIA(id: string) {
   const r = await almacenes().app(id).ia.leer(30);
   const hoy = new Date().toISOString().slice(0, 10);
   const porDia = new Map<string, { peticiones: number; costeUSD: number }>();
@@ -179,7 +180,7 @@ export async function accionGastoIA(id: string) {
     porDia: [...porDia.entries()].map(([dia, x]) => ({ dia, ...x })).reverse(),
     ultimas: r.slice(-20).reverse(),
   };
-}
+});
 
 // ---------------------------------------------------------------- máquina del tiempo y deshacer una sesión (E2)
 
@@ -200,7 +201,7 @@ function validada(a: AppJson): AppCargada | string {
 }
 
 /** La app como estaba en `cuando` (lo guardado, deshaciendo los guardados posteriores). */
-export async function accionAppEn(id: string, cuando: string): Promise<ResultadoHistorial> {
+export const accionAppEn = accion("lectura", async function accionAppEn(id: string, cuando: string): Promise<ResultadoHistorial> {
   try {
     if (!/^\d{4}-\d{2}-\d{2}T/.test(cuando)) return { ok: false, mensaje: "Fecha no válida" };
     const [actual, guardados] = await Promise.all([enDisco(id), almacenes().app(id).historial.leer(cuando)]);
@@ -212,10 +213,10 @@ export async function accionAppEn(id: string, cuando: string): Promise<Resultado
   } catch (e) {
     return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
   }
-}
+});
 
 /** Deshacer la sesión de `autor` entre `desde` y `hasta` (incluidos): lo que tocó vuelve a como estaba antes. */
-export async function accionDeshacerSesion(id: string, autor: string, desde: string, hasta: string): Promise<ResultadoHistorial> {
+export const accionDeshacerSesion = accion("editor", async function accionDeshacerSesion(id: string, autor: string, desde: string, hasta: string): Promise<ResultadoHistorial> {
   try {
     const [actual, guardados] = await Promise.all([enDisco(id), almacenes().app(id).historial.leer(desde)]);
     const deLaSesion = guardados.filter((g) => g.autor === autor && g.cuando >= desde && g.cuando <= hasta);
@@ -227,4 +228,4 @@ export async function accionDeshacerSesion(id: string, autor: string, desde: str
   } catch (e) {
     return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
   }
-}
+});

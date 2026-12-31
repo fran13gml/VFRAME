@@ -12,6 +12,7 @@ import type { EntradaDiario, GuardadoHistorial, PaqueteVersion, Propuesta, Siste
 import type { Almacen } from "./almacen";
 import { almacenesFicheros } from "./ficheros";
 import { almacenesPostgres } from "./postgres/almacenes-postgres";
+import { contextoActual } from "./sesion";
 
 export type { Almacen, Definicion, OpcionesGuardar, ResultadoAlmacen } from "./almacen";
 export { ConflictoGuardado } from "./almacen";
@@ -162,25 +163,27 @@ export interface Almacenes {
 
 export { idAppValido } from "./id-app";
 
-let actual: Almacenes | null = null;
+let deFicheros: Almacenes | null = null;
+const porEspacio = new Map<string, Almacenes>();
 
 /**
- * El almacén en uso. `VFRAME_ALMACEN`: «ficheros» (por defecto) o «postgres» (la nube, NUBE-MINIMA.md §7).
- * Con PostgreSQL, el espacio de trabajo lo dirá la sesión de la cuenta (N1.3); hasta entonces, `VFRAME_ESPACIO`.
+ * El almacén de la petición en curso. `VFRAME_ALMACEN`: «ficheros» (por defecto) o «postgres» (la nube,
+ * NUBE-MINIMA.md §7). En la nube el espacio sale de la sesión comprobada (`lib/sesion.ts`): fuera de una acción,
+ * página o ruta comprobada no hay espacio y esto falla. Así nada puede leer ni escribir sin sesión.
  */
 export function almacenes(): Almacenes {
-  if (actual) return actual;
   const tipo = process.env.VFRAME_ALMACEN ?? "ficheros";
-  if (tipo === "ficheros") actual = almacenesFicheros();
-  else if (tipo === "postgres") {
-    const espacio = process.env.VFRAME_ESPACIO;
-    if (!espacio) throw new Error("Con VFRAME_ALMACEN=postgres falta VFRAME_ESPACIO (hasta que lleguen las cuentas)");
-    actual = almacenesPostgres(espacio);
-  } else throw new Error(`VFRAME_ALMACEN=${tipo}: tiene que ser «ficheros» o «postgres»`);
-  return actual;
+  if (tipo === "ficheros") return (deFicheros ??= almacenesFicheros());
+  if (tipo !== "postgres") throw new Error(`VFRAME_ALMACEN=${tipo}: tiene que ser «ficheros» o «postgres»`);
+  const espacio = contextoActual()?.espacio?.id;
+  if (!espacio) throw new Error("Sin espacio de trabajo: esta operación necesita una sesión comprobada");
+  let a = porEspacio.get(espacio);
+  if (!a) porEspacio.set(espacio, (a = almacenesPostgres(espacio)));
+  return a;
 }
 
 /** Para las pruebas: vuelve a elegir el almacén (p. ej. al cambiar VFRAME_APPS). */
 export function reiniciarAlmacenes() {
-  actual = null;
+  deFicheros = null;
+  porEspacio.clear();
 }

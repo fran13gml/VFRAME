@@ -4,10 +4,18 @@ import { accionLeerPropuesta } from "@/app/acciones-propuestas";
 import Link from "next/link";
 import { Editor } from "@/componentes/editor";
 import { almacenes } from "@/lib/almacenes";
+import { exigirPagina } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
-export default async function PaginaEditor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ propuesta?: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ propuesta?: string }> };
+
+/** En la nube, sin sesión no se abre (lib/sesion.ts). */
+export default async function PaginaEditor(props: Props) {
+  return exigirPagina("lectura", () => cuerpo(props));
+}
+
+async function cuerpo({ params, searchParams }: Props) {
   const { id } = await params;
   const { propuesta: pid } = await searchParams;
   let d;

@@ -3,6 +3,7 @@
  * Propuestas de cambio (EQUIPO-Y-NEGOCIO.md §10, E3a): crear, guardar en modo propuesta, revisar, fusionar y descartar.
  * La app principal solo cambia al fusionar. Solo definición, nunca datos de negocio.
  */
+import { accion } from "@/lib/sesion";
 import { actualizarPropuesta, appConPropuesta, fusionarPropuesta, idPropuesta, migrarApp, leerDoc, nuevaPropuesta, resumirCambios, VERSION_MODELO, type AppJson, type Choque, type Elecciones, type Propuesta } from "@velneo-builder/modelo";
 import { almacenes } from "@/lib/almacenes";
 import { autorEditor } from "@/lib/autor";
@@ -64,23 +65,23 @@ async function leerAbierta(id: string, pid: string): Promise<Propuesta> {
   return migrada(p);
 }
 
-export async function accionListarPropuestas(id: string): Promise<{ propuestas: ResumenPropuesta[]; proteger: boolean; yo: string }> {
+export const accionListarPropuestas = accion("lectura", async function accionListarPropuestas(id: string): Promise<{ propuestas: ResumenPropuesta[]; proteger: boolean; yo: string }> {
   const [ps, a] = await Promise.all([almacenes().app(id).propuestas.listar(), almacenes().app(id).equipo.leer()]);
   return { propuestas: ps.map(resumen), proteger: a.proteger, yo: autorEditor() };
-}
+});
 
 /** La propuesta y la app principal tal como está ahora (para revisarla en el navegador). */
-export async function accionLeerPropuesta(id: string, pid: string): Promise<Resultado<{ propuesta: Propuesta; principal: AppJson }>> {
+export const accionLeerPropuesta = accion("lectura", async function accionLeerPropuesta(id: string, pid: string): Promise<Resultado<{ propuesta: Propuesta; principal: AppJson }>> {
   try {
     const [propuesta, app] = await Promise.all([leerAbierta(id, pid), principal(id)]);
     return { ok: true, propuesta, principal: app };
   } catch (e) {
     return error(e);
   }
-}
+});
 
 /** Nueva propuesta; con `app` y `paginas`, nace con esos cambios (p. ej. los que no se pudieron guardar en una app protegida). */
-export async function accionCrearPropuesta(
+export const accionCrearPropuesta = accion("editor", async function accionCrearPropuesta(
   id: string,
   titulo: string,
   nota = "",
@@ -109,10 +110,10 @@ export async function accionCrearPropuesta(
   } catch (e) {
     return error(e);
   }
-}
+});
 
 /** Guardar en modo propuesta: la app principal no se toca. Queda en el diario, marcado con la propuesta. */
-export async function accionGuardarPropuesta(id: string, pid: string, app: Crudo, paginas: Crudo[], info: InfoGuardado = {}): Promise<Resultado<{ momento: string }>> {
+export const accionGuardarPropuesta = accion("editor", async function accionGuardarPropuesta(id: string, pid: string, app: Crudo, paginas: Crudo[], info: InfoGuardado = {}): Promise<Resultado<{ momento: string }>> {
   try {
     const rota = estructuraRota(app, paginas);
     if (rota) return { ok: false, mensaje: rota };
@@ -134,13 +135,13 @@ export async function accionGuardarPropuesta(id: string, pid: string, app: Crudo
   } catch (e) {
     return error(e);
   }
-}
+});
 
 /**
  * Fusionar: la propuesta entra en la app principal tal como está ahora, a tres bandas. Cada choque tiene que estar
  * elegido; si falta alguno, se devuelven los choques y no se escribe nada. Aprueba quien fusiona (puede ser el autor).
  */
-export async function accionFusionarPropuesta(id: string, pid: string, elecciones: Elecciones = {}, salud?: number): Promise<Resultado<{ cambiados: string[] }> | { ok: false; mensaje: string; choques: Choque[] }> {
+export const accionFusionarPropuesta = accion("editor", async function accionFusionarPropuesta(id: string, pid: string, elecciones: Elecciones = {}, salud?: number): Promise<Resultado<{ cambiados: string[] }> | { ok: false; mensaje: string; choques: Choque[] }> {
   try {
     const p = await leerAbierta(id, pid);
     if (p.estado !== "abierta") return { ok: false, mensaje: `La propuesta está ${p.estado}` };
@@ -162,9 +163,9 @@ export async function accionFusionarPropuesta(id: string, pid: string, eleccione
   } catch (e) {
     return error(e);
   }
-}
+});
 
-export async function accionDescartarPropuesta(id: string, pid: string): Promise<Resultado> {
+export const accionDescartarPropuesta = accion("editor", async function accionDescartarPropuesta(id: string, pid: string): Promise<Resultado> {
   try {
     const p = await leerAbierta(id, pid);
     if (p.estado !== "abierta") return { ok: false, mensaje: `La propuesta está ${p.estado}` };
@@ -173,9 +174,9 @@ export async function accionDescartarPropuesta(id: string, pid: string): Promise
   } catch (e) {
     return error(e);
   }
-}
+});
 
-export async function accionProtegerApp(id: string, proteger: boolean): Promise<Resultado> {
+export const accionProtegerApp = accion("propietario", async function accionProtegerApp(id: string, proteger: boolean): Promise<Resultado> {
   try {
     const eq = almacenes().app(id).equipo;
     await eq.guardar({ ...(await eq.leer()), proteger: !!proteger });
@@ -183,4 +184,4 @@ export async function accionProtegerApp(id: string, proteger: boolean): Promise<
   } catch (e) {
     return error(e);
   }
-}
+});

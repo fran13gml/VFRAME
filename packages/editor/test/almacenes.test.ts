@@ -33,3 +33,41 @@ describe("almacenes", () => {
     expect(usan.filter((f) => !PERMITIDOS.has(f))).toEqual([]);
   });
 });
+
+/**
+ * NUBE-MINIMA.md §8.4: en la nube, nada se ejecuta sin comprobar sesión y permiso. Cada acción del servidor va por
+ * `accion(…)`, cada ruta por `exigirRuta(…)` y cada página por `exigirPagina(…)`.
+ */
+describe("todo comprueba sesión y permiso", () => {
+  const raiz = fileURLToPath(new URL("..", import.meta.url));
+  const todos = ["app", "lib", "componentes"].flatMap((d) => ficheros(join(raiz, d), raiz));
+  const texto = (f: string) => readFileSync(join(raiz, f), "utf8");
+
+  it("cada función exportada de un fichero «use server» pasa por accion(permiso, …)", () => {
+    const servidor = todos.filter((f) => /^\s*["']use server["']/.test(texto(f)));
+    expect(servidor.length).toBeGreaterThan(1);
+    const malas = servidor.flatMap((f) =>
+      texto(f)
+        .split("\n")
+        .filter((l) => /^export\s+(async\s+)?(function|const|let|var|default)\b/.test(l) && !/^export const \w+ = accion\("(lectura|editor|propietario|cuenta)", async function \w+\(/.test(l))
+        .map((l) => `${f}: ${l.slice(0, 90)}`),
+    );
+    expect(malas).toEqual([]);
+  });
+
+  it("cada ruta (GET, POST…) pasa por exigirRuta y cada página por exigirPagina", () => {
+    const rutas = todos.filter((f) => /\/route\.ts$/.test(f));
+    const malas = rutas.flatMap((f) =>
+      texto(f)
+        .split("\n")
+        .filter((l) => /^export\s+(async\s+function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b/.test(l) && !/^export const (GET|POST|PUT|PATCH|DELETE) = \([^)]*\) => exigirRuta\("(lectura|editor|propietario)"/.test(l))
+        .map((l) => `${f}: ${l.slice(0, 90)}`),
+    );
+    expect(malas).toEqual([]);
+    // Las páginas sin sesión son solo las de entrar (entrar, invitación, restablecer).
+    const publicas = /^app\/(entrar|invitacion|restablecer)\//;
+    const paginas = todos.filter((f) => /\/page\.tsx$/.test(f) && !publicas.test(f));
+    expect(paginas.length).toBeGreaterThan(1);
+    expect(paginas.filter((f) => !/exigirPagina\(/.test(texto(f)))).toEqual([]);
+  });
+});

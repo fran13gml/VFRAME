@@ -2,10 +2,14 @@
 import { proveedorConfigurado } from "@/lib/ia/proveedor";
 import { temaConIA } from "@/lib/ia/tema";
 import { iaPermitida, mismoOrigen } from "@/lib/ia/acceso";
+import { exigirRuta } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
+/** En la nube, permiso de editor (lib/sesion.ts). */
+export const POST = (req: Request) => exigirRuta("editor", () => pedir(req));
+
+async function pedir(req: Request) {
   if (!mismoOrigen(req)) return Response.json({ error: "Origen no permitido" }, { status: 403 });
   const proveedor = proveedorConfigurado();
   if (!proveedor) return Response.json({ error: "Sin IA configurada: pon ANTHROPIC_API_KEY en el .env del editor" }, { status: 503 });

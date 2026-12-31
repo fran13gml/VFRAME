@@ -1,11 +1,14 @@
 import "server-only";
 import { userInfo } from "node:os";
+import { contextoActual } from "./sesion";
 
 /**
- * Quién trabaja en este editor (EQUIPO-Y-NEGOCIO.md §5). Hoy: `VFRAME_AUTOR` o el usuario del sistema. Con
- * cuentas en la nube será la cuenta con la que se entró.
+ * Quién trabaja en este editor (EQUIPO-Y-NEGOCIO.md §5). En la nube, el nombre de la cuenta con la que se entró
+ * (NUBE-MINIMA.md §8.5). En modo ficheros, `VFRAME_AUTOR` o el usuario del sistema.
  */
 export function autorEditor(): string {
+  const cuenta = contextoActual()?.cuenta;
+  if (cuenta) return cuenta.nombre.trim().slice(0, 100);
   let u = "";
   try {
     u = userInfo().username;
