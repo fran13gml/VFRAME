@@ -5,6 +5,15 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-31 · Rendimiento del historial y del guardado
+
+Frankie: «hay que evitar que haya coste de rendimiento con los cambios».
+- **Guardar escribe solo lo que cambia.** El almacén compara cada fichero con el de disco y solo reescribe los distintos. Con esa misma lectura devuelve cómo estaba la app, para el diario y el historial. Ya no se vuelve a cargar la app entera (con migraciones y `esquema.lock.json`) en cada guardado. Además, el runtime no recarga páginas que no cambiaron.
+- **Meses cerrados comprimidos:** `.jsonl.gz`, unas 10-20 veces menos. Se comprimen solos, sin esperar, al primer guardado de un mes nuevo, y uno a uno por app. Si llegan líneas nuevas de un mes ya comprimido (por git), se juntan.
+- **Lectura por meses:** la máquina del tiempo y deshacer una sesión solo leen los meses que necesitan. «¿Dónde empieza el historial?» lee solo el mes más antiguo.
+- **`VFRAME_HISTORIAL_MESES`** (opcional) borra los meses más antiguos; por defecto se guarda todo.
+- **Pruebas:** `historial-rendimiento.test.ts` (2).
+
 ## 2026-12-30 · Equipo E2: historial de documentos, deshacer una sesión, máquina del tiempo y tablero del equipo
 
 - **Historial de documentos** (modelo `historial.ts`, puro): cada guardado anota, por documento tocado (ajustes de la app o una página), cómo estaba antes y después. Se guarda en `<app>/.vframe/historial/<AAAA-MM>/<autor>.jsonl`, junto al diario, y viaja con git. Funciones:

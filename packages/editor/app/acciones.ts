@@ -7,7 +7,7 @@ import { deshacerGuardados, documentosCambiados, ficheroDe, leerLimites, reconst
 import { almacen } from "@/lib/almacen";
 import { autorEditor } from "@/lib/autor";
 import { anotarDiario, diarioActivo, leerDiario } from "@/lib/diario";
-import { anotarHistorial, leerHistorial } from "@/lib/historial";
+import { anotarHistorial, inicioHistorial, leerHistorial } from "@/lib/historial";
 import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
@@ -25,21 +25,14 @@ export async function guardarDefinicion(
   // Se guarda aunque haya errores de esquema (es un borrador), pero nunca algo con la estructura rota.
   const r = validarEstructura(app, paginas.map((p) => ({ fichero: ficheroDe(p), datos: p })));
   if (!r.cargada) return { ok: false, mensaje: `No se guarda: ${r.problemas.map((p) => `${p.donde}: ${p.mensaje}`).join(" · ")}` };
-  const a = almacen(id);
-  // Lo que había en disco, para contar en el diario lo que cambia (si no se puede leer, el guardado sigue).
-  let antes: { app: Record<string, unknown>; paginas: Record<string, unknown>[] } | null = null;
-  if (diarioActivo())
-    try {
-      const d = await a.cargar();
-      antes = { app: d.app, paginas: d.paginas };
-    } catch {
-      antes = null;
-    }
+  // El almacén escribe solo lo que cambia y devuelve cómo estaba (para el diario y el historial).
+  let antes: { app: Record<string, unknown>; paginas: Record<string, unknown>[] } | null;
   try {
-    await a.guardar(app, paginas);
+    antes = (await almacen(id).guardar(app, paginas)).antes;
   } catch (e) {
     return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
   }
+  if (!diarioActivo()) antes = null;
   const momento = new Date().toISOString();
   if (antes)
     try {
@@ -240,8 +233,8 @@ export async function accionAppEn(id: string, cuando: string): Promise<Resultado
     const v = validada(reconstruirEn(actual, guardados, cuando));
     if (typeof v === "string") return { ok: false, mensaje: `No se puede reconstruir: ${v}` };
     // Aproximado si el historial empieza después de ese momento (cambios de antes de E2 no tienen historial).
-    const todos = await leerHistorial(id);
-    return { ok: true, app: v, aproximado: !todos.length || todos[0]!.cuando > cuando };
+    const inicio = await inicioHistorial(id);
+    return { ok: true, app: v, aproximado: !inicio || inicio > cuando };
   } catch (e) {
     return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
   }
