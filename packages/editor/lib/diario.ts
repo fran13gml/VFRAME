@@ -8,7 +8,7 @@ import "server-only";
 import { appendFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { EntradaDiario } from "@velneo-builder/modelo";
-import { carpetaDe } from "./apps";
+import { carpetaDe } from "./carpetas";
 import { ficheroDeAutor } from "./autor";
 
 export const diarioActivo = () => process.env.VFRAME_DIARIO !== "0";

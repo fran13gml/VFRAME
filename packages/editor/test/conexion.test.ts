@@ -31,7 +31,7 @@ const crear = (env: string, app: Record<string, unknown>, roles?: Record<string,
   const dir = join(carpeta, "prueba");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, ".env"), env);
-  writeFileSync(join(dir, "app.json"), JSON.stringify(app));
+  writeFileSync(join(dir, "app.json"), JSON.stringify({ modelo: "0.5", ...app }));
   if (roles) writeFileSync(join(dir, "esquema.lock.json"), JSON.stringify({ roles }));
 };
 beforeEach(() => {

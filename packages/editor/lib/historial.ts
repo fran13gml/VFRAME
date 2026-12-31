@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
 import type { GuardadoHistorial } from "@velneo-builder/modelo";
-import { carpetaDe } from "./apps";
+import { carpetaDe } from "./carpetas";
 import { ficheroDeAutor } from "./autor";
 
 const comprimir = promisify(gzip);

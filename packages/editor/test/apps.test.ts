@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("carpeta de trabajo y apps", () => {
-  it("el identificador sale del nombre y nunca permite salir de la carpeta de trabajo", () => {
+  it("el identificador sale del nombre y nunca permite salir de la carpeta de trabajo", async () => {
     expect(idDeNombre("Gestión de pedidos")).toBe("gestion-de-pedidos");
     expect(() => carpetaDe("../fuera")).toThrow();
     expect(() => carpetaDe("C:\\otra")).toThrow();
@@ -81,7 +81,7 @@ describe("carpeta de trabajo y apps", () => {
   it("si Velneo falla al crear, no queda nada a medias", async () => {
     const r = await crearApp({ ...conexion, nombre: "Rota" }, async () => new Response("{}", { status: 503, headers: { "content-type": "application/problem+json" } }));
     expect(r).toMatchObject({ ok: false, mensaje: expect.stringContaining("licencias") });
-    expect(listarApps()).toEqual([]);
+    expect(await listarApps()).toEqual([]);
     expect(existsSync(join(carpeta, "rota"))).toBe(false);
   });
 
@@ -91,22 +91,22 @@ describe("carpeta de trabajo y apps", () => {
     mkdirSync(join(fuera, "articulos", "paginas"), { recursive: true });
     writeFileSync(join(fuera, "articulos", "app.json"), '{"nombre":"Artículos"}');
     writeFileSync(join(fuera, "articulos", ".env"), "VELNEO_KEY=x\n");
-    const c = copiarApp(`"${join(fuera, "articulos")}"`);
+    const c = await copiarApp(`"${join(fuera, "articulos")}"`);
     expect(c).toEqual({ ok: true, id: "articulos" });
     expect(readFileSync(join(carpeta, "articulos", ".env"), "utf8")).toBe("VELNEO_KEY=x\n");
-    marcarActiva("articulos");
+    await marcarActiva("articulos");
     expect(appActiva()).toBe("articulos");
-    const l = listarApps();
+    const l = await listarApps();
     expect(l.map((a) => [a.id, a.activa, a.conEsquema])).toEqual(
       expect.arrayContaining([
         ["articulos", true, false],
         ["uno", false, true],
       ]),
     );
-    expect(copiarApp(join(carpeta, "uno"))).toMatchObject({ ok: false });
+    expect(await copiarApp(join(carpeta, "uno"))).toMatchObject({ ok: false });
   });
 
-  it("el .env lleva el aviso del certificado propio solo si se marca", () => {
+  it("el .env lleva el aviso del certificado propio solo si se marca", async () => {
     expect(contenidoEnv(conexion)).not.toContain("NODE_TLS");
     expect(contenidoEnv({ ...conexion, certificadoPropio: true })).toContain("NODE_TLS_REJECT_UNAUTHORIZED=0");
   });

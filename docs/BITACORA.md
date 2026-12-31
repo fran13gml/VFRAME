@@ -5,6 +5,35 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-31 · Nube N1.1: todo lo que guarda el editor, detrás de `almacenes()`
+
+Decisiones de Frankie (`claude/NUBE-MINIMA.md` §3.5):
+- orden: nube mínima → agente mínimo → E4 (soporte) → E3b;
+- login con email y contraseña;
+- `pg` con SQL a mano;
+- la clave de desarrollo en la nube, cifrada;
+- el mismo VPS del vServer, con aislamiento.
+
+E4: el cliente informa desde la app en producción, sin IA en su chat, y se mide el servicio, no a las personas.
+
+- **`lib/almacenes.ts`:** las interfaces de todo lo que se guarda.
+  - `apps`, `app(id)` con definición, esquema, secretos, destinos, versiones, recursos, diario, historial, ia, propuestas y equipo;
+  - `temas`, `clavePrivada` y `gastoDeHoyPersona`.
+
+  Todo es asíncrono. `VFRAME_ALMACEN` elige la implementación (de momento, «ficheros»).
+- **`lib/ficheros.ts`:** la implementación en ficheros, con el mismo formato de siempre en disco.
+- **Módulos que ya no tocan el disco:** `apps`, `conexion`, `publicar` y `temas`. Sus funciones pasan a ser asíncronas y van al almacén.
+- **Módulos nuevos:**
+  - `carpetas.ts`: la carpeta de trabajo;
+  - `id-app.ts`;
+  - `env.ts`: formato .env y `ponerEnTextoEnv`;
+  - `ia/gasto.ts`.
+- **Prueba de guarda** (`almacenes.test.ts`): solo la implementación en ficheros puede importar `node:fs` en `lib/`, `app/` y `componentes/`. Así nada se salta la nube sin avisar.
+- **Visto para N1.4:**
+  - la pestaña «Vista previa» sigue la app de `.vframe-activa`, que solo admite una app abierta a la vez; en la nube usará borradores por sesión, como ya hace el lienzo;
+  - `NODE_TLS_REJECT_UNAUTHORIZED=0` se pone para todo el proceso; en la nube tiene que ser por conexión.
+- **Prueba inestable vista:** `velneo-caido.spec.ts`, «cortacircuitos». Contó 6 intentos en vez de 5 una vez y pasó al repetirla. Depende de tiempos y no tiene que ver con este cambio (el runtime no se ha tocado). Queda apuntada.
+
 ## 2026-12-31 · Equipo E3a: propuestas de cambio (borrador propio, revisión visual y fusión por propiedades)
 
 Decisiones de Frankie (`claude/EQUIPO-Y-NEGOCIO.md` §10):

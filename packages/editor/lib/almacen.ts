@@ -1,6 +1,7 @@
 /**
  * Almacén de definiciones (ALMACEN-Y-ORGANIZACION.md): el editor solo habla con esta interfaz.
- * Hoy: una carpeta por app dentro de la carpeta de trabajo (lib/apps.ts). Mañana: PostgreSQL de la nube, sin tocar el editor.
+ * Esta es la definición de UNA app (app.json y páginas); el resto de lo que se guarda está en `almacenes.ts`.
+ * Aquí, la implementación en ficheros (una carpeta por app); con la nube, PostgreSQL detrás de la misma interfaz.
  *
  * Se guarda el JSON tal cual lo edita la persona (sin los valores por defecto que añadiría Zod), con formato
  * estable (2 espacios y salto final) para que los cambios se lean bien en git.
@@ -10,7 +11,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { join } from "node:path";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { ficheroDe, migrarApp, rutaFormulario, type AppCruda } from "@velneo-builder/modelo";
-import { carpetaDe } from "./apps";
 
 export interface Definicion {
   /** Carpeta o identificador del almacén (para mostrarlo). */
@@ -139,7 +139,3 @@ function reconstruirAntes(appTexto: string | null, viejos: Map<string, string>):
   }
 }
 
-/** Almacén de una app de la carpeta de trabajo. */
-export function almacen(id: string): Almacen {
-  return new AlmacenFicheros(carpetaDe(id));
-}

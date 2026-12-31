@@ -4,12 +4,10 @@
  * Las claves llegan aquí para escribirse en el .env de la app y nunca se devuelven al navegador.
  */
 import { deshacerGuardados, ficheroDe, leerLimites, reconstruirEn, validarEstructura, type AppCargada, type AppJson } from "@velneo-builder/modelo";
-import { almacen } from "@/lib/almacen";
+import { almacenes } from "@/lib/almacenes";
 import { autorEditor } from "@/lib/autor";
-import { diarioActivo, leerDiario } from "@/lib/diario";
+import { diarioActivo } from "@/lib/diario";
 import { guardarPrincipal } from "@/lib/guardar";
-import { leerAjustesEquipo } from "@/lib/propuestas";
-import { inicioHistorial, leerHistorial } from "@/lib/historial";
 import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
@@ -25,19 +23,19 @@ export async function guardarDefinicion(
   info: { etiquetas?: string[]; salud?: number } = {},
 ): Promise<ResultadoGuardar> {
   // App protegida (EQUIPO-Y-NEGOCIO.md §10.2): la app principal solo cambia al fusionar una propuesta.
-  if ((await leerAjustesEquipo(id)).proteger) return { ok: false, mensaje: "Esta app está protegida: los cambios van en una propuesta («Guardar en una propuesta»)", protegida: true };
+  if ((await almacenes().app(id).equipo.leer()).proteger) return { ok: false, mensaje: "Esta app está protegida: los cambios van en una propuesta («Guardar en una propuesta»)", protegida: true };
   return guardarPrincipal(id, app, paginas, info);
 }
 
 /** El diario (EQUIPO-Y-NEGOCIO.md §2.1) y el gasto de la IA por persona: solo estructura y cifras. */
 export async function accionDiario(id: string) {
-  const { leerRegistroIA } = await import("@/lib/ia/registro");
-  const [entradas, ia] = await Promise.all([leerDiario(id, 3), leerRegistroIA(id, 92)]);
+  const a = almacenes().app(id);
+  const [entradas, ia, versiones] = await Promise.all([a.diario.leer(3), a.ia.leer(92), versionesLocales(id)]);
   return {
     activo: diarioActivo(),
     yo: autorEditor(),
     limites: leerLimites(process.env),
-    versiones: versionesLocales(id),
+    versiones,
     entradas,
     ia: ia.map((e) => ({ cuando: e.cuando, autor: e.autor ?? "(sin autor)", costeUSD: e.costeUSD ?? 0, ambito: e.ambito ?? "app" })),
   };
@@ -112,9 +110,9 @@ export interface DatosPublicacion {
 }
 
 export async function accionDatosPublicacion(id: string): Promise<DatosPublicacion> {
-  const destinos = leerDestinos(id);
-  const estados = await Promise.all(destinos.map((d) => estadoDestino(id, d.id)));
-  return { destinos: destinos.map((d, i) => ({ ...d, estado: estados[i]! })), versiones: versionesLocales(id), clave: clavePublica() };
+  const destinos = await leerDestinos(id);
+  const [estados, versiones, clave] = await Promise.all([Promise.all(destinos.map((d) => estadoDestino(id, d.id))), versionesLocales(id), clavePublica()]);
+  return { destinos: destinos.map((d, i) => ({ ...d, estado: estados[i]! })), versiones, clave };
 }
 
 export async function accionGuardarDestino(id: string, d: { id: string; nombre: string; url: string; token?: string }) {
@@ -122,7 +120,7 @@ export async function accionGuardarDestino(id: string, d: { id: string; nombre: 
 }
 
 export async function accionQuitarDestino(id: string, destino: string) {
-  quitarDestino(id, destino);
+  await quitarDestino(id, destino);
   return { ok: true };
 }
 
@@ -137,7 +135,8 @@ export async function accionActivarVersion(id: string, destino: string, version:
 // ---------------------------------------------------------------- estilos (ESTILOS.md)
 
 export async function accionSistemas(appId: string) {
-  return { ...sistemasDisponibles(), imagenes: imagenesDe(appId) };
+  const [s, imagenes] = await Promise.all([sistemasDisponibles(), imagenesDe(appId)]);
+  return { ...s, imagenes };
 }
 
 export async function accionGuardarSistema(sistema: unknown) {
@@ -162,9 +161,7 @@ export async function accionValoresMaestro(id: string, tabla: string, texto: str
 
 /** Gasto de la IA en una app (registro): hoy, por día (30 días) y las últimas peticiones. Solo cifras. */
 export async function accionGastoIA(id: string) {
-  const { leerRegistroIA } = await import("@/lib/ia/registro");
-  const { leerLimites } = await import("@velneo-builder/modelo");
-  const r = await leerRegistroIA(id, 30);
+  const r = await almacenes().app(id).ia.leer(30);
   const hoy = new Date().toISOString().slice(0, 10);
   const porDia = new Map<string, { peticiones: number; costeUSD: number }>();
   for (const e of r) {
@@ -188,7 +185,7 @@ type ResultadoHistorial = { ok: true; app: AppCargada; revertidos?: string[]; co
 
 /** La definición guardada en disco, cruda (como el historial). */
 async function enDisco(id: string): Promise<AppJson> {
-  const d = await almacen(id).cargar();
+  const d = await almacenes().app(id).definicion.cargar();
   return { app: d.app, paginas: d.paginas };
 }
 /**
@@ -204,11 +201,11 @@ function validada(a: AppJson): AppCargada | string {
 export async function accionAppEn(id: string, cuando: string): Promise<ResultadoHistorial> {
   try {
     if (!/^\d{4}-\d{2}-\d{2}T/.test(cuando)) return { ok: false, mensaje: "Fecha no válida" };
-    const [actual, guardados] = await Promise.all([enDisco(id), leerHistorial(id, cuando)]);
+    const [actual, guardados] = await Promise.all([enDisco(id), almacenes().app(id).historial.leer(cuando)]);
     const v = validada(reconstruirEn(actual, guardados, cuando));
     if (typeof v === "string") return { ok: false, mensaje: `No se puede reconstruir: ${v}` };
     // Aproximado si el historial empieza después de ese momento (cambios de antes de E2 no tienen historial).
-    const inicio = await inicioHistorial(id);
+    const inicio = await almacenes().app(id).historial.inicio();
     return { ok: true, app: v, aproximado: !inicio || inicio > cuando };
   } catch (e) {
     return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
@@ -218,7 +215,7 @@ export async function accionAppEn(id: string, cuando: string): Promise<Resultado
 /** Deshacer la sesión de `autor` entre `desde` y `hasta` (incluidos): lo que tocó vuelve a como estaba antes. */
 export async function accionDeshacerSesion(id: string, autor: string, desde: string, hasta: string): Promise<ResultadoHistorial> {
   try {
-    const [actual, guardados] = await Promise.all([enDisco(id), leerHistorial(id, desde)]);
+    const [actual, guardados] = await Promise.all([enDisco(id), almacenes().app(id).historial.leer(desde)]);
     const deLaSesion = guardados.filter((g) => g.autor === autor && g.cuando >= desde && g.cuando <= hasta);
     if (!deLaSesion.length) return { ok: false, mensaje: "Esa sesión no tiene historial (es de antes de que existiera): no se puede deshacer sola" };
     const r = deshacerGuardados(actual, deLaSesion);

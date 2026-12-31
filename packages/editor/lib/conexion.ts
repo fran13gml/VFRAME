@@ -7,11 +7,10 @@
  * Las claves se leen del .env de la app, en el servidor del editor, y no salen de aquí.
  */
 import "server-only";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { crearCliente, cuenta, diagnosticarConexion, hayCambiosEnVelneo, importarEsquemaConResumen, leerOpenApi, VelneoError, type EsquemaLock, type PermisosRol, type ResultadoDiagnostico } from "@velneo-builder/conector";
 import { Contexto, evaluarValor, fuenteDeCarga, Lista } from "@velneo-builder/modelo";
-import { carpetaDe } from "./apps";
+import { almacenes } from "./almacenes";
+export { leerEnv } from "./env";
 
 export interface ComprobacionRol {
   id: string;
@@ -37,19 +36,6 @@ interface AppMinima {
   roles: { id: string; nombre: string; apiKeyEnv: string }[];
   login?: { apiKeyEnv?: string };
   sesion?: { variables?: Record<string, unknown>; inicio?: string };
-}
-
-/** KEY=valor por línea; # comentarios; comillas opcionales. */
-export function leerEnv(texto: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const linea of texto.split(/\r?\n/)) {
-    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(linea);
-    if (!m) continue;
-    let v = m[2]!.trim();
-    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
-    out[m[1]!] = v;
-  }
-  return out;
 }
 
 const VERBOS_ESCRITURA = new Set(["POST", "PATCH", "PUT", "DELETE"]);
@@ -81,12 +67,12 @@ const textoFallo = (e: unknown) =>
   e instanceof VelneoError ? (e.status === 401 ? "Velneo no acepta esta clave" : e.status === 403 ? "Esta clave es de otra ruta o la IP no está permitida" : e.mensaje) : e instanceof Error ? e.message : String(e);
 
 export async function diagnosticarApp(id: string, f?: typeof fetch): Promise<DiagnosticoApp> {
-  const dir = carpetaDe(id);
+  const a = almacenes().app(id);
   const vacio = (sinEmpezar: string): DiagnosticoApp => ({ ok: false, sinEmpezar, conexion: null, certificadoSinComprobar: false, roles: [], login: null });
-  if (!existsSync(join(dir, ".env"))) return vacio("Esta app no tiene .env (la conexión de desarrollo). Créalo en su carpeta con VELNEO_URL y la clave de cada rol");
-  const env = leerEnv(readFileSync(join(dir, ".env"), "utf8"));
-  const app = JSON.parse(readFileSync(join(dir, "app.json"), "utf8")) as AppMinima;
-  const esquema = existsSync(join(dir, "esquema.lock.json")) ? (JSON.parse(readFileSync(join(dir, "esquema.lock.json"), "utf8")) as EsquemaLock) : null;
+  const env = await a.secretos.leer();
+  if (!env) return vacio("Esta app no tiene .env (la conexión de desarrollo). Créalo en su carpeta con VELNEO_URL y la clave de cada rol");
+  const app = (await a.definicion.cargar()).app as unknown as AppMinima;
+  const esquema = await a.esquema.leer();
   const url = env.VELNEO_URL;
   if (!url) return vacio("Falta VELNEO_URL en el .env de la app");
   const principal = app.roles[0];
@@ -155,11 +141,11 @@ export type ResultadoActualizarEsquema =
   | { ok: false; mensaje: string };
 
 /** Lo que hace falta para leer el esquema de una app: clientes (diseño y roles) y el lock anterior. */
-function prepararLectura(id: string, f?: typeof fetch) {
-  const dir = carpetaDe(id);
-  if (!existsSync(join(dir, ".env"))) return { error: "Esta app no tiene .env (la conexión de desarrollo)" } as const;
-  const env = leerEnv(readFileSync(join(dir, ".env"), "utf8"));
-  const app = JSON.parse(readFileSync(join(dir, "app.json"), "utf8")) as AppMinima;
+async function prepararLectura(id: string, f?: typeof fetch) {
+  const a = almacenes().app(id);
+  const env = await a.secretos.leer();
+  if (!env) return { error: "Esta app no tiene .env (la conexión de desarrollo)" } as const;
+  const app = (await a.definicion.cargar()).app as unknown as AppMinima;
   const url = env.VELNEO_URL;
   if (!url) return { error: "Falta VELNEO_URL en el .env de la app" } as const;
   const principal = app.roles[0];
@@ -167,18 +153,16 @@ function prepararLectura(id: string, f?: typeof fetch) {
   if (!claveDiseno) return { error: `Falta la clave de diseño (VELNEO_KEY_DISENO o ${principal?.apiKeyEnv ?? "la del primer rol"}) en el .env` } as const;
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   const nuevo = (clave: string) => crearCliente({ url, credencial: clave, timeoutMs: 60_000, reintentos: 0, ...(f ? { fetch: f } : {}) });
-  const ruta = join(dir, "esquema.lock.json");
-  const anterior = existsSync(ruta) ? (JSON.parse(readFileSync(ruta, "utf8")) as EsquemaLock) : undefined;
+  const anterior = (await a.esquema.leer()) ?? undefined;
   const roles: Record<string, ReturnType<typeof nuevo>> = {};
   for (const r of app.roles) if (env[r.apiKeyEnv]) roles[r.id] = nuevo(env[r.apiKeyEnv]!);
-  return { diseno: nuevo(claveDiseno), roles, anterior, ruta } as const;
+  return { diseno: nuevo(claveDiseno), roles, anterior, guardar: (e: EsquemaLock) => a.esquema.guardar(e) } as const;
 }
 
 /** Nombres de las variables del .env de la app que tienen valor (nunca los valores): ¿está puesta la clave del rol? */
-export function clavesPresentes(id: string): string[] {
-  const ruta = join(carpetaDe(id), ".env");
-  if (!existsSync(ruta)) return [];
-  const env = leerEnv(readFileSync(ruta, "utf8"));
+export async function clavesPresentes(id: string): Promise<string[]> {
+  const env = await almacenes().app(id).secretos.leer();
+  if (!env) return [];
   return Object.keys(env).filter((k) => /^VELNEO_KEY_/.test(k) && !!env[k]);
 }
 
@@ -191,7 +175,7 @@ const enCurso = new Map<string, Promise<ResultadoActualizarEsquema>>();
  */
 export async function comprobarEsquema(id: string, f?: typeof fetch): Promise<boolean | null> {
   if (enCurso.has(id)) return false;
-  const l = prepararLectura(id, f);
+  const l = await prepararLectura(id, f);
   if ("error" in l) return null;
   try {
     return await hayCambiosEnVelneo({ diseno: l.diseno, roles: l.roles, anterior: l.anterior });
@@ -215,9 +199,9 @@ export function actualizarEsquema(id: string, f?: typeof fetch, forzar = false):
 }
 
 async function actualizarEsquemaYa(id: string, f: typeof fetch | undefined, forzar: boolean): Promise<ResultadoActualizarEsquema> {
-  const l = prepararLectura(id, f);
+  const l = await prepararLectura(id, f);
   if ("error" in l) return { ok: false, mensaje: l.error! };
-  const { anterior, ruta } = l;
+  const { anterior } = l;
   const t0 = Date.now();
   let r;
   try {
@@ -230,9 +214,8 @@ async function actualizarEsquemaYa(id: string, f: typeof fetch | undefined, forz
   const tiempos = Object.entries(resumen.tiempos).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)} s`).join(", ");
   console.log(`[esquema] ${id}: ${resumen.sinCambios ? "sin cambios" : `${resumen.releidas.length} tablas releídas`} en ${segundos} s (${tiempos})`);
   if (resumen.sinCambios) return { ok: true, esquema, cambios: ["Nada ha cambiado en Velneo"], sinCambios: true, segundos, releidas: 0 };
-  // Escritura atómica: un esquema a medias rompería la validación de todo.
-  writeFileSync(`${ruta}.tmp`, `${JSON.stringify(esquema, null, 2)}\n`, "utf8");
-  renameSync(`${ruta}.tmp`, ruta);
+  // El almacén lo escribe de una vez: un esquema a medias rompería la validación de todo.
+  await l.guardar(esquema);
   // Lo que no se pudo leer esta vez (se conserva lo de antes): se dice, para que no parezca que la tabla se ha ido.
   const porMotivo = new Map<string, string[]>();
   for (const a of esquema.avisos)
@@ -297,7 +280,7 @@ export async function medirLista(id: string, listaCruda: unknown, vista: string 
   const carga = vista ? lista.vistas.find((v) => v.id === vista)?.carga : lista.carga;
   if (!carga) return { ok: false, mensaje: `No existe la vista ${vista}` };
   if (carga.modo === "busqueda") return { ok: false, mensaje: "Las cargas con una búsqueda de Velneo se miden en la vista previa (necesitan sus variables)" };
-  const l = prepararLectura(id, f);
+  const l = await prepararLectura(id, f);
   if ("error" in l) return { ok: false, mensaje: l.error ?? "Sin conexión" };
   const fuente = fuenteDeCarga(lista, carga, {});
   if (fuente.tipo !== "lista") return { ok: false, mensaje: "Carga no medible" };
@@ -343,7 +326,7 @@ export async function medirContexto(id: string, crudo: unknown, f?: typeof fetch
   if (!r.success) return { ok: false, mensaje: "El contexto no es válido" };
   const c = r.data;
   if (c.revisar.length) return { ok: false, mensaje: "Primero resuelve lo que queda por revisar" };
-  const l = prepararLectura(id, f);
+  const l = await prepararLectura(id, f);
   if ("error" in l) return { ok: false, mensaje: l.error ?? "Sin conexión" };
   const ctx = { usuario: { rol: "diseno" } };
   const filtros = c.filtros.flatMap((x): unknown[] => {
@@ -366,7 +349,7 @@ export async function medirContexto(id: string, crudo: unknown, f?: typeof fetch
  */
 export async function valoresMaestro(id: string, tabla: string, texto: string, f?: typeof fetch): Promise<{ ok: true; valores: { valor: string; texto: string }[] } | { ok: false; mensaje: string }> {
   if (!/^[A-Za-z0-9_]+$/.test(tabla)) return { ok: false, mensaje: "Tabla no válida" };
-  const l = prepararLectura(id, f);
+  const l = await prepararLectura(id, f);
   if ("error" in l) return { ok: false, mensaje: l.error ?? "Sin conexión" };
   const t = l.anterior?.tablas.find((x) => x.id === tabla);
   if (!t) return { ok: false, mensaje: `La tabla ${tabla} no está en el esquema` };

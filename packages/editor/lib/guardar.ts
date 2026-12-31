@@ -4,10 +4,9 @@
  */
 import "server-only";
 import { documentosCambiados, ficheroDe, resumirCambios, validarEstructura } from "@velneo-builder/modelo";
-import { almacen } from "./almacen";
+import { almacenes } from "./almacenes";
 import { autorEditor } from "./autor";
-import { anotarDiario, diarioActivo } from "./diario";
-import { anotarHistorial } from "./historial";
+import { diarioActivo } from "./diario";
 
 export type InfoGuardado = { etiquetas?: string[]; salud?: number; propuesta?: string };
 
@@ -36,7 +35,7 @@ export async function guardarPrincipal(
   // El almacén escribe solo lo que cambia y devuelve cómo estaba (para el diario y el historial).
   let antes: { app: Record<string, unknown>; paginas: Record<string, unknown>[] } | null;
   try {
-    antes = (await almacen(id).guardar(app, paginas)).antes;
+    antes = (await almacenes().app(id).definicion.guardar(app, paginas)).antes;
   } catch (e) {
     return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
   }
@@ -46,8 +45,8 @@ export async function guardarPrincipal(
     try {
       const cambios = resumirCambios(antes, { app, paginas });
       const docs = documentosCambiados(antes, { app, paginas });
-      if (docs.length) await anotarHistorial(id, { v: 1, cuando: momento, autor: autorEditor(), docs });
-      if (cambios.length) await anotarDiario(id, { v: 1, cuando: momento, autor: autorEditor(), cambios, ...limpiarInfo(info) });
+      if (docs.length) await almacenes().app(id).historial.anotar({ v: 1, cuando: momento, autor: autorEditor(), docs });
+      if (cambios.length) await almacenes().app(id).diario.anotar({ v: 1, cuando: momento, autor: autorEditor(), cambios, ...limpiarInfo(info) });
     } catch {
       /* el diario es informativo: nunca impide guardar */
     }

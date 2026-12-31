@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 process.env.VFRAME_APPS = mkdtempSync(join(tmpdir(), "vframe-hist-"));
-const { almacen } = await import("../lib/almacen");
+const { AlmacenFicheros } = await import("../lib/almacen");
 const { anotarHistorial, inicioHistorial, leerHistorial, mantenerHistorial } = await import("../lib/historial");
 
 const app = { modelo: "0.5", id: "x", nombre: "X", version: "1.0.0", inicio: "a", roles: [{ id: "admin", nombre: "Admin", apiKeyEnv: "K" }] };
@@ -16,7 +16,7 @@ describe("guardar sin coste de más", () => {
     const dir = join(process.env.VFRAME_APPS!, "rend");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "app.json"), "{}\n");
-    const a = almacen("rend");
+    const a = new AlmacenFicheros(dir);
     const r1 = await a.guardar(app, [pag("a", "A"), pag("b", "B")]);
     expect(r1.escritos).toBe(3);
     const mtimeB = statSync(join(dir, "paginas", "b.json")).mtimeMs;

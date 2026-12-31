@@ -38,16 +38,16 @@ function servidor(estado: { actual: number | null; guardadas: number[]; app?: st
 }
 
 describe("publicar desde el editor", () => {
-  it("destinos: https (http solo localhost); el token va al .env, nunca a destinos.json", () => {
+  it("destinos: https (http solo localhost); el token va al .env, nunca a destinos.json", async () => {
     expect(p.urlDestinoValida("http://app.ejemplo.es")).toBeNull();
     expect(p.urlDestinoValida("https://u:p@app.ejemplo.es")).toBeNull();
     expect(p.urlDestinoValida("http://127.0.0.1:3903/")).toBe("http://127.0.0.1:3903");
-    expect(p.guardarDestino("art", { id: "Mal id", nombre: "x", url: "https://a.es" }).ok).toBe(false);
-    expect(p.guardarDestino("art", { id: "produccion", nombre: "Producción", url: "https://app.ejemplo.es/", token: "secreto" })).toEqual({ ok: true });
-    expect(p.leerDestinos("art")).toEqual([{ id: "produccion", nombre: "Producción", url: "https://app.ejemplo.es" }]);
+    expect((await p.guardarDestino("art", { id: "Mal id", nombre: "x", url: "https://a.es" })).ok).toBe(false);
+    expect(await p.guardarDestino("art", { id: "produccion", nombre: "Producción", url: "https://app.ejemplo.es/", token: "secreto" })).toEqual({ ok: true });
+    expect(await p.leerDestinos("art")).toEqual([{ id: "produccion", nombre: "Producción", url: "https://app.ejemplo.es" }]);
     expect(readFileSync(join(carpeta, "art", "destinos.json"), "utf8")).not.toContain("secreto");
     expect(readFileSync(join(carpeta, "art", ".env"), "utf8")).toBe("VELNEO_URL=https://dev/fwk_api/\nVELNEO_KEY=desarrollo\nVFRAME_DESTINO_PRODUCCION_TOKEN=secreto\n");
-    p.quitarDestino("art", "produccion");
+    await p.quitarDestino("art", "produccion");
     expect(readFileSync(join(carpeta, "art", ".env"), "utf8")).not.toContain("VFRAME_DESTINO");
   });
 
@@ -56,7 +56,7 @@ describe("publicar desde el editor", () => {
     expect(r).toEqual({ ok: true, version: 7 });
     const paq = PaqueteVersion.parse(JSON.parse(readFileSync(join(carpeta, "art", "publicadas", "0007.vframe.json"), "utf8")));
     expect(paq).toMatchObject({ app: "art", version: 7, nota: "Primera", por: "frankie" });
-    expect(verificarPaquete(paq, p.clavePublica().publica)).toBe(true);
+    expect(verificarPaquete(paq, (await p.clavePublica()).publica)).toBe(true);
     expect(JSON.stringify(paq)).not.toContain("desarrollo");
     expect(Object.keys(paq.definicion.recursos)).toEqual(["logo.svg"]);
     expect(paq.definicion.formularios.every((f) => !("ruta" in f) && !("tipo" in f))).toBe(true);
@@ -76,7 +76,7 @@ describe("publicar desde el editor", () => {
   });
 
   it("publicar: pide el estado, congela por encima de lo que tiene el servidor y envía con el token; volver atrás reenvía si el servidor ya no la tiene", async () => {
-    p.guardarDestino("art", { id: "produccion", nombre: "Producción", url: "https://app.ejemplo.es", token: "secreto" });
+    await p.guardarDestino("art", { id: "produccion", nombre: "Producción", url: "https://app.ejemplo.es", token: "secreto" });
     const s = servidor({ actual: 3, guardadas: [3, 2] });
     expect((await p.publicar("art", "", ["produccion"], s.f)).mensaje).toMatch(/Escribe una nota/);
     const r = await p.publicar("art", "Columna de precio", ["produccion"], s.f);
@@ -92,6 +92,6 @@ describe("publicar desde el editor", () => {
     const r2 = await p.publicar("art", "x", ["produccion"], otro.f);
     expect(r2.ok).toBe(false);
     expect(r2.mensaje).toMatch(/sirve otra app/);
-    expect(p.versionesLocales("art").map((v) => v.version)).toEqual([4]);
+    expect((await p.versionesLocales("art")).map((v) => v.version)).toEqual([4]);
   });
 });

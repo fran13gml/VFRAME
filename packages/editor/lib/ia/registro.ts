@@ -8,37 +8,11 @@
 import "server-only";
 import { appendFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { carpetaApps, carpetaDe } from "../apps";
+import { carpetaApps, carpetaDe } from "../carpetas";
+import type { EntradaRegistroIA } from "../almacenes";
 import { autorEditor, ficheroDeAutor } from "../autor";
 
-export interface EntradaRegistroIA {
-  /** ISO. */
-  cuando: string;
-  /** Quién la pidió (EQUIPO-Y-NEGOCIO: gasto por persona y día). Las antiguas no lo llevan. */
-  autor?: string;
-  /** Qué agente o flujo: «generador», y con el generador por agentes «desglosar», «pagina:<id>», «rubrica:<id>»… */
-  agente: string;
-  /** Ámbito de la petición (IA-EN-CONTEXTO): app, pagina, manejador… Sin él, la app. */
-  ambito?: string;
-  /** «explicar» cuando solo se pidió una explicación. */
-  modo?: string;
-  modelo: string;
-  llamadas: number;
-  entrada: number;
-  salida: number;
-  cache: number;
-  cacheEscrita: number;
-  /** null: modelo sin precio conocido. */
-  costeUSD: number | null;
-  ms: number;
-  resultado: "propuesta" | "plan" | "preguntas" | "texto" | "formula" | "error" | "tope" | "cancelada";
-  /** Problemas que quedan en la propuesta (errores). */
-  errores?: number;
-  /** Vueltas de corrección. */
-  vueltas?: number;
-  /** Nota de la rúbrica (1–5), cuando la haya. */
-  nota?: number;
-}
+export type { EntradaRegistroIA };
 
 const dia = (d: Date) => d.toISOString().slice(0, 10);
 

@@ -3,12 +3,12 @@
  * progreso y, al final, la propuesta. La clave de la IA solo vive aquí (servidor del editor). GET dice si hay IA.
  */
 import { AmbitoIA, ambitoValido, euros, ficheroDe, leerLimites, leerSustitucionesModelos, modeloPara, validarEstructura } from "@velneo-builder/modelo";
-import { almacen } from "@/lib/almacen";
+import { almacenes, type EntradaRegistroIA } from "@/lib/almacenes";
 import type { UsoIA } from "@/lib/ia/proveedor";
 import { generar, type TurnoChat } from "@/lib/ia/bucle";
 import { proveedorConfigurado } from "@/lib/ia/proveedor";
 import { iaPermitida as permitido, mismoOrigen } from "@/lib/ia/acceso";
-import { anotarIA, gastoDeHoyIA, gastoDeHoyPersona, type EntradaRegistroIA } from "@/lib/ia/registro";
+import { gastoDeHoyApp, gastoDeHoyDe } from "@/lib/ia/gasto";
 import { autorEditor } from "@/lib/autor";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
   }
   let esquema = null;
   try {
-    esquema = (await almacen(cuerpo.appId).cargar()).esquema;
+    esquema = (await almacenes().app(cuerpo.appId).definicion.cargar()).esquema;
   } catch {
     return Response.json({ error: "No se encuentra la app" }, { status: 404 });
   }
@@ -57,12 +57,12 @@ export async function POST(req: Request) {
     : [];
   const limites = leerLimites(process.env);
   // Tope diario por app (registro): antes de gastar nada.
-  const hoy = await gastoDeHoyIA(cuerpo.appId).catch(() => 0);
+  const hoy = await gastoDeHoyApp(cuerpo.appId).catch(() => 0);
   if (hoy * limites.cambio >= limites.diarioEUR)
     return Response.json({ error: `Tope diario de la IA alcanzado en esta app: ${euros(hoy, limites.cambio)} (tope ${euros(limites.diarioEUR / limites.cambio, limites.cambio)}). Sube VFRAME_IA_DIARIO_EUR o espera a mañana.` }, { status: 429 });
   // Presupuesto por persona y día, sumando todas sus apps (EQUIPO-Y-NEGOCIO E2).
   const autor = autorEditor();
-  const deLaPersona = await gastoDeHoyPersona(autor).catch(() => 0);
+  const deLaPersona = await gastoDeHoyDe(autor).catch(() => 0);
   if (deLaPersona * limites.cambio >= limites.personaEUR)
     return Response.json({ error: `Has llegado a tu tope diario de IA (${autor}): ${euros(deLaPersona, limites.cambio)} hoy (tope ${euros(limites.personaEUR / limites.cambio, limites.cambio)}). Sube VFRAME_IA_PERSONA_EUR o espera a mañana.` }, { status: 429 });
   // Explicar es barato: modelo pequeño (IA-EN-CONTEXTO §2).
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
         if (parada.tope) resultado = "tope";
         else if (req.signal.aborted) resultado = "cancelada";
         // Registro (sin la petición ni datos): modelo, tokens, coste, tiempo y resultado.
-        await anotarIA(appId, {
+        await almacenes().app(appId).ia.anotar({
           cuando: new Date(t0).toISOString(),
           agente: "generador",
           // Solo el tipo de ámbito: ni la página ni el manejador (son estructura, pero no hacen falta para medir).

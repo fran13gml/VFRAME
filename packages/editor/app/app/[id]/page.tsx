@@ -1,11 +1,9 @@
 /** Editor de una app: carga su definición, la marca como activa (la vista previa la sigue) y monta el editor. */
 import { appConPropuesta, type AppCargada } from "@velneo-builder/modelo";
 import { accionLeerPropuesta } from "@/app/acciones-propuestas";
-import { leerAjustesEquipo } from "@/lib/propuestas";
 import Link from "next/link";
 import { Editor } from "@/componentes/editor";
-import { almacen } from "@/lib/almacen";
-import { marcarActiva } from "@/lib/apps";
+import { almacenes } from "@/lib/almacenes";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +12,8 @@ export default async function PaginaEditor({ params, searchParams }: { params: P
   const { propuesta: pid } = await searchParams;
   let d;
   try {
-    d = await almacen(id).cargar();
-    marcarActiva(id);
+    d = await almacenes().app(id).definicion.cargar();
+    await almacenes().apps.marcarActiva(id);
   } catch (e) {
     return (
       <main className="error-carga">
@@ -40,7 +38,7 @@ export default async function PaginaEditor({ params, searchParams }: { params: P
       propuesta = { id: r.propuesta.id, titulo: r.propuesta.titulo, autor: r.propuesta.autor };
     }
   }
-  const { proteger } = await leerAjustesEquipo(id);
+  const { proteger } = await almacenes().app(id).equipo.leer();
   const app = definicion as unknown as AppCargada;
   const runtimeUrl = (process.env.VFRAME_RUNTIME_URL ?? "http://localhost:3000").replace(/\/$/, "");
   return <Editor key={propuesta?.id ?? "principal"} appId={id} app={app} esquema={d.esquema} runtimeUrl={runtimeUrl} origen={d.origen} avisos={avisos} propuesta={propuesta} proteger={proteger} />;

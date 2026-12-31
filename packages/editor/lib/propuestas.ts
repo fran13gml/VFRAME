@@ -8,19 +8,10 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Propuesta } from "@velneo-builder/modelo";
-import { carpetaDe } from "./apps";
+import { carpetaDe } from "./carpetas";
+import type { AjustesEquipo, AlmacenPropuestas } from "./almacenes";
 
-export interface AlmacenPropuestas {
-  listar(): Promise<Propuesta[]>;
-  leer(id: string): Promise<Propuesta | null>;
-  guardar(p: Propuesta): Promise<void>;
-}
-
-/** Ajustes del flujo de trabajo del equipo: no son de la app (el runtime no los ve). */
-export interface AjustesEquipo {
-  /** Con la app protegida, los cambios van siempre en una propuesta. */
-  proteger: boolean;
-}
+export type { AjustesEquipo, AlmacenPropuestas };
 
 const ID = /^[a-z0-9-]{4,40}$/;
 

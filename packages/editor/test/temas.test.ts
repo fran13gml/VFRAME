@@ -27,20 +27,20 @@ const ponerTema = (tema: unknown) => {
 };
 
 describe("sistemas de diseño de la carpeta de trabajo", () => {
-  it("guarda, lista con sus usos y no deja pisar los de serie ni ids raros", () => {
-    expect(t.sistemasDisponibles().propios).toEqual([]);
-    expect(t.sistemasDisponibles().serie.length).toBeGreaterThanOrEqual(6);
-    expect(t.guardarSistema({ id: "vframe-azul", nombre: "x" }).ok).toBe(false);
-    expect(t.guardarSistema({ id: "Mal Id", nombre: "x" }).ok).toBe(false);
-    expect(t.guardarSistema({ id: "navarro", nombre: "Navarro", colores: { claro: { principal: "#123456" } }, campoInventado: 1 }).ok).toBe(false);
-    expect(t.guardarSistema({ id: "navarro", nombre: "Navarro", colores: { claro: { principal: "#123456" } } })).toEqual({ ok: true, id: "navarro" });
+  it("guarda, lista con sus usos y no deja pisar los de serie ni ids raros", async () => {
+    expect((await t.sistemasDisponibles()).propios).toEqual([]);
+    expect((await t.sistemasDisponibles()).serie.length).toBeGreaterThanOrEqual(6);
+    expect((await t.guardarSistema({ id: "vframe-azul", nombre: "x" })).ok).toBe(false);
+    expect((await t.guardarSistema({ id: "Mal Id", nombre: "x" })).ok).toBe(false);
+    expect((await t.guardarSistema({ id: "navarro", nombre: "Navarro", colores: { claro: { principal: "#123456" } }, campoInventado: 1 })).ok).toBe(false);
+    expect(await t.guardarSistema({ id: "navarro", nombre: "Navarro", colores: { claro: { principal: "#123456" } } })).toEqual({ ok: true, id: "navarro" });
     ponerTema({ sistema: "navarro" });
-    expect(t.sistemasDisponibles().propios).toMatchObject([{ id: "navarro", usadoPor: ["art"] }]);
-    expect(t.leerSistema("../art/app")).toBeNull();
+    expect((await t.sistemasDisponibles()).propios).toMatchObject([{ id: "navarro", usadoPor: ["art"] }]);
+    expect(await t.leerSistema("../art/app")).toBeNull();
   });
 
   it("al publicar, el tema viaja resuelto (sistema + retoques) y sin referencia al sistema", async () => {
-    t.guardarSistema({ id: "navarro", nombre: "Navarro", colores: { claro: { principal: "#123456" } }, forma: { radio: 2 } });
+    await t.guardarSistema({ id: "navarro", nombre: "Navarro", colores: { claro: { principal: "#123456" } }, forma: { radio: 2 } });
     ponerTema({ sistema: "navarro", colores: { claro: { acento: "#aa5500" } } });
     expect((await pub.congelarVersion("art", "Con tema")).ok).toBe(true);
     const paq = PaqueteVersion.parse(JSON.parse(readFileSync(join(carpeta, "art", "publicadas", "0001.vframe.json"), "utf8")));
@@ -49,15 +49,15 @@ describe("sistemas de diseño de la carpeta de trabajo", () => {
     expect(tema).toMatchObject({ colores: { claro: { principal: "#123456", acento: "#aa5500" } }, forma: { radio: 2 } });
   });
 
-  it("imágenes de recursos: solo las de la app, como data: URL", () => {
+  it("imágenes de recursos: solo las de la app, como data: URL", async () => {
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
     cpSync(new URL("../../../pruebas/app-e2e/app.json", import.meta.url), join(carpeta, "art", "app.json"));
     const { mkdirSync } = require("node:fs") as typeof import("node:fs");
     mkdirSync(join(carpeta, "art", "recursos", "marca"), { recursive: true });
     writeFileSync(join(carpeta, "art", "recursos", "marca", "logo.png"), png);
-    expect(t.imagenesDe("art")).toContain("marca/logo.png");
-    expect(t.imagenComoDatos("art", "marca/logo.png")).toMatch(/^data:image\/png;base64,/);
-    expect(t.imagenComoDatos("art", "../app.json")).toBeNull();
+    expect(await t.imagenesDe("art")).toContain("marca/logo.png");
+    expect(await t.imagenComoDatos("art", "marca/logo.png")).toMatch(/^data:image\/png;base64,/);
+    expect(await t.imagenComoDatos("art", "../app.json")).toBeNull();
   });
 });
 

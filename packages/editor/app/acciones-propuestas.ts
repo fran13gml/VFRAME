@@ -4,11 +4,10 @@
  * La app principal solo cambia al fusionar. Solo definición, nunca datos de negocio.
  */
 import { actualizarPropuesta, appConPropuesta, fusionarPropuesta, idPropuesta, migrarApp, nuevaPropuesta, resumirCambios, VERSION_MODELO, type AppJson, type Choque, type Elecciones, type Propuesta } from "@velneo-builder/modelo";
-import { almacen } from "@/lib/almacen";
+import { almacenes } from "@/lib/almacenes";
 import { autorEditor } from "@/lib/autor";
-import { anotarDiario, diarioActivo } from "@/lib/diario";
+import { diarioActivo } from "@/lib/diario";
 import { estructuraRota, guardarPrincipal, limpiarInfo, type InfoGuardado } from "@/lib/guardar";
-import { almacenPropuestas, guardarAjustesEquipo, leerAjustesEquipo } from "@/lib/propuestas";
 
 type Crudo = Record<string, unknown>;
 export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; mensaje: string };
@@ -42,7 +41,7 @@ const resumen = (p: Propuesta): ResumenPropuesta => ({
 
 const error = (e: unknown) => ({ ok: false as const, mensaje: e instanceof Error ? e.message : String(e) });
 async function principal(id: string): Promise<AppJson> {
-  const d = await almacen(id).cargar();
+  const d = await almacenes().app(id).definicion.cargar();
   return { app: d.app, paginas: d.paginas };
 }
 /** Una propuesta escrita con un formato anterior se migra al leerla, igual que la app. */
@@ -60,13 +59,13 @@ function migrada(p: Propuesta): Propuesta {
   return { ...p, modelo: VERSION_MODELO, base: m(p.base), docs: m(p.docs) };
 }
 async function leerAbierta(id: string, pid: string): Promise<Propuesta> {
-  const p = await almacenPropuestas(id).leer(pid);
+  const p = await almacenes().app(id).propuestas.leer(pid);
   if (!p) throw new Error("Esa propuesta no existe");
   return migrada(p);
 }
 
 export async function accionListarPropuestas(id: string): Promise<{ propuestas: ResumenPropuesta[]; proteger: boolean; yo: string }> {
-  const [ps, a] = await Promise.all([almacenPropuestas(id).listar(), leerAjustesEquipo(id)]);
+  const [ps, a] = await Promise.all([almacenes().app(id).propuestas.listar(), almacenes().app(id).equipo.leer()]);
   return { propuestas: ps.map(resumen), proteger: a.proteger, yo: autorEditor() };
 }
 
@@ -90,7 +89,7 @@ export async function accionCrearPropuesta(id: string, titulo: string, nota = ""
       if (rota) return { ok: false, mensaje: rota };
       p = actualizarPropuesta(p, await principal(id), { app, paginas }, cuando);
     }
-    await almacenPropuestas(id).guardar(p);
+    await almacenes().app(id).propuestas.guardar(p);
     return { ok: true, propuesta: resumen(p) };
   } catch (e) {
     return error(e);
@@ -108,11 +107,11 @@ export async function accionGuardarPropuesta(id: string, pid: string, app: Crudo
     const antes = appConPropuesta(base, p);
     const momento = new Date().toISOString();
     const nueva = actualizarPropuesta(p, base, { app, paginas }, momento);
-    await almacenPropuestas(id).guardar(nueva);
+    await almacenes().app(id).propuestas.guardar(nueva);
     if (diarioActivo())
       try {
         const cambios = resumirCambios(antes, { app, paginas });
-        if (cambios.length) await anotarDiario(id, { v: 1, cuando: momento, autor: autorEditor(), cambios, ...limpiarInfo({ ...info, propuesta: pid }) });
+        if (cambios.length) await almacenes().app(id).diario.anotar({ v: 1, cuando: momento, autor: autorEditor(), cambios, ...limpiarInfo({ ...info, propuesta: pid }) });
       } catch {
         /* informativo */
       }
@@ -141,7 +140,7 @@ export async function accionFusionarPropuesta(id: string, pid: string, eleccione
       });
       if (!g.ok) return { ok: false, mensaje: `No se fusiona: ${g.mensaje}` };
     }
-    await almacenPropuestas(id).guardar({ ...p, estado: "fusionada", aprobadaPor: yo, fusionada: new Date().toISOString() });
+    await almacenes().app(id).propuestas.guardar({ ...p, estado: "fusionada", aprobadaPor: yo, fusionada: new Date().toISOString() });
     return { ok: true, cambiados: r.cambiados };
   } catch (e) {
     return error(e);
@@ -152,7 +151,7 @@ export async function accionDescartarPropuesta(id: string, pid: string): Promise
   try {
     const p = await leerAbierta(id, pid);
     if (p.estado !== "abierta") return { ok: false, mensaje: `La propuesta está ${p.estado}` };
-    await almacenPropuestas(id).guardar({ ...p, estado: "descartada", descartadaPor: autorEditor(), actualizada: new Date().toISOString() });
+    await almacenes().app(id).propuestas.guardar({ ...p, estado: "descartada", descartadaPor: autorEditor(), actualizada: new Date().toISOString() });
     return { ok: true };
   } catch (e) {
     return error(e);
@@ -161,7 +160,8 @@ export async function accionDescartarPropuesta(id: string, pid: string): Promise
 
 export async function accionProtegerApp(id: string, proteger: boolean): Promise<Resultado> {
   try {
-    await guardarAjustesEquipo(id, { ...(await leerAjustesEquipo(id)), proteger: !!proteger });
+    const eq = almacenes().app(id).equipo;
+    await eq.guardar({ ...(await eq.leer()), proteger: !!proteger });
     return { ok: true };
   } catch (e) {
     return error(e);
