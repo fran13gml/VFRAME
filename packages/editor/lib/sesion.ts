@@ -11,7 +11,7 @@
  */
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { alcanza, leerSesion, type Permiso } from "./auth/cuentas";
 
@@ -75,8 +75,10 @@ export class SinPermiso extends Error {
  * permiso no valen. Las acciones de la cuenta misma (cambiar contraseña, elegir espacio) usan «cuenta»: basta con
  * haber entrado, aunque no se esté en ningún espacio.
  */
-export function accion<A extends unknown[], R>(permiso: Permiso | "cuenta", fn: (...a: A) => Promise<R>): (...a: A) => Promise<R> {
+export function accion<A extends unknown[], R>(permiso: Permiso | "cuenta" | "publica", fn: (...a: A) => Promise<R>): (...a: A) => Promise<R> {
   return async (...a: A): Promise<R> => {
+    // «publica»: solo las de entrar (entrar, invitación, restablecer). Sin espacio: no pueden tocar ninguna app.
+    if (permiso === "publica") return almacen.run({ ...FICHEROS, modo: enNube() ? "nube" : "ficheros", permiso: "lectura" }, () => fn(...a));
     const r = await comprobarPeticion();
     let ctx: Contexto;
     if ("fallo" in r) {
@@ -88,12 +90,62 @@ export function accion<A extends unknown[], R>(permiso: Permiso | "cuenta", fn: 
   };
 }
 
-/** Para las páginas: sin sesión, a /entrar (o a elegir espacio, o al segundo factor). */
-export async function exigirPagina<T>(permiso: Permiso, fn: (ctx: Contexto) => Promise<T>): Promise<T> {
+/**
+ * Para las páginas: sin sesión, a /entrar (o a elegir espacio, o al segundo factor). «cuenta»: basta con haber
+ * entrado (Mi cuenta, elegir espacio).
+ */
+export async function exigirPagina<T>(permiso: Permiso | "cuenta", fn: (ctx: Contexto) => Promise<T>): Promise<T> {
   const r = await comprobarPeticion();
-  if ("fallo" in r) redirect(r.fallo === "falta-totp" ? "/entrar?paso=codigo" : r.fallo === "sin-espacio" ? "/espacios" : "/entrar");
-  if (!alcanza(r.permiso, permiso)) redirect("/");
+  if ("fallo" in r) {
+    if (permiso === "cuenta" && r.fallo === "sin-espacio" && r.ctx) return almacen.run(r.ctx, () => fn(r.ctx!));
+    redirect(r.fallo === "falta-totp" ? "/entrar?paso=codigo" : r.fallo === "sin-espacio" ? "/espacios" : "/entrar");
+  }
+  if (permiso !== "cuenta" && !alcanza(r.permiso, permiso)) redirect("/");
   return almacen.run(r, () => fn(r));
+}
+
+/** Lo que el navegador puede saber de la sesión (para el menú de la cuenta). Null en modo ficheros. */
+export async function infoSesion(ctx: Contexto): Promise<{ nombre: string; email: string; espacio: string; permiso: Permiso; variosEspacios: boolean } | null> {
+  if (ctx.modo !== "nube" || !ctx.cuenta || !ctx.espacio) return null;
+  const { espaciosDe } = await import("./auth/cuentas");
+  return { nombre: ctx.cuenta.nombre, email: ctx.cuenta.email, espacio: ctx.espacio.nombre, permiso: ctx.permiso, variosEspacios: (await espaciosDe(ctx.cuenta.id)).length > 1 };
+}
+
+// ---------------------------------------------------------------- cookie de sesión y direcciones
+
+/** La cookie de sesión: HttpOnly, SameSite=Lax y Secure (salvo en http://localhost, para probar). */
+export async function ponerCookieSesion(testigo: string) {
+  const segura = process.env.VFRAME_COOKIE_SEGURA !== "0";
+  (await cookies()).set(COOKIE_SESION, testigo, { httpOnly: true, secure: segura, sameSite: "lax", path: "/", maxAge: 30 * 86_400 });
+}
+
+export async function quitarCookieSesion() {
+  (await cookies()).delete(COOKIE_SESION);
+}
+
+export async function testigoDeCookie(): Promise<string | null> {
+  return (await cookies()).get(COOKIE_SESION)?.value ?? null;
+}
+
+/** Desde dónde llega la petición (para limitar intentos) y con qué navegador (para «Mis sesiones»). */
+export async function origenPeticion(): Promise<{ ip: string; navegador: string }> {
+  const h = await headers();
+  // Detrás del proxy de HTTPS (N1.4) la IP real llega en X-Forwarded-For; sin proxy, «local».
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]!.trim() || h.get("x-real-ip") || "local";
+  const ua = h.get("user-agent") ?? "";
+  const navegador = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Navegador";
+  const sistema = /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Linux/.test(ua) ? "Linux" : "";
+  return { ip: ip.slice(0, 60), navegador: sistema ? `${navegador} en ${sistema}` : navegador };
+}
+
+/** Dirección pública del editor, para los enlaces de invitación y de contraseña (VFRAME_URL_PUBLICA o la petición). */
+export async function urlPublica(ruta: string): Promise<string> {
+  const fija = process.env.VFRAME_URL_PUBLICA?.replace(/\/$/, "");
+  if (fija) return `${fija}${ruta}`;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+  return `${proto}://${host}${ruta}`;
 }
 
 /** Para las rutas (API): 401 sin sesión, 403 sin permiso. */

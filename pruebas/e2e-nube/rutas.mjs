@@ -1,0 +1,29 @@
+/**
+ * Pruebas de punta a punta EN LA NUBE (NUBE-MINIMA.md §8.7): el editor con PostgreSQL, cuentas y sesiones.
+ * Necesitan un PostgreSQL de pruebas: VFRAME_PRUEBAS_PG = URL del dueño (p. ej. postgres://postgres:clave@localhost:5432/postgres).
+ */
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export const URL_DUENO = process.env.VFRAME_PRUEBAS_PG ?? "";
+export const BASE_DATOS = "vframe_e2e_nube";
+export const PUERTO = Number(process.env.VFRAME_E2E_NUBE ?? 3921);
+export const URL_EDITOR = `http://127.0.0.1:${PUERTO}`;
+export const CARPETA = join(tmpdir(), "vframe-e2e-nube");
+export const DATOS = join(CARPETA, "datos.json");
+// Fijas de las pruebas: nunca se usan fuera de ellas.
+export const CLAVE_MAESTRA = Buffer.alloc(32, 9).toString("base64");
+export const USUARIO = "vframe_editor_e2e";
+export const CLAVE_USUARIO = "clave-del-editor-e2e";
+
+const conBase = (url, base, usuario, clave) => {
+  const u = new URL(url);
+  u.pathname = `/${base}`;
+  if (usuario) {
+    u.username = usuario;
+    u.password = clave;
+  }
+  return u.toString();
+};
+export const URL_BD_DUENO = URL_DUENO ? conBase(URL_DUENO, BASE_DATOS) : "";
+export const URL_BD_EDITOR = URL_DUENO ? conBase(URL_DUENO, BASE_DATOS, USUARIO, CLAVE_USUARIO) : "";

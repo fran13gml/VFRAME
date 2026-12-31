@@ -49,7 +49,8 @@ describe("todo comprueba sesión y permiso", () => {
     const malas = servidor.flatMap((f) =>
       texto(f)
         .split("\n")
-        .filter((l) => /^export\s+(async\s+)?(function|const|let|var|default)\b/.test(l) && !/^export const \w+ = accion\("(lectura|editor|propietario|cuenta)", async function \w+\(/.test(l))
+        // «publica» (sin sesión) solo vale en las acciones de entrar: app/acciones-cuenta.ts.
+        .filter((l) => /^export\s+(async\s+)?(function|const|let|var|default)\b/.test(l) && !new RegExp(`^export const \\w+ = accion\\("(lectura|editor|propietario|cuenta${f === "app/acciones-cuenta.ts" ? "|publica" : ""})", async function \\w+\\(`).test(l))
         .map((l) => `${f}: ${l.slice(0, 90)}`),
     );
     expect(malas).toEqual([]);

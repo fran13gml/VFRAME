@@ -16,7 +16,8 @@
     "editor": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && node scripts/editor.mjs",
     "e2e": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && playwright test",
     "e2e:informe": "playwright show-report",
-    "simulador": "node pruebas/simulador/simulador.mjs"
+    "simulador": "node pruebas/simulador/simulador.mjs",
+    "e2e:nube": "npm run build -w @velneo-builder/conector && npm run build -w @velneo-builder/modelo && playwright test -c playwright.nube.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

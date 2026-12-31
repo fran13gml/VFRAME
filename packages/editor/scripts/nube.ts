@@ -5,11 +5,16 @@
  *   npm run nube -w @velneo-builder/editor -- espacio "Mi empresa"      → imprime el id del espacio
  *   npm run nube -w @velneo-builder/editor -- importar <espacio> <app>… (de VFRAME_APPS; VFRAME_BD_URL, VFRAME_CLAVE_MAESTRA)
  *   npm run nube -w @velneo-builder/editor -- importar <espacio> --todas
+ *   npm run nube -w @velneo-builder/editor -- propietario <email> "<nombre>" <espacio>   → enlace para poner la contraseña
+ *   npm run nube -w @velneo-builder/editor -- restablecer <email>                        → enlace para una contraseña nueva
+ *
+ * Los enlaces usan VFRAME_URL_PUBLICA (p. ej. https://vframe.tudominio.es); caducan en una hora y valen una vez.
  */
 import { randomUUID } from "node:crypto";
 import { almacenesFicheros } from "../lib/ficheros";
 import { importarApp, importarTemas } from "../lib/importar";
 import { almacenesPostgres, crearEspacio } from "../lib/postgres/almacenes-postgres";
+import { buscarCuenta, crearEnlaceClave, crearPropietario, MINUTOS_ENLACE } from "../lib/auth/cuentas";
 import { cerrarBd } from "../lib/postgres/bd";
 import { migrar } from "../lib/postgres/migrar";
 
@@ -43,7 +48,22 @@ async function principal(args: string[]) {
     }
     return;
   }
-  throw new Error("Órdenes: migrar · espacio <nombre> · importar <espacio> <app>…|--todas");
+  const enlace = (testigo: string) => `${(process.env.VFRAME_URL_PUBLICA ?? "http://localhost:3001").replace(/\/$/, "")}/restablecer/${testigo}`;
+  if (orden === "propietario") {
+    const [email, nombre, espacio] = resto;
+    if (!email || !nombre || !espacio) throw new Error('Uso: propietario <email> "<nombre>" <espacio>');
+    const { testigo } = await crearPropietario(email, nombre, espacio);
+    console.log(`Propietario listo. Enlace para poner la contraseña (caduca en ${MINUTOS_ENLACE} minutos, un solo uso):\n${enlace(testigo)}`);
+    return;
+  }
+  if (orden === "restablecer") {
+    const [email] = resto;
+    const c = email ? await buscarCuenta(email) : null;
+    if (!c) throw new Error("No hay ninguna cuenta activa con ese email");
+    console.log(`Enlace para una contraseña nueva (caduca en ${MINUTOS_ENLACE} minutos, un solo uso):\n${enlace(await crearEnlaceClave(c.id, null))}`);
+    return;
+  }
+  throw new Error("Órdenes: migrar · espacio <nombre> · importar <espacio> <app>…|--todas · propietario <email> <nombre> <espacio> · restablecer <email>");
 }
 
 principal(process.argv.slice(2))

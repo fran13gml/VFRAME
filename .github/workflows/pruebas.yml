@@ -42,7 +42,16 @@ jobs:
   e2e:
     name: Punta a punta (simulador de Velneo)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    # PostgreSQL para las pruebas de la nube (cuentas, sesiones y permisos: pruebas/e2e-nube).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pruebas
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -53,6 +62,10 @@ jobs:
       - name: Navegador de Playwright
         run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - name: En la nube (PostgreSQL)
+        run: npm run e2e:nube
+        env:
+          VFRAME_PRUEBAS_PG: postgres://postgres:pruebas@localhost:5432/postgres
       - name: Informe si falla
         if: failure()
         uses: actions/upload-artifact@v5
@@ -60,6 +73,7 @@ jobs:
           name: informe-e2e
           path: |
             playwright-report/
+            playwright-report-nube/
             test-results/
           retention-days: 7
 

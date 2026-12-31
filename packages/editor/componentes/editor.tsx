@@ -17,6 +17,7 @@ import { guardarDefinicion } from "@/app/acciones";
 import { accionGuardarPropuesta } from "@/app/acciones-propuestas";
 import { DialogoConflicto, DialogoNuevaPropuesta, FranjaPropuesta, VistaPropuestas } from "./propuestas";
 import type { Conflicto } from "@/lib/guardar";
+import { MenuCuenta, type InfoSesion } from "./acceso";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
 import { Arbol, ArbolComponentes } from "./arbol";
 import { CentroEventos } from "./eventos";
@@ -37,15 +38,15 @@ import { Panel } from "./panel";
 import { EVENTO_FOCO_IA } from "./pedir-ia";
 import { EVENTO_GUARDADO, VistaDiario } from "./diario";
 
-export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[]; propuesta?: InfoPropuesta | null; proteger?: boolean; revisiones?: Record<string, number> }) {
+export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[]; propuesta?: InfoPropuesta | null; proteger?: boolean; revisiones?: Record<string, number>; sesion?: InfoSesion | null }) {
   return (
     <ProveedorEditor appId={p.appId} app={p.app} esquema={p.esquema} runtimeUrl={p.runtimeUrl} propuesta={p.propuesta ?? null} proteger={!!p.proteger} {...(p.revisiones ? { revisiones: p.revisiones } : {})}>
-      <Marco origen={p.origen} avisos={p.avisos} />
+      <Marco origen={p.origen} avisos={p.avisos} sesion={p.sesion ?? null} />
     </ProveedorEditor>
   );
 }
 
-function Marco(p: { origen: string; avisos: string[] }) {
+function Marco(p: { origen: string; avisos: string[]; sesion: InfoSesion | null }) {
   const { centro, setCentro, dividir, setDividir, pagina, foco, seleccion } = useEditor();
   const nManejadores = Object.keys(pagina?.manejadores ?? {}).length;
   const [verAvisos, setVerAvisos] = useState(true);
@@ -53,7 +54,7 @@ function Marco(p: { origen: string; avisos: string[] }) {
   const [inspector, setInspector] = useRecordado<"abierto" | "plegado">("vframe:inspector", "abierto");
   return (
     <div className={`editor ${enFoco ? "modo-foco" : ""} ${enFoco && inspector === "plegado" ? "inspector-plegado" : ""} ${seleccion.tipo === "nodo" ? "con-nodo" : ""}`}>
-      <Barra origen={p.origen} />
+      <Barra origen={p.origen} sesion={p.sesion ?? null} />
       <FranjaPropuesta />
       {p.avisos.length > 0 && verAvisos && (
         <div className="banda-aviso">
@@ -129,15 +130,17 @@ function Marco(p: { origen: string; avisos: string[] }) {
 
 // ---------------------------------------------------------------- barra superior
 
-function Barra(p: { origen: string }) {
+function Barra(p: { origen: string; sesion?: InfoSesion | null }) {
   const e = useEditor();
   const [guardando, iniciar] = useTransition();
   const ultimo = e.historial.pasado.at(-1)?.etiqueta;
   const siguiente = e.historial.futuro[0]?.etiqueta;
   const [pedirPropuesta, setPedirPropuesta] = useState(false);
   const [conflicto, setConflicto] = useState<Conflicto | null>(null);
+  const soloLectura = p.sesion?.permiso === "lectura";
   const guardar = () =>
     iniciar(async () => {
+      if (soloLectura) return e.avisar({ tipo: "error", texto: "Tu permiso en este espacio es de solo lectura: no se guarda" });
       const app = e.app.app as unknown as Record<string, unknown>;
       const paginas = e.app.paginas as unknown as Record<string, unknown>[];
       const info = { etiquetas: e.etiquetas, ...(notaSaludActual !== null ? { salud: notaSaludActual } : {}) };
@@ -184,10 +187,17 @@ function Barra(p: { origen: string }) {
         <BotonBuscar />
         <Salud />
         <BotonPublicar />
-        <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title={e.propuesta ? `Guardar en la propuesta «${e.propuesta.titulo}» (Ctrl+S)` : "Guardar (Ctrl+S)"}>
-          {guardando ? <Loader2 size={15} className="gira" /> : <Save size={15} />} Guardar
-          {e.cambios > 0 && <span className="punto-cambios" />}
-        </button>
+        {soloLectura ? (
+          <span className="chip barra-solo-lectura" title="Puedes mirar y probar cambios, pero no guardarlos">
+            Solo lectura
+          </span>
+        ) : (
+          <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title={e.propuesta ? `Guardar en la propuesta «${e.propuesta.titulo}» (Ctrl+S)` : "Guardar (Ctrl+S)"}>
+            {guardando ? <Loader2 size={15} className="gira" /> : <Save size={15} />} Guardar
+            {e.cambios > 0 && <span className="punto-cambios" />}
+          </button>
+        )}
+        <MenuCuenta sesion={p.sesion ?? null} oscuro />
       </div>
       {pedirPropuesta && <DialogoNuevaPropuesta conCambios alCerrar={() => setPedirPropuesta(false)} />}
       {conflicto && <DialogoConflicto conflicto={conflicto} alCerrar={() => setConflicto(null)} />}

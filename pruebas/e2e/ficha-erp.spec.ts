@@ -25,8 +25,11 @@ test.describe("ficha ERP (U3)", () => {
     await expect(page.locator(".notificacion").last()).toContainText(/Guardado/);
     await expect(ficha.getByText("Cambios sin guardar")).toHaveCount(0);
     // Eliminar va en «⋯».
-    await ficha.getByLabel("Más acciones").click();
-    await expect(ficha.getByRole("menuitem", { name: "Eliminar" })).toBeVisible();
+    // En una máquina lenta (CI) el clic puede llegar antes de que la página sea interactiva: se repite hasta que abre.
+    await expect(async () => {
+      await ficha.getByLabel("Más acciones").click();
+      await expect(ficha.getByRole("menuitem", { name: "Eliminar" })).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 20_000 });
   });
 
   test("errores junto al campo, Esc avisa si hay cambios y las líneas cuentan en su pestaña", async ({ page }) => {

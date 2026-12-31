@@ -5,6 +5,43 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-31 · Nube N1.3 (2.ª parte): pantallas de cuentas y pruebas de punta a punta en la nube
+
+- **Acciones de cuenta** (`app/acciones-cuenta.ts`):
+  - entrar, código, salir;
+  - invitación (leer y aceptar), enlace de contraseña (leer y usar);
+  - «Mi cuenta»: contraseña, segundo factor con QR en SVG (librería `qrcode`, JavaScript puro) y cerrar las demás sesiones;
+  - miembros (invitar, cambiar permiso, quitar, enlace de contraseña) y elegir espacio.
+
+  El nivel «publica» (sin sesión y **sin espacio**: no puede tocar ninguna app) **solo vale en ese fichero**; lo comprueba la guarda.
+- **Pantallas:**
+  - `/entrar` (con el paso del código), `/invitacion/<testigo>` y `/restablecer/<testigo>`, todas con `no-referrer`: el testigo no sale a otras webs;
+  - `/espacios`, `/cuenta` y `/miembros` (solo el propietario);
+  - menú de la cuenta en el inicio y en la barra del editor;
+  - con solo lectura, el editor dice «Solo lectura», sin «Guardar», y el inicio no enseña «Nueva app»;
+  - en la nube no hay «Añadir una app existente» (es del modo ficheros).
+- **Herramientas:** `npm run nube -- propietario <email> "<nombre>" <espacio>` y `restablecer <email>` dan un enlace de un solo uso.
+- **Pruebas de punta a punta en la nube** (`pruebas/e2e-nube`, `npm run e2e:nube`, también en CI con un servicio PostgreSQL):
+  - base de datos nueva en cada ejecución, dos espacios y la app de pruebas importada;
+  - 7 pruebas, todas en verde:
+    - sin sesión todo lleva a entrar, y la IA responde 401;
+    - el propietario pone su contraseña con el enlace (que no vale dos veces), entra y guarda;
+    - invitar con solo lectura: la invitada crea su cuenta, ve lo guardado, no puede guardar ni entrar en Miembros, y la invitación no vale dos veces;
+    - otro espacio no ve la app;
+    - segundo factor (QR, código incorrecto, código de verdad, sin código no se entra);
+    - enlace de contraseña que cierra las sesiones;
+    - quitar a alguien le deja sin acceso al momento, y el único propietario no puede dejar de serlo.
+- **Probado a mano con el editor de verdad en la nube:** las mismas pantallas, con capturas.
+- **Arreglos:**
+  - la tabla de Miembros se rompía por la columna de botones;
+  - en «Mi cuenta», los botones ocupaban todo el ancho;
+  - nombre accesible duplicado en el enlace creado;
+  - en la nube, «Falta el .env» pasa a «Sin conexión de desarrollo».
+- **Prueba inestable en CI:** `ficha-erp.spec.ts` falló dos veces en CI al abrir «⋯» (el clic llegaba antes de que la página fuera interactiva); aquí pasaba siempre. El paso repite el clic hasta que se abre el menú.
+- **Deuda:**
+  - en la nube aún no se puede cambiar la conexión de desarrollo de una app ya creada (en ficheros, se edita su .env): para N1.4;
+  - el registro de auditoría se escribe, pero no hay pantalla para verlo.
+
 ## 2026-12-31 · Nube N1.3 (1.ª parte): cuentas, sesiones y que todo compruebe sesión y permiso
 
 Decisiones de Frankie (`claude/NUBE-MINIMA.md` §8): cuentas solo por invitación, contraseña olvidada sin correo (enlace del propietario o comando en el servidor) y segundo factor opcional (SMS, quizá más adelante).

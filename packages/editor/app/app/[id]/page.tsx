@@ -4,7 +4,7 @@ import { accionLeerPropuesta } from "@/app/acciones-propuestas";
 import Link from "next/link";
 import { Editor } from "@/componentes/editor";
 import { almacenes } from "@/lib/almacenes";
-import { exigirPagina } from "@/lib/sesion";
+import { exigirPagina, infoSesion } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +12,10 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ propuest
 
 /** En la nube, sin sesión no se abre (lib/sesion.ts). */
 export default async function PaginaEditor(props: Props) {
-  return exigirPagina("lectura", () => cuerpo(props));
+  return exigirPagina("lectura", async (ctx) => cuerpo(props, await infoSesion(ctx)));
 }
 
-async function cuerpo({ params, searchParams }: Props) {
+async function cuerpo({ params, searchParams }: Props, sesion: Awaited<ReturnType<typeof infoSesion>>) {
   const { id } = await params;
   const { propuesta: pid } = await searchParams;
   let d;
@@ -51,5 +51,5 @@ async function cuerpo({ params, searchParams }: Props) {
   const runtimeUrl = (process.env.VFRAME_RUNTIME_URL ?? "http://localhost:3000").replace(/\/$/, "");
   // Las revisiones solo cuentan al guardar la app principal (en una propuesta se guarda en ella).
   const revisiones = propuesta ? undefined : d.revisiones;
-  return <Editor key={propuesta?.id ?? "principal"} appId={id} app={app} esquema={d.esquema} runtimeUrl={runtimeUrl} origen={d.origen} avisos={avisos} propuesta={propuesta} proteger={proteger} {...(revisiones ? { revisiones } : {})} />;
+  return <Editor key={propuesta?.id ?? "principal"} appId={id} app={app} esquema={d.esquema} runtimeUrl={runtimeUrl} origen={d.origen} avisos={avisos} propuesta={propuesta} proteger={proteger} sesion={sesion} {...(revisiones ? { revisiones } : {})} />;
 }

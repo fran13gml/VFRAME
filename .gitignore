@@ -8,6 +8,8 @@ coverage/
 .next/
 .next-e2e/
 .next-e2e-produccion/
+.next-e2e-nube/
+.next-humo/
 next-env.d.ts
 
 # Generado por "next dev" (reglas para agentes de IA, cambia con cada versión de Next.js)
@@ -16,3 +18,4 @@ packages/*/AGENTS.md
 # Pruebas de punta a punta
 /test-results/
 /playwright-report/
+/playwright-report-nube/

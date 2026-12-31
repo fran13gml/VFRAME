@@ -14,6 +14,7 @@ import { useState, useTransition } from "react";
 import { accionCopiarApp, accionCrearApp, accionProbarConexion } from "@/app/acciones";
 import { PasosConexion } from "./conexion";
 import { Ventana } from "./ventana";
+import { MenuCuenta, type InfoSesion } from "./acceso";
 import type { ResultadoConexion, ResumenApp } from "@/lib/apps";
 
 const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
@@ -26,7 +27,7 @@ function hace(iso: string): string {
   return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function Inicio(p: { apps: ResumenApp[]; carpeta: string }) {
+export function Inicio(p: { apps: ResumenApp[]; carpeta: string; sesion?: InfoSesion | null }) {
   const [nueva, setNueva] = useState(false);
   const [existente, setExistente] = useState(false);
   return (
@@ -35,23 +36,32 @@ export function Inicio(p: { apps: ResumenApp[]; carpeta: string }) {
         <div className="marca-vframe">
           <SimboloVframe tam={24} fondo="claro" /> VFRAME
         </div>
-        <span className="prop-ayuda" title="Carpeta de trabajo (variable VFRAME_APPS)">
-          Apps en <code>{p.carpeta}</code>
-        </span>
+        {p.sesion ? (
+          <MenuCuenta sesion={p.sesion} />
+        ) : (
+          <span className="prop-ayuda" title="Carpeta de trabajo (variable VFRAME_APPS)">
+            Apps en <code>{p.carpeta}</code>
+          </span>
+        )}
       </header>
       <main className="inicio-cuerpo">
         <div className="inicio-titulo">
           <div>
             <h1>Tus apps</h1>
-            <p>Cada app es una carpeta con su definición y su conexión con Velneo. El código de VFRAME va aparte.</p>
+            <p>{p.sesion ? `Las apps del espacio «${p.sesion.espacio}».` : "Cada app es una carpeta con su definición y su conexión con Velneo. El código de VFRAME va aparte."}</p>
           </div>
           <div className="inicio-botones">
-            <button type="button" className="boton-secundario" onClick={() => setExistente(true)}>
-              <FolderInput size={15} /> Añadir una app existente
-            </button>
-            <button type="button" className="boton" onClick={() => setNueva(true)}>
-              <Plus size={15} /> Nueva app
-            </button>
+            {/* Añadir desde una carpeta es del modo ficheros; en la nube, las apps se importan (N1.4). */}
+            {!p.sesion && (
+              <button type="button" className="boton-secundario" onClick={() => setExistente(true)}>
+                <FolderInput size={15} /> Añadir una app existente
+              </button>
+            )}
+            {(!p.sesion || p.sesion.permiso !== "lectura") && (
+              <button type="button" className="boton" onClick={() => setNueva(true)}>
+                <Plus size={15} /> Nueva app
+              </button>
+            )}
           </div>
         </div>
 
@@ -84,7 +94,7 @@ export function Inicio(p: { apps: ResumenApp[]; carpeta: string }) {
                 </div>
                 {(!a.conClave || !a.conEsquema) && (
                   <div className="tarjeta-app-aviso">
-                    <AlertTriangle size={13} /> {!a.conClave ? "Falta el .env con la conexión" : "Falta esquema.lock.json"}
+                    <AlertTriangle size={13} /> {!a.conClave ? (p.sesion ? "Sin conexión de desarrollo" : "Falta el .env con la conexión") : p.sesion ? "Sin esquema de Velneo" : "Falta esquema.lock.json"}
                   </div>
                 )}
                 <code className="tarjeta-app-id">{a.id}</code>

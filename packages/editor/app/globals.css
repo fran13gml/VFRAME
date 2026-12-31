@@ -1746,3 +1746,46 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .pc-dialogo-cuerpo label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--texto-2); }
 .pc-dialogo-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--borde); }
 @media (max-width: 900px) { .pc-cuerpo { grid-template-columns: 1fr; } .pc-antes-despues { grid-template-columns: 1fr; } }
+
+/* Cuentas en la nube (N1.3): entrar, invitación, restablecer, espacios, mi cuenta, miembros y menú de la cuenta. */
+.acceso { min-height: 100vh; display: grid; place-items: start center; padding: 9vh 16px 40px; background: var(--fondo, #f6f7f9); }
+.acceso-tarjeta { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; padding: 28px 28px 24px; box-shadow: 0 12px 40px rgb(16 24 40 / 8%); }
+.acceso-ancho .acceso-tarjeta { width: min(860px, 100%); }
+.acceso-marca { margin-bottom: 18px; }
+.acceso h1 { margin: 0 0 6px; font-family: var(--titulo); font-size: 22px; letter-spacing: -0.01em; }
+.acceso h2 { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 15px; }
+.acceso-sub { margin: 0 0 18px; color: var(--texto-2); font-size: 13.5px; line-height: 1.5; }
+.acceso-form { display: flex; flex-direction: column; gap: 12px; }
+.acceso-form label, .acceso-fila label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--texto-2); }
+.acceso-fila { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.acceso-fila .crece { flex: 1; min-width: 200px; }
+.acceso-boton { justify-content: center; width: 100%; min-height: 38px; }
+.acceso-codigo { font: 600 22px/1 var(--mono); letter-spacing: 0.3em; text-align: center; }
+.acceso-error { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fef3f2; color: #b42318; font-size: 13px; }
+.acceso-bien { margin: 0 0 14px; padding: 8px 10px; border-radius: 8px; background: #ecfdf3; color: #067647; font-size: 13px; }
+.acceso-nota { margin: 0; color: var(--texto-2); font-size: 12.5px; line-height: 1.5; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.acceso-seccion { border-top: 1px solid var(--borde); padding-top: 18px; margin-top: 18px; }
+.acceso-enlace { background: #f0f5ff; border: 1px solid #c7d7fe; border-radius: 12px; padding: 14px 16px; }
+.acceso-copiable { display: flex; gap: 8px; }
+.acceso-copiable .entrada { font: 12px var(--mono); }
+.acceso-qr { width: 200px; height: 200px; padding: 8px; background: #fff; border: 1px solid var(--borde); border-radius: 10px; }
+.acceso-qr svg { width: 100%; height: 100%; }
+.acceso-espacios { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.acceso-espacio { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--borde); border-radius: 10px; background: var(--panel); font: inherit; color: var(--texto); cursor: pointer; text-align: left; }
+.acceso-espacio:hover, .acceso-espacio.activa { border-color: var(--acento); }
+.acceso-espacio span { color: var(--texto-2); font-size: 12.5px; }
+.acceso-tabla td { vertical-align: middle; }
+.acceso-acciones { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.acceso-ancho .acceso-form > .boton, .acceso-ancho .acceso-form > .boton-secundario, .acceso-ancho .acceso-seccion > .boton-secundario { align-self: flex-start; width: auto; }
+.boton-enlace { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--acento); font: inherit; font-size: 13px; cursor: pointer; text-decoration: none; }
+.menu-cuenta { position: relative; }
+.menu-cuenta-boton { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 4px; border: 1px solid var(--borde); border-radius: 999px; background: var(--panel); color: var(--texto); font: inherit; font-size: 13px; cursor: pointer; }
+.menu-cuenta.oscuro .menu-cuenta-boton { background: rgb(255 255 255 / 8%); border-color: rgb(255 255 255 / 18%); color: #f5f5f4; }
+.menu-cuenta-avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--coral, #ff6b4a); color: #fff; font-weight: 650; font-size: 12px; }
+.menu-cuenta-nombre { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-cuenta-lista { position: absolute; right: 0; top: calc(100% + 6px); z-index: 120; min-width: 240px; padding: 6px; background: var(--panel); color: var(--texto); border: 1px solid var(--borde); border-radius: 12px; box-shadow: 0 16px 40px rgb(16 24 40 / 18%); display: flex; flex-direction: column; }
+.menu-cuenta-lista a, .menu-cuenta-salir { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--texto); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; text-align: left; }
+.menu-cuenta-lista a:hover, .menu-cuenta-salir:hover { background: var(--panel-2); }
+.menu-cuenta-quien { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-bottom: 1px solid var(--borde); margin-bottom: 4px; font-size: 12.5px; }
+.menu-cuenta-quien span { color: var(--texto-2); }
+.barra-solo-lectura { background: #fff7ed; color: #9a3412; }
