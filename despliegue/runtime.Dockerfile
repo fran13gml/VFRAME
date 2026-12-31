@@ -20,6 +20,8 @@ RUN npm run build -w @velneo-builder/conector \
  && NEXT_TELEMETRY_DISABLED=1 npm run build -w @velneo-builder/runtime
 
 FROM node:22-bookworm-slim
+# Enlaza la imagen con el repositorio en ghcr.io (permisos de la CI y página del paquete).
+LABEL org.opencontainers.image.source="https://github.com/fran13gml/VFRAME"
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 VFRAME_PUBLICADAS=/srv/vframe PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /vframe
 COPY --from=construir /vframe/node_modules node_modules
