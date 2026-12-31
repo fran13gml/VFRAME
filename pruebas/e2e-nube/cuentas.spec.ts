@@ -218,7 +218,7 @@ test("en la nube: cambiar la conexión de desarrollo, importar un .zip y verlo e
   for (const f of readdirSync(join(raiz, "paginas"))) ficheros.push({ nombre: `copia-art/paginas/${f}`, contenido: readFileSync(join(raiz, "paginas", f), "utf8") });
   await frankie.goto(`${B}/`);
   await frankie.locator(".importar-zip input[type=file]").setInputFiles({ name: "copia-art.zip", mimeType: "application/zip", buffer: Buffer.from(crearZip(ficheros)) });
-  await expect(frankie.getByRole("status")).toContainText("Importada: copia-art");
+  await expect(frankie.getByRole("dialog", { name: "Importar un .zip" }).getByRole("status")).toContainText("Importada: copia-art");
   await frankie.getByRole("dialog", { name: "Importar un .zip" }).getByRole("button", { name: "Cerrar", exact: true }).click();
   await expect(frankie.locator("[href='/app/copia-art']").first()).toBeVisible();
 
