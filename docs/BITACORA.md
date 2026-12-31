@@ -5,6 +5,40 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-31 · Nube N1.4: vista previa por sesión, certificado por conexión, imágenes en ghcr.io y despliegue en el VPS
+
+- **Decidido (Frankie):** dominio propio (`editor.` y `vista.`, más adelante `app.`) y copias en Contabo Object Storage.
+- **Certificado del vServer por conexión** (`@velneo-builder/conector/certificado`, con undici):
+  - `VELNEO_CA` (PEM o base64) o `VELNEO_CERTIFICADO=sin-comprobar`;
+  - `NODE_TLS_REJECT_UNAUTHORIZED=0` ya no toca el proceso; una guarda impide volver a ponerlo;
+  - probado contra un servidor HTTPS real con certificado propio.
+- **Vista previa en la nube, por sesión × app:**
+  - el editor da un testigo de un solo uso (5 min) y la vista lo canjea por la red interna (`/api/interna/vista/*`, con el secreto);
+  - la vista recibe la definición, el esquema, las imágenes, el tema resuelto y la conexión;
+  - la conexión vive **solo en memoria**; a disco (tmpfs) solo va la definición;
+  - el navegador recibe una cookie propia;
+  - la sesión del editor se comprueba en cada consulta: al salir, la vista se cierra.
+- **Runtime:** la app se resuelve por petición (`appDeLaPeticion`, 12 sitios). Con ficheros y en producción, igual que antes.
+- **En el editor de la nube:**
+  - cambiar la conexión de desarrollo: dirección, clave por rol, diseño y certificado; las claves nunca vuelven al navegador;
+  - importar un .zip (lector propio con límites);
+  - página **Registro** para el propietario.
+- **Despliegue** (`despliegue/nube/`):
+  - compose con postgres, editor, vista y Caddy, con límites de memoria y CPU;
+  - arranque de PostgreSQL con el usuario sin privilegios;
+  - copias cifradas con age a Contabo (`copia.sh`, `restaurar.sh --prueba`);
+  - guía paso a paso en `despliegue/nube/README.md`.
+- **CI:** el job «Imágenes Docker» construye el runtime y el editor y los comprueba: producción, vista, y el editor migrando y arrancando. Tras las pruebas, en main, los publica en ghcr.io.
+- **Pruebas:**
+  - e2e de la nube: 9 en verde, con un simulador de Velneo y la vista de verdad;
+  - modo ficheros: 141;
+  - unitarias nuevas: certificado, conexión, zip e importar a PostgreSQL.
+- **Deuda:**
+  - [VALIDAR] en el VPS: la red de Docker hacia el 4443, Let's Encrypt y las copias;
+  - las apps publicadas en el mismo VPS entrarán en este compose (`app.`);
+  - el registro aún no apunta las publicaciones;
+  - las vistas se guardan en la memoria del editor (un solo proceso).
+
 ## 2026-12-31 · Nube N1.3 (2.ª parte): pantallas de cuentas y pruebas de punta a punta en la nube
 
 - **Acciones de cuenta** (`app/acciones-cuenta.ts`):

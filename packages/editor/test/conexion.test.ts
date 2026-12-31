@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { actualizarEsquema, diagnosticarApp, diferenciasEsquema, leerEnv, permisosPerdidos } = await import("../lib/conexion");
+const { actualizarEsquema, diagnosticarApp, diferenciasEsquema, guardarConexion, leerConexion, leerEnv, permisosPerdidos } = await import("../lib/conexion");
+const { reiniciarAlmacenes } = await import("../lib/almacenes");
 
 const FIX = new URL("../../conector/test/fixtures/", import.meta.url);
 const fixture = (f: string) => readFileSync(new URL(f, FIX), "utf8");
@@ -127,5 +128,38 @@ describe("actualizar esquema", () => {
     const nuevo = { tablas: [{ id: "A", campos: [{ id: "X" }, { id: "PESO" }], indices: [] }], procesos: [{ id: "P" }, { id: "Q" }], busquedas: [], roles: { admin: { tablas: { A: ["GET", "POST"] }, procesos: ["Q"], busquedas: [] } } } as never;
     expect(diferenciasEsquema(base, nuevo)).toEqual(["Procesos nuevos: Q", "Campos de A nuevos: PESO", "admin ahora puede ejecutar: Q", "admin ahora puede POST en A"]);
     expect(diferenciasEsquema(base, base)).toEqual(["Nada ha cambiado en Velneo"]);
+  });
+});
+
+describe("cambiar la conexión de desarrollo (N1.4)", () => {
+  const PEM = "-----BEGIN CERTIFICATE-----\nMIIBfake\n-----END CERTIFICATE-----";
+  it("enseña qué claves hay (nunca su valor) y cambia solo lo que se pide", async () => {
+    reiniciarAlmacenes();
+    crear("VELNEO_URL=https://a/fwk_api\nVELNEO_KEY=secreta\nNODE_TLS_REJECT_UNAUTHORIZED=0\n", { roles: [{ id: "admin", nombre: "Administración", apiKeyEnv: "VELNEO_KEY" }, { id: "alm", nombre: "Almacén", apiKeyEnv: "VELNEO_KEY_ALM" }] });
+    const v = await leerConexion("prueba");
+    expect(v).toEqual({
+      url: "https://a/fwk_api",
+      certificado: "sin-comprobar",
+      claves: [
+        { env: "VELNEO_KEY", para: "rol «Administración»", puesta: true },
+        { env: "VELNEO_KEY_ALM", para: "rol «Almacén»", puesta: false },
+        { env: "VELNEO_KEY_DISENO", para: expect.stringContaining("esquema"), puesta: false },
+      ],
+    });
+    expect(JSON.stringify(v)).not.toContain("secreta");
+
+    expect(await guardarConexion("prueba", { url: "ftp://x", claves: {}, certificado: "normal" })).toMatchObject({ ok: false });
+    expect(await guardarConexion("prueba", { url: "https://a/fwk_api", claves: { OTRA: "x" }, certificado: "normal" })).toMatchObject({ ok: false, mensaje: expect.stringContaining("OTRA") });
+    expect(await guardarConexion("prueba", { url: "https://a/fwk_api", claves: {}, certificado: "autoridad" })).toMatchObject({ ok: false });
+    expect(await guardarConexion("prueba", { url: "https://a/fwk_api", claves: {}, certificado: "autoridad", ca: "no" })).toMatchObject({ ok: false });
+
+    const r = await guardarConexion("prueba", { url: "https://host.docker.internal:4443/fwk_api/", claves: { VELNEO_KEY_ALM: " otra ", VELNEO_KEY: "" }, certificado: "autoridad", ca: PEM });
+    expect(r).toEqual({ ok: true, cambiadas: ["VELNEO_URL", "VELNEO_KEY_ALM", "VELNEO_CA", "NODE_TLS_REJECT_UNAUTHORIZED"] });
+    const env = leerEnv(readFileSync(join(carpeta, "prueba", ".env"), "utf8"));
+    expect(env).toEqual({ VELNEO_URL: "https://host.docker.internal:4443/fwk_api", VELNEO_KEY: "secreta", VELNEO_KEY_ALM: "otra", VELNEO_CA: Buffer.from(PEM).toString("base64") });
+    expect((await leerConexion("prueba")).certificado).toBe("autoridad");
+    // Sin cambios, nada que apuntar; el certificado se queda aunque no se vuelva a pegar.
+    expect(await guardarConexion("prueba", { url: "https://host.docker.internal:4443/fwk_api", claves: {}, certificado: "autoridad" })).toEqual({ ok: true, cambiadas: [] });
+    expect(await guardarConexion("prueba", { url: "https://host.docker.internal:4443/fwk_api", claves: {}, certificado: "sin-comprobar" })).toEqual({ ok: true, cambiadas: ["VELNEO_CA", "VELNEO_CERTIFICADO"] });
   });
 });

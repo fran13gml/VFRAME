@@ -16,6 +16,7 @@ const PERMITIDOS = new Set([
   "lib/ia/registro.ts",
   "lib/apps.ts", // solo «Añadir una app existente» desde una carpeta, que es del modo ficheros
   "lib/postgres/migrar.ts", // lee sus propios ficheros .sql, no datos de las apps
+  "lib/importar-zip.ts", // carpeta temporal para leer un .zip como carpeta de trabajo; se borra al terminar
 ]);
 
 function ficheros(dir: string, base = dir): string[] {
@@ -61,10 +62,12 @@ describe("todo comprueba sesión y permiso", () => {
     const malas = rutas.flatMap((f) =>
       texto(f)
         .split("\n")
-        .filter((l) => /^export\s+(async\s+function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b/.test(l) && !/^export const (GET|POST|PUT|PATCH|DELETE) = \([^)]*\) => exigirRuta\("(lectura|editor|propietario)"/.test(l))
+        .filter((l) => /^export\s+(async\s+function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b/.test(l) && !/^export const (GET|POST|PUT|PATCH|DELETE) = \([^)]*\) => exigirRuta\("(lectura|editor|propietario)"/.test(l) && !(/^app\/api\/interna\//.test(f) && /^export const (GET|POST) = \(req: Request\) =>$/.test(l) && /exigirInterna\(req,/.test(texto(f))))
         .map((l) => `${f}: ${l.slice(0, 90)}`),
     );
     expect(malas).toEqual([]);
+    // Las internas (las llama el runtime de la vista, no un navegador): con el secreto, y solo ellas.
+    expect(rutas.filter((f) => /exigirInterna\(/.test(texto(f)) && !/^app\/api\/interna\//.test(f))).toEqual([]);
     // Las páginas sin sesión son solo las de entrar (entrar, invitación, restablecer).
     const publicas = /^app\/(entrar|invitacion|restablecer)\//;
     const paginas = todos.filter((f) => /\/page\.tsx$/.test(f) && !publicas.test(f));

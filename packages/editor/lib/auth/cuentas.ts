@@ -422,3 +422,25 @@ export async function quitarTotp(cuenta: string, clave: string): Promise<{ ok: t
   await sin((c) => c.query("UPDATE cuentas SET totp = NULL, totp_activo = false, totp_ultimo = NULL WHERE id = $1", [cuenta]));
   return { ok: true };
 }
+
+// ---------------------------------------------------------------- registro (auditoría)
+
+export interface EntradaRegistro {
+  cuando: string;
+  quien: string | null;
+  accion: string;
+  detalle: Record<string, unknown>;
+}
+
+/** Lo último del registro del espacio (solo lo ve el propietario). Solo estructura: nunca valores ni claves. */
+export async function registroDe(espacio: string, limite = 300): Promise<EntradaRegistro[]> {
+  const filas = (
+    await enContexto({ espacio }, (c) =>
+      c.query<{ cuando: Date; nombre: string | null; email: string | null; accion: string; detalle: Record<string, unknown> }>(
+        "SELECT r.cuando, c.nombre, c.email, r.accion, r.detalle FROM registro r LEFT JOIN cuentas c ON c.id = r.cuenta WHERE r.espacio = $1 ORDER BY r.n DESC LIMIT $2",
+        [espacio, Math.min(Math.max(limite, 1), 1000)],
+      ),
+    )
+  ).rows;
+  return filas.map((f) => ({ cuando: new Date(f.cuando).toISOString(), quien: f.nombre ? `${f.nombre} (${f.email})` : null, accion: f.accion, detalle: f.detalle ?? {} }));
+}

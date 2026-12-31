@@ -3,13 +3,15 @@
  * Acciones de servidor del editor. Solo escuchan en 127.0.0.1 (este ordenador).
  * Las claves llegan aquí para escribirse en el .env de la app y nunca se devuelven al navegador.
  */
-import { accion } from "@/lib/sesion";
+import { vistaDeSesion, vistaEnNube } from "@/lib/vistas";
+import { accion, contextoActual } from "@/lib/sesion";
+import { anotarRegistro } from "@/lib/auth/cuentas";
 import { deshacerGuardados, ficheroDe, leerLimites, reconstruirEn, validarEstructura, type AppCargada, type AppJson } from "@velneo-builder/modelo";
 import { almacenes } from "@/lib/almacenes";
 import { autorEditor } from "@/lib/autor";
 import { diarioActivo } from "@/lib/diario";
 import { guardarPrincipal, type Conflicto } from "@/lib/guardar";
-import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
+import { actualizarEsquema, clavesPresentes, guardarConexion, leerConexion, type CambioConexion, type ConexionVisible, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
@@ -72,12 +74,15 @@ export type ResultadoBorrador = { ok: true; token: string } | { ok: false; mensa
  * Va de servidor a servidor: el secreto (VFRAME_DISENO_SECRETO) nunca llega al navegador.
  */
 export const enviarBorrador = accion("lectura", async function enviarBorrador(appId: string, token: string | null, app: Record<string, unknown>, paginas: Record<string, unknown>[]): Promise<ResultadoBorrador> {
-  const base = (process.env.VFRAME_RUNTIME_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  // De servidor a servidor: en la nube, por la red interna (VFRAME_RUNTIME_INTERNO) y con la vista de esta sesión.
+  const base = (process.env.VFRAME_RUNTIME_INTERNO ?? process.env.VFRAME_RUNTIME_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const vistaId = vistaEnNube() ? vistaDeSesion(appId) : null;
+  if (vistaEnNube() && !vistaId) return { ok: false, mensaje: "La vista previa se ha cerrado: vuelve a abrir la app" };
   try {
     const r = await fetch(`${base}/api/diseno`, {
       method: "POST",
       headers: { "content-type": "application/json", ...(process.env.VFRAME_DISENO_SECRETO ? { "x-vframe-diseno": process.env.VFRAME_DISENO_SECRETO } : {}) },
-      body: JSON.stringify({ token, appId, app, paginas }),
+      body: JSON.stringify({ token, appId, app, paginas, ...(vistaId ? { vistaId } : {}) }),
       cache: "no-store",
     });
     const d = (await r.json().catch(() => ({}))) as { token?: string; error?: string };
@@ -228,4 +233,17 @@ export const accionDeshacerSesion = accion("editor", async function accionDeshac
   } catch (e) {
     return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
   }
+});
+
+/** La conexión de desarrollo, sin valores de claves: la dirección, qué claves hay y cómo se trata el certificado. */
+export const accionLeerConexion = accion("lectura", async function accionLeerConexion(id: string): Promise<ConexionVisible> {
+  return leerConexion(id);
+});
+
+/** Cambiar la conexión de desarrollo (en la nube no hay .env que editar). Al registro van los nombres, nunca los valores. */
+export const accionGuardarConexion = accion("editor", async function accionGuardarConexion(id: string, c: CambioConexion): Promise<{ ok: true; cambiadas: string[] } | { ok: false; mensaje: string }> {
+  const r = await guardarConexion(id, c);
+  const ctx = contextoActual();
+  if (r.ok && r.cambiadas.length && ctx?.modo === "nube" && ctx.espacio) await anotarRegistro(ctx.espacio.id, ctx.cuenta?.id ?? null, "conexion", { app: id, variables: r.cambiadas });
+  return r;
 });

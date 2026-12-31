@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { NextResponse } from "next/server";
-import { baseApp } from "@/lib/app";
+import { baseDeLaPeticion } from "@/lib/app-peticion";
 
 const TIPOS: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml" };
 const RE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|webp|svg|avif)$/i;
@@ -14,7 +14,7 @@ const MAXIMO = 10 * 1024 * 1024;
 export async function GET(_req: Request, { params }: { params: Promise<{ ruta: string[] }> }) {
   const { ruta } = await params;
   const rel = ruta.join("/");
-  const base = baseApp();
+  const base = await baseDeLaPeticion();
   if (!base.ok || !RE.test(rel)) return new NextResponse(null, { status: 404 });
   const dir = join(base.dir, "recursos");
   const fichero = join(dir, rel);

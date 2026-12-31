@@ -2,6 +2,7 @@
  * Acceso a Velneo desde el servidor (BFF). Las credenciales nunca salen de aquí.
  * Cada rol de app.json tiene su clave (perfil de seguridad en Velneo); el login usa otra aparte.
  */
+import { fetchDeConexion } from "@velneo-builder/conector/certificado";
 import "server-only";
 import { createHash } from "node:crypto";
 import { cache } from "react";
@@ -60,6 +61,11 @@ function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): Cl
       credencial,
       plazo: plazoPeticion,
       plazoLecturaMs: numero(process.env.VFRAME_PLAZO_LECTURA_MS, 10_000),
+      // Certificado del vServer solo para esta conexión (conector/certificado): primero el .env de la app, luego el entorno.
+      ...(() => {
+        const g = fetchDeConexion({ ...process.env, ...app.env });
+        return g ? { fetch: g } : {};
+      })(),
       cortacircuitos: { umbral: numero(process.env.VFRAME_CORTACIRCUITOS_FALLOS, 5), esperaMs: numero(process.env.VFRAME_CORTACIRCUITOS_ESPERA_MS, 10_000) },
       alPeticion: process.env.NODE_ENV === "production" ? undefined : (t) => console.log(`[velneo] ${t.metodo} ${t.ruta} → ${t.status} (${t.ms} ms)`),
     } as Parameters<typeof crearCliente>[0]);

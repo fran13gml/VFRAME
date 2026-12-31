@@ -1,8 +1,10 @@
 import { createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { crearZip } from "../../packages/editor/lib/zip";
 // @ts-expect-error módulo .mjs sin tipos
-import { DATOS, URL_EDITOR } from "./rutas.mjs";
+import { CLAVE_SIMULADOR, DATOS, URL_EDITOR, URL_VISTA } from "./rutas.mjs";
 
 /**
  * La nube de punta a punta (NUBE-MINIMA.md §8.7): entrar, invitar, permisos, segundo factor, restablecer, quitar a
@@ -194,4 +196,73 @@ test("quitar a Marta: pierde el acceso al momento; el espacio no se queda sin pr
   await marta.goto(`${B}/app/art`);
   await expect(marta).toHaveURL(/\/espacios$/);
   await expect(marta.getByText("Aún no perteneces a ningún espacio")).toBeVisible();
+});
+
+test("en la nube: cambiar la conexión de desarrollo, importar un .zip y verlo en el registro", async () => {
+  await frankie.goto(`${B}/app/art`);
+  await frankie.click("[role=tab] >> text=Velneo");
+  await frankie.click("button:has-text('Probar conexión')");
+  await frankie.getByRole("button", { name: "Cambiar la conexión" }).click();
+  const form = frankie.getByRole("region", { name: "Cambiar la conexión" });
+  // Se ve QUE la clave está puesta, nunca cuál es.
+  await expect(form.getByPlaceholder(/Puesta/).first()).toBeVisible();
+  expect(await frankie.content()).not.toContain(CLAVE_SIMULADOR);
+  await form.getByLabel(/No comprobarlo/).check();
+  await form.getByRole("button", { name: "Guardar la conexión" }).click();
+  await expect(form).toHaveCount(0);
+  await frankie.keyboard.press("Escape");
+
+  // Un .zip con la carpeta de una app, como lo hace el Explorador de Windows.
+  const raiz = join(__dirname, "../app-e2e");
+  const ficheros = [{ nombre: "copia-art/app.json", contenido: readFileSync(join(raiz, "app.json"), "utf8") }];
+  for (const f of readdirSync(join(raiz, "paginas"))) ficheros.push({ nombre: `copia-art/paginas/${f}`, contenido: readFileSync(join(raiz, "paginas", f), "utf8") });
+  await frankie.goto(`${B}/`);
+  await frankie.locator(".importar-zip input[type=file]").setInputFiles({ name: "copia-art.zip", mimeType: "application/zip", buffer: Buffer.from(crearZip(ficheros)) });
+  await expect(frankie.getByRole("status")).toContainText("Importada: copia-art");
+  await frankie.getByRole("dialog", { name: "Importar un .zip" }).getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(frankie.locator("[href='/app/copia-art']").first()).toBeVisible();
+
+  await frankie.goto(`${B}/registro`);
+  await expect(frankie.locator("[data-accion='importar']")).toContainText("copia-art");
+  await expect(frankie.locator("[data-accion='conexion']")).toContainText("VELNEO_CERTIFICADO");
+  expect(await frankie.content()).not.toContain(CLAVE_SIMULADOR);
+});
+
+test("vista previa por sesión: la de Frankie funciona con su conexión, nadie más la ve y se cierra al salir", async ({ browser }) => {
+  await frankie.goto(`${B}/app/art`);
+  await frankie.click(".paginas-carpetas .arbol-principal[title^='/articulos']");
+  await frankie.click("[role=tab] >> text=Vista previa");
+  // Datos del simulador: la clave de desarrollo llegó a la vista por la red interna, no por el navegador.
+  const vista = frankie.frameLocator(`iframe[src^='${URL_VISTA}/articulos']`);
+  await expect(vista.locator("text=Stock bajo").first()).toBeVisible({ timeout: 60_000 });
+  // El navegador nunca recibe la conexión: ni en el editor ni en la vista.
+  expect(await frankie.content()).not.toContain(CLAVE_SIMULADOR);
+
+  // El lienzo (borrador) también: toma la conexión y el esquema de la vista de esta sesión.
+  await frankie.click("[role=tab] >> text=Diseño");
+  await expect(frankie.locator(".lz-cargando")).toHaveCount(0, { timeout: 60_000 });
+  await expect(frankie.locator(".lz-cuadricula").first()).toBeVisible();
+
+  // Otra persona (sin la cookie de esa vista) no ve nada; tampoco reutilizando el enlace de entrada.
+  const fuera = await nueva(browser);
+  await fuera.goto(`${URL_VISTA}/articulos`);
+  await expect(fuera.getByText("Abre la app en el editor para verla aquí")).toBeVisible();
+  const entrada = await frankie.locator("iframe[title='Preparar la vista previa']").getAttribute("src");
+  const r = await fuera.request.get(entrada!, { maxRedirects: 0 });
+  expect(r.status()).toBe(410);
+
+  // Las rutas internas del editor, sin el secreto, no existen.
+  expect((await fuera.request.post(`${B}/api/interna/vista/paquete`, { data: { vistaId: "a".repeat(48) } })).status()).toBe(404);
+
+  // Frankie sale: su vista deja de servirse.
+  await frankie.goto(`${B}/`);
+  await frankie.locator(".menu-cuenta-boton").click();
+  await frankie.getByRole("button", { name: "Salir" }).click();
+  await expect(frankie).toHaveURL(/\/entrar$/);
+  await expect
+    .poll(async () => {
+      await frankie.goto(`${URL_VISTA}/articulos`);
+      return frankie.getByText("Abre la app en el editor para verla aquí").count();
+    }, { timeout: 20_000 })
+    .toBe(1);
 });

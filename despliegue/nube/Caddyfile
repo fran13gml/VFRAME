@@ -1,0 +1,30 @@
+# HTTPS automático (Let's Encrypt) para el editor y la vista previa. Los dos en el MISMO dominio (subdominios):
+# así la cookie de la vista previa viaja dentro del iframe del editor.
+{
+	email {$EMAIL_AVISOS}
+}
+
+editor.{$DOMINIO} {
+	encode zstd gzip
+	# Las rutas internas las llama la vista por la red de Docker; desde internet no existen.
+	@interna path /api/interna/*
+	respond @interna 404
+	request_body {
+		max_size 40MB
+	}
+	reverse_proxy editor:3000
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Frame-Options "DENY"
+		-Server
+	}
+}
+
+vista.{$DOMINIO} {
+	encode zstd gzip
+	reverse_proxy vista:3000
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}

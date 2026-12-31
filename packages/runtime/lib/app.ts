@@ -55,6 +55,8 @@ export interface CarpetaApp {
   identidad: string;
   /** El .env (VELNEO_URL y claves): en producción, el del servidor, nunca el de una versión. */
   env: string;
+  /** Vista previa en la nube (vista-remota.ts): la conexión viene en memoria y no hay .env en disco. */
+  envEnMemoria?: Record<string, string>;
 }
 
 /** Carpeta de la app que hay que servir, o el motivo por el que no hay ninguna. */
@@ -193,9 +195,8 @@ export function cargar(c: CarpetaApp | { problema: string } = carpetaApp()): Res
 
   // El .env de cada app se lee aparte: al cambiar de app no se mezclan direcciones ni claves.
   const rutaEnv = c.env;
-  const env = existsSync(rutaEnv) ? (parseEnv(readFileSync(rutaEnv, "utf8")) as Record<string, string>) : {};
-  // Certificado propio del vServer (solo pruebas): afecta a todo el proceso. Deuda: por cliente (dispatcher de undici).
-  if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+  const env = c.envEnMemoria ?? (rutaEnv && existsSync(rutaEnv) ? (parseEnv(readFileSync(rutaEnv, "utf8")) as Record<string, string>) : {});
+  // El certificado del vServer (VELNEO_CA o «sin comprobar») se aplica al crear el cliente de esta app (velneo.ts), no al proceso.
 
   try {
     // Migra en memoria a la versión actual del formato y valida la estructura (VERSIONADO.md §4.2).

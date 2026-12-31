@@ -1,13 +1,13 @@
 /** Pantalla de entrada (solo en apps con `login` en app.json). */
 import { redirect } from "next/navigation";
 import { FormularioEntrada } from "@/componentes/FormularioEntrada";
-import { cargarApp } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { sesionActual } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
 export default async function Entrar({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok || !carga.app.app.login) redirect("/");
   const app = carga.app;
   const volver = (await searchParams).volver;

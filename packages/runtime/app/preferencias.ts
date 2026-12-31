@@ -5,13 +5,13 @@
  */
 import { randomBytes } from "node:crypto";
 import { caminoA, clavePreferencias, columnasDe, consultaDeRejilla, limpiarColumnas, limpiarPreferencias, paramVistaUsuario, PreferenciasRejilla, puedeCompartir, rolesDelCamino, rolPermitido, sinPresentacion, VistaCompartida, type ConfigPersonalizacion } from "@velneo-builder/modelo";
-import { cargarApp } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { contextoPersonalizacion, fuentesDeRejilla, USUARIO_COMPARTIDAS } from "@/lib/personalizacion";
 import { almacenPreferencias } from "@/lib/preferencias";
 import { sesionActual } from "@/lib/sesion";
 
 export async function guardarPreferenciasRejilla(entrada: { pagina: string; nodo: string; preferencias: unknown | null; query?: Record<string, string> }): Promise<{ ok: boolean; mensaje?: string }> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return { ok: false, mensaje: "La app tiene errores de definición" };
   const app = carga.app;
   const pagina = app.paginas.find((p) => p.id === entrada.pagina);
@@ -59,7 +59,7 @@ export type AccionVista =
  * las actuales del usuario. Compartir exige el permiso de la rejilla y solo con roles de la app.
  */
 export async function gestionarVistaRejilla(entrada: { pagina: string; nodo: string; query: Record<string, string> } & AccionVista): Promise<{ ok: boolean; mensaje?: string; consulta?: Record<string, string>; fuentes?: string[] }> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return { ok: false, mensaje: "La app tiene errores de definición" };
   const app = carga.app;
   const pagina = app.paginas.find((p) => p.id === entrada.pagina);
@@ -164,7 +164,7 @@ export async function gestionarVistaRejilla(entrada: { pagina: string; nodo: str
 
 /** Grupo plegable (COMPONENTES-LOTE-V1.md): recuerda por usuario si lo dejó abierto. Solo grupos plegables que el rol ve. */
 export async function guardarPreferenciaGrupo(entrada: { pagina: string; nodo: string; abierto: boolean }): Promise<{ ok: boolean }> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return { ok: false };
   const app = carga.app;
   const pagina = app.paginas.find((p) => p.id === entrada.pagina);
@@ -180,7 +180,7 @@ export async function guardarPreferenciaGrupo(entrada: { pagina: string; nodo: s
 
 /** Acordeón con «Recordar por usuario»: secciones que dejó abiertas (solo ids de sus secciones). */
 export async function guardarPreferenciaAcordeon(entrada: { pagina: string; nodo: string; abiertas: string[] }): Promise<{ ok: boolean }> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return { ok: false };
   const app = carga.app;
   const pagina = app.paginas.find((p) => p.id === entrada.pagina);

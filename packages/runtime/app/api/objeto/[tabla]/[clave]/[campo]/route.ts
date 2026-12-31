@@ -4,7 +4,7 @@
  * Solo sirve tablas y campos objeto que existen en el esquema y que el rol puede leer.
  */
 import { VelneoError } from "@velneo-builder/conector";
-import { cargarApp } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { sesionActual } from "@/lib/sesion";
 import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
 
@@ -14,7 +14,7 @@ const TIPOS_OBJETO = new Set(["objeto", "imagen", "textoLargo", "textoEnriquecid
 
 export async function GET(_req: Request, { params }: { params: Promise<{ tabla: string; clave: string; campo: string }> }) {
   const { tabla, clave, campo } = await params;
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return new Response("App con errores", { status: 503 });
   const app = carga.app;
 

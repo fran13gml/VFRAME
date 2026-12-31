@@ -7,7 +7,8 @@ import { EsqueletoPagina } from "@/componentes/Esqueleto";
 import type { AppEnEjecucion } from "@/lib/app";
 import { AnfitrionEventos } from "@/componentes/eventos/Anfitrion";
 import { Renderizar } from "@/componentes/Renderizador";
-import { buscarPagina, cargarApp } from "@/lib/app";
+import { buscarPagina } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { cargarFuentes, filtrosUsuarioDePagina, panelDePagina, valoresDeFuentes } from "@/lib/datos";
 import { Marco } from "@/componentes/Marco";
 import { temaDe } from "@/lib/tema";
@@ -25,7 +26,7 @@ interface Props {
 }
 
 export default async function PaginaApp({ params, searchParams }: Props) {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return <Problemas dir={carga.dir} problemas={carga.problemas} />;
   const app = carga.app;
 

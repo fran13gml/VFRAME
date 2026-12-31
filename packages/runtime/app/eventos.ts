@@ -31,7 +31,8 @@ import {
 import { destinoAuditoria } from "@/lib/auditoria";
 import { limites, textoEspera } from "@/lib/limites";
 import { ejecutarDatos, ejecutarFilas, eliminarClaves, grabarCambios, leerFichas } from "@/lib/comandos-datos";
-import { buscarPagina, cargarApp } from "@/lib/app";
+import { buscarPagina } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { almacenPreferencias } from "@/lib/preferencias";
 import { vistaRejilla } from "@/lib/vista-rejilla";
 import { cambiarVariableSesion, sesionActual } from "@/lib/sesion";
@@ -68,7 +69,7 @@ export async function comandoServidor(
   },
 ): Promise<RespuestaComando> {
   const no = (mensaje: string, codigo: string | number = "permiso"): RespuestaComando => ({ ok: false, mensaje, codigo });
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return no("La app tiene errores de definición", "definicion");
   const app = carga.app;
   const pagina = app.paginas.find((p) => p.id === entrada.pagina);

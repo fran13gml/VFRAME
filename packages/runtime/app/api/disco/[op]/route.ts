@@ -7,7 +7,7 @@
  * Quién puede qué: lib/ficheros-peticion.ts. Cómo se habla con Velneo: lib/disco.ts.
  */
 import { rutaDentroDe, sanearNombreFichero } from "@velneo-builder/modelo";
-import { cargarApp } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import * as disco from "@/lib/disco";
 import { cabecerasFichero, no, respuestaError } from "@/lib/disco-respuestas";
 import { autorizarPorComando, autorizarPorExplorador, esFallo, type OperacionFicheros, type OrigenFicheros } from "@/lib/ficheros-peticion";
@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
   let bytes: Uint8Array | null = null;
   try {
     if (op === "subir") {
-      const carga = cargarApp();
+      const carga = await appDeLaPeticion();
       const max = carga.ok && carga.app.app.documentos ? carga.app.app.documentos.maximoMB * 1024 * 1024 : 0;
       entrada = JSON.parse(decodeURIComponent(req.headers.get("x-vframe-ficheros") ?? "{}"));
       bytes = await leerCuerpoLimitado(req, max);

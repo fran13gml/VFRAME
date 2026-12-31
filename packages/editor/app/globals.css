@@ -1789,3 +1789,17 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .menu-cuenta-quien { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-bottom: 1px solid var(--borde); margin-bottom: 4px; font-size: 12.5px; }
 .menu-cuenta-quien span { color: var(--texto-2); }
 .barra-solo-lectura { background: #fff7ed; color: #9a3412; }
+
+/* Cambiar la conexión de desarrollo (N1.4) */
+.conexion-cambiar { display: grid; gap: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel-2); }
+.conexion-cambiar input:not([type=radio]), .conexion-cambiar textarea { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); color: var(--texto); }
+.conexion-cambiar textarea { font-family: var(--mono, monospace); font-size: 11.5px; }
+.conexion-cert { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; font-size: 13px; color: var(--texto-2); }
+.conexion-cert legend { font-size: 12.5px; font-weight: 500; color: var(--texto); margin-bottom: 4px; }
+.conexion-cert > label { display: flex; gap: 8px; align-items: center; }
+.conexion-acciones { display: flex; justify-content: flex-end; gap: 8px; }
+.importar-zip { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.registro-cabecera { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.registro-tabla { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+.registro-tabla th, .registro-tabla td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+.registro-tabla th { font-weight: 550; color: var(--texto-2); }

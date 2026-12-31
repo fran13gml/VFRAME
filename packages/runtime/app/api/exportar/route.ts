@@ -8,7 +8,8 @@ import type { CampoEsquema } from "@velneo-builder/conector";
 import { mensajeError } from "@/lib/errores";
 import { rutaMaestro, caminoA, clavePreferencias, columnasEfectivas, PreferenciasRejilla, puedeExportar, rolesDelCamino, rolPermitido, type ConfigPersonalizacion } from "@velneo-builder/modelo";
 import { valorCsv } from "@/componentes/formato";
-import { buscarPagina, cargarApp } from "@/lib/app";
+import { buscarPagina } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { almacenPreferencias } from "@/lib/preferencias";
 import { limites, textoEspera } from "@/lib/limites";
 import { sesionActual } from "@/lib/sesion";
@@ -25,7 +26,7 @@ const celda = (t: string) => (/[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` 
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const query = Object.fromEntries([...url.searchParams.entries()].filter(([k]) => !k.startsWith("_")));
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return new Response("App con errores", { status: 503 });
   const app = carga.app;
   const sesion = await sesionActual(app);

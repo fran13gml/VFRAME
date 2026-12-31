@@ -8,7 +8,7 @@ import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { BASE_DATOS, CARPETA, CLAVE_MAESTRA, CLAVE_USUARIO, DATOS, URL_BD_DUENO, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, USUARIO } from "./rutas.mjs";
+import { BASE_DATOS, CARPETA, CLAVE_MAESTRA, CLAVE_SIMULADOR, CLAVE_USUARIO, DATOS, URL_BD_DUENO, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, URL_SIMULADOR, USUARIO } from "./rutas.mjs";
 
 if (!URL_DUENO) throw new Error("Falta VFRAME_PRUEBAS_PG (URL del dueño de un PostgreSQL de pruebas)");
 const raiz = fileURLToPath(new URL("../../", import.meta.url));
@@ -33,6 +33,8 @@ const otra = nube("espacio", "Otra Empresa");
 rmSync(CARPETA, { recursive: true, force: true });
 mkdirSync(join(CARPETA, "apps"), { recursive: true });
 cpSync(join(raiz, "pruebas/app-e2e"), join(CARPETA, "apps", "art"), { recursive: true });
+// Conexión de desarrollo: el simulador (se guarda cifrada en la base de datos al importar).
+writeFileSync(join(CARPETA, "apps", "art", ".env"), `VELNEO_URL=${URL_SIMULADOR}/fwk_api/\nVELNEO_KEY=${CLAVE_SIMULADOR}\n`);
 execFileSync("npm", ["run", "nube", "--silent", "-w", "@velneo-builder/editor", "--", "importar", navarro, "art"], { cwd: raiz, env: { ...env, VFRAME_APPS: join(CARPETA, "apps") }, encoding: "utf8" });
 const enlace = (salida) => salida.split("\n").pop().trim();
 writeFileSync(

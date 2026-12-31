@@ -4,11 +4,11 @@
  * después, cada rol (su clave y los permisos que ha perdido) y el login. Las claves no llegan al navegador.
  */
 import type { PasoDiagnostico } from "@velneo-builder/conector";
-import { AlertTriangle, CheckCircle2, CircleDashed, Database, Loader2, PlugZap, RotateCw, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, Database, KeyRound, Loader2, PlugZap, RotateCw, XCircle } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
-import { accionActualizarEsquema, accionDiagnosticarApp } from "@/app/acciones";
+import { accionActualizarEsquema, accionDiagnosticarApp, accionGuardarConexion, accionLeerConexion } from "@/app/acciones";
 import { useRouter } from "next/navigation";
-import type { DiagnosticoApp } from "@/lib/conexion";
+import type { CambioConexion, ConexionVisible, DiagnosticoApp } from "@/lib/conexion";
 import { Ventana } from "./ventana";
 import { PiezasVelneo } from "./piezas-velneo";
 
@@ -61,6 +61,7 @@ export function BotonProbarConexion({ appId }: { appId: string }) {
 
 function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => void }) {
   const [r, setR] = useState<DiagnosticoApp | null>(null);
+  const [cambiar, setCambiar] = useState(false);
   const [probando, iniciar] = useTransition();
   const [actualizando, iniciarEsquema] = useTransition();
   const [cambios, setCambios] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -90,6 +91,11 @@ function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => vo
       <button type="button" className="boton-secundario" disabled={probando} onClick={probar}>
         <RotateCw size={14} /> Probar otra vez
       </button>
+      {!cambiar && (
+        <button type="button" className="boton-secundario" onClick={() => setCambiar(true)} title="Dirección del vServer, claves de cada rol y certificado">
+          <KeyRound size={14} /> Cambiar la conexión
+        </button>
+      )}
       <button type="button" className="boton" onClick={alCerrar}>
         Cerrar
       </button>
@@ -101,6 +107,15 @@ function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => vo
         <div className={`diag-nota ${cambios.ok ? "" : "diag-i-error"}`} role="status">
           {cambios.texto}
         </div>
+      )}
+      {cambiar && (
+        <CambiarConexion
+          appId={appId}
+          alTerminar={(guardada) => {
+            setCambiar(false);
+            if (guardada) probar();
+          }}
+        />
       )}
       {probando && (
         <div className="diag-probando">
@@ -116,7 +131,7 @@ function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => vo
       {r?.conexion && <PasosConexion pasos={r.conexion.pasos} />}
       {r?.certificadoSinComprobar && (
         <div className="diag-nota">
-          <AlertTriangle size={14} className="diag-i-aviso" /> El .env no comprueba el certificado del vServer (NODE_TLS_REJECT_UNAUTHORIZED=0): vale para pruebas, nunca para producción.
+          <AlertTriangle size={14} className="diag-i-aviso" /> La conexión no comprueba el certificado del vServer (VELNEO_CERTIFICADO=sin-comprobar): vale para pruebas, nunca para producción. Mejor: indica su certificado con VELNEO_CA.
         </div>
       )}
       {r && r.roles.length > 0 && (
@@ -156,5 +171,88 @@ function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => vo
         </>
       )}
     </Ventana>
+  );
+}
+
+/**
+ * Cambiar la conexión de desarrollo (N1.4): en la nube no hay .env que editar. Las claves van del navegador al
+ * servidor y se guardan cifradas; nunca vuelven: aquí solo se ve si están puestas.
+ */
+function CambiarConexion({ appId, alTerminar }: { appId: string; alTerminar: (guardada: boolean) => void }) {
+  const [actual, setActual] = useState<ConexionVisible | null>(null);
+  const [url, setUrl] = useState("");
+  const [claves, setClaves] = useState<Record<string, string>>({});
+  const [cert, setCert] = useState<CambioConexion["certificado"]>("normal");
+  const [ca, setCa] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, iniciar] = useTransition();
+  useEffect(() => {
+    void accionLeerConexion(appId).then((c) => {
+      setActual(c);
+      setUrl(c.url);
+      setCert(c.certificado);
+    });
+  }, [appId]);
+  if (!actual)
+    return (
+      <div className="diag-probando">
+        <Loader2 size={16} className="gira" /> Leyendo la conexión…
+      </div>
+    );
+  const guardar = () =>
+    iniciar(async () => {
+      setError(null);
+      const r = await accionGuardarConexion(appId, { url, claves, certificado: cert, ...(ca.trim() ? { ca } : {}) });
+      if (!r.ok) return setError(r.mensaje);
+      alTerminar(true);
+    });
+  return (
+    <section className="conexion-cambiar" aria-label="Cambiar la conexión">
+      <div className="arbol-subtitulo">Conexión de desarrollo</div>
+      <label className="campo-form">
+        <span>Dirección de la API de instancia</span>
+        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://host.docker.internal:4443/fwk_api" spellCheck={false} />
+        <small>En la nube, con el vServer en la misma máquina: https://host.docker.internal:4443/… (el puerto interno).</small>
+      </label>
+      {actual.claves.map((k) => (
+        <label key={k.env} className="campo-form">
+          <span>
+            {k.env} <small>· {k.para}</small>
+          </span>
+          <input type="password" autoComplete="new-password" value={claves[k.env] ?? ""} onChange={(e) => setClaves({ ...claves, [k.env]: e.target.value })} placeholder={k.puesta ? "Puesta · déjala vacía para no cambiarla" : "Falta"} />
+        </label>
+      ))}
+      <fieldset className="conexion-cert">
+        <legend>Certificado del vServer</legend>
+        <label>
+          <input type="radio" name="cert" checked={cert === "normal"} onChange={() => setCert("normal")} /> Comprobarlo como siempre (un certificado válido)
+        </label>
+        <label>
+          <input type="radio" name="cert" checked={cert === "autoridad"} onChange={() => setCert("autoridad")} /> Confiar en el certificado propio del vServer (recomendado con el de Velneo)
+        </label>
+        {cert === "autoridad" && (
+          <label className="campo-form">
+            <span>Certificado (PEM)</span>
+            <textarea rows={4} value={ca} onChange={(e) => setCa(e.target.value)} placeholder={actual.certificado === "autoridad" ? "Ya hay uno puesto · pega otro solo para cambiarlo" : "-----BEGIN CERTIFICATE-----"} spellCheck={false} />
+          </label>
+        )}
+        <label>
+          <input type="radio" name="cert" checked={cert === "sin-comprobar"} onChange={() => setCert("sin-comprobar")} /> No comprobarlo (solo pruebas)
+        </label>
+      </fieldset>
+      {error && (
+        <div className="diag-nota diag-i-error" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="conexion-acciones">
+        <button type="button" className="boton-secundario" onClick={() => alTerminar(false)}>
+          Cancelar
+        </button>
+        <button type="button" className="boton" disabled={guardando} onClick={guardar}>
+          {guardando ? <Loader2 size={14} className="gira" /> : null} Guardar la conexión
+        </button>
+      </div>
+    </section>
   );
 }

@@ -12,6 +12,7 @@ import {
   LogOut,
   ShieldCheck,
   UserPlus,
+  ScrollText,
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -542,9 +543,14 @@ export function MenuCuenta(p: { sesion: InfoSesion | null; oscuro?: boolean }) {
             <KeyRound size={14} /> Mi cuenta
           </a>
           {s.permiso === "propietario" && (
-            <a role="menuitem" href="/miembros">
-              <Users size={14} /> Miembros del espacio
-            </a>
+            <>
+              <a role="menuitem" href="/miembros">
+                <Users size={14} /> Miembros del espacio
+              </a>
+              <a role="menuitem" href="/registro">
+                <ScrollText size={14} /> Registro
+              </a>
+            </>
           )}
           {s.variosEspacios && (
             <a role="menuitem" href="/espacios">

@@ -15,7 +15,7 @@ export function leerEnv(texto: string): Record<string, string> {
 export function formatoEnv(vars: Record<string, string>): string {
   const lineas = ["# Conexión de DESARROLLO de esta app (la usa la vista previa del editor). No se sube a git."];
   for (const [k, v] of Object.entries(vars)) {
-    if (k === "NODE_TLS_REJECT_UNAUTHORIZED") lineas.push("# Certificado propio del vServer: solo para pruebas, NUNCA en producción.");
+    if (k === "VELNEO_CERTIFICADO" || k === "NODE_TLS_REJECT_UNAUTHORIZED") lineas.push("# Certificado del vServer sin comprobar (solo esta conexión): solo para pruebas, NUNCA en producción. Mejor: VELNEO_CA.");
     lineas.push(`${k}=${v}`);
   }
   return [...lineas, ""].join("\n");

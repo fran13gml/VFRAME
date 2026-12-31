@@ -9,11 +9,18 @@
  *   └─ gesgallus-web/
  */
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { idAppValido } from "./id-app";
 
+/** Otra carpeta de trabajo solo para lo que corre dentro (importar un .zip en la nube: se lee como una carpeta). */
+const otraRaiz = new AsyncLocalStorage<string>();
+export const conCarpetaApps = <T>(dir: string, fn: () => T): T => otraRaiz.run(resolve(dir), fn);
+
 export function carpetaApps(): string {
+  const otra = otraRaiz.getStore();
+  if (otra) return otra;
   if (process.env.VFRAME_APPS) return resolve(process.env.VFRAME_APPS);
   return process.platform === "win32" ? "C:\\VFRAME-apps" : join(homedir(), "VFRAME-apps");
 }

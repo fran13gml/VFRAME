@@ -7,6 +7,7 @@
 import "server-only";
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { fetchDeConexion } from "@velneo-builder/conector/certificado";
 import { crearCliente, diagnosticarConexion, importarEsquema, VelneoError, type ClienteVelneo, type PasoDiagnostico } from "@velneo-builder/conector";
 import { VERSION_MODELO } from "@velneo-builder/modelo";
 import { almacenes, type ResumenApp } from "./almacenes";
@@ -62,9 +63,9 @@ export function normalizarUrl(url: string): string {
 }
 
 function cliente(d: DatosConexion, f?: typeof fetch, timeoutMs = 20_000): ClienteVelneo {
-  // Certificado propio del vServer (solo pruebas): afecta al proceso del editor. Deuda: por cliente (dispatcher de undici).
-  if (d.certificadoPropio) process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
-  return crearCliente({ url: normalizarUrl(d.url), credencial: d.clave.trim(), timeoutMs, reintentos: 0, ...(f ? { fetch: f } : {}) });
+  // Certificado propio del vServer: solo para ESTA conexión (conector/certificado), nunca para todo el proceso.
+  const g = f ?? fetchDeConexion(secretosDeConexion(d));
+  return crearCliente({ url: normalizarUrl(d.url), credencial: d.clave.trim(), timeoutMs, reintentos: 0, ...(g ? { fetch: g } : {}) });
 }
 
 /** Explica un fallo de conexión en palabras de desarrollador Velneo. */
@@ -84,8 +85,8 @@ export function explicarFallo(e: unknown, certificadoPropio: boolean): { mensaje
 
 /** Prueba la conexión paso a paso (conector › diagnosticarConexion). No guarda nada. */
 export async function probarConexion(d: DatosConexion, f?: typeof fetch): Promise<ResultadoConexion> {
-  if (d.certificadoPropio) process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
-  const r = await diagnosticarConexion({ url: normalizarUrl(d.url), credencial: d.clave, timeoutMs: 20_000, ...(f ? { fetch: f } : {}) });
+  const g = f ?? fetchDeConexion(secretosDeConexion(d));
+  const r = await diagnosticarConexion({ url: normalizarUrl(d.url), credencial: d.clave, timeoutMs: 20_000, ...(g ? { fetch: g } : {}) });
   if (!r.ok) {
     const fallo = r.pasos.find((p) => p.estado === "error");
     return { ok: false, mensaje: fallo?.mensaje ?? "No se ha podido conectar", ...(fallo?.detalle ? { detalle: fallo.detalle } : {}), pasos: r.pasos };
@@ -102,7 +103,7 @@ export interface DatosNuevaApp extends DatosConexion {
 
 /** La conexión de desarrollo de una app nueva (lo que va a su .env). */
 export function secretosDeConexion(d: DatosConexion): Record<string, string> {
-  return { VELNEO_URL: normalizarUrl(d.url), VELNEO_KEY: d.clave.trim(), ...(d.certificadoPropio ? { NODE_TLS_REJECT_UNAUTHORIZED: "0" } : {}) };
+  return { VELNEO_URL: normalizarUrl(d.url), VELNEO_KEY: d.clave.trim(), ...(d.certificadoPropio ? { VELNEO_CERTIFICADO: "sin-comprobar" } : {}) };
 }
 
 /** Contenido del .env de una app nueva. */

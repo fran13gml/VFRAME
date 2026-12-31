@@ -1,0 +1,99 @@
+# La nube de VFRAME en un VPS (NUBE-MINIMA.md §9): PostgreSQL + editor + vista previa + Caddy (HTTPS).
+# Las imágenes las construye la CI (ghcr.io/fran13gml/…): aquí no se compila nada.
+#   cp nube.env.ejemplo nube.env   (y rellénalo: guía en despliegue/nube/README.md)
+#   docker compose pull && docker compose up -d
+# Límites de memoria y CPU: el vServer de Velneo comparte la máquina y no puede quedarse sin recursos.
+name: vframe-nube
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vframe
+      POSTGRES_DB: vframe
+      POSTGRES_PASSWORD: ${PG_CLAVE_DUENO:?falta PG_CLAVE_DUENO en nube.env}
+      PG_CLAVE_EDITOR: ${PG_CLAVE_EDITOR:?falta PG_CLAVE_EDITOR en nube.env}
+    volumes:
+      - pg-datos:/var/lib/postgresql/data
+      - ./postgres-inicio.sh:/docker-entrypoint-initdb.d/10-vframe.sh:ro
+    # Sin puertos hacia fuera: solo lo ven el editor y las copias (docker compose exec).
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vframe -d vframe"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  editor:
+    image: ghcr.io/fran13gml/vframe-editor:${VFRAME_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      VFRAME_BD_URL: postgres://vframe_editor:${PG_CLAVE_EDITOR}@postgres:5432/vframe
+      # Solo para las herramientas (migrar, propietario…): el editor en marcha usa la de arriba.
+      VFRAME_BD_URL_DUENO: postgres://vframe:${PG_CLAVE_DUENO}@postgres:5432/vframe
+      VFRAME_CLAVE_MAESTRA: ${VFRAME_CLAVE_MAESTRA:?falta VFRAME_CLAVE_MAESTRA en nube.env}
+      VFRAME_URL_PUBLICA: https://editor.${DOMINIO:?falta DOMINIO en nube.env}
+      VFRAME_URL_VISTA: https://vista.${DOMINIO}
+      VFRAME_RUNTIME_INTERNO: http://vista:3000
+      VFRAME_DISENO_SECRETO: ${VFRAME_SECRETO_VISTA:?falta VFRAME_SECRETO_VISTA en nube.env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    # El vServer está en esta misma máquina (importar el esquema, probar la conexión).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 1g
+    cpus: 1.5
+    expose:
+      - "3000"
+
+  vista:
+    image: ghcr.io/fran13gml/vframe-runtime:${VFRAME_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      # Vista previa de la nube: cada sesión pide su vista al editor por la red interna (lib/vista-remota.ts).
+      VFRAME_PUBLICADAS: ""
+      VFRAME_VISTA_REMOTA: http://editor:3000
+      VFRAME_DISENO: "1"
+      VFRAME_DISENO_SECRETO: ${VFRAME_SECRETO_VISTA}
+      VFRAME_EDITOR_ORIGIN: https://editor.${DOMINIO}
+      VFRAME_ORIGENES_PERMITIDOS: vista.${DOMINIO}
+      VFRAME_VISTAS: /tmp/vistas
+      VFRAME_PREFERENCIAS: /tmp/vistas/preferencias
+      VFRAME_AUDITORIA: /tmp/vistas/auditoria
+    # La definición de las vistas, en memoria (tmpfs): nada se queda en el disco. Las claves no se escriben nunca.
+    tmpfs:
+      - /tmp/vistas:size=256m,mode=0700,uid=10001
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 768m
+    cpus: 1.0
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO}
+      # Let's Encrypt avisa aquí si un certificado no se puede renovar.
+      EMAIL_AVISOS: ${EMAIL_AVISOS:?falta EMAIL_AVISOS en nube.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-datos:/data
+      - caddy-config:/config
+    mem_limit: 256m
+    depends_on:
+      - editor
+      - vista
+
+volumes:
+  pg-datos:
+  caddy-datos:
+  caddy-config:

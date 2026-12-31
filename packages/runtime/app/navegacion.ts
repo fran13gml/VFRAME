@@ -5,7 +5,7 @@
  * y del rol de la sesión. Las reglas de datos de la app se aplican como en cualquier lectura.
  */
 import { buscadorDeRol, campoClaveDurable, construirRuta, peticionDatos } from "@velneo-builder/modelo";
-import { cargarApp } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { ejecutarDatos } from "@/lib/comandos-datos";
 import { limites, textoEspera } from "@/lib/limites";
 import { alternarFavoritoDe } from "@/lib/navegacion";
@@ -13,7 +13,7 @@ import { sesionActual } from "@/lib/sesion";
 import { clienteVelneo, reglasDe } from "@/lib/velneo";
 
 export async function alternarFavorito(href: string): Promise<{ ok: boolean; puesto?: boolean }> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return { ok: false };
   const sesion = await sesionActual(carga.app);
   if (!sesion) return { ok: false };
@@ -32,7 +32,7 @@ export interface ResultadoBusqueda {
 const POR_TABLA = 5;
 
 export async function buscarRegistros(escrito: string): Promise<{ ok: true; grupos: ResultadoBusqueda[] } | { ok: false; mensaje: string }> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return { ok: false, mensaje: "La app tiene errores de definición" };
   const app = carga.app;
   const sesion = await sesionActual(app);

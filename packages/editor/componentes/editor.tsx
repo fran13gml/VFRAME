@@ -12,7 +12,7 @@ import { BotonEstilo } from "./estilo";
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada, type CategoriaComponente } from "@velneo-builder/modelo";
 import { ArrowLeft, AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle, Users, Menu as MenuIcono, Rows3, Filter, Scale } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { accionGuardarPropuesta } from "@/app/acciones-propuestas";
 import { DialogoConflicto, DialogoNuevaPropuesta, FranjaPropuesta, VistaPropuestas } from "./propuestas";
@@ -38,13 +38,24 @@ import { Panel } from "./panel";
 import { EVENTO_FOCO_IA } from "./pedir-ia";
 import { EVENTO_GUARDADO, VistaDiario } from "./diario";
 
-export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[]; propuesta?: InfoPropuesta | null; proteger?: boolean; revisiones?: Record<string, number>; sesion?: InfoSesion | null }) {
+export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[]; propuesta?: InfoPropuesta | null; proteger?: boolean; revisiones?: Record<string, number>; sesion?: InfoSesion | null; entradaVista?: string | null }) {
+  // En la nube, la vista previa necesita su cookie antes de nada: un marco oculto canjea el testigo (lib/vistas.ts).
+  const [vistaLista, setVistaLista] = useState(!p.entradaVista);
+  // El marco se pinta ya montado: si cargase antes de hidratar, React no vería su «load».
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
   return (
-    <ProveedorEditor appId={p.appId} app={p.app} esquema={p.esquema} runtimeUrl={p.runtimeUrl} propuesta={p.propuesta ?? null} proteger={!!p.proteger} {...(p.revisiones ? { revisiones: p.revisiones } : {})}>
-      <Marco origen={p.origen} avisos={p.avisos} sesion={p.sesion ?? null} />
-    </ProveedorEditor>
+    <VistaListaContexto.Provider value={vistaLista}>
+      <ProveedorEditor appId={p.appId} app={p.app} esquema={p.esquema} runtimeUrl={p.runtimeUrl} propuesta={p.propuesta ?? null} proteger={!!p.proteger} {...(p.revisiones ? { revisiones: p.revisiones } : {})}>
+        <Marco origen={p.origen} avisos={p.avisos} sesion={p.sesion ?? null} />
+      </ProveedorEditor>
+      {p.entradaVista && montado && <iframe hidden aria-hidden="true" tabIndex={-1} title="Preparar la vista previa" src={p.entradaVista} onLoad={() => setVistaLista(true)} />}
+    </VistaListaContexto.Provider>
   );
 }
+
+/** ¿Tiene ya la vista previa su cookie? (siempre, fuera de la nube). */
+const VistaListaContexto = createContext(true);
 
 function Marco(p: { origen: string; avisos: string[]; sesion: InfoSesion | null }) {
   const { centro, setCentro, dividir, setDividir, pagina, foco, seleccion } = useEditor();
@@ -321,6 +332,7 @@ function Catalogo() {
 
 function VistaPrevia() {
   const { pagina, runtimeUrl, guardados, cambios } = useEditor();
+  const vistaLista = useContext(VistaListaContexto);
   const [params, setParams] = useState<Record<string, string>>({});
   const [recargas, setRecargas] = useState(0);
   if (!pagina) return <div className="vista-previa vacia">Elige una página para verla.</div>;
@@ -352,7 +364,7 @@ function VistaPrevia() {
           </a>
         )}
       </div>
-      {url ? <iframe key={`${url}|${guardados}|${recargas}`} className="vista-marco" src={url} title={`Vista previa de ${pagina.id}`} /> : <div className="vista-previa vacia">{error}</div>}
+      {!vistaLista ? <div className="vista-previa vacia">Preparando la vista previa…</div> : url ? <iframe key={`${url}|${guardados}|${recargas}`} className="vista-marco" src={url} title={`Vista previa de ${pagina.id}`} /> : <div className="vista-previa vacia">{error}</div>}
     </section>
   );
 }

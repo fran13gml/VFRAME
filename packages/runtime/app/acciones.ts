@@ -8,7 +8,7 @@ import { codigoError, mensajeError } from "@/lib/errores";
 import { VelneoError, type ClienteVelneo, type Registro } from "@velneo-builder/conector";
 import { caminoA, encajarRuta, estadoNodo, evaluarValor, RAIZ, type ContextoValores, type EstadoPadre, type Fuente, type Nodo, type Pagina, type ValorExpresion, contextosDePagina } from "@velneo-builder/modelo";
 import type { AppEnEjecucion } from "@/lib/app";
-import { cargarApp } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { camposDeFormulario, grabacionConcurrente, mismoValor, prepararGrabacion, valoresFijos } from "@/lib/fichas";
 import { sesionActual, type SesionActual } from "@/lib/sesion";
 import { campoClave, clienteVelneo, tablaEsquema } from "@/lib/velneo";
@@ -79,7 +79,7 @@ interface Contexto {
 
 /** Localiza página y nodo, comprueba la sesión y reconstruye los parámetros de la página desde su URL. */
 async function contexto(datos: FormData, tipo: string | readonly string[]): Promise<Contexto | string> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return "La app tiene errores de definición";
   const app = carga.app;
   const pagina = app.paginas.find((p) => p.id === datos.get("pagina"));

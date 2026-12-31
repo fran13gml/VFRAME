@@ -13,10 +13,27 @@ import "server-only";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { basename } from "node:path";
 import { prepararApp, validarApp } from "@velneo-builder/modelo";
+import type { EsquemaLock } from "@velneo-builder/conector";
 import { baseApp, expandirApp, type AppEnEjecucion, type DatosDiseno } from "./app";
+import { FalloVista, vistaAlDia, vistaRemota } from "./vista-remota";
+
+/** En la nube, la conexión y el esquema salen de la vista del borrador (su sesión × app), no de una carpeta activa. */
+async function baseDeVista(b: Borrador): Promise<{ ok: true; dir: string; env: Record<string, string>; esquema: EsquemaLock | null } | { ok: false; problema: string }> {
+  if (!b.vistaId) return { ok: false, problema: "Borrador sin vista previa: vuelve a abrir la app en el editor" };
+  try {
+    const v = await vistaAlDia(b.vistaId);
+    if (!v) return { ok: false, problema: "La vista previa se ha cerrado: vuelve a abrir la app en el editor" };
+    // El nombre de la carpeta es el id de la app: la comprobación de abajo funciona igual.
+    return { ok: true, dir: v.dir, env: v.env, esquema: v.esquema as EsquemaLock | null };
+  } catch (e) {
+    return { ok: false, problema: e instanceof FalloVista ? e.message : "No se puede preparar la vista previa" };
+  }
+}
 
 interface Borrador {
   appId: string;
+  /** Vista previa en la nube: de qué vista (sesión × app) toma la conexión y el esquema. */
+  vistaId?: string;
   app: Record<string, unknown>;
   paginas: Record<string, unknown>[];
   usado: number;
@@ -55,11 +72,11 @@ export function guardarBorrador(token: string | null, b: Omit<Borrador, "usado">
 }
 
 /** La app del borrador, con el .env y el esquema de la app abierta en el editor. */
-export function appDeBorrador(token: string, datos: DatosDiseno): { ok: true; app: AppEnEjecucion } | { ok: false; mensaje: string } {
+export async function appDeBorrador(token: string, datos: DatosDiseno): Promise<{ ok: true; app: AppEnEjecucion } | { ok: false; mensaje: string }> {
   const b = tokenValido(token) ? borradores.get(token) : undefined;
   if (!b) return { ok: false, mensaje: "El borrador ha caducado: vuelve a abrir la pestaña Diseño" };
   b.usado = Date.now();
-  const base = baseApp();
+  const base = vistaRemota() ? await baseDeVista(b) : baseApp();
   if (!base.ok) return { ok: false, mensaje: base.problema };
   // El borrador tiene que ser de la app que tiene abierta el runtime (la carpeta activa del editor).
   if (basename(base.dir) !== b.appId) return { ok: false, mensaje: `El runtime tiene abierta otra app (${basename(base.dir)}); abre «${b.appId}» en el editor` };

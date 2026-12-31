@@ -4,11 +4,11 @@ import "./globals.css";
 import { Notificaciones } from "@/componentes/eventos/Notificaciones";
 import { EstiloTema } from "@/componentes/EstiloTema";
 import { resolverTema } from "@velneo-builder/modelo";
-import { cargarApp } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { aspectoValido, COOKIE_ASPECTO, temaDe } from "@/lib/tema";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const c = cargarApp();
+  const c = await appDeLaPeticion();
   if (!c.ok) return { title: "VFRAME" };
   const t = temaDe(c.app);
   return {
@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const c = cargarApp();
+  const c = await appDeLaPeticion();
   const tema = c.ok ? temaDe(c.app) : resolverTema(undefined).tema;
   // Lo que eligió el usuario (cookie) o, si no eligió, el modo del tema: el servidor ya pinta el correcto.
   const aspecto = aspectoValido((await cookies()).get(COOKIE_ASPECTO)?.value) ?? tema.modo;

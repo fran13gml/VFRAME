@@ -10,7 +10,7 @@
  *   - límite de escrituras por usuario; perfil del rol, reglas de datos y auditoría con el cliente de siempre.
  */
 import { autorizarComando, comoFichero, type PeticionComando, contextosDePagina } from "@velneo-builder/modelo";
-import { cargarApp } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { claveDe } from "@/lib/comandos-datos";
 import { codigoError, mensajeError } from "@/lib/errores";
 import { limites, textoEspera } from "@/lib/limites";
@@ -35,7 +35,7 @@ async function leerCuerpo(req: Request): Promise<string | null> {
 export async function POST(req: Request) {
   if (!origenValido(req)) return no("Origen no permitido", "permiso", 403);
   if (!(req.headers.get("content-type") ?? "").includes("application/json")) return no("Se espera JSON", "valor", 415);
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return no("La app tiene errores de definición", "definicion", 503);
   const app = carga.app;
   const sesion = await sesionActual(app);

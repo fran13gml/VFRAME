@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./certificado": {
+      "types": "./dist/certificado.d.ts",
+      "import": "./dist/certificado.js"
     }
   },
   "files": [
@@ -22,5 +26,8 @@
   },
   "bin": {
     "velneo-esquema": "dist/cli/velneo-esquema.js"
+  },
+  "dependencies": {
+    "undici": "^7.30.5"
   }
 }

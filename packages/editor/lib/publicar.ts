@@ -94,7 +94,7 @@ export async function versionesLocales(id: string): Promise<ResumenLocal[]> {
 const leerLocal = (id: string, n: number): Promise<PaqueteVersion | null> => almacenes().app(id).versiones.leer(n);
 
 /** Las imágenes de la app en base64 (como mucho MAX_RECURSOS en total). */
-async function leerRecursos(id: string): Promise<Record<string, string>> {
+export async function leerRecursos(id: string): Promise<Record<string, string>> {
   const r = almacenes().app(id).recursos;
   const lista = await r.listar();
   if (lista.reduce((t, x) => t + x.bytes, 0) > MAX_RECURSOS) throw new Error("Los recursos de la app pasan de 20 MB");

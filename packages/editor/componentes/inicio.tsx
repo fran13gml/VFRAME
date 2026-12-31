@@ -8,7 +8,7 @@ import { SimboloVframe } from "./marca";
  *   2. Nombre.
  *   3. Crear: carpeta, .env con la clave, esquema de la instancia y página «Inicio» en blanco → se abre el editor.
  */
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, Database, Eye, EyeOff, FileText, FolderInput, Loader2, Plug, Plus } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, Database, Eye, EyeOff, FileArchive, FileText, FolderInput, Loader2, Plug, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { accionCopiarApp, accionCrearApp, accionProbarConexion } from "@/app/acciones";
@@ -57,6 +57,7 @@ export function Inicio(p: { apps: ResumenApp[]; carpeta: string; sesion?: InfoSe
                 <FolderInput size={15} /> Añadir una app existente
               </button>
             )}
+            {p.sesion && p.sesion.permiso !== "lectura" && <ImportarZip />}
             {(!p.sesion || p.sesion.permiso !== "lectura") && (
               <button type="button" className="boton" onClick={() => setNueva(true)}>
                 <Plus size={15} /> Nueva app
@@ -336,5 +337,57 @@ function AppExistente(p: { alCerrar: () => void }) {
         )}
       </div>
     </Ventana>
+  );
+}
+
+/**
+ * En la nube: subir un .zip con la carpeta de una app (o la carpeta de trabajo entera) del ordenador
+ * (lib/importar-zip.ts). Lo que ya existe en el espacio no se toca.
+ */
+function ImportarZip() {
+  const router = useRouter();
+  const [estado, setEstado] = useState<{ tipo: "subiendo" } | { tipo: "hecho"; texto: string; aviso: string | null } | { tipo: "error"; texto: string } | null>(null);
+  const subir = async (f: File) => {
+    setEstado({ tipo: "subiendo" });
+    try {
+      const r = await fetch("/api/importar", { method: "POST", headers: { "content-type": "application/zip" }, body: f });
+      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; mensaje?: string; error?: string; importadas?: { app: string; paginas: number }[]; saltadas?: { app: string; motivo: string }[] };
+      if (!r.ok || !d.ok) return setEstado({ tipo: "error", texto: d.mensaje ?? d.error ?? `El servidor respondió ${r.status}` });
+      const imp = d.importadas ?? [];
+      const salt = d.saltadas ?? [];
+      setEstado({
+        tipo: "hecho",
+        texto: imp.length ? `Importada${imp.length === 1 ? "" : "s"}: ${imp.map((x) => `${x.app} (${x.paginas} páginas)`).join(", ")}` : "No se ha importado ninguna app",
+        aviso: salt.length ? `No importadas: ${salt.map((x) => `${x.app} (${x.motivo})`).join(" · ")}` : null,
+      });
+      if (imp.length) router.refresh();
+    } catch {
+      setEstado({ tipo: "error", texto: "No se ha podido subir el fichero" });
+    }
+  };
+  return (
+    <>
+      <label className="boton-secundario importar-zip" title="Comprime la carpeta de la app (o la carpeta de trabajo entera) y súbela: definición, conexión, imágenes, versiones, diario e historial">
+        {estado?.tipo === "subiendo" ? <Loader2 size={15} className="gira" /> : <FileArchive size={15} />} Importar un .zip
+        <input
+          type="file"
+          accept=".zip,application/zip"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void subir(f);
+          }}
+        />
+      </label>
+      {estado && estado.tipo !== "subiendo" && (
+        <Ventana titulo="Importar un .zip" alCerrar={() => setEstado(null)} pie={<button type="button" className="boton" onClick={() => setEstado(null)}>Cerrar</button>}>
+          <p role="status" className={estado.tipo === "error" ? "diag-i-error" : ""}>
+            {estado.texto}
+          </p>
+          {estado.tipo === "hecho" && estado.aviso && <p className="prop-ayuda">{estado.aviso}</p>}
+        </Ventana>
+      )}
+    </>
   );
 }

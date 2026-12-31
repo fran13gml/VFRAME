@@ -9,6 +9,13 @@ export const URL_DUENO = process.env.VFRAME_PRUEBAS_PG ?? "";
 export const BASE_DATOS = "vframe_e2e_nube";
 export const PUERTO = Number(process.env.VFRAME_E2E_NUBE ?? 3921);
 export const URL_EDITOR = `http://127.0.0.1:${PUERTO}`;
+// Vista previa de la nube (runtime con VFRAME_VISTA_REMOTA) y un simulador de Velneo propio.
+export const PUERTO_VISTA = PUERTO + 1;
+export const URL_VISTA = `http://127.0.0.1:${PUERTO_VISTA}`;
+export const PUERTO_SIMULADOR = Number(process.env.VFRAME_E2E_NUBE_SIM ?? 8798);
+export const URL_SIMULADOR = `http://127.0.0.1:${PUERTO_SIMULADOR}`;
+export const CLAVE_SIMULADOR = "clave-de-pruebas";
+export const SECRETO_VISTA = "secreto-de-la-vista-e2e";
 export const CARPETA = join(tmpdir(), "vframe-e2e-nube");
 export const DATOS = join(CARPETA, "datos.json");
 // Fijas de las pruebas: nunca se usan fuera de ellas.

@@ -108,6 +108,6 @@ describe("carpeta de trabajo y apps", () => {
 
   it("el .env lleva el aviso del certificado propio solo si se marca", async () => {
     expect(contenidoEnv(conexion)).not.toContain("NODE_TLS");
-    expect(contenidoEnv({ ...conexion, certificadoPropio: true })).toContain("NODE_TLS_REJECT_UNAUTHORIZED=0");
+    expect(contenidoEnv({ ...conexion, certificadoPropio: true })).toContain("VELNEO_CERTIFICADO=sin-comprobar");
   });
 });

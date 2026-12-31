@@ -28,7 +28,8 @@ import {
   type Pagina,
   type PeticionComando, contextosDePagina } from "@velneo-builder/modelo";
 import type { ClienteVelneo } from "@velneo-builder/conector";
-import { cargarApp, type AppEnEjecucion } from "@/lib/app";
+import { type AppEnEjecucion } from "@/lib/app";
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { sesionActual, type SesionActual } from "@/lib/sesion";
 import { clienteVelneo } from "@/lib/velneo";
 import type { SitioFicheros } from "@/lib/disco";
@@ -74,7 +75,7 @@ export interface Base {
 
 /** App, página, sesión y cliente de Velneo con el rol de la sesión. */
 export async function base(origen: OrigenFicheros): Promise<Base | FalloFicheros> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return fallo("La app tiene errores de definición", "definicion", 503);
   const app = carga.app;
   const pagina = app.paginas.find((p) => p.id === origen.pagina);

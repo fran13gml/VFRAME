@@ -7,6 +7,7 @@
  * Las claves se leen del .env de la app, en el servidor del editor, y no salen de aquí.
  */
 import "server-only";
+import { fetchDeConexion, sinComprobar } from "@velneo-builder/conector/certificado";
 import { crearCliente, cuenta, diagnosticarConexion, hayCambiosEnVelneo, importarEsquemaConResumen, leerOpenApi, VelneoError, type EsquemaLock, type PermisosRol, type ResultadoDiagnostico } from "@velneo-builder/conector";
 import { Contexto, evaluarValor, fuenteDeCarga, Lista } from "@velneo-builder/modelo";
 import { almacenes } from "./almacenes";
@@ -77,9 +78,9 @@ export async function diagnosticarApp(id: string, f?: typeof fetch): Promise<Dia
   if (!url) return vacio("Falta VELNEO_URL en el .env de la app");
   const principal = app.roles[0];
   if (!principal) return vacio("La app no tiene roles");
-  const certificadoSinComprobar = env.NODE_TLS_REJECT_UNAUTHORIZED === "0";
-  // Como la vista previa: con el certificado de pruebas, sin comprobarlo (afecta al proceso del editor; deuda conocida).
-  if (certificadoSinComprobar) process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+  const certificadoSinComprobar = sinComprobar(env);
+  // El certificado (propio, de pruebas o con VELNEO_CA) se trata solo en estas conexiones, no en todo el proceso.
+  f ??= fetchDeConexion(env);
   const clavePrincipal = env[principal.apiKeyEnv] ?? "";
   if (!clavePrincipal) return { ...vacio(`Falta ${principal.apiKeyEnv} en el .env (la clave del rol «${principal.nombre}»)`), certificadoSinComprobar };
 
@@ -151,7 +152,7 @@ async function prepararLectura(id: string, f?: typeof fetch) {
   const principal = app.roles[0];
   const claveDiseno = env.VELNEO_KEY_DISENO || (principal ? env[principal.apiKeyEnv] : "");
   if (!claveDiseno) return { error: `Falta la clave de diseño (VELNEO_KEY_DISENO o ${principal?.apiKeyEnv ?? "la del primer rol"}) en el .env` } as const;
-  if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+  f ??= fetchDeConexion(env);
   const nuevo = (clave: string) => crearCliente({ url, credencial: clave, timeoutMs: 60_000, reintentos: 0, ...(f ? { fetch: f } : {}) });
   const anterior = (await a.esquema.leer()) ?? undefined;
   const roles: Record<string, ReturnType<typeof nuevo>> = {};
@@ -361,4 +362,71 @@ export async function valoresMaestro(id: string, tabla: string, texto: string, f
   } catch (e) {
     return { ok: false, mensaje: e instanceof VelneoError ? e.message : String(e) };
   }
+}
+
+// ---------------------------------------------------------------- cambiar la conexión (N1.4)
+
+/** Lo que el navegador puede saber de la conexión de desarrollo: la dirección y QUÉ claves hay, nunca su valor. */
+export interface ConexionVisible {
+  url: string;
+  claves: { env: string; para: string; puesta: boolean }[];
+  certificado: "normal" | "autoridad" | "sin-comprobar";
+}
+
+export interface CambioConexion {
+  url: string;
+  /** Solo las que se cambian: env → clave nueva. Vacía = no se toca. */
+  claves: Record<string, string>;
+  certificado: "normal" | "autoridad" | "sin-comprobar";
+  /** PEM del certificado del vServer (con «autoridad»); vacío = se deja el que hay. */
+  ca?: string;
+}
+
+/** Variables de clave que admite la app: la de cada rol, la del login y la de diseño (opcional). */
+async function variablesDeClave(id: string): Promise<{ env: string; para: string }[]> {
+  const app = (await almacenes().app(id).definicion.cargar()).app as unknown as AppMinima;
+  const out: { env: string; para: string }[] = [];
+  const poner = (env: string, para: string) => {
+    if (!out.some((x) => x.env === env)) out.push({ env, para });
+  };
+  for (const r of app.roles) poner(r.apiKeyEnv, `rol «${r.nombre}»`);
+  if (app.login?.apiKeyEnv) poner(app.login.apiKeyEnv, "el login");
+  poner("VELNEO_KEY_DISENO", "leer el esquema (opcional; si no, la del primer rol)");
+  return out;
+}
+
+export async function leerConexion(id: string): Promise<ConexionVisible> {
+  const env = (await almacenes().app(id).secretos.leer()) ?? {};
+  const m = env.VELNEO_CA ? "autoridad" : sinComprobar(env) ? "sin-comprobar" : "normal";
+  return { url: env.VELNEO_URL ?? "", claves: (await variablesDeClave(id)).map((v) => ({ ...v, puesta: !!env[v.env] })), certificado: m };
+}
+
+/** Cambia la conexión de desarrollo. Devuelve los NOMBRES de lo que ha cambiado (para el registro). */
+export async function guardarConexion(id: string, c: CambioConexion): Promise<{ ok: true; cambiadas: string[] } | { ok: false; mensaje: string }> {
+  const url = c.url.trim().replace(/\/+$/, "");
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return { ok: false, mensaje: "La dirección no es válida (p. ej. https://host.docker.internal:4443/fwk_api)" };
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return { ok: false, mensaje: "La dirección tiene que empezar por https:// (o http:// en la red local)" };
+  const validas = new Set((await variablesDeClave(id)).map((v) => v.env));
+  for (const k of Object.keys(c.claves)) if (!validas.has(k)) return { ok: false, mensaje: `${k} no es una clave de esta app` };
+  const s = almacenes().app(id).secretos;
+  const actual = (await s.leer()) ?? {};
+  const ca = c.ca?.trim();
+  if (c.certificado === "autoridad" && !ca && !actual.VELNEO_CA) return { ok: false, mensaje: "Pega el certificado del vServer (PEM, empieza por -----BEGIN CERTIFICATE-----)" };
+  if (ca && !/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(ca)) return { ok: false, mensaje: "Eso no parece un certificado PEM (-----BEGIN CERTIFICATE----- … -----END CERTIFICATE-----)" };
+  const cambios: [string, string | null][] = [];
+  if (actual.VELNEO_URL !== url) cambios.push(["VELNEO_URL", url]);
+  for (const [k, v] of Object.entries(c.claves)) if (v.trim()) cambios.push([k, v.trim()]);
+  // Certificado: un solo modo a la vez; la variable antigua (NODE_TLS…) se quita siempre.
+  const caNueva = c.certificado === "autoridad" ? (ca ? Buffer.from(ca).toString("base64") : actual.VELNEO_CA!) : null;
+  if ((actual.VELNEO_CA ?? null) !== caNueva) cambios.push(["VELNEO_CA", caNueva]);
+  const sin = c.certificado === "sin-comprobar" ? "sin-comprobar" : null;
+  if ((actual.VELNEO_CERTIFICADO ?? null) !== sin) cambios.push(["VELNEO_CERTIFICADO", sin]);
+  if (actual.NODE_TLS_REJECT_UNAUTHORIZED) cambios.push(["NODE_TLS_REJECT_UNAUTHORIZED", null]);
+  for (const [k, v] of cambios) await s.poner(k, v);
+  return { ok: true, cambiadas: cambios.map(([k]) => k) };
 }

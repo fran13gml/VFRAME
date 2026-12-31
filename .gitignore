@@ -19,3 +19,7 @@ packages/*/AGENTS.md
 /test-results/
 /playwright-report/
 /playwright-report-nube/
+
+# Configuración de la nube en el VPS (claves): nunca a git.
+despliegue/nube/nube.env
+despliegue/nube/copias.env

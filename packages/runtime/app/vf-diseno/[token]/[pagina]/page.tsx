@@ -34,7 +34,7 @@ export default async function PaginaDiseno({ params, searchParams }: Props) {
   // Datos reales solo en desarrollo (sin login de por medio). Deuda: en la nube, con la sesión del desarrollador.
   let modo = MODOS.find((m) => m === query.datos) ?? "muestra";
   if (modo === "reales" && process.env.NODE_ENV === "production") modo = "muestra";
-  const r = appDeBorrador(token, modo);
+  const r = await appDeBorrador(token, modo);
   if (!r.ok) return <Aviso texto={r.mensaje} />;
   const app = r.app;
   const pagina = app.paginas.find((p) => p.id === id);
