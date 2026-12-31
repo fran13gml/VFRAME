@@ -5,6 +5,34 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-31 · Equipo E3a: propuestas de cambio (borrador propio, revisión visual y fusión por propiedades)
+
+Decisiones de Frankie (`claude/EQUIPO-Y-NEGOCIO.md` §10):
+- el borrador vive dentro de la app, «acercándonos a la nube»: detrás de una interfaz de almacén;
+- pasar por propuesta es opcional, y cada app se puede proteger;
+- aprueba cualquiera, también el autor.
+
+- **Modelo** (`propuestas.ts`, puro):
+  - `Propuesta` guarda solo los documentos tocados, cómo estaban al tocarlos (`base`) y la versión del formato;
+  - `actualizarPropuesta`, `appConPropuesta`;
+  - **`fusionarPropuesta`, a tres bandas:** objetos propiedad a propiedad, listas con id elemento a elemento (con el orden de la propuesta y lo nuevo de la app en su sitio), lo demás entero; quitar algo que el otro cambió es un choque; cada choque se resuelve con `Elecciones`;
+  - para la revisión: `textoRuta` (ruta legible del choque, sin claves internas como `raiz`, `hijos` o `props`), `propiedadesCambiadas` (tabla antes → después) y `eventosCambiados` / `diferenciaTexto` (líneas nuevas y quitadas de cada evento).
+- **Editor:**
+  - `lib/propuestas.ts`: interfaz `AlmacenPropuestas`, hoy en ficheros (`<app>/.vframe/propuestas/<id>.json`), mañana en la nube; ajustes del equipo en `.vframe/equipo.json`, que no es parte de la app;
+  - `lib/guardar.ts`: el guardado de la app principal, común a «Guardar» y a «Fusionar»; la app protegida rechaza «Guardar»;
+  - `app/acciones-propuestas.ts`: listar, leer, crear (también con los cambios sin guardar), guardar en la propuesta (con el diario marcado), fusionar (exige elegir cada choque y anota quién aprobó), descartar y proteger;
+  - **modo propuesta** (`/app/<id>?propuesta=<id>`): la app principal con la propuesta encima; Guardar escribe en la propuesta; una franja avisa y permite revisar o volver a la app;
+  - **vista «Propuestas de cambio»:** lista; revisión con choques (con elección), qué cambia en castellano, Salud antes → después, errores que entran o salen, tareas nuevas en Velneo, tabla de propiedades, líneas de eventos, y antes/después de cada página en dos vistas previas;
+  - el diario marca las sesiones «en propuesta».
+- **Arreglado durante la prueba:** con un choque sin elegir, la revisión enseñaba lo de la app y la página desaparecía de la revisión. Ahora, hasta que se elige, se ve lo de la propuesta.
+- **Pruebas:**
+  - `propuestas.test.ts` (7);
+  - e2e `propuestas.spec.ts`: crear, trabajar sin tocar la app, choque, elegir, fusionar; app protegida, descartar.
+- **Pendiente:**
+  - E3b: comentarios anclados y revisión por IA;
+  - E3c: presencia;
+  - en modo ficheros la protección la cumple el editor; quien edite los ficheros a mano puede saltársela (con la nube, el servidor).
+
 ## 2026-12-31 · Rendimiento del historial y del guardado
 
 Frankie: «hay que evitar que haya coste de rendimiento con los cambios».

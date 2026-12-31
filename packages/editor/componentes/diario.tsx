@@ -257,6 +257,11 @@ export function VistaDiario() {
                       {titulo(p)}
                     </span>
                   ))}
+                  {s.entradas.some((e) => e.propuesta) && (
+                    <span className="chip" title="Guardado en una propuesta de cambio: no tocó la app">
+                      en propuesta
+                    </span>
+                  )}
                   {s.deIA > 0 && (
                     <span className="chip chip-ia">
                       <Sparkles size={10} aria-hidden /> {s.deIA} con IA

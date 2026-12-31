@@ -373,3 +373,14 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - `historial.ts`: `documentosCambiados`, `reconstruirEn`, `deshacerGuardados`, `operacionesHacia`, `nombreDocumento`; tipos `AppJson`, `GuardadoHistorial`, `CambioDocumento`.
 - `LimitesIA.personaEUR` (tope diario de IA por persona, `VFRAME_IA_PERSONA_EUR`, 5 € por defecto).
 - **Migración:** ninguna.
+
+## 0.5 — 2026-12-31 (menor) — Propuestas de cambio
+
+**Añadido** (el formato de las apps no cambia)
+- `propuestas.ts`:
+  - `Propuesta`, `nuevaPropuesta`, `idPropuesta`, `actualizarPropuesta`, `appConPropuesta`;
+  - `fusionarPropuesta` (a tres bandas, con `Choque` y `Elecciones`), `choquesDePropuesta`, `textoRuta`;
+  - `propiedadesCambiadas`, `eventosCambiados`, `diferenciaTexto`.
+- `historial.ts` exporta `leerDoc`, `ponerDoc` e `igualContenido`.
+- `EntradaDiario.propuesta?`: el guardado fue en una propuesta, no en la app.
+- **Migración:** ninguna. Las propuestas guardan su `modelo` y se migran al leerlas si cambia el formato.

@@ -3,17 +3,19 @@
  * Acciones de servidor del editor. Solo escuchan en 127.0.0.1 (este ordenador).
  * Las claves llegan aquí para escribirse en el .env de la app y nunca se devuelven al navegador.
  */
-import { deshacerGuardados, documentosCambiados, ficheroDe, leerLimites, reconstruirEn, resumirCambios, validarEstructura, type AppCargada, type AppJson } from "@velneo-builder/modelo";
+import { deshacerGuardados, ficheroDe, leerLimites, reconstruirEn, validarEstructura, type AppCargada, type AppJson } from "@velneo-builder/modelo";
 import { almacen } from "@/lib/almacen";
 import { autorEditor } from "@/lib/autor";
-import { anotarDiario, diarioActivo, leerDiario } from "@/lib/diario";
-import { anotarHistorial, inicioHistorial, leerHistorial } from "@/lib/historial";
+import { diarioActivo, leerDiario } from "@/lib/diario";
+import { guardarPrincipal } from "@/lib/guardar";
+import { leerAjustesEquipo } from "@/lib/propuestas";
+import { inicioHistorial, leerHistorial } from "@/lib/historial";
 import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
 
-export type ResultadoGuardar = { ok: true; momento: string } | { ok: false; mensaje: string };
+export type ResultadoGuardar = { ok: true; momento: string } | { ok: false; mensaje: string; protegida?: boolean };
 
 export async function guardarDefinicion(
   id: string,
@@ -22,36 +24,9 @@ export async function guardarDefinicion(
   /** Para el diario: lo hecho desde el último guardado (etiquetas del deshacer) y la nota de la Salud. */
   info: { etiquetas?: string[]; salud?: number } = {},
 ): Promise<ResultadoGuardar> {
-  // Se guarda aunque haya errores de esquema (es un borrador), pero nunca algo con la estructura rota.
-  const r = validarEstructura(app, paginas.map((p) => ({ fichero: ficheroDe(p), datos: p })));
-  if (!r.cargada) return { ok: false, mensaje: `No se guarda: ${r.problemas.map((p) => `${p.donde}: ${p.mensaje}`).join(" · ")}` };
-  // El almacén escribe solo lo que cambia y devuelve cómo estaba (para el diario y el historial).
-  let antes: { app: Record<string, unknown>; paginas: Record<string, unknown>[] } | null;
-  try {
-    antes = (await almacen(id).guardar(app, paginas)).antes;
-  } catch (e) {
-    return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
-  }
-  if (!diarioActivo()) antes = null;
-  const momento = new Date().toISOString();
-  if (antes)
-    try {
-      const cambios = resumirCambios(antes, { app, paginas });
-      const docs = documentosCambiados(antes, { app, paginas });
-      if (docs.length) await anotarHistorial(id, { v: 1, cuando: momento, autor: autorEditor(), docs });
-      if (cambios.length)
-        await anotarDiario(id, {
-          v: 1,
-          cuando: momento,
-          autor: autorEditor(),
-          cambios,
-          ...(info.etiquetas?.length ? { etiquetas: info.etiquetas.slice(0, 50).map((x) => String(x).slice(0, 120)) } : {}),
-          ...(typeof info.salud === "number" && info.salud >= 0 && info.salud <= 100 ? { salud: Math.round(info.salud) } : {}),
-        });
-    } catch {
-      /* el diario es informativo: nunca impide guardar */
-    }
-  return { ok: true, momento };
+  // App protegida (EQUIPO-Y-NEGOCIO.md §10.2): la app principal solo cambia al fusionar una propuesta.
+  if ((await leerAjustesEquipo(id)).proteger) return { ok: false, mensaje: "Esta app está protegida: los cambios van en una propuesta («Guardar en una propuesta»)", protegida: true };
+  return guardarPrincipal(id, app, paginas, info);
 }
 
 /** El diario (EQUIPO-Y-NEGOCIO.md §2.1) y el gasto de la IA por persona: solo estructura y cifras. */

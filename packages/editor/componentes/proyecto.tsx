@@ -8,7 +8,7 @@
  * página abierta o tabla de Velneo, más vistas y acciones.
  */
 import {
-  History,
+  GitPullRequest, History,
   ChevronDown,
   ChevronRight,
   Database,
@@ -100,6 +100,12 @@ export const VISTAS: {
     icono: <History size={14} />,
     ayuda: "Quién cambió qué y cuándo, sesiones de trabajo, tiempo y gasto de IA por persona",
   },
+  {
+    centro: "propuestas",
+    nombre: "Propuestas de cambio",
+    icono: <GitPullRequest size={14} />,
+    ayuda: "Cambios en borrador que se revisan y se fusionan en la app",
+  },
 ];
 
 export const nombreVista = (c: Centro) =>
@@ -133,6 +139,7 @@ function useCuentas() {
       mapa: { n: 0, sinCuenta: true },
       datos: { n: 0, sinCuenta: true },
       diario: { n: 0, sinCuenta: true },
+      propuestas: { n: 0, sinCuenta: true },
     } as Record<string, { n: number; punto?: boolean; sinCuenta?: boolean }>;
   }, [app, problemas]);
 }

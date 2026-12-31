@@ -14,11 +14,13 @@ import { componentesRegistrados, construirRuta, parametrosRuta, type AppCargada,
 import { ArrowLeft, AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Columns2, ListTree, PanelRightClose, PanelRightOpen, X, ExternalLink, Eye, Loader2, Network, Plus, Database, Redo2, RotateCw, Save, Undo2, Zap, PenTool, ListChecks, Puzzle, Users, Menu as MenuIcono, Rows3, Filter, Scale } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
+import { accionGuardarPropuesta } from "@/app/acciones-propuestas";
+import { DialogoNuevaPropuesta, FranjaPropuesta, VistaPropuestas } from "./propuestas";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
 import { Arbol, ArbolComponentes } from "./arbol";
 import { CentroEventos } from "./eventos";
 import { DatosPagina } from "./datos-pagina";
-import { ProveedorEditor, useEditor } from "./estado";
+import { ProveedorEditor, useEditor, type InfoPropuesta } from "./estado";
 import { Icono } from "./iconos";
 import { MapaApp } from "./mapa";
 import { VistaPlan } from "./plan";
@@ -34,9 +36,9 @@ import { Panel } from "./panel";
 import { EVENTO_FOCO_IA } from "./pedir-ia";
 import { EVENTO_GUARDADO, VistaDiario } from "./diario";
 
-export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[] }) {
+export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[]; propuesta?: InfoPropuesta | null; proteger?: boolean }) {
   return (
-    <ProveedorEditor appId={p.appId} app={p.app} esquema={p.esquema} runtimeUrl={p.runtimeUrl}>
+    <ProveedorEditor appId={p.appId} app={p.app} esquema={p.esquema} runtimeUrl={p.runtimeUrl} propuesta={p.propuesta ?? null} proteger={!!p.proteger}>
       <Marco origen={p.origen} avisos={p.avisos} />
     </ProveedorEditor>
   );
@@ -51,6 +53,7 @@ function Marco(p: { origen: string; avisos: string[] }) {
   return (
     <div className={`editor ${enFoco ? "modo-foco" : ""} ${enFoco && inspector === "plegado" ? "inspector-plegado" : ""} ${seleccion.tipo === "nodo" ? "con-nodo" : ""}`}>
       <Barra origen={p.origen} />
+      <FranjaPropuesta />
       {p.avisos.length > 0 && verAvisos && (
         <div className="banda-aviso">
           <span>{p.avisos.join(" · ")}</span>
@@ -104,6 +107,7 @@ function Marco(p: { origen: string; avisos: string[] }) {
           {centro === "logica" && <VistaLogica />}
           {centro === "roles" && <VistaRoles />}
           {centro === "diario" && <VistaDiario />}
+          {centro === "propuestas" && <VistaPropuestas />}
           {centro === "eventos" &&
             (dividir ? (
               <div className="centro-dividido">
@@ -129,16 +133,18 @@ function Barra(p: { origen: string }) {
   const [guardando, iniciar] = useTransition();
   const ultimo = e.historial.pasado.at(-1)?.etiqueta;
   const siguiente = e.historial.futuro[0]?.etiqueta;
+  const [pedirPropuesta, setPedirPropuesta] = useState(false);
   const guardar = () =>
     iniciar(async () => {
-      const r = await guardarDefinicion(e.appId, e.app.app as unknown as Record<string, unknown>, e.app.paginas as unknown as Record<string, unknown>[], {
-        etiquetas: e.etiquetas,
-        ...(notaSaludActual !== null ? { salud: notaSaludActual } : {}),
-      });
+      const app = e.app.app as unknown as Record<string, unknown>;
+      const paginas = e.app.paginas as unknown as Record<string, unknown>[];
+      const info = { etiquetas: e.etiquetas, ...(notaSaludActual !== null ? { salud: notaSaludActual } : {}) };
+      // En una propuesta se guarda en ella; la app principal no se toca hasta fusionarla.
+      const r = e.propuesta ? await accionGuardarPropuesta(e.appId, e.propuesta.id, app, paginas, info) : await guardarDefinicion(e.appId, app, paginas, info);
       if (r.ok) {
         e.marcarGuardado();
         window.dispatchEvent(new Event(EVENTO_GUARDADO));
-      }
+      } else if ("protegida" in r && r.protegida) setPedirPropuesta(true);
       else e.avisar({ tipo: "error", texto: r.mensaje });
     });
   // Ctrl+S desde los atajos.
@@ -175,11 +181,12 @@ function Barra(p: { origen: string }) {
         <BotonBuscar />
         <Salud />
         <BotonPublicar />
-        <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title="Guardar (Ctrl+S)">
+        <button type="button" className="boton" onClick={guardar} disabled={guardando || e.cambios === 0} title={e.propuesta ? `Guardar en la propuesta «${e.propuesta.titulo}» (Ctrl+S)` : "Guardar (Ctrl+S)"}>
           {guardando ? <Loader2 size={15} className="gira" /> : <Save size={15} />} Guardar
           {e.cambios > 0 && <span className="punto-cambios" />}
         </button>
       </div>
+      {pedirPropuesta && <DialogoNuevaPropuesta conCambios alCerrar={() => setPedirPropuesta(false)} />}
     </header>
   );
 }

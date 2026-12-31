@@ -93,6 +93,10 @@ export interface ContextoEditor {
   etiquetas: string[];
   mensaje: Estado["mensaje"];
   runtimeUrl: string;
+  /** Si se está trabajando en una propuesta de cambio (EQUIPO-Y-NEGOCIO.md §10): guardar escribe en ella. */
+  propuesta: InfoPropuesta | null;
+  /** App protegida: la app principal solo cambia al fusionar una propuesta. */
+  proteger: boolean;
   hacer(ops: Operacion | Operacion[], etiqueta: string, seleccionar?: Seleccion): void;
   deshacer(): void;
   rehacer(): void;
@@ -121,7 +125,13 @@ export interface ContextoEditor {
   abrirLista(id: string | null): void;
 }
 
-export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas" | "contextos" | "logica" | "diario";
+export interface InfoPropuesta {
+  id: string;
+  titulo: string;
+  autor: string;
+}
+
+export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas" | "contextos" | "logica" | "diario" | "propuestas";
 
 export interface LineaConsola {
   n: number;
@@ -252,7 +262,7 @@ function useValidacion(app: AppCargada, esquema: EsquemaLock | null): { problema
   return { problemas: resultado.problemas, validando };
 }
 
-export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; children: ReactNode }) {
+export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; propuesta?: InfoPropuesta | null; proteger?: boolean; children: ReactNode }) {
   const [s, despachar] = useReducer(reductor, undefined, () => ({
     app: props.app,
     historial: new Historial(),
@@ -312,6 +322,8 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     etiquetas: s.etiquetas,
     mensaje: s.mensaje,
     runtimeUrl: props.runtimeUrl,
+    propuesta: props.propuesta ?? null,
+    proteger: !!props.proteger,
     hacer,
     deshacer: () => despachar({ tipo: "deshacer" }),
     rehacer: () => despachar({ tipo: "rehacer" }),

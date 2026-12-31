@@ -30,7 +30,8 @@ export interface GuardadoHistorial {
 /** Igualdad por contenido: no importa el orden de las claves (lo guardado y lo validado pueden ordenarlas distinto). */
 const estable = (v: unknown): unknown =>
   Array.isArray(v) ? v.map(estable) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().filter((k) => (v as Crudo)[k] !== undefined).map((k) => [k, estable((v as Crudo)[k])])) : v;
-const igual = (a: unknown, b: unknown) => JSON.stringify(estable(a)) === JSON.stringify(estable(b));
+export const igualContenido = (a: unknown, b: unknown) => JSON.stringify(estable(a)) === JSON.stringify(estable(b));
+const igual = igualContenido;
 const docPagina = (id: string) => `pagina:${id}`;
 
 /** Los documentos que cambian entre dos versiones de la app. */
@@ -45,13 +46,13 @@ export function documentosCambiados(antes: AppJson, despues: AppJson): CambioDoc
 }
 
 /** El documento tal como está en la app (null si no existe). */
-function leerDoc(a: AppJson, doc: string): Crudo | null {
+export function leerDoc(a: AppJson, doc: string): Crudo | null {
   if (doc === "app") return a.app;
   const id = doc.slice("pagina:".length);
   return a.paginas.find((p) => String(p.id) === id) ?? null;
 }
 /** La app con un documento puesto a un valor (o quitado), conservando el orden de las páginas. */
-function ponerDoc(a: AppJson, doc: string, valor: Crudo | null): AppJson {
+export function ponerDoc(a: AppJson, doc: string, valor: Crudo | null): AppJson {
   if (doc === "app") return valor ? { ...a, app: valor } : a;
   const id = doc.slice("pagina:".length);
   const i = a.paginas.findIndex((p) => String(p.id) === id);

@@ -31,6 +31,8 @@ export interface EntradaDiario {
   etiquetas?: string[];
   /** Nota de la Salud al guardar (0–100). */
   salud?: number;
+  /** Si se guardó en una propuesta de cambio (su id) y no en la app principal. */
+  propuesta?: string;
 }
 
 type Crudo = Record<string, unknown>;
