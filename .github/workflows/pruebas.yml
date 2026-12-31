@@ -122,7 +122,7 @@ jobs:
           echo "espacio $ESP"
           docker run -d --name ed --network host -e PORT=3002 -e VFRAME_BD_URL=$D -e VFRAME_CLAVE_MAESTRA=$(openssl rand -base64 32) vframe-editor:ci
           for i in $(seq 1 30); do s=$(curl -s -o /dev/null -w "%{http_code}" localhost:3002/entrar || true); [ "$s" = "200" ] && break; sleep 2; done
-          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3002/entrar)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3002/entrar)" = "200" || { docker logs ed | tail -40; exit 1; }
           # Sin sesión, la portada lleva a entrar; las internas no existen sin el secreto.
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3002/)" = "307"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:3002/api/interna/vista/paquete)" = "404"

@@ -33,5 +33,6 @@ RUN useradd --system --uid 10001 --home /vframe vframe && chown -R vframe /vfram
 USER vframe
 WORKDIR /vframe/packages/editor
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD node -e "fetch('http://127.0.0.1:3000/entrar').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "../../node_modules/next/dist/bin/next", "start", "-p", "3000"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/entrar').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+# El puerto sale de PORT (3000 por defecto).
+CMD ["sh", "-c", "exec node ../../node_modules/next/dist/bin/next start -p ${PORT:-3000}"]
