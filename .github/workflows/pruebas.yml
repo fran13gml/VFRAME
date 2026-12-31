@@ -16,6 +16,17 @@ jobs:
     name: Tipos y tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # PostgreSQL para el almacén de la nube (NUBE-MINIMA.md §7): la prueba de contrato y la de aislamiento.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pruebas
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      VFRAME_PRUEBAS_PG: postgres://postgres:pruebas@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

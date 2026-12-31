@@ -4,7 +4,7 @@
  */
 import "server-only";
 import { documentosCambiados, ficheroDe, resumirCambios, validarEstructura } from "@velneo-builder/modelo";
-import { almacenes } from "./almacenes";
+import { almacenes, ConflictoGuardado } from "./almacenes";
 import { autorEditor } from "./autor";
 import { diarioActivo } from "./diario";
 
@@ -24,19 +24,33 @@ export function estructuraRota(app: Record<string, unknown>, paginas: Record<str
   return r.cargada ? null : `No se guarda: ${r.problemas.map((p) => `${p.donde}: ${p.mensaje}`).join(" · ")}`;
 }
 
+/** Otra persona guardó estos documentos mientras los editabas (y quién). */
+export interface Conflicto {
+  docs: string[];
+  autores: Record<string, string | null>;
+}
+
+export type ResultadoPrincipal = { ok: true; momento: string; revisiones?: Record<string, number> } | { ok: false; mensaje: string; conflicto?: Conflicto };
+
 export async function guardarPrincipal(
   id: string,
   app: Record<string, unknown>,
   paginas: Record<string, unknown>[],
   info: InfoGuardado = {},
-): Promise<{ ok: true; momento: string } | { ok: false; mensaje: string }> {
+  /** Las revisiones sobre las que se trabajó (concurrencia optimista). Sin ellas no se comprueba. */
+  revisiones?: Record<string, number>,
+): Promise<ResultadoPrincipal> {
   const rota = estructuraRota(app, paginas);
   if (rota) return { ok: false, mensaje: rota };
   // El almacén escribe solo lo que cambia y devuelve cómo estaba (para el diario y el historial).
   let antes: { app: Record<string, unknown>; paginas: Record<string, unknown>[] } | null;
+  let nuevas: Record<string, number> | undefined;
   try {
-    antes = (await almacenes().app(id).definicion.guardar(app, paginas)).antes;
+    const r = await almacenes().app(id).definicion.guardar(app, paginas, { ...(revisiones ? { revisiones } : {}), autor: autorEditor() });
+    antes = r.antes;
+    nuevas = r.revisiones;
   } catch (e) {
+    if (e instanceof ConflictoGuardado) return { ok: false, mensaje: e.message, conflicto: { docs: e.docs, autores: e.autores } };
     return { ok: false, mensaje: e instanceof Error ? e.message : String(e) };
   }
   if (!diarioActivo()) antes = null;
@@ -50,5 +64,5 @@ export async function guardarPrincipal(
     } catch {
       /* el diario es informativo: nunca impide guardar */
     }
-  return { ok: true, momento };
+  return { ok: true, momento, ...(nuevas ? { revisiones: nuevas } : {}) };
 }

@@ -7,13 +7,13 @@ import { deshacerGuardados, ficheroDe, leerLimites, reconstruirEn, validarEstruc
 import { almacenes } from "@/lib/almacenes";
 import { autorEditor } from "@/lib/autor";
 import { diarioActivo } from "@/lib/diario";
-import { guardarPrincipal } from "@/lib/guardar";
+import { guardarPrincipal, type Conflicto } from "@/lib/guardar";
 import { actualizarEsquema, clavesPresentes, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
 
-export type ResultadoGuardar = { ok: true; momento: string } | { ok: false; mensaje: string; protegida?: boolean };
+export type ResultadoGuardar = { ok: true; momento: string; revisiones?: Record<string, number> } | { ok: false; mensaje: string; protegida?: boolean; conflicto?: Conflicto };
 
 export async function guardarDefinicion(
   id: string,
@@ -21,10 +21,12 @@ export async function guardarDefinicion(
   paginas: Record<string, unknown>[],
   /** Para el diario: lo hecho desde el último guardado (etiquetas del deshacer) y la nota de la Salud. */
   info: { etiquetas?: string[]; salud?: number } = {},
+  /** Las revisiones sobre las que se trabajó (con la nube; en ficheros no hay). */
+  revisiones?: Record<string, number>,
 ): Promise<ResultadoGuardar> {
   // App protegida (EQUIPO-Y-NEGOCIO.md §10.2): la app principal solo cambia al fusionar una propuesta.
   if ((await almacenes().app(id).equipo.leer()).proteger) return { ok: false, mensaje: "Esta app está protegida: los cambios van en una propuesta («Guardar en una propuesta»)", protegida: true };
-  return guardarPrincipal(id, app, paginas, info);
+  return guardarPrincipal(id, app, paginas, info, revisiones);
 }
 
 /** El diario (EQUIPO-Y-NEGOCIO.md §2.1) y el gasto de la IA por persona: solo estructura y cifras. */

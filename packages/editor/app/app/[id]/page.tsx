@@ -41,5 +41,7 @@ export default async function PaginaEditor({ params, searchParams }: { params: P
   const { proteger } = await almacenes().app(id).equipo.leer();
   const app = definicion as unknown as AppCargada;
   const runtimeUrl = (process.env.VFRAME_RUNTIME_URL ?? "http://localhost:3000").replace(/\/$/, "");
-  return <Editor key={propuesta?.id ?? "principal"} appId={id} app={app} esquema={d.esquema} runtimeUrl={runtimeUrl} origen={d.origen} avisos={avisos} propuesta={propuesta} proteger={proteger} />;
+  // Las revisiones solo cuentan al guardar la app principal (en una propuesta se guarda en ella).
+  const revisiones = propuesta ? undefined : d.revisiones;
+  return <Editor key={propuesta?.id ?? "principal"} appId={id} app={app} esquema={d.esquema} runtimeUrl={runtimeUrl} origen={d.origen} avisos={avisos} propuesta={propuesta} proteger={proteger} {...(revisiones ? { revisiones } : {})} />;
 }

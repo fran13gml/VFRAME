@@ -64,7 +64,8 @@ export const test = base.extend<{ errores: string[]; ignorarErrores: RegExp[]; l
   limpio: [
     async ({}, usar) => {
       await fetch(`${URL_SIMULADOR}/__simulador/reiniciar`, { method: "POST" });
-      rmSync(CARPETA_PREFERENCIAS, { recursive: true, force: true });
+      // Con reintentos: el runtime puede estar escribiendo una preferencia justo ahora (ENOTEMPTY).
+      rmSync(CARPETA_PREFERENCIAS, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       mkdirSync(CARPETA_PREFERENCIAS, { recursive: true });
       await usar();
     },

@@ -11,8 +11,10 @@ import type { EsquemaLock } from "@velneo-builder/conector";
 import type { EntradaDiario, GuardadoHistorial, PaqueteVersion, Propuesta, SistemaDiseno } from "@velneo-builder/modelo";
 import type { Almacen } from "./almacen";
 import { almacenesFicheros } from "./ficheros";
+import { almacenesPostgres } from "./postgres/almacenes-postgres";
 
-export type { Almacen, Definicion, ResultadoAlmacen } from "./almacen";
+export type { Almacen, Definicion, OpcionesGuardar, ResultadoAlmacen } from "./almacen";
+export { ConflictoGuardado } from "./almacen";
 
 /** Resumen de una app para la pantalla de inicio. */
 export interface ResumenApp {
@@ -112,6 +114,8 @@ export interface AlmacenDeApp {
   recursos: {
     listar(): Promise<{ ruta: string; bytes: number }[]>;
     leer(ruta: string): Promise<Buffer | null>;
+    /** Ruta con «/», solo imágenes (png, jpg, gif, webp, svg, avif). */
+    guardar(ruta: string, datos: Buffer): Promise<void>;
   };
   diario: {
     anotar(e: EntradaDiario): Promise<void>;
@@ -160,12 +164,19 @@ export { idAppValido } from "./id-app";
 
 let actual: Almacenes | null = null;
 
-/** El almacén en uso. `VFRAME_ALMACEN`: «ficheros» (por defecto); «postgres» llega con la nube (N1.2). */
+/**
+ * El almacén en uso. `VFRAME_ALMACEN`: «ficheros» (por defecto) o «postgres» (la nube, NUBE-MINIMA.md §7).
+ * Con PostgreSQL, el espacio de trabajo lo dirá la sesión de la cuenta (N1.3); hasta entonces, `VFRAME_ESPACIO`.
+ */
 export function almacenes(): Almacenes {
   if (actual) return actual;
   const tipo = process.env.VFRAME_ALMACEN ?? "ficheros";
-  if (tipo !== "ficheros") throw new Error(`VFRAME_ALMACEN=${tipo}: de momento solo hay «ficheros»`);
-  actual = almacenesFicheros();
+  if (tipo === "ficheros") actual = almacenesFicheros();
+  else if (tipo === "postgres") {
+    const espacio = process.env.VFRAME_ESPACIO;
+    if (!espacio) throw new Error("Con VFRAME_ALMACEN=postgres falta VFRAME_ESPACIO (hasta que lleguen las cuentas)");
+    actual = almacenesPostgres(espacio);
+  } else throw new Error(`VFRAME_ALMACEN=${tipo}: tiene que ser «ficheros» o «postgres»`);
   return actual;
 }
 

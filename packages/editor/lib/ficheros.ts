@@ -158,6 +158,12 @@ function deApp(id: string): AlmacenDeApp {
         const r = recursos().find((x) => x.ruta === ruta);
         return r ? readFileSync(r.fichero) : null;
       },
+      guardar: async (ruta, datos) => {
+        if (!RE_RECURSO.test(ruta)) throw new Error(`Ruta de recurso no válida: «${ruta}»`);
+        const f = join(dirRecursos, ...ruta.split("/"));
+        mkdirSync(join(f, ".."), { recursive: true });
+        escribirAtomico(f, datos);
+      },
     },
     diario: { anotar: (e) => anotarDiario(id, e), leer: (meses) => leerDiario(id, meses) },
     historial: { anotar: (g) => anotarHistorial(id, g), leer: (desde) => leerHistorial(id, desde), inicio: () => inicioHistorial(id) },

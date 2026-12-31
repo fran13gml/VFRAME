@@ -27,6 +27,10 @@ interface Estado {
   /** Lo hecho desde el último guardado (etiquetas del deshacer), para el diario. */
   etiquetas: string[];
   mensaje: { tipo: "ok" | "error" | "info"; texto: string } | null;
+  /** La app como está guardada (al abrir o al último guardado): la base si otra persona guarda a la vez. */
+  base: AppCargada;
+  /** Revisión de cada documento guardado (concurrencia optimista, NUBE-MINIMA.md §7.4). Sin ella, modo ficheros. */
+  revisiones?: Record<string, number>;
 }
 
 type Accion =
@@ -34,7 +38,7 @@ type Accion =
   | { tipo: "deshacer" }
   | { tipo: "rehacer" }
   | { tipo: "seleccionar"; seleccion: Seleccion }
-  | { tipo: "guardado" }
+  | { tipo: "guardado"; revisiones?: Record<string, number> }
   | { tipo: "mensaje"; mensaje: Estado["mensaje"] };
 
 function reductor(s: Estado, a: Accion): Estado {
@@ -57,7 +61,7 @@ function reductor(s: Estado, a: Accion): Estado {
       case "seleccionar":
         return { ...s, seleccion: a.seleccion };
       case "guardado":
-        return { ...s, cambios: 0, guardados: s.guardados + 1, etiquetas: [], mensaje: { tipo: "ok", texto: "Guardado" } };
+        return { ...s, cambios: 0, guardados: s.guardados + 1, etiquetas: [], mensaje: { tipo: "ok", texto: "Guardado" }, base: s.app, ...(a.revisiones ? { revisiones: a.revisiones } : {}) };
       case "mensaje":
         return { ...s, mensaje: a.mensaje };
     }
@@ -101,7 +105,11 @@ export interface ContextoEditor {
   deshacer(): void;
   rehacer(): void;
   seleccionar(s: Seleccion): void;
-  marcarGuardado(): void;
+  /** Tras guardar (con las revisiones nuevas, si las hay). */
+  marcarGuardado(revisiones?: Record<string, number>): void;
+  /** La app como está guardada y las revisiones de sus documentos. */
+  base: AppCargada;
+  revisiones?: Record<string, number>;
   avisar(m: Estado["mensaje"]): void;
   /** Pestaña central y si se ve dividida (eventos + vista previa). */
   centro: Centro;
@@ -262,7 +270,7 @@ function useValidacion(app: AppCargada, esquema: EsquemaLock | null): { problema
   return { problemas: resultado.problemas, validando };
 }
 
-export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; propuesta?: InfoPropuesta | null; proteger?: boolean; children: ReactNode }) {
+export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; propuesta?: InfoPropuesta | null; proteger?: boolean; revisiones?: Record<string, number>; children: ReactNode }) {
   const [s, despachar] = useReducer(reductor, undefined, () => ({
     app: props.app,
     historial: new Historial(),
@@ -271,6 +279,8 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     etiquetas: [],
     guardados: 0,
     mensaje: null,
+    base: props.app,
+    ...(props.revisiones ? { revisiones: props.revisiones } : {}),
   }));
 
   // Ids de los formularios relacionados (al añadir componentes no se repiten): siempre con la app al día.
@@ -328,7 +338,9 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     deshacer: () => despachar({ tipo: "deshacer" }),
     rehacer: () => despachar({ tipo: "rehacer" }),
     seleccionar: (seleccion) => despachar({ tipo: "seleccionar", seleccion }),
-    marcarGuardado: () => despachar({ tipo: "guardado" }),
+    marcarGuardado: (revisiones) => despachar({ tipo: "guardado", ...(revisiones ? { revisiones } : {}) }),
+    base: s.base,
+    ...(s.revisiones ? { revisiones: s.revisiones } : {}),
     avisar: (mensaje) => despachar({ tipo: "mensaje", mensaje }),
     centro,
     dividir,

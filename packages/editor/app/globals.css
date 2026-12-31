@@ -307,7 +307,7 @@ select.entrada { padding-right: 26px; }
 /* ---------- ventanas ---------- */
 .ventana-fondo { position: fixed; inset: 0; z-index: 100; background: rgb(16 24 40 / 38%); display: grid; place-items: center; padding: 24px; animation: aparece 0.12s ease-out; }
 @keyframes aparece { from { opacity: 0; } }
-.ventana { background: var(--panel); border-radius: 14px; box-shadow: 0 24px 64px rgb(16 24 40 / 28%); display: grid; grid-template-rows: auto 1fr auto; max-height: calc(100vh - 48px); width: min(1040px, 100%); }
+.ventana { background: var(--panel); color: var(--texto); text-align: left; font-weight: 400; border-radius: 14px; box-shadow: 0 24px 64px rgb(16 24 40 / 28%); display: grid; grid-template-rows: auto 1fr auto; max-height: calc(100vh - 48px); width: min(1040px, 100%); }
 .ventana-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 20px 12px; border-bottom: 1px solid var(--borde); }
 .ventana-titulo { font-size: 16px; font-weight: 650; }
 .ventana-sub { color: var(--texto-2); font-size: 12.5px; margin-top: 2px; }

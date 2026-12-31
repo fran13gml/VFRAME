@@ -21,6 +21,29 @@ export interface Definicion {
   esquema: EsquemaLock | null;
   /** Avisos de la carga (migraciones aplicadas, ficheros ilegibles…). */
   avisos: string[];
+  /**
+   * Revisión de cada documento («app», «pagina:<id>») al cargar, para la concurrencia optimista (NUBE-MINIMA.md
+   * §7.4). Ausente en modo ficheros (ahí manda git).
+   */
+  revisiones?: Record<string, number>;
+}
+
+/** Al guardar: otra persona guardó estos documentos después de que los cargaras. No se ha escrito nada. */
+export class ConflictoGuardado extends Error {
+  constructor(
+    readonly docs: string[],
+    readonly autores: Record<string, string | null> = {},
+  ) {
+    super(`Otra persona ha guardado ${docs.length === 1 ? "un documento" : `${docs.length} documentos`} mientras lo editabas: ${docs.join(", ")}`);
+    this.name = "ConflictoGuardado";
+  }
+}
+
+export interface OpcionesGuardar {
+  /** Las revisiones sobre las que se trabajó (las de `cargar`). Si alguna ya no es la actual: ConflictoGuardado. */
+  revisiones?: Record<string, number>;
+  /** Quién guarda (queda en el documento). */
+  autor?: string;
 }
 
 /** Lo que había antes de guardar (para el diario y el historial) y cuántos ficheros se escribieron. */
@@ -29,11 +52,13 @@ export interface ResultadoAlmacen {
   antes: { app: Record<string, unknown>; paginas: Record<string, unknown>[] } | null;
   /** Documentos escritos o borrados: solo los que cambian. */
   escritos: number;
+  /** Las revisiones después de guardar (para el siguiente guardado). Ausente en modo ficheros. */
+  revisiones?: Record<string, number>;
 }
 
 export interface Almacen {
   cargar(): Promise<Definicion>;
-  guardar(app: Record<string, unknown>, paginas: Record<string, unknown>[]): Promise<ResultadoAlmacen>;
+  guardar(app: Record<string, unknown>, paginas: Record<string, unknown>[], o?: OpcionesGuardar): Promise<ResultadoAlmacen>;
 }
 
 export class AlmacenFicheros implements Almacen {

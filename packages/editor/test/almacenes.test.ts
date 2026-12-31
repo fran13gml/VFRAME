@@ -15,6 +15,7 @@ const PERMITIDOS = new Set([
   "lib/propuestas.ts",
   "lib/ia/registro.ts",
   "lib/apps.ts", // solo «Añadir una app existente» desde una carpeta, que es del modo ficheros
+  "lib/postgres/migrar.ts", // lee sus propios ficheros .sql, no datos de las apps
 ]);
 
 function ficheros(dir: string, base = dir): string[] {

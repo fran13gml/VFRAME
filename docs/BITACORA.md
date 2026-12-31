@@ -5,6 +5,42 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2026-12-31 · Nube N1.2: almacén en PostgreSQL, aislamiento por espacio y dos personas en la misma página
+
+- **Base de datos** (`lib/postgres/`):
+  - `001_inicial.sql`: 15 tablas, todas con `espacio`, con **seguridad por fila** (`FORCE`) y la política `espacio = current_setting('vframe.espacio')`;
+  - papel `vframe_app` sin `BYPASSRLS`;
+  - `migrar.ts`: migraciones numeradas, con bloqueo para que no se apliquen dos a la vez;
+  - `bd.ts`: cada operación es una transacción que fija el espacio;
+  - `cifrado.ts`: AES-256-GCM con `VFRAME_CLAVE_MAESTRA`. Cada valor va ligado a su sitio: un secreto copiado a otra fila no se descifra.
+- **`almacenesPostgres(espacio)`:** la misma interfaz que el de ficheros. `VFRAME_ALMACEN=postgres` y, hasta que haya cuentas (N1.3), `VFRAME_ESPACIO`.
+- **Prueba de contrato** (`contrato-almacen.test.ts`):
+  - los mismos casos pasan en ficheros y en PostgreSQL;
+  - además, en PostgreSQL:
+    - **aislamiento:** desde otro espacio no se ve nada, y con SQL a mano la base de datos rechaza escribir en el espacio ajeno; el usuario del editor no puede quitar la seguridad;
+    - **concurrencia;**
+    - **cifrado;**
+    - **importar** la app de pruebas entera, y que se cargue igual.
+  - En CI corre con un servicio PostgreSQL 16; sin base de datos, esas pruebas se saltan.
+- **Concurrencia optimista:**
+  - cada documento tiene su revisión, y el editor guarda sobre las que cargó;
+  - si otra persona guardó la misma página, no se pisa: sale «Otra persona ha guardado a la vez», con dos salidas:
+    - «Guardar lo mío como propuesta»: con la **base de cuando empezaste**, así la fusión a tres bandas respeta sus cambios;
+    - «Descartar lo mío y cargar lo suyo».
+  - Fusionar una propuesta también guarda sobre las revisiones que acaba de leer.
+- **Importar y herramientas:**
+  - `lib/importar.ts`: una app de un almacén a otro, con todo (diario, historial, propuestas, versiones, imágenes…);
+  - `npm run nube -w @velneo-builder/editor -- migrar | espacio <nombre> | importar <espacio> <app>…|--todas`.
+- **Probado con el editor de verdad sobre PostgreSQL:**
+  - la app de pruebas importada (27 páginas), guardar, el diario y el historial;
+  - dos navegadores en la misma página: Ana cambia el texto y Luis la variante del mismo botón; Luis ve el aviso y lo guarda como propuesta; sin choques, fusiona, y el botón queda con las dos cosas;
+  - «Descartar lo mío» recarga con lo de Ana.
+- **Error encontrado:** los diálogos que se abren desde la barra superior («Guardar en una propuesta» y el de conflicto) heredaban su texto claro sobre fondo blanco. Las pruebas no lo veían porque miran el texto, no el color. Ahora se pintan fuera de la barra (portal), y todo diálogo pone su propio color.
+- **Prueba inestable arreglada:** `concurrencia.spec.ts` falló una vez al borrar la carpeta de preferencias entre pruebas (`ENOTEMPTY`), porque el runtime estaba escribiendo en ella. Ahora el borrado se reintenta.
+- **Deuda:**
+  - las pruebas de punta a punta siguen en modo ficheros; una tanda sobre PostgreSQL llegará con N1.4;
+  - el autor sigue saliendo de `VFRAME_AUTOR` hasta N1.3.
+
 ## 2026-12-31 · Nube N1.1: todo lo que guarda el editor, detrás de `almacenes()`
 
 Decisiones de Frankie (`claude/NUBE-MINIMA.md` §3.5):

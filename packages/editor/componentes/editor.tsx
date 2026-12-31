@@ -15,7 +15,8 @@ import { ArrowLeft, AlertCircle, AlertTriangle, ArrowDown, ArrowUp, CheckCircle2
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { guardarDefinicion } from "@/app/acciones";
 import { accionGuardarPropuesta } from "@/app/acciones-propuestas";
-import { DialogoNuevaPropuesta, FranjaPropuesta, VistaPropuestas } from "./propuestas";
+import { DialogoConflicto, DialogoNuevaPropuesta, FranjaPropuesta, VistaPropuestas } from "./propuestas";
+import type { Conflicto } from "@/lib/guardar";
 import { operacionAnadir, operacionDesplazar } from "@/lib/contexto";
 import { Arbol, ArbolComponentes } from "./arbol";
 import { CentroEventos } from "./eventos";
@@ -36,9 +37,9 @@ import { Panel } from "./panel";
 import { EVENTO_FOCO_IA } from "./pedir-ia";
 import { EVENTO_GUARDADO, VistaDiario } from "./diario";
 
-export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[]; propuesta?: InfoPropuesta | null; proteger?: boolean }) {
+export function Editor(p: { appId: string; app: AppCargada; esquema: EsquemaLock | null; runtimeUrl: string; origen: string; avisos: string[]; propuesta?: InfoPropuesta | null; proteger?: boolean; revisiones?: Record<string, number> }) {
   return (
-    <ProveedorEditor appId={p.appId} app={p.app} esquema={p.esquema} runtimeUrl={p.runtimeUrl} propuesta={p.propuesta ?? null} proteger={!!p.proteger}>
+    <ProveedorEditor appId={p.appId} app={p.app} esquema={p.esquema} runtimeUrl={p.runtimeUrl} propuesta={p.propuesta ?? null} proteger={!!p.proteger} {...(p.revisiones ? { revisiones: p.revisiones } : {})}>
       <Marco origen={p.origen} avisos={p.avisos} />
     </ProveedorEditor>
   );
@@ -134,17 +135,19 @@ function Barra(p: { origen: string }) {
   const ultimo = e.historial.pasado.at(-1)?.etiqueta;
   const siguiente = e.historial.futuro[0]?.etiqueta;
   const [pedirPropuesta, setPedirPropuesta] = useState(false);
+  const [conflicto, setConflicto] = useState<Conflicto | null>(null);
   const guardar = () =>
     iniciar(async () => {
       const app = e.app.app as unknown as Record<string, unknown>;
       const paginas = e.app.paginas as unknown as Record<string, unknown>[];
       const info = { etiquetas: e.etiquetas, ...(notaSaludActual !== null ? { salud: notaSaludActual } : {}) };
       // En una propuesta se guarda en ella; la app principal no se toca hasta fusionarla.
-      const r = e.propuesta ? await accionGuardarPropuesta(e.appId, e.propuesta.id, app, paginas, info) : await guardarDefinicion(e.appId, app, paginas, info);
+      const r = e.propuesta ? await accionGuardarPropuesta(e.appId, e.propuesta.id, app, paginas, info) : await guardarDefinicion(e.appId, app, paginas, info, e.revisiones);
       if (r.ok) {
-        e.marcarGuardado();
+        e.marcarGuardado("revisiones" in r ? (r.revisiones as Record<string, number> | undefined) : undefined);
         window.dispatchEvent(new Event(EVENTO_GUARDADO));
       } else if ("protegida" in r && r.protegida) setPedirPropuesta(true);
+      else if ("conflicto" in r && r.conflicto) setConflicto(r.conflicto as Conflicto);
       else e.avisar({ tipo: "error", texto: r.mensaje });
     });
   // Ctrl+S desde los atajos.
@@ -187,6 +190,7 @@ function Barra(p: { origen: string }) {
         </button>
       </div>
       {pedirPropuesta && <DialogoNuevaPropuesta conCambios alCerrar={() => setPedirPropuesta(false)} />}
+      {conflicto && <DialogoConflicto conflicto={conflicto} alCerrar={() => setConflicto(null)} />}
     </header>
   );
 }

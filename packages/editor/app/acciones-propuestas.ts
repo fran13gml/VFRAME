@@ -3,7 +3,7 @@
  * Propuestas de cambio (EQUIPO-Y-NEGOCIO.md §10, E3a): crear, guardar en modo propuesta, revisar, fusionar y descartar.
  * La app principal solo cambia al fusionar. Solo definición, nunca datos de negocio.
  */
-import { actualizarPropuesta, appConPropuesta, fusionarPropuesta, idPropuesta, migrarApp, nuevaPropuesta, resumirCambios, VERSION_MODELO, type AppJson, type Choque, type Elecciones, type Propuesta } from "@velneo-builder/modelo";
+import { actualizarPropuesta, appConPropuesta, fusionarPropuesta, idPropuesta, migrarApp, leerDoc, nuevaPropuesta, resumirCambios, VERSION_MODELO, type AppJson, type Choque, type Elecciones, type Propuesta } from "@velneo-builder/modelo";
 import { almacenes } from "@/lib/almacenes";
 import { autorEditor } from "@/lib/autor";
 import { diarioActivo } from "@/lib/diario";
@@ -80,7 +80,18 @@ export async function accionLeerPropuesta(id: string, pid: string): Promise<Resu
 }
 
 /** Nueva propuesta; con `app` y `paginas`, nace con esos cambios (p. ej. los que no se pudieron guardar en una app protegida). */
-export async function accionCrearPropuesta(id: string, titulo: string, nota = "", app?: Crudo, paginas?: Crudo[]): Promise<Resultado<{ propuesta: ResumenPropuesta }>> {
+export async function accionCrearPropuesta(
+  id: string,
+  titulo: string,
+  nota = "",
+  app?: Crudo,
+  paginas?: Crudo[],
+  /**
+   * Desde qué versión se hicieron esos cambios. Si otra persona guardó entretanto, es la de ANTES de lo suyo: así la
+   * fusión a tres bandas respeta sus cambios en vez de deshacerlos (NUBE-MINIMA.md §7.4).
+   */
+  base?: { app: Crudo; paginas: Crudo[] },
+): Promise<Resultado<{ propuesta: ResumenPropuesta }>> {
   try {
     const cuando = new Date().toISOString();
     let p = nuevaPropuesta(idPropuesta(cuando), String(titulo).slice(0, 120), autorEditor(), cuando, String(nota).slice(0, 2000));
@@ -88,6 +99,10 @@ export async function accionCrearPropuesta(id: string, titulo: string, nota = ""
       const rota = estructuraRota(app, paginas);
       if (rota) return { ok: false, mensaje: rota };
       p = actualizarPropuesta(p, await principal(id), { app, paginas }, cuando);
+      if (base) {
+        const desde: AppJson = { app: base.app, paginas: base.paginas };
+        p = { ...p, base: Object.fromEntries(Object.keys(p.docs).map((doc) => [doc, leerDoc(desde, doc)])) };
+      }
     }
     await almacenes().app(id).propuestas.guardar(p);
     return { ok: true, propuesta: resumen(p) };
@@ -129,7 +144,9 @@ export async function accionFusionarPropuesta(id: string, pid: string, eleccione
   try {
     const p = await leerAbierta(id, pid);
     if (p.estado !== "abierta") return { ok: false, mensaje: `La propuesta está ${p.estado}` };
-    const r = fusionarPropuesta(await principal(id), p, elecciones);
+    // Se fusiona sobre lo que hay ahora y se guarda sobre esas mismas revisiones: si alguien guarda justo entre medias, no se pisa.
+    const ahora = await almacenes().app(id).definicion.cargar();
+    const r = fusionarPropuesta({ app: ahora.app, paginas: ahora.paginas }, p, elecciones);
     const sinElegir = r.choques.filter((c) => !(c.clave in elecciones));
     if (sinElegir.length) return { ok: false, mensaje: `Hay ${sinElegir.length} choque${sinElegir.length === 1 ? "" : "s"} sin elegir`, choques: r.choques };
     const yo = autorEditor();
@@ -137,8 +154,8 @@ export async function accionFusionarPropuesta(id: string, pid: string, eleccione
       const g = await guardarPrincipal(id, r.app.app, r.app.paginas, {
         etiquetas: [`Fusiona la propuesta «${p.titulo}» de ${p.autor} (aprobada por ${yo})`],
         ...(typeof salud === "number" ? { salud } : {}),
-      });
-      if (!g.ok) return { ok: false, mensaje: `No se fusiona: ${g.mensaje}` };
+      }, ahora.revisiones);
+      if (!g.ok) return { ok: false, mensaje: g.conflicto ? "Alguien ha guardado la app mientras fusionabas: vuelve a revisar la propuesta" : `No se fusiona: ${g.mensaje}` };
     }
     await almacenes().app(id).propuestas.guardar({ ...p, estado: "fusionada", aprobadaPor: yo, fusionada: new Date().toISOString() });
     return { ok: true, cambiados: r.cambiados };
