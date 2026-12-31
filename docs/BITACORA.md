@@ -37,6 +37,7 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
   - en «Mi cuenta», los botones ocupaban todo el ancho;
   - nombre accesible duplicado en el enlace creado;
   - en la nube, «Falta el .env» pasa a «Sin conexión de desarrollo».
+- **Prueba unitaria que dependía de la hora:** `limites.test.ts` buscaba «99» en las entradas de auditoría, y la fecha `…05.299Z` lo contenía. Ahora se mira sin la fecha y con un valor que no sale por casualidad.
 - **Prueba inestable en CI:** `ficha-erp.spec.ts` falló dos veces en CI al abrir «⋯» (el clic llegaba antes de que la página fuera interactiva); aquí pasaba siempre. El paso repite el clic hasta que se abre el menú.
 - **Deuda:**
   - en la nube aún no se puede cambiar la conexión de desarrollo de una app ya creada (en ficheros, se edita su .env): para N1.4;

@@ -75,7 +75,7 @@ describe("Auditoría", () => {
     await c.tablas.crear("ART_M", { NAME: "Secreto", PVP: 10 });
     await c.tablas.modificar("ART_M", { partes: { ID: 3 } }, { PVP: 11 });
     await expect(c.tablas.eliminar("ART_M", { partes: { ID: 4 } })).rejects.toThrow("ámbito");
-    await c.procesos.ejecutar("FWK_PRUEBA", { IMPORTE: 99 });
+    await c.procesos.ejecutar("FWK_PRUEBA", { IMPORTE: 987654 });
     await c.tablas.listar("ART_M"); // las lecturas no se apuntan
     expect(apuntadas.map((e) => [e.op, e.objeto, e.ok])).toEqual([
       ["alta", "ART_M", true],
@@ -86,7 +86,9 @@ describe("Auditoría", () => {
     expect(apuntadas[0]).toMatchObject({ app: "art", usuario: "7", rol: "comercial", campos: ["NAME", "PVP"] });
     expect(apuntadas[1]!.clave).toEqual({ partes: { ID: 3 } });
     expect(apuntadas[3]!.campos).toEqual(["IMPORTE"]);
-    expect(JSON.stringify(apuntadas)).not.toMatch(/Secreto|99/);
+    // Sin la fecha: una hora como «…05.299Z» podía contener por casualidad el valor buscado.
+    const sinFecha = apuntadas.map(({ fecha: _f, ...resto }) => resto);
+    expect(JSON.stringify(sinFecha)).not.toMatch(/Secreto|987654/);
   });
 
   it("frena al pasar el límite de escrituras sin llegar a Velneo", async () => {
