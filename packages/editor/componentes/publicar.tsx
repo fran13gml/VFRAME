@@ -6,7 +6,8 @@
 import { AlertTriangle, CheckCircle2, Copy, KeyRound, Loader2, Plus, RotateCcw, Rocket, Server, Trash2, XCircle } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import type { Problema } from "@velneo-builder/modelo";
-import { accionActivarVersion, accionDatosPublicacion, accionGuardarDestino, accionPublicar, accionQuitarDestino, type DatosPublicacion } from "@/app/acciones";
+import { accionActivarEnAgente, accionActivarVersion, accionDatosPublicacion, accionGuardarDestino, accionPublicar, accionQuitarDestino, type DatosPublicacion } from "@/app/acciones";
+import { accionPonerDespliegue, accionQuitarDespliegue } from "@/app/acciones-agentes";
 import { useEditor } from "./estado";
 import { Ventana } from "./ventana";
 
@@ -39,6 +40,7 @@ function VentanaPublicar({ alCerrar }: { alCerrar: () => void }) {
   const [resultado, setResultado] = useState<{ ok: boolean; mensaje: string; problemas?: Problema[] } | null>(null);
   const [nuevo, setNuevo] = useState<{ id: string; nombre: string; url: string; token: string } | null>(null);
   const [verClave, setVerClave] = useState(false);
+  const [enAgente, setEnAgente] = useState<{ agente: string; host: string } | null>(null);
 
   const recargar = () =>
     iniciar(async () => {
@@ -51,6 +53,23 @@ function VentanaPublicar({ alCerrar }: { alCerrar: () => void }) {
   const errores = ed.problemas.filter((p) => p.nivel === "error").length;
   const sinGuardar = ed.cambios > 0;
   const siguiente = datos ? Math.max(0, ...datos.versiones.map((v) => v.version), ...datos.destinos.flatMap((d) => [d.estado.actual ?? 0, ...(d.estado.guardadas ?? [])])) + 1 : null;
+  const despliegues = datos?.agentes?.despliegues ?? [];
+
+  const activarAgente = (agente: string, nombre: string, version: number) =>
+    iniciar(async () => {
+      const r = await accionActivarEnAgente(ed.appId, agente, version);
+      setResultado({ ok: r.ok, mensaje: r.ok ? r.mensaje : `${nombre}: ${r.mensaje}` });
+      setDatos(await accionDatosPublicacion(ed.appId));
+    });
+  const guardarEnAgente = () =>
+    enAgente &&
+    iniciar(async () => {
+      const r = await accionPonerDespliegue(ed.appId, enAgente.agente, enAgente.host);
+      if (!r.ok) return setResultado({ ok: false, mensaje: r.mensaje });
+      setEnAgente(null);
+      setResultado(null);
+      setDatos(await accionDatosPublicacion(ed.appId));
+    });
 
   const publicarYa = () =>
     iniciar(async () => {
@@ -89,7 +108,7 @@ function VentanaPublicar({ alCerrar }: { alCerrar: () => void }) {
       <button type="button" className="boton boton-secundario" onClick={alCerrar}>
         Cerrar
       </button>
-      <button type="button" className="boton" disabled={cargando || sinGuardar || errores > 0 || !nota.trim() || !elegidos.length} onClick={publicarYa}>
+      <button type="button" className="boton" disabled={cargando || sinGuardar || errores > 0 || !nota.trim() || (!elegidos.length && !despliegues.length)} onClick={publicarYa}>
         {cargando ? <Loader2 size={15} className="gira" /> : <Rocket size={15} />} Publicar{siguiente ? ` versión ${siguiente}` : ""}
       </button>
     </>
@@ -165,6 +184,64 @@ function VentanaPublicar({ alCerrar }: { alCerrar: () => void }) {
           )}
         </section>
 
+        {datos?.agentes && (
+          <section aria-label="En agentes">
+            <div className="arbol-subtitulo">En agentes (junto al vServer de cada cliente)</div>
+            {despliegues.length === 0 && !enAgente && (
+              <p className="prop-ayuda">{datos.agentes.disponibles.length ? "Esta app no está en ningún agente." : "Todavía no hay agentes en el espacio: añádelos en «Agentes» (menú de tu cuenta)."}</p>
+            )}
+            <ul className="pub-destinos">
+              {despliegues.map((x) => (
+                <li key={x.agente} data-despliegue-agente={x.nombre}>
+                  <span className="casilla">
+                    <Server size={14} /> <strong>{x.nombre}</strong> <code>{x.host}</code>
+                  </span>
+                  <span className={x.error || x.sinEnv ? "pub-error" : "pub-ok"}>
+                    {x.version ? (x.actual === x.version ? `versión ${x.actual} en marcha` : `debe tener la ${x.version}${x.actual ? ` (tiene la ${x.actual})` : " (aún no la tiene)"}`) : "se publicará aquí"}
+                    {x.sinEnv ? " · falta su .env de producción en el servidor" : ""}
+                    {x.error ? ` · ${x.error}` : ""}
+                  </span>
+                  <button
+                    type="button"
+                    className="boton-icono"
+                    title="Dejar de servir la app en este agente"
+                    onClick={() => iniciar(async () => (await accionQuitarDespliegue(ed.appId, x.agente), setDatos(await accionDatosPublicacion(ed.appId))))}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {enAgente ? (
+              <div className="pub-nuevo">
+                <select className="entrada" aria-label="Agente" value={enAgente.agente} onChange={(e) => setEnAgente({ ...enAgente, agente: e.target.value })}>
+                  {datos.agentes.disponibles.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.nombre}
+                    </option>
+                  ))}
+                </select>
+                <input className="entrada" placeholder="pedidos.cliente.es" aria-label="Subdominio de la app" value={enAgente.host} onChange={(e) => setEnAgente({ ...enAgente, host: e.target.value })} />
+                <button type="button" className="boton" onClick={guardarEnAgente} disabled={cargando}>
+                  Guardar
+                </button>
+                <button type="button" className="boton boton-secundario" onClick={() => setEnAgente(null)}>
+                  Cancelar
+                </button>
+                <p className="prop-ayuda">
+                  El subdominio tiene que apuntar al servidor del agente. Sus claves de Velneo de producción van en su servidor, en <code>apps/{ed.appId}/.env</code>: nunca pasan por la nube.
+                </p>
+              </div>
+            ) : (
+              datos.agentes.disponibles.length > 0 && (
+                <button type="button" className="enlace" onClick={() => setEnAgente({ agente: datos.agentes!.disponibles[0]!.id, host: "" })}>
+                  <Plus size={13} /> Servir en un agente
+                </button>
+              )
+            )}
+          </section>
+        )}
+
         <section>
           <div className="arbol-subtitulo">Nueva versión</div>
           <textarea className="entrada" rows={2} maxLength={500} placeholder="Qué cambia en esta versión (la verán quienes vuelvan atrás)" aria-label="Nota de la versión" value={nota} onChange={(e) => setNota(e.target.value)} />
@@ -212,6 +289,17 @@ function VentanaPublicar({ alCerrar }: { alCerrar: () => void }) {
                           </button>
                         ),
                       )}
+                    {despliegues.map((x) =>
+                      x.version === v.version ? (
+                        <span key={x.agente} className="chip-mini chip-nueva">
+                          {x.actual === v.version ? "en marcha" : "pendiente"} en {x.nombre}
+                        </span>
+                      ) : (
+                        <button key={x.agente} type="button" className="enlace" disabled={cargando} onClick={() => activarAgente(x.agente, x.nombre, v.version)} title={`Poner la versión ${v.version} en ${x.nombre}`}>
+                          <RotateCcw size={12} /> Poner en {x.nombre}
+                        </button>
+                      ),
+                    )}
                   </td>
                 </tr>
               ))}

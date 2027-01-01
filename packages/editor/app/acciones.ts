@@ -121,16 +121,48 @@ export const accionComprobarEsquema = accion("lectura", async function accionCom
 
 // ---------------------------------------------------------------- publicar (PUBLICAR-Y-DESPLEGAR.md)
 
+export interface DespliegueApp {
+  agente: string;
+  nombre: string;
+  host: string;
+  /** La versión que debe tener. */
+  version: number | null;
+  /** Lo que dice el agente que tiene en marcha (null: todavía nada o no ha informado). */
+  actual: number | null;
+  visto: string | null;
+  sinEnv: boolean;
+  error: string | null;
+}
+
 export interface DatosPublicacion {
   destinos: (Destino & { estado: EstadoDestino })[];
   versiones: ResumenLocal[];
   clave: { publica: string; huella: string };
+  /** Solo en la nube: los agentes del espacio y dónde sirve cada uno esta app. */
+  agentes?: { disponibles: { id: string; nombre: string }[]; despliegues: DespliegueApp[] };
 }
 
 export const accionDatosPublicacion = accion("lectura", async function accionDatosPublicacion(id: string): Promise<DatosPublicacion> {
   const destinos = await leerDestinos(id);
   const [estados, versiones, clave] = await Promise.all([Promise.all(destinos.map((d) => estadoDestino(id, d.id))), versionesLocales(id), clavePublica()]);
-  return { destinos: destinos.map((d, i) => ({ ...d, estado: estados[i]! })), versiones, clave };
+  const ctx = contextoActual();
+  let agentes: DatosPublicacion["agentes"];
+  if (ctx?.modo === "nube" && ctx.espacio) {
+    const { listarAgentes } = await import("@/lib/agentes/almacen");
+    const lista = await listarAgentes(ctx.espacio.id);
+    agentes = {
+      disponibles: lista.map((a) => ({ id: a.id, nombre: a.nombre })),
+      despliegues: lista.flatMap((a) =>
+        a.despliegues
+          .filter((d) => d.app === id)
+          .map((d) => {
+            const inf = a.informe.find((i) => i.app === id);
+            return { agente: a.id, nombre: a.nombre, host: d.host, version: d.version, actual: inf?.actual ?? null, visto: a.visto, sinEnv: inf?.sinEnv ?? false, error: inf?.error ?? null };
+          }),
+      ),
+    };
+  }
+  return { destinos: destinos.map((d, i) => ({ ...d, estado: estados[i]! })), versiones, clave, ...(agentes ? { agentes } : {}) };
 });
 
 export const accionGuardarDestino = accion("editor", async function accionGuardarDestino(id: string, d: { id: string; nombre: string; url: string; token?: string }) {
@@ -152,8 +184,39 @@ export const accionPublicar = accion("editor", async function accionPublicar(id:
   const r = await publicar(id, nota, destinos);
   if (r.version) await apuntar("publicar", { app: id, version: r.version, destinos: r.envios.map((e) => `${e.destino}${e.ok ? "" : " (falló)"}`), nota: nota.trim().slice(0, 120) });
   if (r.version) for (const e of r.envios.filter((x) => x.ok)) await soporteTrasPublicar(id, e.destino, r.version);
+  // Agentes (N2): la nueva versión es la que deben tener; cada uno la recoge en su siguiente vuelta.
+  if (r.version) {
+    const agentes = await versionEnAgentes(id, r.version);
+    if (agentes.length) {
+      await apuntar("publicar", { app: id, version: r.version, destinos: agentes.map((a) => `agente ${a}`), nota: nota.trim().slice(0, 120) });
+      return { ...r, ok: r.ok || !r.envios.length, mensaje: `${r.envios.length ? `${r.mensaje} · ` : `Versión ${r.version} publicada · `}${agentes.length === 1 ? "el agente la recogerá" : `${agentes.length} agentes la recogerán`} en su siguiente vuelta` };
+    }
+  }
   return r;
 });
+
+/**
+ * Fija la versión que deben tener los agentes que sirven la app (todos o uno) y, con ella, su canal de «Ayuda» (el
+ * token se calcula, no se guarda) y las incidencias resueltas. Devuelve los nombres de los agentes.
+ */
+async function versionEnAgentes(id: string, version: number, agente?: string): Promise<string[]> {
+  const ctx = contextoActual();
+  if (ctx?.modo !== "nube" || !ctx.espacio) return [];
+  const espacio = ctx.espacio.id;
+  const { fijarVersion, listarAgentes, tokenSoporteAgente, destinoAgente } = await import("@/lib/agentes/almacen");
+  const afectados = await fijarVersion(espacio, id, version, agente);
+  if (!afectados.length) return [];
+  const { alPublicar, canalesDe, ponerCanal } = await import("@/lib/soporte/almacen");
+  const canales = await canalesDe(espacio, id);
+  const fusionadas = new Set((await almacenes().app(id).propuestas.listar()).filter((p) => p.estado === "fusionada").map((p) => p.id));
+  for (const a of afectados) {
+    const destino = destinoAgente(a);
+    await ponerCanal(espacio, id, destino, tokenSoporteAgente(espacio, a, id, version), canales.find((c) => c.destino === destino)?.activo ?? true);
+    await alPublicar(espacio, id, destino, version, fusionadas);
+  }
+  const nombres = new Map((await listarAgentes(espacio)).map((x) => [x.id, x.nombre]));
+  return afectados.map((a) => nombres.get(a) ?? a);
+}
 
 /**
  * Soporte (E4), solo en la nube: tras publicar en un destino, su runtime recibe un token de soporte nuevo (el anterior
@@ -178,6 +241,15 @@ async function soporteTrasPublicar(id: string, destino: string, version: number)
     console.error(`Soporte tras publicar ${id} en ${destino}:`, e instanceof Error ? e.message : e);
   }
 }
+
+/** Volver atrás (o adelante) en un agente: cambia la versión que debe tener; la recoge en su siguiente vuelta. */
+export const accionActivarEnAgente = accion("editor", async function accionActivarEnAgente(id: string, agente: string, version: number): Promise<{ ok: boolean; mensaje: string }> {
+  if (!(await almacenes().app(id).versiones.leer(Number(version)))) return { ok: false, mensaje: `No está la versión ${version} en el historial` };
+  const a = await versionEnAgentes(id, Number(version), String(agente));
+  if (!a.length) return { ok: false, mensaje: "Ese agente no sirve esta app" };
+  await apuntar("activar", { app: id, version: Number(version), destinos: a.map((x) => `agente ${x}`) });
+  return { ok: true, mensaje: `${a[0]} pondrá la versión ${version} en su siguiente vuelta` };
+});
 
 export const accionActivarVersion = accion("editor", async function accionActivarVersion(id: string, destino: string, version: number) {
   const r = await activarEnDestino(id, destino, version);

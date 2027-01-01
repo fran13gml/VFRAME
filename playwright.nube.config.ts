@@ -5,7 +5,7 @@
  */
 import { defineConfig, devices } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA, CLAVE_MAESTRA, CLAVE_SIMULADOR, CORREOS, PUERTO, PUERTO_PRODUCCION, PUERTO_SIMULADOR, PUERTO_VISTA, SECRETO_VISTA, TOKEN_PRODUCCION, URL_PRODUCCION, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, URL_SIMULADOR, URL_VISTA } from "./pruebas/e2e-nube/rutas.mjs";
+import { CARPETA, CARPETA_AGENTE, CLAVE_MAESTRA, CLAVE_SIMULADOR, CORREOS, PUERTO_AGENTE, URL_AGENTE, PUERTO, PUERTO_PRODUCCION, PUERTO_SIMULADOR, PUERTO_VISTA, SECRETO_VISTA, TOKEN_PRODUCCION, URL_PRODUCCION, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, URL_SIMULADOR, URL_VISTA } from "./pruebas/e2e-nube/rutas.mjs";
 import { join } from "node:path";
 
 const ci = !!process.env.CI;
@@ -41,6 +41,23 @@ export default defineConfig({
         VFRAME_PREFERENCIAS: join(CARPETA, "preferencias"),
         VFRAME_AUDITORIA: join(CARPETA, "auditoria"),
         VFRAME_DIST_DIR: ".next-e2e-nube",
+      },
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: "ignore",
+    },
+    {
+      // Agente (N2): varias apps por subdominio; se empareja en la prueba y pregunta a la nube cada 2 s.
+      command: `npx next dev -H 127.0.0.1 -p ${PUERTO_AGENTE}`,
+      cwd: "packages/runtime",
+      url: `${URL_AGENTE}/api/salud`,
+      env: {
+        VFRAME_AGENTE: CARPETA_AGENTE,
+        VFRAME_NUBE: URL_EDITOR,
+        VFRAME_AGENTE_CADA: "2",
+        VFRAME_PREFERENCIAS: join(CARPETA, "preferencias-agente"),
+        VFRAME_AUDITORIA: join(CARPETA, "auditoria-agente"),
+        VFRAME_DIST_DIR: ".next-e2e-nube-agente",
       },
       reuseExistingServer: false,
       timeout: 180_000,

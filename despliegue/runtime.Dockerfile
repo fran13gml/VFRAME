@@ -31,6 +31,10 @@ COPY --from=construir /vframe/packages/conector/dist packages/conector/dist
 COPY --from=construir /vframe/packages/modelo/package.json packages/modelo/
 COPY --from=construir /vframe/packages/modelo/dist packages/modelo/dist
 COPY --from=construir /vframe/packages/runtime packages/runtime
+# Órdenes del agente (docker compose run --rm agente emparejar <CÓDIGO> · estado).
+RUN printf '#!/bin/sh\nexec node /vframe/packages/runtime/scripts/agente.mjs emparejar "$@"\n' > /usr/local/bin/emparejar \
+ && printf '#!/bin/sh\nexec node /vframe/packages/runtime/scripts/agente.mjs estado "$@"\n' > /usr/local/bin/estado \
+ && chmod 755 /usr/local/bin/emparejar /usr/local/bin/estado
 # Usuario sin privilegios; el volumen de versiones y preferencias, suyo.
 RUN useradd --system --uid 10001 --home /srv/vframe vframe && mkdir -p /srv/vframe && chown -R vframe /srv/vframe
 USER vframe

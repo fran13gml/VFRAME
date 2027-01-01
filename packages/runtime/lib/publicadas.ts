@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { dirname, join } from "node:path";
 import { compararVersiones, MAX_RECURSOS, bytesRecursos, nombreVersion, PaqueteVersion, VERSION_RUNTIME, type Problema } from "@velneo-builder/modelo";
 import { verificarPaquete } from "@velneo-builder/modelo/servidor";
-import { cargar, ponerEnMarcha } from "./app";
+import { cargar, ponerEnMarcha, type ResultadoCarga } from "./app";
 import { basePublicadas, carpetaVersion, versionActual } from "./publicadas-carpeta";
 
 /** Versiones que se guardan (además de la que está en marcha). */
@@ -100,14 +100,17 @@ function desplegar(p: PaqueteVersion, destino: string) {
   }
 }
 
+/** Cómo se pone en marcha una carga válida: el runtime de una app (la caché única) o el agente (una por app). */
+export type PonerEnMarcha = (carga: ResultadoCarga) => { ok: true } | { ok: false; problemas: Problema[] };
+
 /** Cambia la versión en marcha (atómico); si no arranca, vuelve a la que había. */
-function activar(base: string, n: number): ResultadoPublicacion {
+function activar(base: string, n: number, poner: PonerEnMarcha = ponerEnMarcha): ResultadoPublicacion {
   const previa = versionActual(base);
   const dir = carpetaVersion(base, n);
   const carga = cargar({ dir, identidad: base, env: join(base, ".env") });
   if (!carga.ok) return { ok: false, estado: 422, mensaje: `La versión ${n} no arranca en este servidor`, problemas: carga.problemas.filter((p) => p.nivel === "error").slice(0, 50) };
   escribirAtomico(join(base, "ACTUAL"), `${n}\n`);
-  const r = ponerEnMarcha(carga);
+  const r = poner(carga);
   if (!r.ok) {
     if (previa) escribirAtomico(join(base, "ACTUAL"), `${previa}\n`);
     return { ok: false, estado: 422, mensaje: `La versión ${n} no arranca: sigue la ${previa ?? "anterior"}`, problemas: r.problemas };
@@ -147,6 +150,14 @@ export function recibirVersion(crudo: unknown): ResultadoPublicacion {
   if (!base) return { ok: false, estado: 404, mensaje: "Este runtime no está en modo producción (VFRAME_PUBLICADAS)" };
   const clave = clavePublicaServidor();
   if (!clave) return { ok: false, estado: 503, mensaje: "El servidor no tiene la clave pública de firma (VFRAME_CLAVE_PUBLICA o VFRAME_CLAVE_PUBLICA_FICHERO)" };
+  return recibirEn(base, crudo, clave);
+}
+
+/**
+ * Recibe una versión en la carpeta de una app: comprueba la firma con `clave`, la despliega y la pone en marcha con
+ * `poner`. La usan el runtime de una app (recibirVersion) y el agente, una carpeta por app (agente.ts).
+ */
+export function recibirEn(base: string, crudo: unknown, clave: string, poner: PonerEnMarcha = ponerEnMarcha): ResultadoPublicacion {
   const r = PaqueteVersion.safeParse(crudo);
   if (!r.success) return { ok: false, estado: 400, mensaje: `No es una versión publicada válida: ${r.error.issues[0]?.path.join(".")} ${r.error.issues[0]?.message}` };
   const p = r.data;
@@ -160,7 +171,7 @@ export function recibirVersion(crudo: unknown): ResultadoPublicacion {
   if (previo) {
     // Reintento de la misma publicación (se cortó la respuesta): se da por buena; otra con el mismo número, no.
     if (previo.firma.valor !== p.firma.valor) return { ok: false, estado: 409, mensaje: `Ya hay una versión ${p.version} distinta en el servidor` };
-    return versionActual(base) === p.version ? { ok: true, version: p.version, mensaje: `La versión ${p.version} ya estaba en marcha` } : activar(base, p.version);
+    return versionActual(base) === p.version ? { ok: true, version: p.version, mensaje: `La versión ${p.version} ya estaba en marcha` } : activar(base, p.version, poner);
   }
   const destino = carpetaVersion(base, p.version);
   try {
@@ -169,7 +180,7 @@ export function recibirVersion(crudo: unknown): ResultadoPublicacion {
     rmSync(destino, { recursive: true, force: true });
     return { ok: false, estado: 400, mensaje: e instanceof Error ? e.message : String(e) };
   }
-  const res = activar(base, p.version);
+  const res = activar(base, p.version, poner);
   if (!res.ok) {
     rmSync(destino, { recursive: true, force: true });
     return res;
@@ -184,12 +195,19 @@ export function recibirVersion(crudo: unknown): ResultadoPublicacion {
 export function activarVersion(n: number): ResultadoPublicacion {
   const base = basePublicadas();
   if (!base) return { ok: false, estado: 404, mensaje: "Este runtime no está en modo producción" };
+  return activarEn(base, n, clavePublicaServidor());
+}
+
+/** Volver a una versión ya guardada en la carpeta de una app (también el agente). */
+export function activarEn(base: string, n: number, clave: string | undefined, poner: PonerEnMarcha = ponerEnMarcha): ResultadoPublicacion {
   const p = leerPaquete(base, n);
-  const clave = clavePublicaServidor();
   if (!p || !existsSync(carpetaVersion(base, n))) return { ok: false, estado: 404, mensaje: `La versión ${n} no está en el servidor: vuelve a publicarla desde el editor` };
   // Se vuelve a comprobar la firma: lo guardado en disco también podría haberse tocado.
   if (!clave || !verificarPaquete(p, clave)) return { ok: false, estado: 403, mensaje: `La versión ${n} guardada no pasa la firma` };
   // Se despliega de nuevo desde el paquete: la carpeta podría haberse tocado a mano.
   desplegar(p, carpetaVersion(base, n));
-  return activar(base, n);
+  return activar(base, n, poner);
 }
+
+/** Números de las versiones guardadas en la carpeta de una app (para el informe del agente). */
+export const versionesGuardadasEn = (base: string) => numerosGuardados(base);

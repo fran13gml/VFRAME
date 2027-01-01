@@ -1,0 +1,23 @@
+# HTTPS de las apps del agente. Los certificados se piden al entrar el primer usuario a cada subdominio («on demand»),
+# pero SOLO para los subdominios de las apps de este agente: Caddy se lo pregunta antes (api/vf-agente/permitido).
+{
+	email {$EMAIL_AVISOS}
+	on_demand_tls {
+		ask http://agente:3000/api/vf-agente/permitido
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	# Rutas internas: no existen desde internet.
+	@interno path /api/vf-publicacion* /api/vf-agente*
+	respond @interno 404
+	encode zstd gzip
+	reverse_proxy agente:3000
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}

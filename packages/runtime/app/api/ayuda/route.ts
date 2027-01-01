@@ -3,6 +3,7 @@
  * sesión, nunca el que diga el navegador. El contexto que se adjunta es estructura: página, versión y
  * errores recientes ya limpios de datos.
  */
+import { modoAgente } from "@/lib/agente";
 import { appDeLaPeticion } from "@/lib/app-peticion";
 import { basePublicadas, versionActual } from "@/lib/publicadas-carpeta";
 import { sesionActual } from "@/lib/sesion";
@@ -15,13 +16,15 @@ export const dynamic = "force-dynamic";
  * login es modo desarrollo: no tiene «Ayuda».
  */
 async function quien() {
-  const conf = leerSoporte();
-  if (!conf?.activo || !basePublicadas()) return null;
   const carga = await appDeLaPeticion();
   if (!carga.ok || !carga.app.app.login) return null;
+  // Runtime de una app: su soporte.json; agente: el de la carpeta de esta app.
+  const base = modoAgente() ? carga.app.dir : basePublicadas();
+  const conf = modoAgente() ? leerSoporte(carga.app.dir) : base ? leerSoporte() : null;
+  if (!conf?.activo || !base) return null;
   const s = await sesionActual(carga.app);
   if (!s?.conLogin || !s.usuario.id) return null;
-  return { conf, usuario: { id: s.usuario.id, nombre: s.usuario.nombre }, rol: s.usuario.rol };
+  return { conf, base, usuario: { id: s.usuario.id, nombre: s.usuario.nombre }, rol: s.usuario.rol };
 }
 
 export async function GET() {
@@ -39,10 +42,9 @@ export async function POST(req: Request) {
   switch (c.op) {
     case "crear": {
       const errores = Array.isArray(c.errores) ? c.errores.slice(-10).map((e) => sinDatos(String(e))) : [];
-      const b = basePublicadas();
       const contexto = {
         pagina: sinDatos(texto(c.pagina, 200), 200),
-        version: b ? versionActual(b) : null,
+        version: versionActual(q.base),
         errores,
         pantalla: texto(c.pantalla, 20).replace(/[^\dx]/g, ""),
       };

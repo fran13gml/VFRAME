@@ -1,0 +1,47 @@
+# Agente de Velella (NUBE-MINIMA.md §13): junto al vServer del cliente. Sirve sus apps publicadas, cada una en su
+# subdominio, con HTTPS automático. Se conecta él a la nube: este servidor solo abre el 80 y el 443 para sus usuarios.
+#   cp env.ejemplo .env   (y rellénalo)
+#   docker compose run --rm agente emparejar <CÓDIGO>
+#   docker compose up -d
+name: velella-agente
+
+services:
+  agente:
+    image: ghcr.io/fran13gml/velella-runtime:${VFRAME_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      VFRAME_AGENTE: /srv/vframe
+      # Este runtime no es el de una sola app: nada de VFRAME_PUBLICADAS.
+      VFRAME_PUBLICADAS: ""
+      VFRAME_NUBE: ${NUBE:?falta NUBE en .env}
+      VFRAME_AGENTE_CADA: ${CADA:-30}
+    # La carpeta del agente, a la vista del administrador: apps/<app>/.env son las claves de Velneo de producción.
+    volumes:
+      - ./datos:/srv/vframe
+    # El vServer está en esta misma máquina (host.docker.internal:4443).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 768m
+    cpus: 1.5
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - agente
+    environment:
+      EMAIL_AVISOS: ${EMAIL_AVISOS:?falta EMAIL_AVISOS en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-datos:/data
+      - caddy-config:/config
+    mem_limit: 256m
+
+volumes:
+  caddy-datos:
+  caddy-config:

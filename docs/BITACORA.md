@@ -5,6 +5,20 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-01 · Agente junto al vServer del cliente (N2)
+
+- **Decisiones de Frankie:** un subdominio por app; un solo proceso para todas las apps; las claves de producción en un fichero por app en el servidor; Caddy con certificados solo para los subdominios de sus apps.
+- **Runtime en modo agente** (`VFRAME_AGENTE`):
+  - cada petición se sirve con la app de su subdominio (`hosts.json`); `X-Forwarded-Host` primero, porque Next pinta la página tras la redirección de una acción con el host con el que arrancó;
+  - cada vuelta (30 s) informa a la nube, recibe qué servir y se pone al día: descarga, comprueba la firma con la clave fijada al emparejar y no deja entrar una versión de otra app; si no arranca, sigue la anterior; volver atrás sin descargar; **sin nube sigue sirviendo**;
+  - «Ayuda» también en el agente (el token de cada app llega en la misma vuelta; en la nube se calcula con HMAC y solo se guarda su huella);
+  - `/api/vf-agente/permitido` para el «on demand TLS» de Caddy; `/api/salud` dice si está emparejado y cómo fue la última vuelta.
+- **Nube:** migración `005_agentes.sql` (agentes, credenciales por huella, códigos de un solo uso, despliegues); `/api/agente` (emparejar, estado, version; un agente solo ve sus despliegues); página «Agentes» (código de 10 minutos con los comandos, estado, quitar); en «Publicar», «Servir en un agente» con su subdominio y «Poner en…» para volver atrás; el registro lo apunta.
+- **Instalación:** `despliegue/agente/` (compose con agente y Caddy, `env.ejemplo`, `app.env.ejemplo` y guía). La imagen trae las órdenes `emparejar` y `estado`.
+- **Pruebas:** unitarias del agente (firma, otra app, volver atrás, sin nube, nombres raros) y del almacén en PostgreSQL; **e2e de la nube con un agente de verdad** (14): código → `emparejar` → servir en `art.localhost` → el agente recoge la versión → el usuario entra con su usuario de Velneo por el subdominio → «Ayuda» → volver atrás.
+- **Encontrado y arreglado:** la prueba de producción daba por buena la entrada porque el título de la pantalla de entrar contiene «Artículos»; ahora mira el título exacto.
+- **[VALIDAR] en un servidor real:** Let's Encrypt «on demand» y el acceso al vServer por `host.docker.internal` desde el contenedor.
+
 ## 2027-01-01 · «Preparar Velneo» y el login en JavaScript
 
 - **Decisiones de Frankie:** los procesos del login pasan a **JavaScript** (su regla: todo en JS); los campos `FWK_*` van **directamente en USR_M**; **pantalla propia** por app.

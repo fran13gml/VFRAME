@@ -8,7 +8,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { BASE_DATOS, CARPETA, CLAVE_MAESTRA, CLAVE_SIMULADOR, CLAVE_USUARIO, DATOS, URL_BD_DUENO, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, URL_SIMULADOR, USUARIO } from "./rutas.mjs";
+import { BASE_DATOS, CARPETA, CARPETA_AGENTE, CLAVE_MAESTRA, CLAVE_SIMULADOR, CLAVE_USUARIO, DATOS, URL_BD_DUENO, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, URL_SIMULADOR, USUARIO } from "./rutas.mjs";
 
 if (!URL_DUENO) throw new Error("Falta VFRAME_PRUEBAS_PG (URL del dueño de un PostgreSQL de pruebas)");
 const raiz = fileURLToPath(new URL("../../", import.meta.url));
@@ -45,6 +45,9 @@ execFileSync("npm", ["run", "nube", "--silent", "-w", "@velneo-builder/editor", 
 mkdirSync(join(CARPETA, "produccion"), { recursive: true });
 writeFileSync(join(CARPETA, "produccion", ".env"), `VELNEO_URL=${URL_SIMULADOR}/fwk_api/\nVELNEO_KEY=${CLAVE_SIMULADOR}\n`);
 writeFileSync(join(CARPETA, "clave-publica.txt"), nube("clave-publica", navarro));
+// Agente: la conexión de PRODUCCIÓN de la app, en su servidor (la escribe su administrador; nunca pasa por la nube).
+mkdirSync(join(CARPETA_AGENTE, "apps", "art"), { recursive: true });
+writeFileSync(join(CARPETA_AGENTE, "apps", "art", ".env"), `VELNEO_URL=${URL_SIMULADOR}/fwk_api/\nVELNEO_KEY=${CLAVE_SIMULADOR}\n`);
 const enlace = (salida) => salida.split("\n").pop().trim();
 writeFileSync(
   DATOS,

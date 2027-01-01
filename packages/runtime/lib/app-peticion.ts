@@ -3,13 +3,21 @@
  * (VFRAME_VISTA_REMOTA) cada navegador tiene la suya, por la cookie `vf_vista` (vista-remota.ts).
  */
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { cargaDeHost, modoAgente } from "./agente";
 import { cargarApp, type ResultadoCarga } from "./app";
 import { COOKIE_VISTA, FalloVista, vistaDeCookie, vistaRemota } from "./vista-remota";
 
 const sinVista = (mensaje: string): ResultadoCarga => ({ ok: false, dir: null, problemas: [{ nivel: "error", donde: "app", mensaje }] });
 
 export async function appDeLaPeticion(): Promise<ResultadoCarga> {
+  // Agente (N2): varias apps; cada subdominio, la suya.
+  // El subdominio original: X-Forwarded-Host si viene (lo ponen Caddy y el propio Next al pintar tras una redirección
+  // de una acción), si no Host. Elegir otra app así no da nada: cada una tiene su login y sus sesiones.
+  if (modoAgente()) {
+    const h = await headers();
+    return cargaDeHost(h.get("x-forwarded-host")?.split(",")[0] ?? h.get("host"));
+  }
   if (!vistaRemota()) return cargarApp();
   try {
     const v = await vistaDeCookie((await cookies()).get(COOKIE_VISTA)?.value);

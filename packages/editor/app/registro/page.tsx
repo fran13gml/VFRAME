@@ -19,6 +19,10 @@ const ACCIONES: Record<string, string> = {
   activar: "Versión puesta en marcha",
   "soporte.encendido": "Botón «Ayuda» encendido",
   "soporte.apagado": "Botón «Ayuda» apagado",
+  "agente.codigo": "Código para un agente",
+  "agente.quitado": "Agente quitado",
+  "despliegue.puesto": "App puesta en un agente",
+  "despliegue.quitado": "App quitada de un agente",
 };
 
 /** El detalle en palabras: nombres de apps, variables y permisos; nunca valores. */

@@ -1,10 +1,11 @@
 import { createHmac } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { crearZip } from "../../packages/editor/lib/zip";
 // @ts-expect-error módulo .mjs sin tipos
-import { CLAVE_SIMULADOR, CORREOS, DATOS, TOKEN_PRODUCCION, URL_EDITOR, URL_PRODUCCION, URL_VISTA } from "./rutas.mjs";
+import { CARPETA_AGENTE, HOST_AGENTE, URL_AGENTE, CLAVE_SIMULADOR, CORREOS, DATOS, TOKEN_PRODUCCION, URL_EDITOR, URL_PRODUCCION, URL_VISTA } from "./rutas.mjs";
 
 /**
  * La nube de punta a punta (NUBE-MINIMA.md §8.7): entrar, invitar, permisos, segundo factor, restablecer, quitar a
@@ -14,6 +15,7 @@ test.describe.configure({ mode: "serial" });
 
 const datos = () => JSON.parse(readFileSync(DATOS, "utf8")) as { enlaceFrankie: string; enlaceBea: string };
 const B = URL_EDITOR as string;
+const RAIZ = join(__dirname, "..", "..");
 
 /** Código TOTP de ahora (como la app del móvil). */
 function totp(b32: string, desfase = 0): string {
@@ -311,7 +313,7 @@ test("publicar desde la nube al runtime de producción del mismo servidor (app.D
   const p = await frankie.context().newPage();
   await p.goto(`${URL_PRODUCCION}/articulos`);
   await entrarEnApp(p);
-  await expect(p.getByRole("heading", { name: "Artículos" }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(p.getByRole("heading", { name: "Artículos", exact: true }).first()).toBeVisible({ timeout: 60_000 });
   await p.close();
   const estado = await (await request.get(`${URL_PRODUCCION}/api/vf-publicacion`, { headers: { authorization: `Bearer ${TOKEN_PRODUCCION}` } })).json();
   expect(estado).toMatchObject({ app: "art", actual: 1, versiones: [{ version: 1, nota: "Primera en la nube", por: "Frankie" }] });
@@ -426,6 +428,75 @@ test("soporte: el cliente pide ayuda desde producción, el equipo la lleva en el
   await expect(frankie.locator("[data-columna='cerrada'] [data-incidencia='1']")).toBeVisible();
   await expect(frankie.locator(".soporte-metricas")).toContainText("Fallo de la app: 1");
   await cliente.close();
+});
+
+test("agente: se empareja con el código, recoge la versión, sirve la app en su subdominio y vuelve atrás", async ({ browser, request }) => {
+  // Código de un solo uso desde «Agentes».
+  await frankie.goto(`${B}/agentes`);
+  await frankie.getByLabel("Nombre del agente").fill("Granja Navarro · servidor");
+  await frankie.getByRole("button", { name: "Crear código" }).click();
+  const codigo = (await frankie.locator("[data-codigo-agente]").getAttribute("data-codigo-agente"))!;
+  expect(codigo).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  await expect(frankie.getByText(`docker compose run --rm agente emparejar ${codigo}`)).toBeVisible();
+
+  // En el servidor del cliente: emparejar (la orden de la imagen). Con el mismo código otra vez, no.
+  const emparejar = (c: string) => execFileSync("node", ["packages/runtime/scripts/agente.mjs", "emparejar", c], { cwd: RAIZ, env: { ...process.env, VFRAME_AGENTE: CARPETA_AGENTE, VFRAME_NUBE: B }, encoding: "utf8" });
+  expect(emparejar(codigo)).toContain("Emparejado: «Granja Navarro · servidor» en el espacio «Granja Navarro»");
+  const conf = JSON.parse(readFileSync(join(CARPETA_AGENTE, "agente.json"), "utf8"));
+  expect(conf.clavePublica).toBe(readFileSync(join(CARPETA_AGENTE, "..", "clave-publica.txt"), "utf8").trim());
+  expect(() => execFileSync("node", ["packages/runtime/scripts/agente.mjs", "emparejar", codigo, "--otra-vez"], { cwd: RAIZ, env: { ...process.env, VFRAME_AGENTE: join(CARPETA_AGENTE, "otro"), VFRAME_NUBE: B }, stdio: "pipe" })).toThrow();
+
+  // Sin despliegues, el agente no sirve nada ni pide certificados para nadie.
+  expect((await request.get(`${URL_AGENTE}/api/vf-agente/permitido?domain=${HOST_AGENTE}`)).status()).toBe(404);
+
+  // Publicar: servir la app en el agente, en su subdominio. Ya tiene versiones: debe tener la última.
+  await frankie.goto(`${B}/app/art`);
+  await frankie.getByRole("button", { name: "Publicar" }).click();
+  const v = frankie.getByRole("dialog", { name: "Publicar" });
+  const enAgentes = v.getByRole("region", { name: "En agentes" });
+  await enAgentes.getByRole("button", { name: "Servir en un agente" }).click();
+  await enAgentes.getByLabel("Subdominio de la app").fill("no vale");
+  await enAgentes.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(v.getByRole("status")).toContainText("subdominio válido");
+  await enAgentes.getByLabel("Subdominio de la app").fill(HOST_AGENTE);
+  await enAgentes.getByRole("button", { name: "Guardar", exact: true }).click();
+  const fila = enAgentes.locator("[data-despliegue-agente='Granja Navarro · servidor']");
+  await expect(fila).toContainText(HOST_AGENTE);
+  await expect(fila).toContainText("debe tener la 2");
+  await frankie.keyboard.press("Escape");
+
+  // El agente la recoge en su siguiente vuelta (cada 2 s en la prueba).
+  await expect.poll(() => (existsSync(join(CARPETA_AGENTE, "apps", "art", "ACTUAL")) ? readFileSync(join(CARPETA_AGENTE, "apps", "art", "ACTUAL"), "utf8").trim() : ""), { timeout: 60_000 }).toBe("2");
+  expect((await request.get(`${URL_AGENTE}/api/vf-agente/permitido?domain=${HOST_AGENTE}`)).status()).toBe(200);
+  expect((await request.get(`${URL_AGENTE}/api/vf-agente/permitido?domain=otro.localhost`)).status()).toBe(404);
+
+  // El usuario entra por el subdominio, con su usuario de Velneo y la conexión de producción del servidor.
+  const usuario = await nueva(browser);
+  await usuario.goto(`http://${HOST_AGENTE}:${new URL(URL_AGENTE).port}/articulos`);
+  await entrarEnApp(usuario);
+  await expect(usuario.getByRole("heading", { name: "Artículos", exact: true }).first()).toBeVisible({ timeout: 60_000 });
+  expect(await usuario.content()).not.toContain(CLAVE_SIMULADOR);
+  // «Ayuda» también en el agente (el canal lo dio la nube en la misma vuelta).
+  await expect(usuario.getByRole("button", { name: /Ayuda/ })).toBeVisible();
+  // Por otra dirección, nada.
+  await usuario.goto(`${URL_AGENTE}/articulos`);
+  await expect(usuario.getByText(/no sirve ninguna app/)).toBeVisible();
+  await usuario.close();
+
+  // «Agentes» dice qué tiene de verdad.
+  await frankie.goto(`${B}/agentes`);
+  await expect(frankie.locator("[data-agente='Granja Navarro · servidor'] [data-despliegue='art']")).toContainText("versión 2 en marcha", { timeout: 30_000 });
+
+  // Volver atrás a la 1: solo cambia lo que debe tener; el agente lo hace con lo que ya tenía o descargándola.
+  await frankie.goto(`${B}/app/art`);
+  await frankie.getByRole("button", { name: "Publicar" }).click();
+  await v.locator("[data-version='1']").getByRole("button", { name: "Poner en Granja Navarro · servidor" }).click();
+  await expect(v.getByRole("status")).toContainText("pondrá la versión 1");
+  await frankie.keyboard.press("Escape");
+  await expect.poll(() => readFileSync(join(CARPETA_AGENTE, "apps", "art", "ACTUAL"), "utf8").trim(), { timeout: 60_000 }).toBe("1");
+
+  // Sin credencial, la nube no le dice nada a nadie.
+  expect((await request.post(`${B}/api/agente`, { data: { op: "estado" } })).status()).toBe(401);
 });
 
 test("Preparar Velneo en una app con login: los campos de USR_M y los 4 procesos en JS, con la tabla ya escrita", async () => {

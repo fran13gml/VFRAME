@@ -15,6 +15,7 @@ import {
   ScrollText,
   Users,
   LifeBuoy,
+  Server,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -627,6 +628,9 @@ export function MenuCuenta(p: { sesion: InfoSesion | null; oscuro?: boolean }) {
           </div>
           <a role="menuitem" href="/soporte">
             <LifeBuoy size={14} /> Soporte{s.soporte ? ` (${s.soporte})` : ""}
+          </a>
+          <a role="menuitem" href="/agentes">
+            <Server size={14} /> Agentes
           </a>
           <a role="menuitem" href="/cuenta">
             <KeyRound size={14} /> Mi cuenta

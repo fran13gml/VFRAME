@@ -20,8 +20,14 @@ export const SECRETO_VISTA = "secreto-de-la-vista-e2e";
 export const PUERTO_PRODUCCION = PUERTO + 2;
 export const URL_PRODUCCION = `http://127.0.0.1:${PUERTO_PRODUCCION}`;
 export const TOKEN_PRODUCCION = "token-de-produccion-e2e-nube";
+// Agente (N2): otro runtime, en modo agente, que se empareja con la nube y sirve la app por su subdominio.
+export const PUERTO_AGENTE = PUERTO + 3;
+export const URL_AGENTE = `http://127.0.0.1:${PUERTO_AGENTE}`;
+// *.localhost va a 127.0.0.1 en el navegador (y Next en desarrollo lo admite): así se prueba el subdominio de verdad.
+export const HOST_AGENTE = "art.localhost";
 export const CARPETA = join(tmpdir(), "vframe-e2e-nube");
 export const DATOS = join(CARPETA, "datos.json");
+export const CARPETA_AGENTE = join(CARPETA, "agente");
 // Correo en modo «fichero»: cada correo enviado, un .json aquí.
 export const CORREOS = join(CARPETA, "correos");
 // Fijas de las pruebas: nunca se usan fuera de ellas.

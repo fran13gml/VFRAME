@@ -19,8 +19,9 @@ const fichero = () => {
   return b ? join(b, "soporte.json") : null;
 };
 
-export function leerSoporte(): ConfSoporte | null {
-  const f = fichero();
+/** El de un runtime de una app (VFRAME_PUBLICADAS) o, con `base`, el de una app del agente. */
+export function leerSoporte(base?: string): ConfSoporte | null {
+  const f = base ? join(base, "soporte.json") : fichero();
   if (!f || !existsSync(f)) return null;
   try {
     const d = JSON.parse(readFileSync(f, "utf8")) as Partial<ConfSoporte>;
@@ -34,6 +35,15 @@ export function leerSoporte(): ConfSoporte | null {
 export function guardarSoporte(crudo: unknown): string | null {
   const f = fichero();
   if (!f) return "Este servidor no está en modo producción (VFRAME_PUBLICADAS)";
+  return guardarEn(f, crudo);
+}
+
+/** El agente guarda el canal de cada app en su carpeta (lo da la nube en cada vuelta). */
+export function guardarSoporteEn(base: string, crudo: unknown): string | null {
+  return guardarEn(join(base, "soporte.json"), crudo);
+}
+
+function guardarEn(f: string, crudo: unknown): string | null {
   const d = (crudo ?? {}) as Record<string, unknown>;
   let url: URL;
   try {
