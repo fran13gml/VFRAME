@@ -5,6 +5,14 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-01 · Dos logins que no se mezclan; arreglo del login en la vista previa
+
+- **Aclarado por Frankie:** el login de **Velella** va por PostgreSQL y es para los **desarrolladores**; el de **las apps generadas** va contra la **tabla de usuarios de Velneo** (`FWK_LOGIN*`). Una app sin login es modo desarrollo. Escrito en NUBE-MINIMA.md §1.1.
+- **«Ayuda» solo para usuarios de Velneo con sesión:** se quita el identificador por navegador para apps sin login que se había añadido en E4.
+- **Cookies separadas:** el editor sigue con `vframe_sesion`; las apps pasan a `vf_app_sesion` (y `vf_app_pendiente`). Compartían nombre y, en el mismo host (pruebas, localhost), entrar en la app cerraba la sesión del editor. Las sesiones abiertas de las apps se pierden una vez al actualizar.
+- **Arreglo:** en la vista previa de la nube no se podía entrar en apps con login (entrar, cambiar de empresa o rol, abrir objetos y los documentos usaban la app fija del proceso). Ahora usan la app de la petición; una prueba de guarda impide volver a usar la fija fuera de `/api/salud`.
+- **Simulador:** `FWK_LOGIN_INICIO`, `FWK_LOGIN` y `FWK_SESION_VALIDA` (usuario PEPE). La app de las pruebas de la nube lleva login; las pruebas entran con él en producción y en la vista previa.
+
 ## 2027-01-01 · Soporte (E4): «Ayuda» en las apps publicadas y tablero de incidencias
 
 - **Decisiones de Frankie:** solo en la nube; el botón «Ayuda» lo ven todos los usuarios; se cierra cuando el cliente confirma o tras 7 días publicada sin respuesta. La IA queda fuera del chat del cliente.

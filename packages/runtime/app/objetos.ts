@@ -1,14 +1,14 @@
 "use server";
 /** Abrir una página como objeto (ventana, panel o vista): el servidor recibe sus entradas y da la dirección. */
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { construirRuta, rolPermitido } from "@velneo-builder/modelo";
-import { cargarApp } from "@/lib/app";
 import { cambiarEnPaso, entradasDePagina, guardarPaso } from "@/lib/objetos";
 import { sesionActual } from "@/lib/sesion";
 
 export type RespuestaObjeto = { ok: true; url: string; titulo: string } | { ok: false; mensaje: string; codigo?: string };
 
 export async function prepararObjeto(entrada: { pagina: string; entradas: Record<string, unknown> }): Promise<RespuestaObjeto> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return { ok: false, mensaje: "La app tiene errores de definición" };
   const app = carga.app;
   const sesion = await sesionActual(app);
@@ -32,7 +32,7 @@ export async function prepararObjeto(entrada: { pagina: string; entradas: Record
 
 /** Set variable de objeto sobre una vista o panel abiertos: cambia su entrada y se repinta. */
 export async function cambiarEntradaObjeto(entrada: { token: string; pagina: string; variable: string; valor: unknown }): Promise<{ ok: boolean }> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) return { ok: false };
   const sesion = await sesionActual(carga.app);
   const pagina = carga.app.paginas.find((p) => p.id === String(entrada.pagina));

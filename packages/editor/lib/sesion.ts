@@ -15,6 +15,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { alcanza, leerSesion, type Permiso } from "./auth/cuentas";
 
+/** Sesión de los DESARROLLADORES en Velella (cuentas en PostgreSQL). La de los usuarios de las apps es otra: «vf_app_sesion». */
 export const COOKIE_SESION = "vframe_sesion";
 
 export interface Contexto {

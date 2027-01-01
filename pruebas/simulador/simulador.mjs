@@ -4,7 +4,8 @@
  *
  * Imita lo que sabemos de la API real (HALLAZGOS-API-V38*.md): Bearer, problem+json, listas con
  * limit/offset/fields/sort/filter[CAMPO][op], registro por _dir o key[ID], altas, modificaciones y bajas,
- * objetos (imagen), búsquedas con variables y el proceso FWK_PRUEBA. Tabla principal: ART_M. Maestro FAM_M (solo
+ * objetos (imagen), búsquedas con variables, el proceso FWK_PRUEBA y el login (FWK_LOGIN_INICIO, FWK_LOGIN,
+ * FWK_SESION_VALIDA; usuario PEPE / clave-de-pepe). Tabla principal: ART_M. Maestro FAM_M (solo
  * lectura por clave, para los campos de maestro #FAM.NAME; no sale en el catálogo de tablas).
  *
  * Sin dependencias (node:http). Datos de partida: los fixtures del conector (estructura de la instancia de pruebas).
@@ -58,6 +59,8 @@ const OPENAPI = (() => {
   return Buffer.from(JSON.stringify(d));
 })();
 const IMAGEN = readFileSync(aqui("./imagen.jpg"));
+/** Usuarios de USR_M para el login (solo pruebas). */
+const USUARIOS = [{ ID: "7", NAME: "PEPE", PWD: "clave-de-pepe", NOMBRE: "Pepe Cliente", ROLES: "ADMIN" }];
 /** Familias de los artículos de partida (FAM = "1", "VTA", "SUM"). */
 const FAMILIAS = [
   { _dir: 1, ID: "1", NAME: "General" },
@@ -284,6 +287,16 @@ async function atender(req, res) {
     const xref = pdf.length;
     pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
     return responder(res, 200, { processId: "FWK_INFORME", processName: "Informe", resolvedScope: "data", returnValue: null, status: "success", variables: { TITULO: a.TITULO ?? "", PDF: a.SIN_PDF ? "" : Buffer.from(pdf).toString("base64") } });
+  }
+  // Login (VELNEO-LOGIN-PROCESOS.md): usuarios de USR_M con sus campos FWK_*, en memoria.
+  const login = /^data\/processes\/(FWK_LOGIN_INICIO|FWK_LOGIN|FWK_SESION_VALIDA)$/.exec(p);
+  if (login && req.method === "POST") {
+    const a = (await cuerpoJson(req)).arguments ?? {};
+    const v = (variables) => responder(res, 200, { processId: login[1], processName: login[1], resolvedScope: "data", returnValue: null, status: "success", variables });
+    if (login[1] === "FWK_LOGIN_INICIO") return v({ USUARIO: a.USUARIO ?? "", METODO: "VELNEO" });
+    if (login[1] === "FWK_SESION_VALIDA") return v({ ID_USUARIO: a.ID_USUARIO ?? "", OK: USUARIOS.some((u) => u.ID === String(a.ID_USUARIO)) });
+    const u = USUARIOS.find((x) => x.NAME === String(a.USUARIO ?? "").toUpperCase() && x.PWD === a.CLAVE);
+    return v(u ? { USUARIO: a.USUARIO, CLAVE: "", OK: true, ID_USUARIO: u.ID, NOMBRE: u.NOMBRE, ROLES: u.ROLES, MENSAJE: "" } : { USUARIO: a.USUARIO, CLAVE: "", OK: false, ID_USUARIO: "", NOMBRE: "", ROLES: "", MENSAJE: "" });
   }
   if (p === "data/processes/FWK_PRUEBA" && req.method === "POST") {
     const a = (await cuerpoJson(req)).arguments ?? {};

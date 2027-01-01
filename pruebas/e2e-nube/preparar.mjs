@@ -4,7 +4,7 @@
  * Deja en datos.json los enlaces para poner las contraseñas.
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -33,6 +33,11 @@ const otra = nube("espacio", "Otra Empresa");
 rmSync(CARPETA, { recursive: true, force: true });
 mkdirSync(join(CARPETA, "apps"), { recursive: true });
 cpSync(join(raiz, "pruebas/app-e2e"), join(CARPETA, "apps", "art"), { recursive: true });
+// Como en producción: login contra los usuarios de Velneo (el simulador tiene a PEPE). Sin login sería modo desarrollo.
+{
+  const f = join(CARPETA, "apps", "art", "app.json");
+  writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, "utf8")), login: {} }, null, 2));
+}
 // Conexión de desarrollo: el simulador (se guarda cifrada en la base de datos al importar).
 writeFileSync(join(CARPETA, "apps", "art", ".env"), `VELNEO_URL=${URL_SIMULADOR}/fwk_api/\nVELNEO_KEY=${CLAVE_SIMULADOR}\n`);
 execFileSync("npm", ["run", "nube", "--silent", "-w", "@velneo-builder/editor", "--", "importar", navarro, "art"], { cwd: raiz, env: { ...env, VFRAME_APPS: join(CARPETA, "apps") }, encoding: "utf8" });

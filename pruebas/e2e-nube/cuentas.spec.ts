@@ -248,6 +248,7 @@ test("publicar desde la nube al runtime de producción del mismo servidor (app.D
   // La app, servida por producción con SU conexión (la del servidor, no la de desarrollo).
   const p = await frankie.context().newPage();
   await p.goto(`${URL_PRODUCCION}/articulos`);
+  await entrarEnApp(p);
   await expect(p.getByRole("heading", { name: "Artículos" }).first()).toBeVisible({ timeout: 60_000 });
   await p.close();
   const estado = await (await request.get(`${URL_PRODUCCION}/api/vf-publicacion`, { headers: { authorization: `Bearer ${TOKEN_PRODUCCION}` } })).json();
@@ -257,6 +258,13 @@ test("publicar desde la nube al runtime de producción del mismo servidor (app.D
   await expect(frankie.locator("[data-accion='publicar']")).toContainText("versión 1");
   await expect(frankie.locator("[data-accion='publicar']")).toContainText("produccion");
 });
+
+/** Entrar en la app (login contra los usuarios de Velneo del simulador). Sirve también dentro del iframe de la vista. */
+const entrarEnApp = async (p: Page | ReturnType<Page["frameLocator"]>) => {
+  await p.locator("input[name=usuario]").fill("pepe");
+  await p.locator("input[name=clave]").fill("clave-de-pepe");
+  await p.getByRole("button", { name: "Entrar" }).click();
+};
 
 const cambiarTextoAlta = async (p: Page, texto: string) => {
   await p.click(".paginas-carpetas .arbol-principal[title^='/articulos']");
@@ -270,9 +278,14 @@ const cambiarTextoAlta = async (p: Page, texto: string) => {
 };
 
 test("soporte: el cliente pide ayuda desde producción, el equipo la lleva en el tablero hasta publicarla y el cliente la cierra", async ({ browser, request }) => {
-  // El cliente, en la app publicada (sin login: se le identifica por su navegador).
+  // Sin entrar no hay «Ayuda»: solo para usuarios de Velneo con sesión.
   const cliente = await nueva(browser);
   await cliente.goto(`${URL_PRODUCCION}/articulos`);
+  await expect(cliente.getByRole("textbox", { name: "Usuario" })).toBeVisible({ timeout: 60_000 });
+  await expect(cliente.getByRole("button", { name: /Ayuda/ })).toHaveCount(0);
+  expect(await (await cliente.request.post(`${URL_PRODUCCION}/api/ayuda`, { data: { op: "mias" } })).status()).toBe(404);
+  // El cliente entra con su usuario de Velneo y pide ayuda.
+  await entrarEnApp(cliente);
   await cliente.getByRole("button", { name: /Ayuda/ }).click();
   const ayuda = cliente.getByRole("dialog", { name: "Ayuda" });
   await ayuda.getByRole("button", { name: "Contar un problema o pedir algo" }).click();
@@ -281,13 +294,6 @@ test("soporte: el cliente pide ayuda desde producción, el equipo la lleva en el
   await ayuda.getByRole("button", { name: "Enviar" }).click();
   await expect(ayuda).toContainText("INC-1 · El botón de alta no se entiende");
   await expect(ayuda).toContainText("Recibida");
-
-  // Otro navegador no ve las consultas de este.
-  const otro = await nueva(browser);
-  await otro.goto(`${URL_PRODUCCION}/articulos`);
-  await otro.getByRole("button", { name: /Ayuda/ }).click();
-  await expect(otro.getByRole("dialog", { name: "Ayuda" })).toContainText("Aún no has hecho ninguna consulta");
-  await otro.close();
 
   // Sin el token del canal, la nube no atiende.
   expect((await request.post(`${B}/api/soporte`, { data: { op: "mias", usuario: { id: "x" } } })).status()).toBe(401);
@@ -301,6 +307,7 @@ test("soporte: el cliente pide ayuda desde producción, el equipo la lleva en el
   const ficha = frankie.getByRole("dialog", { name: "Incidencia 1" });
   await expect(ficha).toContainText("/articulos");
   await expect(ficha).toContainText("versión 1");
+  await expect(ficha).toContainText("Pepe Cliente · rol admin");
   await ficha.getByRole("checkbox", { name: "Nota interna" }).check();
   await ficha.getByLabel("Respuesta").fill("Cambiar el texto del botón");
   await ficha.getByRole("button", { name: "Guardar nota" }).click();
@@ -359,6 +366,9 @@ test("vista previa por sesión: la de Frankie funciona con su conexión, nadie m
   await frankie.click("[role=tab] >> text=Vista previa");
   // Datos del simulador: la clave de desarrollo llegó a la vista por la red interna, no por el navegador.
   const vista = frankie.frameLocator(`iframe[src^='${URL_VISTA}/articulos']`);
+  // La app tiene login: también en la vista previa se entra con un usuario de Velneo (el de desarrollo).
+  await expect(vista.getByRole("textbox", { name: "Usuario" })).toBeVisible({ timeout: 60_000 });
+  await entrarEnApp(vista);
   await expect(vista.locator("text=Stock bajo").first()).toBeVisible({ timeout: 60_000 });
   // El navegador nunca recibe la conexión: ni en el editor ni en la vista.
   expect(await frankie.content()).not.toContain(CLAVE_SIMULADOR);

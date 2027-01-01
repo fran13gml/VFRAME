@@ -7,8 +7,8 @@
  *   POST /api/documentos/eliminar     JSON (+ clave)
  * Qué documentos son de la ficha, qué se graba y dónde va el fichero: lib/documentos.ts.
  */
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { seVeEnNavegador } from "@velneo-builder/modelo";
-import { cargarApp } from "@/lib/app";
 import * as disco from "@/lib/disco";
 import { cabecerasFichero, no, respuestaError } from "@/lib/disco-respuestas";
 import { contextoDocumentos, documentoPropio, eliminarDocumento, listarDocumentos, puede, reemplazarDocumento, rutaDeDocumento, subirDocumento } from "@/lib/documentos";
@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
   let bytes: Uint8Array | null = null;
   try {
     if (CON_FICHERO.has(op)) {
-      const carga = cargarApp();
+      const carga = await appDeLaPeticion();
       const mb = carga.ok ? (carga.app.app.documentos?.maximoMB ?? 0) : 0;
       entrada = JSON.parse(decodeURIComponent(req.headers.get("x-vframe-ficheros") ?? "{}"));
       bytes = await leerCuerpoLimitado(req, mb * 1024 * 1024);

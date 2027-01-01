@@ -13,8 +13,13 @@ import { join } from "node:path";
 import { AlmacenSesiones, claveSesiones, PersistenciaCifrada, type Sesion } from "./sesiones";
 import { llamarLogin } from "./velneo";
 
-export const COOKIE_SESION = "vframe_sesion";
-export const COOKIE_PENDIENTE = "vframe_pendiente";
+/**
+ * Sesión de los usuarios de la APP (login contra la tabla de usuarios de Velneo). No es la del editor: los
+ * desarrolladores entran en Velella con su cuenta de PostgreSQL y su cookie es otra («vframe_sesion»). Nombres
+ * distintos para que nunca se pisen, ni en el mismo host (pruebas, localhost).
+ */
+export const COOKIE_SESION = "vf_app_sesion";
+export const COOKIE_PENDIENTE = "vf_app_pendiente";
 
 // Un único almacén por proceso del servidor (globalThis: sobrevive a las recargas de `next dev`).
 const g = globalThis as unknown as { __vframeSesiones?: AlmacenSesiones; __vframeVariablesDev?: Map<string, Record<string, unknown>> };

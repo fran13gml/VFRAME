@@ -2,11 +2,12 @@
 /**
  * Entrar y salir. La contraseña solo pasa por aquí de camino a Velneo (FWK_LOGIN): no se guarda ni se registra.
  */
+import { appDeLaPeticion } from "@/lib/app-peticion";
 import { mensajeError } from "@/lib/errores";
 import { VelneoError } from "@velneo-builder/conector";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { cargarApp, type AppEnEjecucion } from "@/lib/app";
+import { type AppEnEjecucion } from "@/lib/app";
 import { comprobarCredenciales, destinoSeguro, empresasDe, empresaValida, variablesSesion, type UsuarioSesionLogin } from "@/lib/login";
 import { almacen, cambiarEmpresaSesion,
   cambiarRolSesion, COOKIE_PENDIENTE, COOKIE_SESION, opcionesCookie, sesionActual } from "@/lib/sesion";
@@ -71,7 +72,7 @@ async function conRol(app: AppEnEjecucion, usuario: UsuarioSesionLogin, rol: str
 }
 
 export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<EstadoEntrada> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok || !carga.app.app.login) redirect("/");
   const app = carga.app;
   const almacenCookies = await cookies();
@@ -154,7 +155,7 @@ export async function entrar(_previo: EstadoEntrada, datos: FormData): Promise<E
 
 /** Cambiar de empresa (cabecera): solo a una de las suyas; Velneo recalcula las variables de sesión. */
 export async function cambiarEmpresa(datos: FormData): Promise<void> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) redirect("/");
   const app = carga.app;
   const id = String(datos.get("empresa") ?? "");
@@ -174,7 +175,7 @@ export async function cambiarEmpresa(datos: FormData): Promise<void> {
 
 /** «Cambiar de rol»: a otro de los roles del usuario (FWK_ROLES); se recalcula la sesión y se va a su inicio. */
 export async function cambiarRol(datos: FormData): Promise<void> {
-  const carga = cargarApp();
+  const carga = await appDeLaPeticion();
   if (!carga.ok) redirect("/");
   const app = carga.app;
   const rol = String(datos.get("rol") ?? "").slice(0, 64);
@@ -194,7 +195,7 @@ export async function cambiarRol(datos: FormData): Promise<void> {
 /** Cerrar la sesión en todos los dispositivos de este usuario (en esta app). */
 export async function salirDeTodo(): Promise<void> {
   const c = await cookies();
-  const app = cargarApp();
+  const app = await appDeLaPeticion();
   const id = c.get(COOKIE_SESION)?.value;
   const s = app.ok && app.app.app.login ? almacen.obtener(id, app.app.app.login.caducidadHoras) : null;
   if (s) almacen.borrarDeUsuario(s.usuario.id, s.app);
