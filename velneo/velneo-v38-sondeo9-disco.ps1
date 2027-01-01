@@ -13,7 +13,7 @@
   Guarda las respuestas en una carpeta y un .zip. No guarda la API key. PowerShell 5.1 y 7. Script en ASCII.
 
 .EXAMPLE
-  .\velneo-v38-sondeo9-disco.ps1 -BaseUrl "https://77.216.204.2/fwk_api" -ApiKey "TU_CLAVE" -SkipCertificateCheck -Carpeta "VFRAME" -OutDir C:\sondeos\disco
+  .\velneo-v38-sondeo9-disco.ps1 -BaseUrl "https://77.216.204.2:4443/fwk_api" -ApiKey "TU_CLAVE" -SkipCertificateCheck -Carpeta "VFRAME" -OutDir C:\sondeos\disco
 #>
 [CmdletBinding()]
 param(

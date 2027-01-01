@@ -29,7 +29,7 @@ npm run build
 ### Probar contra tu instancia
 
 ```powershell
-$env:VELNEO_URL = "https://77.216.204.2/fwk_api"
+$env:VELNEO_URL = "https://77.216.204.2:4443/fwk_api"
 $env:VELNEO_KEY = "TU_CLAVE"
 node packages/conector/ejemplos/probar.mjs
 ```
@@ -39,7 +39,7 @@ node packages/conector/ejemplos/probar.mjs
 ```powershell
 # 1. Configura el ejemplo (una vez)
 copy ejemplos\articulos\.env.example ejemplos\articulos\.env   # y pon tu clave en VELNEO_KEY
-$env:VELNEO_URL = "https://77.216.204.2/fwk_api"
+$env:VELNEO_URL = "https://77.216.204.2:4443/fwk_api"
 $env:VELNEO_KEY = "TU_CLAVE"
 $env:NODE_TLS_REJECT_UNAUTHORIZED = "0"                         # solo con el certificado propio, solo pruebas
 npm run build -w @velneo-builder/conector
@@ -55,7 +55,7 @@ Abre http://localhost:3000. Edita `ejemplos/articulos/paginas/articulos.json` y 
 ### Generar el esquema de tu solución
 
 ```powershell
-$env:VELNEO_URL = "https://77.216.204.2/fwk_api"
+$env:VELNEO_URL = "https://77.216.204.2:4443/fwk_api"
 $env:VELNEO_KEY = "CLAVE_DEL_PERFIL_DE_DISEÑO"
 node packages/conector/dist/cli/velneo-esquema.js --salida C:\pruebas\esquema.lock.json
 ```
@@ -66,7 +66,7 @@ Con roles: `--rol comercial=VELNEO_KEY_COMERCIAL` (repetible; cada variable con 
 
 Node rechaza los certificados que no son de una entidad reconocida (igual que el navegador). Para confiar solo en el de tu servidor:
 
-1. En Chrome, abre `https://77.216.204.2/fwk_api/docs`, pulsa el aviso de seguridad junto a la dirección → **Certificado** → **Detalles** → **Exportar** → formato **Base64 (PEM)**. Guárdalo, por ejemplo, en `C:\certs\vserver.pem`.
+1. En Chrome, abre `https://77.216.204.2:4443/fwk_api/docs`, pulsa el aviso de seguridad junto a la dirección → **Certificado** → **Detalles** → **Exportar** → formato **Base64 (PEM)**. Guárdalo, por ejemplo, en `C:\certs\vserver.pem`.
 2. Antes de lanzar Node:
    ```powershell
    $env:NODE_EXTRA_CA_CERTS = "C:\certs\vserver.pem"

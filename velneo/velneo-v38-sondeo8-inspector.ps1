@@ -10,7 +10,7 @@
   salvo los items de las tablas estaticas. No guarda la API key. PowerShell 5.1 y 7.
 
 .EXAMPLE
-  .\velneo-v38-sondeo8-inspector.ps1 -BaseUrl "https://77.216.204.2/fwk_api" -ApiKey "TU_CLAVE" -SkipCertificateCheck -OutDir C:\sondeos\inspector
+  .\velneo-v38-sondeo8-inspector.ps1 -BaseUrl "https://77.216.204.2:4443/fwk_api" -ApiKey "TU_CLAVE" -SkipCertificateCheck -OutDir C:\sondeos\inspector
 #>
 [CmdletBinding()]
 param(
