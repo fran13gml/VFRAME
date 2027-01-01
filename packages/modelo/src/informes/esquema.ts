@@ -140,6 +140,63 @@ export const ElementoNumeroPagina = z
 export const ElementoInforme = z.discriminatedUnion("tipo", [ElementoTexto, ElementoImagen, ElementoLinea, ElementoRectangulo, ElementoNumeroPagina]);
 export type ElementoInforme = z.infer<typeof ElementoInforme>;
 
+// ---------------------------------------------------------------- tabla (atajo)
+
+export const ColumnaTabla = z
+  .object({
+    titulo: z.string().max(120),
+    /** Fórmula (#CAMPO, var.importe…). */
+    valor: formula,
+    /** mm. Sin ancho, se reparte lo que sobra. */
+    ancho: z.number().min(3).max(1000).optional(),
+    formato: FormatoInforme.optional(),
+    alineacion: z.enum(["izquierda", "centro", "derecha"]).optional(),
+    /** Total en el pie de cada grupo y en el resumen. */
+    total: z.enum(["suma", "media", "cuenta", "minimo", "maximo"]).optional(),
+    crecer: z.boolean().optional(),
+  })
+  .strict();
+export type ColumnaTabla = z.infer<typeof ColumnaTabla>;
+
+/**
+ * Atajo: una tabla sobre lo que se recorre. Se despliega en cabecera de columnas, detalle y totales (expandirTabla).
+ * Es lo que hace el asistente y lo que el usuario final puede personalizar (columnas visibles y su orden).
+ */
+export const TablaInforme = z
+  .object({
+    columnas: z.array(ColumnaTabla).min(1).max(40),
+    /** Alto de cada fila en mm. */
+    alto: z.number().min(3).max(100).default(6),
+    /** Filas alternas sombreadas. */
+    cebra: z.boolean().default(true),
+  })
+  .strict();
+export type TablaInforme = z.infer<typeof TablaInforme>;
+
+/**
+ * Lista de OTRA fuente dentro de una banda: se pinta debajo de los elementos de la banda, con sus columnas y sus
+ * totales. Con `vinculo`, solo las filas de esa fuente cuyo `campo` vale lo que da `valor` en la fila en curso
+ * (cada pedido con sus líneas: campo PED, valor #ID). Sin vínculo, todas (una sección aparte: en el título o el
+ * resumen). Dentro de la lista, #CAMPO es su fila y padre.CAMPO la fila de la banda.
+ */
+export const SubLista = z
+  .object({
+    id: idNodo,
+    fuente: idNodo,
+    vinculo: z.object({ campo: idVelneo, valor: formula }).strict().optional(),
+    /** Texto encima de la lista («Cobros»). */
+    titulo: z.string().max(200).optional(),
+    /** Sangría en mm desde la izquierda de la banda. */
+    sangria: z.number().min(0).max(200).default(0),
+    tabla: TablaInforme,
+    /** Texto si no hay filas (sin él, no se pinta nada). */
+    sinDatos: z.string().max(200).optional(),
+    /** Espacio en mm debajo de la lista. */
+    separacion: z.number().min(0).max(50).default(2),
+  })
+  .strict();
+export type SubLista = z.infer<typeof SubLista>;
+
 // ---------------------------------------------------------------- bandas y grupos
 
 export const BandaInforme = z
@@ -154,6 +211,8 @@ export const BandaInforme = z
     visibleSi: formula.optional(),
     fondo: color.optional(),
     elementos: z.array(ElementoInforme).max(300).default([]),
+    /** Listas de otras fuentes que se pintan debajo de los elementos (ver SubLista). */
+    listas: z.array(SubLista).max(6).optional(),
   })
   .strict();
 export type BandaInforme = z.infer<typeof BandaInforme>;
@@ -226,39 +285,6 @@ export const ParametroInforme = z
   })
   .strict();
 export type ParametroInforme = z.infer<typeof ParametroInforme>;
-
-// ---------------------------------------------------------------- tabla (atajo)
-
-export const ColumnaTabla = z
-  .object({
-    titulo: z.string().max(120),
-    /** Fórmula (#CAMPO, var.importe…). */
-    valor: formula,
-    /** mm. Sin ancho, se reparte lo que sobra. */
-    ancho: z.number().min(3).max(1000).optional(),
-    formato: FormatoInforme.optional(),
-    alineacion: z.enum(["izquierda", "centro", "derecha"]).optional(),
-    /** Total en el pie de cada grupo y en el resumen. */
-    total: z.enum(["suma", "media", "cuenta", "minimo", "maximo"]).optional(),
-    crecer: z.boolean().optional(),
-  })
-  .strict();
-export type ColumnaTabla = z.infer<typeof ColumnaTabla>;
-
-/**
- * Atajo: una tabla sobre lo que se recorre. Se despliega en cabecera de columnas, detalle y totales (expandirTabla).
- * Es lo que hace el asistente y lo que el usuario final puede personalizar (columnas visibles y su orden).
- */
-export const TablaInforme = z
-  .object({
-    columnas: z.array(ColumnaTabla).min(1).max(40),
-    /** Alto de cada fila en mm. */
-    alto: z.number().min(3).max(100).default(6),
-    /** Filas alternas sombreadas. */
-    cebra: z.boolean().default(true),
-  })
-  .strict();
-export type TablaInforme = z.infer<typeof TablaInforme>;
 
 // ---------------------------------------------------------------- informe
 

@@ -268,3 +268,91 @@ describe("asistente y validador", () => {
     for (const e of esperados) expect(ps.some((m) => m.includes(e)), e).toBe(true);
   });
 });
+
+describe("varias fuentes: listas dentro de bandas", () => {
+  const pedidos = {
+    nombre: "Pedidos con líneas",
+    pagina: { tamano: { ancho: 120, alto: 80 }, margenes: [10, 10, 10, 10] },
+    datos: {
+      pedidos: { tipo: "lista", tabla: "PED_M" },
+      lineas: { tipo: "lista", tabla: "LIN_M", filtros: [{ campo: "FCH", op: "gte", valor: "param.desde" }] },
+      devoluciones: { tipo: "lista", tabla: "DEV_M" },
+    },
+    parametros: { desde: { tipo: "fecha" } },
+    recorre: "pedidos",
+    bandas: {
+      detalle: [
+        {
+          alto: 6,
+          elementos: [{ tipo: "texto", id: "p", x: 0, y: 0, ancho: 80, alto: 6, valor: "'Pedido ' + #ID + ' · ' + #CLI" }],
+          listas: [{ id: "lin", fuente: "lineas", vinculo: { campo: "PED", valor: "#ID" }, sangria: 5, sinDatos: "Sin líneas", tabla: { alto: 5, cebra: false, columnas: [{ titulo: "Art.", valor: "#ART + ' (' + padre.CLI + ')'" }, { titulo: "Cant.", valor: "#CANT", ancho: 20, formato: { tipo: "numero" }, total: "suma" }] } }],
+        },
+      ],
+      resumen: { alto: 6, elementos: [{ tipo: "texto", id: "r", x: 0, y: 0, ancho: 80, alto: 6, texto: "Devoluciones" }], listas: [{ id: "dev", fuente: "devoluciones", tabla: { columnas: [{ titulo: "Motivo", valor: "#MOT" }] } }] },
+    },
+  };
+  const datos: DatosInforme = {
+    pedidos: { filas: [{ ID: 1, CLI: "Ana" }, { ID: 2, CLI: "Luis" }, { ID: 3, CLI: "Eva" }] },
+    lineas: { filas: [{ PED: 1, ART: "Tornillo", CANT: 10 }, { PED: 1, ART: "Tuerca", CANT: 5 }, { PED: 3, ART: "Perno", CANT: 2 }, { PED: "3", ART: "Clavo", CANT: 1 }] },
+    devoluciones: { filas: [{ MOT: "Rotura" }, { MOT: "Error" }] },
+  };
+
+  it("cada pedido con SUS líneas (padre.CAMPO, totales, «sin líneas») y una lista suelta en el resumen", () => {
+    const doc = construirDocumento(Informe.parse(pedidos), datos);
+    expect(doc.avisos).toEqual([]);
+    const textos = doc.instancias.map((i) => i.elementos.filter((e) => e.tipo === "texto").map((e) => (e as { texto: string }).texto).join("|"));
+    expect(textos).toEqual([
+      "Pedido 1 · Ana",
+      "Art.|Cant.",
+      "Tornillo (Ana)|10",
+      "Tuerca (Ana)|5",
+      "Total|15",
+      "",
+      "Pedido 2 · Luis",
+      "Sin líneas",
+      "Pedido 3 · Eva",
+      "Art.|Cant.",
+      "Perno (Eva)|2",
+      "Clavo (Eva)|1", // el vínculo compara 3 con "3" como Velneo
+      "Total|3",
+      "",
+      "Devoluciones",
+      "Motivo",
+      "Rotura",
+      "Error",
+      "",
+    ]);
+    // La sangría mueve la lista entera.
+    const cab = doc.instancias[1]!;
+    expect(Math.min(...cab.elementos.map((e) => e.x))).toBe(5);
+  });
+
+  it("la cabecera de la lista se repite si sigue en otra página", () => {
+    const muchas = { ...datos, lineas: { filas: Array.from({ length: 30 }, (_, i) => ({ PED: 1, ART: `A${i}`, CANT: 1 })) } };
+    const doc = construirDocumento(Informe.parse({ ...pedidos, bandas: { detalle: pedidos.bandas.detalle } }), muchas);
+    const { paginas } = paginar(doc, medirEstimado);
+    expect(paginas.length).toBeGreaterThan(1);
+    expect(texto(paginas[1]!)[0]).toBe("Art.");
+  });
+
+  it("campos de cada fuente, datos de muestra vinculados y lo que el validador no deja", () => {
+    const inf = Informe.parse(pedidos);
+    const c = camposDeInforme(inf);
+    expect(c.fila.sort()).toEqual(["CLI", "ID"]);
+    expect(c.fuentes.lineas!.sort()).toEqual(["ART", "CANT", "PED"]);
+    expect(c.fuentes.devoluciones).toEqual(["MOT"]);
+    const m = datosDeMuestra(inf, null, 4);
+    const ids = m.pedidos!.filas!.map((f) => f.ID);
+    expect(m.lineas!.filas!.every((l) => ids.includes(l.PED))).toBe(true);
+    expect(construirDocumento(inf, m).instancias.filter((i) => i.clase === "detalleLista").length).toBeGreaterThan(4);
+
+    const mal = structuredClone(pedidos) as Record<string, any>;
+    mal.bandas.resumen.listas[0].vinculo = { campo: "PED", valor: "#ID" };
+    mal.bandas.resumen.listas[0].fuente = "lineas";
+    mal.bandas.resumen.listas[0].tabla.columnas.push({ titulo: "x", valor: "padre.CLI" });
+    mal.bandas.detalle[0].elementos[0].valor = "padre.CLI";
+    mal.bandas.titulo = { alto: 5, elementos: [], listas: [{ id: "suelta", fuente: "lineas", tabla: { columnas: [{ titulo: "a", valor: "#ART" }] } }] };
+    const ps = validarInformes({ mal }, null, []).map((x) => x.mensaje);
+    for (const e of ["no tiene fila en curso", "padre.CAMPO solo vale", "vinculada (por PED) y sin vincular"]) expect(ps.some((m) => m.includes(e)), e).toBe(true);
+  });
+});

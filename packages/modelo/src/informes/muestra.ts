@@ -3,8 +3,8 @@
  * (inventados a partir del tipo de cada campo: nunca datos reales, nunca a la IA).
  */
 import type { EsquemaLock } from "@velneo-builder/conector";
-import { compilarFormula, dependencias } from "../formulas/index.js";
-import { bandasDe, expandirTabla } from "./expandir.js";
+import { compilarFormula, dependencias, evaluarFormula } from "../formulas/index.js";
+import { bandasDe, expandirTabla, listasDe } from "./expandir.js";
 import type { Informe } from "./esquema.js";
 import type { DatosInforme } from "./motor.js";
 
@@ -36,6 +36,22 @@ export function camposDeInforme(entrada: Informe): { fila: string[]; fuentes: Re
     for (const c of d.contexto) {
       const [raiz, fuente, ...campo] = c.split(".");
       if (raiz === "datos" && fuente && campo.length && campo[0] !== "total") (fuentes[fuente] ??= new Set()).add(campo.join("."));
+    }
+  }
+  // Listas dentro de bandas: #CAMPO es de su fuente; padre.CAMPO y lo que usa el vínculo, de la fila que se recorre.
+  for (const { lista } of listasDe(inf)) {
+    const propia = (fuentes[lista.fuente] ??= new Set());
+    if (lista.vinculo) {
+      propia.add(lista.vinculo.campo);
+      const f = compilarFormula(lista.vinculo.valor);
+      if (f.ok) for (const c of dependencias(f.arbol).campos) fila.add(c);
+    }
+    for (const col of lista.tabla.columnas) {
+      const f = compilarFormula(col.valor);
+      if (!f.ok) continue;
+      const d = dependencias(f.arbol);
+      for (const c of d.campos) propia.add(c);
+      for (const c of d.contexto) if (c.startsWith("padre.") && c.length > 6) fila.add(c.slice(6));
     }
   }
   return { fila: [...fila], fuentes: Object.fromEntries(Object.entries(fuentes).map(([k, v]) => [k, [...v]])) };
@@ -72,6 +88,7 @@ export function datosDeMuestra(entrada: Informe, esquema: EsquemaLock | null, fi
     }
   };
   const out: DatosInforme = {};
+  const vinculadas = new Map(listasDe(inf).filter((x) => x.lista.vinculo).map((x) => [x.lista.fuente, x.lista.vinculo!]));
   for (const [id, f] of Object.entries(inf.datos)) {
     const tabla = f.tipo === "proceso" ? null : (f.tabla ?? null);
     const lista = id === inf.recorre;
@@ -80,6 +97,25 @@ export function datosDeMuestra(entrada: Informe, esquema: EsquemaLock | null, fi
     if (lista) out[id] = { filas: Array.from({ length: filas }, (_, i) => uno(i)) };
     else if (f.tipo === "registro") out[id] = { registro: uno(0) };
     else out[id] = { filas: Array.from({ length: 5 }, (_, i) => uno(i)) };
+  }
+  // Las vinculadas: dos o tres filas por cada fila que se recorre, con el valor del vínculo de esa fila.
+  const padres = inf.recorre ? (out[inf.recorre]?.filas ?? []) : [];
+  for (const [fuente, v] of vinculadas) {
+    const f = inf.datos[fuente];
+    if (!f || !out[fuente]) continue;
+    const tabla = f.tipo === "proceso" ? null : (f.tabla ?? null);
+    const usados = campos.fuentes[fuente] ?? [];
+    const filasHijas: Record<string, unknown>[] = [];
+    padres.forEach((p, i) => {
+      let valor: unknown = null;
+      try {
+        valor = evaluarFormula(v.valor, { registro: p });
+      } catch {
+        valor = null;
+      }
+      for (let k = 0; k < 2 + (i % 2); k++) filasHijas.push({ ...Object.fromEntries(usados.map((c) => [c, valorDe(tabla, c, i * 3 + k)])), [v.campo]: valor });
+    });
+    out[fuente] = { filas: filasHijas };
   }
   return out;
 }

@@ -382,7 +382,7 @@ function EditorJson(p: { id: string; crudo: unknown; alCambiar: (x: unknown) => 
   return (
     <div className="informe-json">
       <p className="prop-ayuda">
-        Bandas (título, cabecera y pie de página, cabecera de columnas, detalle, resumen, sin datos), grupos con cabecera y pie, variables (por fila o acumuladas: suma, media, cuenta, mínimo, máximo, distintos; por informe, grupo o página; corridas para saldos y «suma y sigue»). Medidas en mm. Fórmulas: #CAMPO, param.X, var.X, datos.X.CAMPO, grupo.X.valor, usuario.X, $SESION.
+        Bandas (título, cabecera y pie de página, cabecera de columnas, detalle, resumen, sin datos), grupos con cabecera y pie, variables (por fila o acumuladas: suma, media, cuenta, mínimo, máximo, distintos; por informe, grupo o página; corridas para saldos y «suma y sigue»). Varias fuentes: cada banda puede llevar «listas» de otra fuente, vinculadas a su fila (vinculo: campo y valor, p. ej. PED = #ID) o sueltas; dentro, #CAMPO es su fila y padre.CAMPO la de la banda. Medidas en mm. Fórmulas: #CAMPO, param.X, var.X, datos.X.CAMPO, grupo.X.valor, usuario.X, $SESION.
       </p>
       <textarea className="entrada mono" aria-label="Definición del informe en JSON" rows={28} spellCheck={false} value={texto} onChange={(e) => setTexto(e.target.value)} />
       {error && (

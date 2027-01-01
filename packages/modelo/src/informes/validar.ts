@@ -3,7 +3,7 @@
  * variables, estilos, roles y maquetación (elementos que se salen de su banda, que se solapan, página sin sitio).
  */
 import { compilarFormula, dependencias } from "../formulas/index.js";
-import { bandasDe, expandirTabla } from "./expandir.js";
+import { bandasDe, expandirTabla, listasDe } from "./expandir.js";
 import { Informe, medidasPagina, type FuenteInforme } from "./esquema.js";
 
 type Nivel = "error" | "aviso";
@@ -19,7 +19,7 @@ interface EsquemaMin {
   procesos?: { id: string }[];
 }
 
-export const RAICES_INFORME = ["param", "var", "datos", "grupo", "usuario", "linea"] as const;
+export const RAICES_INFORME = ["param", "var", "datos", "grupo", "usuario", "linea", "padre"] as const;
 const EPS = 0.05;
 
 const tablaDe = (f: FuenteInforme): string | null => (f.tipo === "lista" || f.tipo === "registro" ? f.tabla : f.tipo === "busqueda" ? (f.tabla ?? null) : null);
@@ -76,13 +76,16 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
     const grupos = new Set(inf.grupos.map((g) => g.id));
     const variables = inf.variables;
     const porPagina = new Set(Object.entries(variables).filter(([, v]) => "calculo" in v && v.reinicio === "pagina").map(([k]) => k));
-    const revisar = (donde: string, texto: string | undefined, o: { campos?: boolean; enPagina?: boolean } = {}) => {
+    /** `lista`: la fórmula es de una lista dentro de una banda (#CAMPO de su fuente; padre.CAMPO si la banda tiene fila). */
+    const revisar = (donde: string, texto: string | undefined, o: { campos?: boolean; enPagina?: boolean; lista?: { tabla: string | null; padre: boolean } } = {}) => {
       if (texto === undefined) return;
       const f = compilarFormula(texto);
       if (!f.ok) return p(donde, `Fórmula con error: ${f.error.message}`);
       const dep = dependencias(f.arbol);
       for (const c of dep.campos) {
-        if (o.campos === false) p(donde, `#${c}: aquí no hay fila en curso`);
+        if (o.lista) {
+          if (!campoExiste(o.lista.tabla, c)) p(donde, `${o.lista.tabla}.${c} no existe${c.includes(".") ? " (o no es un puntero a otra tabla)" : ""}`);
+        } else if (o.campos === false) p(donde, `#${c}: aquí no hay fila en curso`);
         else if (!inf.recorre) p(donde, `#${c}: el informe no recorre ninguna fuente (usa datos.<fuente>.${c})`);
         else if (!campoExiste(tablaFila, c)) p(donde, `${tablaFila}.${c} no existe${c.includes(".") ? " (o no es un puntero a otra tabla)" : ""}`);
       }
@@ -91,6 +94,10 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
         if (!RAICES_INFORME.includes(raiz as (typeof RAICES_INFORME)[number])) {
           p(donde, `«${c}» no se conoce en un informe (usa ${RAICES_INFORME.join(", ")})`);
           continue;
+        }
+        if (raiz === "padre") {
+          if (!o.lista?.padre) p(donde, "padre.CAMPO solo vale en las columnas de una lista dentro de una banda con fila en curso");
+          else if (nombre && !campoExiste(tablaFila, c.slice(6))) p(donde, `${tablaFila}.${c.slice(6)} no existe (padre)`);
         }
         if (raiz === "param" && nombre && !inf.parametros[nombre]) p(donde, `El parámetro ${nombre} no existe`);
         if (raiz === "datos" && nombre && !inf.datos[nombre]) p(donde, `La fuente ${nombre} no existe en «datos»`);
@@ -145,6 +152,32 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
     const fijas = (inf.bandas.cabeceraPagina?.alto ?? 0) + (inf.bandas.piePagina?.alto ?? 0);
     if (mA + mB + fijas >= alto - 10) p("pagina", `Márgenes, cabecera y pie de página ocupan ${mA + mB + fijas} mm de ${alto}: no queda sitio para el contenido`);
     const origenTabla = !!original.tabla;
+    // Listas de otra fuente dentro de las bandas.
+    const idsListas = new Set<string>();
+    const vinculos = new Map<string, string>();
+    for (const { donde, lista, conFila } of listasDe(inf)) {
+      if (idsListas.has(lista.id)) p(donde, `Lista repetida: ${lista.id}`);
+      idsListas.add(lista.id);
+      const f = inf.datos[lista.fuente];
+      if (!f) {
+        p(donde, `La fuente ${lista.fuente} no existe en «datos»`);
+        continue;
+      }
+      if (lista.fuente === inf.recorre) p(donde, `${lista.fuente} ya es lo que recorre el detalle: una lista dentro de una banda es para otra fuente`, "aviso");
+      const tablaLista = tablaDe(f);
+      if (lista.vinculo) {
+        if (!conFila) p(`${donde} › vinculo`, "Esta banda no tiene fila en curso (título, resumen…): la lista no se puede vincular; quita el vínculo o ponla en el detalle o en un grupo");
+        if (!campoExiste(tablaLista, lista.vinculo.campo)) p(`${donde} › vinculo`, `${tablaLista}.${lista.vinculo.campo} no existe`);
+        revisar(`${donde} › vinculo › valor`, lista.vinculo.valor);
+        const antes = vinculos.get(lista.fuente);
+        if (antes && antes !== lista.vinculo.campo) p(`${donde} › vinculo`, `${lista.fuente} se vincula por ${antes} en otra lista: una fuente se vincula siempre por el mismo campo`);
+        vinculos.set(lista.fuente, lista.vinculo.campo);
+      }
+      lista.tabla.columnas.forEach((c, i) => revisar(`${donde} › tabla › columnas › ${i}`, c.valor, { lista: { tabla: tablaLista, padre: conFila } }));
+    }
+    for (const [fuente, campo] of vinculos)
+      if (listasDe(inf).some((x) => x.lista.fuente === fuente && !x.lista.vinculo)) p(`datos › ${fuente}`, `${fuente} se usa vinculada (por ${campo}) y sin vincular: usa dos fuentes`);
+
     for (const { donde, banda } of bandasDe(inf)) {
       const enPagina = donde.endsWith("cabeceraPagina") || donde.endsWith("piePagina");
       const sinFila = donde.endsWith("titulo") || enPagina || donde.endsWith("sinDatos");

@@ -8,7 +8,7 @@
  */
 import { comparar, aNumero, esVerdadero, type ValorFormula, evaluarFormula, comoValor } from "../formulas/index.js";
 import { formula as compilar } from "../valores.js";
-import { expandirTabla } from "./expandir.js";
+import { anchoUtil, expandirTabla, piezasTabla } from "./expandir.js";
 import { medidasPagina, type BandaInforme, type ElementoInforme, type EstiloInforme, type FormatoInforme, type Informe, type VariableInforme } from "./esquema.js";
 import { formatearValor } from "./formato.js";
 
@@ -48,7 +48,7 @@ export type ElementoResuelto = BaseResuelto &
     | { tipo: "imagen"; src: string | null; ajuste: "encajar" | "rellenar" | "estirar" }
   );
 
-export type ClaseBanda = "titulo" | "cabeceraGrupo" | "detalle" | "pieGrupo" | "resumen" | "sinDatos";
+export type ClaseBanda = "titulo" | "cabeceraGrupo" | "detalle" | "pieGrupo" | "resumen" | "sinDatos" | "tituloLista" | "cabeceraLista" | "detalleLista" | "pieLista";
 
 export interface InstanciaBanda {
   clase: ClaseBanda;
@@ -129,7 +129,7 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
     if (d.recortado) avisar(`recorte:${id}`, `«${id}» tiene más filas de las que se leen (${informe.limiteFilas}): el informe sale incompleto`);
     datosCtx[id] = d.registro ? { ...d.registro } : d.filas ? { total: d.filas.length } : null;
   }
-  const ev = (texto: string, fila: Registro | undefined, vars: Record<string, unknown>, grupo: Record<string, unknown>, linea: number | null): ValorFormula => {
+  const ev = (texto: string, fila: Registro | undefined, vars: Record<string, unknown>, grupo: Record<string, unknown>, linea: number | null, padre?: Registro): ValorFormula => {
     const f = compilar(texto);
     if (!f.ok) {
       avisar(`f:${texto}`, `Fórmula con error: ${texto} (${f.error.message})`);
@@ -139,7 +139,7 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
       return evaluarFormula(f, {
         registro: fila,
         sesion: entorno.sesion,
-        contexto: { param: entorno.parametros ?? {}, var: vars, datos: datosCtx, grupo, usuario: entorno.usuario, linea },
+        contexto: { param: entorno.parametros ?? {}, var: vars, datos: datosCtx, grupo, usuario: entorno.usuario, linea, padre: padre ?? null },
         zonaHoraria: entorno.zonaHoraria,
         ahora: entorno.ahora,
       });
@@ -246,25 +246,23 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
   };
 
   // --- bandas
-  const resolverEstilo = (e: ElementoInforme, fila: Registro | undefined, c: { vars: Record<string, unknown>; grupo: Record<string, unknown> }, linea: number | null): EstiloInforme => {
+  type Ctx = { vars: Record<string, unknown>; grupo: Record<string, unknown> };
+  const resolverEstilo = (e: ElementoInforme, fila: Registro | undefined, c: Ctx, linea: number | null, padre?: Registro): EstiloInforme => {
     let s: EstiloInforme = { ...ESTILO_BASE, ...(e.estilo ? informe.estilos[e.estilo] : {}), ...e.estiloPropio };
     for (const x of e.estiloSi ?? [])
-      if (esVerdadero(ev(x.si, fila, c.vars, c.grupo, linea))) {
+      if (esVerdadero(ev(x.si, fila, c.vars, c.grupo, linea, padre))) {
         s = { ...s, ...x.estilo };
         break;
       }
     return s;
   };
-  const instanciar = (banda: BandaInforme | undefined, clase: ClaseBanda, fila: number | null, hasta: number, enFila: boolean, marcadores: boolean): InstanciaBanda | null => {
-    if (!banda) return null;
-    const registro = fila !== null ? filas[fila] : filas[0];
-    const linea = enFila && fila !== null ? fila + 1 : null;
-    const c = contexto(fila, hasta, enFila);
-    if (banda.visibleSi && !esVerdadero(ev(banda.visibleSi, registro, c.vars, c.grupo, linea))) return null;
+  /** Pinta una banda con su contexto ya decidido (sin sus listas). */
+  const pintar = (banda: BandaInforme, clase: ClaseBanda, registro: Registro | undefined, c: Ctx, linea: number | null, marcadores: boolean, padre?: Registro): InstanciaBanda | null => {
+    if (banda.visibleSi && !esVerdadero(ev(banda.visibleSi, registro, c.vars, c.grupo, linea, padre))) return null;
     const elementos: ElementoResuelto[] = [];
     for (const e of banda.elementos) {
-      if (e.visibleSi && !esVerdadero(ev(e.visibleSi, registro, c.vars, c.grupo, linea))) continue;
-      const base = { id: e.id, x: e.x, y: e.y, ancho: e.ancho, alto: e.alto, estilo: resolverEstilo(e, registro, c, linea) };
+      if (e.visibleSi && !esVerdadero(ev(e.visibleSi, registro, c.vars, c.grupo, linea, padre))) continue;
+      const base = { id: e.id, x: e.x, y: e.y, ancho: e.ancho, alto: e.alto, estilo: resolverEstilo(e, registro, c, linea, padre) };
       switch (e.tipo) {
         case "texto": {
           const v = e.valor ? soloVariable(e.valor) : null;
@@ -273,7 +271,7 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
             else elementos.push({ ...base, tipo: "marcador", marcador: { clase: "variable", variable: v, ...(e.formato ? { formato: e.formato } : {}) } });
             continue;
           }
-          const texto = e.valor !== undefined ? formatearValor(comoValor(ev(e.valor, registro, c.vars, c.grupo, linea)), e.formato) : (e.texto ?? "");
+          const texto = e.valor !== undefined ? formatearValor(comoValor(ev(e.valor, registro, c.vars, c.grupo, linea, padre)), e.formato) : (e.texto ?? "");
           elementos.push({ ...base, tipo: "texto", texto, crecer: !!e.crecer });
           break;
         }
@@ -302,6 +300,11 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
       elementos,
     };
   };
+  const instanciar = (banda: BandaInforme | undefined, clase: ClaseBanda, fila: number | null, hasta: number, enFila: boolean, marcadores: boolean): InstanciaBanda | null => {
+    if (!banda) return null;
+    const registro = fila !== null ? filas[fila] : filas[0];
+    return pintar(banda, clase, registro, contexto(fila, hasta, enFila), enFila && fila !== null ? fila + 1 : null, marcadores);
+  };
 
   const b = informe.bandas;
   const ultimo = grupos.length - 1;
@@ -310,9 +313,70 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
     if (x) instancias.push(x);
     return x ? instancias.length - 1 : -1;
   };
-  poner(instanciar(b.titulo, "titulo", null, -1, false, false));
+
+  /**
+   * Listas de otra fuente dentro de una banda, justo debajo de ella. `padre`: la fila de la banda (para el vínculo y
+   * padre.CAMPO); sin fila, solo listas sin vínculo. Cabecera repetible si la lista sigue en otra página.
+   */
+  const util = anchoUtil(informe);
+  const ponerListas = (banda: BandaInforme | undefined, padre: Registro | undefined, c: Ctx, abiertosBase: number[]) => {
+    for (const sub of banda?.listas ?? []) {
+      const d = datos[sub.fuente];
+      if (!d || d.error) continue; // el aviso de la fuente ya está
+      let propias = d.filas ?? (d.registro ? [d.registro] : []);
+      if (sub.vinculo) {
+        if (!padre) {
+          avisar(`v:${sub.id}`, `La lista ${sub.id} está vinculada pero su banda no tiene fila en curso`);
+          continue;
+        }
+        const v = comoValor(ev(sub.vinculo.valor, padre, c.vars, c.grupo, null));
+        const campo = sub.vinculo.campo;
+        propias = vacio(v) ? [] : propias.filter((r) => !vacio(r[campo]) && comparar(comoValor(r[campo]), v) === 0);
+      }
+      if (!propias.length && !sub.sinDatos) continue;
+      const pz = piezasTabla(sub.tabla, Math.max(10, util - sub.sangria), `l_${sub.id}`, sub.sangria);
+      const texto = (t: string, clase: ClaseBanda, estilo: EstiloInforme): InstanciaBanda => ({
+        clase, alto: 6, crecer: false, mantenerJunto: true, saltoAntes: false, saltoDespues: false, fondo: null, abiertos: abiertosBase,
+        elementos: [{ id: `l_${sub.id}_x`, tipo: "texto", texto: t, crecer: false, x: sub.sangria, y: 0, ancho: pz.total, alto: 6, estilo: { ...ESTILO_BASE, vertical: "centro", ...estilo } }],
+      });
+      if (sub.titulo) poner(texto(sub.titulo, "tituloLista", { negrita: true, tamano: 9 }));
+      if (!propias.length) {
+        poner(texto(sub.sinDatos!, "pieLista", { cursiva: true, color: "#5b6472" }));
+        continue;
+      }
+      const cab = pintar(pz.cabecera, "cabeceraLista", padre, c, null, false, padre)!;
+      cab.mantenerJunto = true;
+      cab.repetible = true;
+      cab.abiertos = abiertosBase;
+      const k = poner(cab);
+      propias.forEach((r, i) => {
+        const x = pintar(pz.detalle, "detalleLista", r, { vars: {}, grupo: c.grupo }, i + 1, false, padre);
+        if (x) poner({ ...x, abiertos: [...abiertosBase, k] });
+      });
+      if (pz.conTotal.length) {
+        const vars: Record<string, unknown> = {};
+        for (const { c: col, i } of pz.conTotal) vars[`t${i}`] = acumular(col.total!, col.total === "cuenta" && !col.valor ? propias.map(() => 1) : propias.map((r, j) => ev(col.valor, r, {}, c.grupo, j + 1, padre)));
+        const pie = pintar({ alto: 7, elementos: pz.totales("", "Total") }, "pieLista", padre, { vars, grupo: c.grupo }, null, false, padre);
+        if (pie) poner({ ...pie, abiertos: abiertosBase });
+      }
+      if (sub.separacion > 0) poner({ clase: "pieLista", alto: sub.separacion, crecer: false, mantenerJunto: false, saltoAntes: false, saltoDespues: false, fondo: null, elementos: [], abiertos: abiertosBase });
+    }
+  };
+  /** Pone una banda de la fila `fila` y, debajo, sus listas. */
+  const conListas = (banda: BandaInforme | undefined, x: InstanciaBanda | null, fila: number | null, hasta: number, enFila: boolean, abiertosBase: number[]) => {
+    if (!banda?.listas?.length || (banda.visibleSi && !x)) return;
+    ponerListas(banda, fila !== null ? filas[fila] : undefined, contexto(fila, hasta, enFila), abiertosBase);
+  };
+
+  const titulo = instanciar(b.titulo, "titulo", null, -1, false, false);
+  poner(titulo);
+  conListas(b.titulo, titulo, null, -1, false, []);
   if (!n) {
-    if (informe.recorre) poner(instanciar(b.sinDatos, "sinDatos", null, -1, false, false));
+    if (informe.recorre) {
+      const x = instanciar(b.sinDatos, "sinDatos", null, -1, false, false);
+      poner(x);
+      conListas(b.sinDatos, x, null, -1, false, []);
+    }
   } else {
     const abiertos: number[] = new Array(grupos.length).fill(-1);
     for (let i = 0; i < n; i++) {
@@ -322,38 +386,46 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
         if (inst.inicio !== i) continue;
         const gr = grupos[g]!;
         const x = instanciar(gr.cabecera, "cabeceraGrupo", i, g, false, false);
+        const fuera = abiertos.slice(0, g).filter((k) => k >= 0);
         if (x) {
           x.grupo = gr.id;
           x.saltoAntes ||= gr.saltoPagina && i > 0;
           x.mantenerJunto ||= gr.mantenerJunto;
           x.repetible = gr.repetirCabecera;
-          x.abiertos = abiertos.slice(0, g).filter((k) => k >= 0);
+          x.abiertos = fuera;
         }
         abiertos[g] = x && gr.repetirCabecera ? poner(x) : (poner(x), -1);
         for (let k = g + 1; k < grupos.length; k++) abiertos[k] = -1;
+        conListas(gr.cabecera, x, i, g, false, abiertos.slice(0, g + 1).filter((k) => k >= 0));
       }
       for (const d of b.detalle ?? []) {
         const x = instanciar(d, "detalle", i, ultimo, true, false);
-        if (!x) continue;
-        x.aportes = aportesPagina[i]!;
-        x.abiertos = abiertos.filter((k) => k >= 0);
-        poner(x);
+        if (x) {
+          x.aportes = aportesPagina[i]!;
+          x.abiertos = abiertos.filter((k) => k >= 0);
+          poner(x);
+        }
+        conListas(d, x, i, ultimo, true, abiertos.filter((k) => k >= 0));
       }
       // Pies de los grupos que terminan en esta fila, de dentro afuera.
       for (let g = ultimo; g >= 0; g--) {
         const inst = instanciasGrupo[g]![enInstancia[g]![i]!]!;
         if (inst.fin !== i + 1) continue;
         const x = instanciar(grupos[g]!.pie, "pieGrupo", i, g, false, false);
+        const abiertosPie = abiertos.slice(0, g + 1).filter((k) => k >= 0);
         if (x) {
           x.grupo = grupos[g]!.id;
-          x.abiertos = abiertos.slice(0, g + 1).filter((k) => k >= 0);
+          x.abiertos = abiertosPie;
           poner(x);
         }
+        conListas(grupos[g]!.pie, x, i, g, false, abiertosPie);
         abiertos[g] = -1;
       }
     }
   }
-  poner(instanciar(b.resumen, "resumen", n ? n - 1 : null, -1, false, false));
+  const resumen = instanciar(b.resumen, "resumen", n ? n - 1 : null, -1, false, false);
+  poner(resumen);
+  conListas(b.resumen, resumen, null, -1, false, []);
   const { ancho, alto } = medidasPagina(informe.pagina);
   return {
     pagina: { ancho, alto, margenes: informe.pagina.margenes },

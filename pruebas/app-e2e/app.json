@@ -428,6 +428,126 @@
           ]
         }
       }
+    },
+    "familias": {
+      "nombre": "Artículos y su familia",
+      "datos": {
+        "arts": {
+          "tipo": "lista",
+          "tabla": "ART_M",
+          "filtros": [
+            {
+              "campo": "ID",
+              "op": "lte",
+              "valor": 2
+            }
+          ],
+          "orden": [
+            "ID"
+          ]
+        },
+        "mismos": {
+          "tipo": "lista",
+          "tabla": "ART_M",
+          "orden": [
+            "ID"
+          ]
+        },
+        "todos": {
+          "tipo": "lista",
+          "tabla": "ART_M",
+          "orden": [
+            "ID"
+          ]
+        }
+      },
+      "recorre": "arts",
+      "bandas": {
+        "detalle": [
+          {
+            "alto": 7,
+            "elementos": [
+              {
+                "tipo": "texto",
+                "id": "t",
+                "x": 0,
+                "y": 0.5,
+                "ancho": 150,
+                "alto": 6,
+                "valor": "'Artículo ' + #NAME",
+                "estiloPropio": {
+                  "negrita": true
+                }
+              }
+            ],
+            "listas": [
+              {
+                "id": "fam",
+                "fuente": "mismos",
+                "vinculo": {
+                  "campo": "FAM",
+                  "valor": "#FAM"
+                },
+                "titulo": "De su familia",
+                "sangria": 6,
+                "tabla": {
+                  "alto": 5,
+                  "columnas": [
+                    {
+                      "titulo": "Nombre",
+                      "valor": "#NAME + ' / ' + padre.REF"
+                    },
+                    {
+                      "titulo": "PVP",
+                      "valor": "#PVP",
+                      "ancho": 25,
+                      "formato": {
+                        "tipo": "numero",
+                        "decimales": 2
+                      },
+                      "total": "suma"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "resumen": {
+          "alto": 8,
+          "elementos": [
+            {
+              "tipo": "texto",
+              "id": "r",
+              "x": 0,
+              "y": 1,
+              "ancho": 150,
+              "alto": 6,
+              "texto": "Catálogo completo"
+            }
+          ],
+          "listas": [
+            {
+              "id": "todo",
+              "fuente": "todos",
+              "tabla": {
+                "columnas": [
+                  {
+                    "titulo": "Artículo",
+                    "valor": "#NAME"
+                  },
+                  {
+                    "titulo": "Cuántos",
+                    "valor": "#ID",
+                    "ancho": 25,
+                    "total": "cuenta"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
     }
   }
 }

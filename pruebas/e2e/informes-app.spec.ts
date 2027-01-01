@@ -1,4 +1,4 @@
-import { EDITOR, RUNTIME, expect, test } from "./apoyo";
+import { EDITOR, RUNTIME, expect, peticionesVelneo, reiniciarVelneo, test } from "./apoyo";
 
 /** Informes de la app (INFORMES-DISENO.md, I1): parámetros, grupos con maestro, totales, paginador y la pestaña del editor. */
 test.describe("informes de la app", () => {
@@ -33,6 +33,50 @@ test.describe("informes de la app", () => {
     await expect(informe).toHaveAttribute("data-paginas", "1");
     await expect(informe).not.toContainText("Familia General");
     await expect(informe).toContainText("70,00");
+  });
+
+  test("varias fuentes: cada artículo con los de su familia (vinculada) y una lista suelta en el resumen", async ({ page }) => {
+    await reiniciarVelneo();
+    await page.goto(`${RUNTIME}/vf-informe/familias`);
+    const informe = page.locator(".vf-informe");
+    await expect(informe).toHaveAttribute("data-paginas", "1");
+    const textos = await informe.locator(".vf-inf-t").allInnerTexts();
+    expect(textos).toEqual([
+      "Artículo Artículo Ejemplo",
+      "De su familia",
+      "Nombre",
+      "PVP",
+      "Artículo Ejemplo / ",
+      "100,00",
+      "Total",
+      "100,00",
+      "Artículo POLLO1",
+      "De su familia",
+      "Nombre",
+      "PVP",
+      "POLLO1 / VTA1111",
+      "20,00",
+      "POLLO2 / VTA1111",
+      "20,00",
+      "Total",
+      "40,00",
+      "Catálogo completo",
+      "Artículo",
+      "Cuántos",
+      "Artículo Ejemplo",
+      "1",
+      "POLLO1",
+      "2",
+      "POLLO2",
+      "3",
+      "SUMINSR",
+      "4",
+      "Total",
+      "4",
+    ]);
+    // La vinculada sin filtros propios se pide por familia (no la tabla entera).
+    const lecturas = (await peticionesVelneo()).filter((x) => x.metodo === "GET" && x.ruta.includes("ART_M/records"));
+    expect(lecturas.some((x) => decodeURIComponent(x.ruta).includes("filter[FAM]"))).toBe(true);
   });
 
   test("un informe que no existe da 404", async ({ page }) => {

@@ -392,3 +392,11 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - `expandirTabla`, `construirDocumento` (documento lógico), `paginar` y `maquetarBanda`, `htmlPaginas`, `documentoHtmlInforme`, `cssTexto` y `cssInforme`, `validarInformes`, `informeDeTabla`, `datosDeMuestra` y `camposDeInforme`, `formatearValor`, `informesDeApp`.
 - Comando `informeApp` («Informe de la app»: informe, parámetros, destino ver o imprimir) y los controles `informe` y `parametrosInforme`.
 - **Migración:** ninguna (solo se añade; una app sin `informes` no cambia).
+
+## 0.5 — 2027-01-01 (menor) — Informes con varias fuentes
+
+**Añadido**
+- `BandaInforme.listas: SubLista[]`. Cada `SubLista` lleva `id`, `fuente`, `vinculo?` (`campo`, `valor`), `titulo?`, `sangria`, `tabla`, `sinDatos?` y `separacion`.
+- Raíz de fórmula `padre` (la fila de la banda, dentro de una lista).
+- `piezasTabla`, `anchoUtil`, `listasDe`, `ESTILOS_TABLA`; `bandasDe` dice si cada banda tiene fila (`conFila`).
+- **Migración:** ninguna.

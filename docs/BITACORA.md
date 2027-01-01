@@ -5,6 +5,18 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-01 · Informes con varias fuentes: listas dentro de bandas
+
+- **Lo pidió Frankie:** un informe puede tener más de un origen de datos. Ya podía leer varias fuentes, pero el detalle solo recorría una; las demás, solo como registro (`datos.X.CAMPO`).
+- **Listas dentro de bandas** (`BandaInforme.listas`, `SubLista`): cualquier banda pinta debajo una o varias listas de **otra fuente**, cada una con sus columnas, sus totales, título, sangría y «sin datos»:
+  - **vinculadas a la fila en curso** (`vinculo: { campo, valor }`): cada pedido con sus líneas, cada artículo con los de su familia;
+  - **sueltas** (sin vínculo): una sección aparte en el título o el resumen;
+  - dentro de la lista, `#CAMPO` es su fila y `padre.CAMPO` la fila de la banda. Si la lista sigue en otra página, su cabecera se repite.
+- **Lectura en el servidor:** si la fuente vinculada tiene filtros propios, se lee una vez y el motor reparte las filas; si no, **una consulta por cada valor distinto del vínculo** (de 4 en 4, hasta 500), así nunca se lee la tabla entera.
+- **Validador:** vínculo en una banda sin fila, `padre.` fuera de una lista, campos de la fuente de la lista, una fuente vinculada por dos campos o usada vinculada y suelta a la vez.
+- **Pruebas:** unitarias (pedidos con líneas, 3 = "3" como en Velneo, cabecera repetida, datos de muestra vinculados) y e2e contra el simulador (artículos con los de su familia, pedidos por familia, catálogo en el resumen).
+- **Refactor:** `piezasTabla` da las bandas de una tabla, y la usan la tabla principal y las listas.
+
 ## 2027-01-01 · Informes de la app (I1): motor por bandas, paginador y pestaña «Informes»
 
 - **Decisión de Frankie:** el diseño de `claude/INFORMES-DISENO.md` (motor propio por bandas, paginador propio, impresor con Chromium en I2) y su orden de entregas.
