@@ -126,11 +126,27 @@ function podar(base: string) {
   }
 }
 
+/**
+ * La clave pública de firma del espacio: VFRAME_CLAVE_PUBLICA, o el fichero de VFRAME_CLAVE_PUBLICA_FICHERO (se lee
+ * en cada publicación: se puede poner después de arrancar el servidor, sin reiniciarlo).
+ */
+export function clavePublicaServidor(): string | undefined {
+  const directa = process.env.VFRAME_CLAVE_PUBLICA?.trim();
+  if (directa) return directa;
+  const f = process.env.VFRAME_CLAVE_PUBLICA_FICHERO;
+  if (!f) return undefined;
+  try {
+    return readFileSync(f, "utf8").trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function recibirVersion(crudo: unknown): ResultadoPublicacion {
   const base = basePublicadas();
   if (!base) return { ok: false, estado: 404, mensaje: "Este runtime no está en modo producción (VFRAME_PUBLICADAS)" };
-  const clave = process.env.VFRAME_CLAVE_PUBLICA;
-  if (!clave) return { ok: false, estado: 503, mensaje: "El servidor no tiene la clave pública de firma (VFRAME_CLAVE_PUBLICA)" };
+  const clave = clavePublicaServidor();
+  if (!clave) return { ok: false, estado: 503, mensaje: "El servidor no tiene la clave pública de firma (VFRAME_CLAVE_PUBLICA o VFRAME_CLAVE_PUBLICA_FICHERO)" };
   const r = PaqueteVersion.safeParse(crudo);
   if (!r.success) return { ok: false, estado: 400, mensaje: `No es una versión publicada válida: ${r.error.issues[0]?.path.join(".")} ${r.error.issues[0]?.message}` };
   const p = r.data;
@@ -169,7 +185,7 @@ export function activarVersion(n: number): ResultadoPublicacion {
   const base = basePublicadas();
   if (!base) return { ok: false, estado: 404, mensaje: "Este runtime no está en modo producción" };
   const p = leerPaquete(base, n);
-  const clave = process.env.VFRAME_CLAVE_PUBLICA;
+  const clave = clavePublicaServidor();
   if (!p || !existsSync(carpetaVersion(base, n))) return { ok: false, estado: 404, mensaje: `La versión ${n} no está en el servidor: vuelve a publicarla desde el editor` };
   // Se vuelve a comprobar la firma: lo guardado en disco también podría haberse tocado.
   if (!clave || !verificarPaquete(p, clave)) return { ok: false, estado: 403, mensaje: `La versión ${n} guardada no pasa la firma` };

@@ -132,12 +132,22 @@ export const accionQuitarDestino = accion("editor", async function accionQuitarD
   return { ok: true };
 });
 
+/** En la nube, al registro del espacio: qué versión, a qué destinos y con qué nota (nunca tokens ni contenido). */
+async function apuntar(accionRegistro: string, detalle: Record<string, unknown>) {
+  const ctx = contextoActual();
+  if (ctx?.modo === "nube" && ctx.espacio) await anotarRegistro(ctx.espacio.id, ctx.cuenta?.id ?? null, accionRegistro, detalle);
+}
+
 export const accionPublicar = accion("editor", async function accionPublicar(id: string, nota: string, destinos: string[]) {
-  return publicar(id, nota, destinos);
+  const r = await publicar(id, nota, destinos);
+  if (r.version) await apuntar("publicar", { app: id, version: r.version, destinos: r.envios.map((e) => `${e.destino}${e.ok ? "" : " (falló)"}`), nota: nota.trim().slice(0, 120) });
+  return r;
 });
 
 export const accionActivarVersion = accion("editor", async function accionActivarVersion(id: string, destino: string, version: number) {
-  return activarEnDestino(id, destino, version);
+  const r = await activarEnDestino(id, destino, version);
+  if (r.ok) await apuntar("activar", { app: id, version, destinos: [destino] });
+  return r;
 });
 
 // ---------------------------------------------------------------- estilos (ESTILOS.md)

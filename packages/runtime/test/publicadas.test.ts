@@ -109,3 +109,21 @@ describe("producción: versiones publicadas", () => {
     expect(e.versiones.map((v) => v.version)).toEqual([14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4]);
   });
 });
+
+describe("clave pública del servidor", () => {
+  it("directa o desde un fichero (que se lee en cada publicación, sin reiniciar)", async () => {
+    const { clavePublicaServidor } = await import("../lib/publicadas");
+    expect(clavePublicaServidor()).toBe(claves.publica);
+    const fichero = join(mkdtempSync(join(tmpdir(), "vf-clave-")), "clave.txt");
+    delete process.env.VFRAME_CLAVE_PUBLICA;
+    process.env.VFRAME_CLAVE_PUBLICA_FICHERO = fichero;
+    try {
+      expect(clavePublicaServidor()).toBeUndefined();
+      writeFileSync(fichero, `${claves.publica}\n`);
+      expect(clavePublicaServidor()).toBe(claves.publica);
+    } finally {
+      delete process.env.VFRAME_CLAVE_PUBLICA_FICHERO;
+      process.env.VFRAME_CLAVE_PUBLICA = claves.publica;
+    }
+  });
+});

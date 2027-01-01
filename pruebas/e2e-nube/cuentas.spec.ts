@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { crearZip } from "../../packages/editor/lib/zip";
 // @ts-expect-error módulo .mjs sin tipos
-import { CLAVE_SIMULADOR, DATOS, URL_EDITOR, URL_VISTA } from "./rutas.mjs";
+import { CLAVE_SIMULADOR, DATOS, TOKEN_PRODUCCION, URL_EDITOR, URL_PRODUCCION, URL_VISTA } from "./rutas.mjs";
 
 /**
  * La nube de punta a punta (NUBE-MINIMA.md §8.7): entrar, invitar, permisos, segundo factor, restablecer, quitar a
@@ -226,6 +226,36 @@ test("en la nube: cambiar la conexión de desarrollo, importar un .zip y verlo e
   await expect(frankie.locator("[data-accion='importar']")).toContainText("copia-art");
   await expect(frankie.locator("[data-accion='conexion']")).toContainText("VELNEO_CERTIFICADO");
   expect(await frankie.content()).not.toContain(CLAVE_SIMULADOR);
+});
+
+test("publicar desde la nube al runtime de producción del mismo servidor (app.DOMINIO) y verlo en el registro", async ({ request }) => {
+  await frankie.goto(`${B}/app/art`);
+  await expect(frankie.locator(".paginas-carpetas").first()).toBeVisible();
+  await frankie.getByRole("button", { name: "Publicar" }).click();
+  const v = frankie.getByRole("dialog", { name: "Publicar" });
+  await v.getByRole("button", { name: "Añadir destino" }).click();
+  await v.getByLabel("Dirección del destino").fill(URL_PRODUCCION);
+  await v.getByLabel("Token del destino").fill(TOKEN_PRODUCCION);
+  await v.getByRole("button", { name: "Guardar", exact: true }).click();
+  await v.getByLabel("Nota de la versión").fill("Primera en la nube");
+  await v.getByRole("button", { name: "Publicar versión 1" }).click();
+  // Firmada con la clave del espacio (guardada cifrada en PostgreSQL); producción la comprueba con la pública.
+  await expect(v.getByRole("status")).toContainText("Versión 1 en marcha en produccion", { timeout: 60_000 });
+  await frankie.keyboard.press("Escape");
+  // El token no vuelve nunca al navegador.
+  expect(await frankie.content()).not.toContain(TOKEN_PRODUCCION);
+
+  // La app, servida por producción con SU conexión (la del servidor, no la de desarrollo).
+  const p = await frankie.context().newPage();
+  await p.goto(`${URL_PRODUCCION}/articulos`);
+  await expect(p.getByRole("heading", { name: "Artículos" }).first()).toBeVisible({ timeout: 60_000 });
+  await p.close();
+  const estado = await (await request.get(`${URL_PRODUCCION}/api/vf-publicacion`, { headers: { authorization: `Bearer ${TOKEN_PRODUCCION}` } })).json();
+  expect(estado).toMatchObject({ app: "art", actual: 1, versiones: [{ version: 1, nota: "Primera en la nube", por: "Frankie" }] });
+
+  await frankie.goto(`${B}/registro`);
+  await expect(frankie.locator("[data-accion='publicar']")).toContainText("versión 1");
+  await expect(frankie.locator("[data-accion='publicar']")).toContainText("produccion");
 });
 
 test("vista previa por sesión: la de Frankie funciona con su conexión, nadie más la ve y se cierra al salir", async ({ browser }) => {

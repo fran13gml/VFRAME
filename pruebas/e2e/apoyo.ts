@@ -5,7 +5,9 @@
  *   · cada página recoge los errores de consola y de JavaScript, y la prueba falla si hay alguno inesperado;
  *   · `escrituras()` devuelve lo que la app ha grabado en Velneo (el simulador lo registra).
  */
-import { mkdirSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
 import { CARPETA_AUDITORIA, CARPETA_PREFERENCIAS, CLAVE_SIMULADOR, URL_EDITOR, URL_RUNTIME, URL_SIMULADOR } from "./rutas.mjs";
@@ -64,8 +66,19 @@ export const test = base.extend<{ errores: string[]; ignorarErrores: RegExp[]; l
   limpio: [
     async ({}, usar) => {
       await fetch(`${URL_SIMULADOR}/__simulador/reiniciar`, { method: "POST" });
-      // Con reintentos: el runtime puede estar escribiendo una preferencia justo ahora (ENOTEMPTY).
-      rmSync(CARPETA_PREFERENCIAS, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      // El runtime puede estar escribiendo una preferencia justo ahora (ENOTEMPTY al borrar): se aparta la carpeta con
+      // un nombre nuevo (atómico) y se borra después; si algo se resiste, se queda en /tmp y no estorba.
+      try {
+        renameSync(CARPETA_PREFERENCIAS, `${CARPETA_PREFERENCIAS}-vieja-${randomUUID()}`);
+      } catch {
+        /* no existía */
+      }
+      for (const n of readdirSync(dirname(CARPETA_PREFERENCIAS)).filter((x) => x.startsWith(`${basename(CARPETA_PREFERENCIAS)}-vieja-`)))
+        try {
+          rmSync(join(dirname(CARPETA_PREFERENCIAS), n), { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+        } catch {
+          /* se intentará en la siguiente prueba */
+        }
       mkdirSync(CARPETA_PREFERENCIAS, { recursive: true });
       await usar();
     },

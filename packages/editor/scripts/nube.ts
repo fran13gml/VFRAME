@@ -7,10 +7,12 @@
  *   npm run nube -w @velneo-builder/editor -- importar <espacio> --todas
  *   npm run nube -w @velneo-builder/editor -- propietario <email> "<nombre>" <espacio>   → enlace para poner la contraseña
  *   npm run nube -w @velneo-builder/editor -- restablecer <email>                        → enlace para una contraseña nueva
+ *   npm run nube -w @velneo-builder/editor -- clave-publica <espacio>                    → VFRAME_CLAVE_PUBLICA del runtime de producción
  *
  * Los enlaces usan VFRAME_URL_PUBLICA (p. ej. https://vframe.tudominio.es); caducan en una hora y valen una vez.
  */
 import { randomUUID } from "node:crypto";
+import { publicaDe } from "@velneo-builder/modelo/servidor";
 import { almacenesFicheros } from "../lib/ficheros";
 import { importarApp, importarTemas } from "../lib/importar";
 import { almacenesPostgres, crearEspacio } from "../lib/postgres/almacenes-postgres";
@@ -63,7 +65,14 @@ async function principal(args: string[]) {
     console.log(`Enlace para una contraseña nueva (caduca en ${MINUTOS_ENLACE} minutos, un solo uso):\n${enlace(await crearEnlaceClave(c.id, null))}`);
     return;
   }
-  throw new Error("Órdenes: migrar · espacio <nombre> · importar <espacio> <app>…|--todas · propietario <email> <nombre> <espacio> · restablecer <email>");
+  if (orden === "clave-publica") {
+    // La clave con la que el runtime de producción comprueba las versiones del espacio (se crea si aún no hay).
+    const [espacio] = resto;
+    if (!espacio) throw new Error("Uso: clave-publica <espacio>");
+    console.log(publicaDe(await almacenesPostgres(espacio).clavePrivada()));
+    return;
+  }
+  throw new Error("Órdenes: clave-publica <espacio> · migrar · espacio <nombre> · importar <espacio> <app>…|--todas · propietario <email> <nombre> <espacio> · restablecer <email>");
 }
 
 principal(process.argv.slice(2))

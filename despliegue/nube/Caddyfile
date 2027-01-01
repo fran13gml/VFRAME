@@ -28,3 +28,15 @@ vista.{$DOMINIO} {
 		-Server
 	}
 }
+
+app.{$DOMINIO} {
+	encode zstd gzip
+	# La publicación viene por la red interna (http://app:3000); desde internet no hace falta.
+	@publicar path /api/vf-publicacion /api/vf-publicacion/*
+	respond @publicar 404
+	reverse_proxy app:3000
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}

@@ -5,7 +5,7 @@
  */
 import { defineConfig, devices } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA, CLAVE_MAESTRA, CLAVE_SIMULADOR, PUERTO, PUERTO_SIMULADOR, PUERTO_VISTA, SECRETO_VISTA, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, URL_SIMULADOR, URL_VISTA } from "./pruebas/e2e-nube/rutas.mjs";
+import { CARPETA, CLAVE_MAESTRA, CLAVE_SIMULADOR, PUERTO, PUERTO_PRODUCCION, PUERTO_SIMULADOR, PUERTO_VISTA, SECRETO_VISTA, TOKEN_PRODUCCION, URL_PRODUCCION, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, URL_SIMULADOR, URL_VISTA } from "./pruebas/e2e-nube/rutas.mjs";
 import { join } from "node:path";
 
 const ci = !!process.env.CI;
@@ -41,6 +41,23 @@ export default defineConfig({
         VFRAME_PREFERENCIAS: join(CARPETA, "preferencias"),
         VFRAME_AUDITORIA: join(CARPETA, "auditoria"),
         VFRAME_DIST_DIR: ".next-e2e-nube",
+      },
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: "ignore",
+    },
+    {
+      // Producción en el mismo servidor (app.DOMINIO): publicar desde el editor de la nube y ver la app servida.
+      command: `npx next dev -H 127.0.0.1 -p ${PUERTO_PRODUCCION}`,
+      cwd: "packages/runtime",
+      url: `${URL_PRODUCCION}/api/vf-publicacion`,
+      env: {
+        VFRAME_PUBLICADAS: join(CARPETA, "produccion"),
+        VFRAME_TOKEN_PUBLICAR: TOKEN_PRODUCCION,
+        VFRAME_CLAVE_PUBLICA_FICHERO: join(CARPETA, "clave-publica.txt"),
+        VFRAME_PREFERENCIAS: join(CARPETA, "preferencias-produccion"),
+        VFRAME_AUDITORIA: join(CARPETA, "auditoria-produccion"),
+        VFRAME_DIST_DIR: ".next-e2e-nube-produccion",
       },
       reuseExistingServer: false,
       timeout: 180_000,

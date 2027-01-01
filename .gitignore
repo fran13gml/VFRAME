@@ -9,6 +9,9 @@ coverage/
 .next-e2e/
 .next-e2e-produccion/
 .next-e2e-nube/
+.next-e2e-nube-produccion/
+# Cualquier otra carpeta de compilación de Next (p. ej. VFRAME_DIST_DIR de una prueba nueva).
+.next-*/
 .next-humo/
 next-env.d.ts
 
@@ -23,3 +26,4 @@ packages/*/AGENTS.md
 # Configuración de la nube en el VPS (claves): nunca a git.
 despliegue/nube/.env
 despliegue/nube/copias.env
+despliegue/nube/produccion.env

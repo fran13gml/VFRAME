@@ -4,12 +4,13 @@ En un solo `docker compose`: **PostgreSQL**, el **editor**, la **vista previa** 
 
 - `https://editor.TUDOMINIO`: el editor.
 - `https://vista.TUDOMINIO`: la vista previa, una por persona y app. Va en otro subdominio para que el código de una app no pueda tocar la sesión del editor.
+- `https://app.TUDOMINIO`: la app **publicada** (runtime de producción). Sirve una app; su conexión con Velneo de producción está solo en este servidor (`produccion.env`).
 - Las imágenes las construye GitHub (CI) y se publican en `ghcr.io/fran13gml/velella-editor` y `velella-runtime`. **El VPS no compila nada.**
 - **Copias de seguridad:** se hacen cada noche, cifradas con tu clave, y se suben a Contabo Object Storage.
 
 ## 0. Antes de empezar (una vez)
 
-1. **Dominio.** Cómpralo y crea dos registros **A** que apunten a la IP del VPS: `editor` y `vista`. Más adelante habrá un tercero, `app`, para las apps publicadas.
+1. **Dominio.** Cómpralo y crea tres registros **A** que apunten a la IP del VPS: `editor`, `vista` y `app`.
 2. **Imágenes públicas.** Tras la primera subida a `main` con la CI en verde, haz esto con los dos paquetes, `velella-editor` y `velella-runtime`:
    - entra en GitHub → tu perfil → **Packages** → el paquete;
    - pulsa **Package settings** → **Change visibility** → **Public**.
@@ -61,15 +62,42 @@ Hoy la API está en el 443, que es donde tiene que ir Caddy.
 
 ## 4. Arrancar y crear tu cuenta
 
+Todo desde `/opt/velella/despliegue/nube`. Primero, el token de la app publicada (Compose lo exige en `.env` para cualquier orden) y su fichero de conexión:
+```bash
+echo "APP_TOKEN_PUBLICAR=$(openssl rand -hex 32)" >> .env
+cp produccion.env.ejemplo produccion.env
+```
+Después:
 ```bash
 sudo docker compose pull
 sudo docker compose up -d postgres
 sudo docker compose run --rm editor npm run nube --silent -- migrar
 sudo docker compose run --rm editor npm run nube --silent -- espacio "Nombre de tu empresa"   # → id del espacio
+```
+
+**La app publicada (`app.TUDOMINIO`)**: la clave pública de firma del espacio y el certificado del vServer en su conexión de producción, que vive solo en este servidor:
+```bash
+echo "APP_CLAVE_PUBLICA=$(sudo docker compose run --rm editor npm run nube --silent -- clave-publica <id-del-espacio> | tail -1)" >> .env
+CA=$(openssl s_client -connect 127.0.0.1:4443 -showcerts </dev/null 2>/dev/null | openssl x509 | base64 -w0)
+sed -i "s|^VELNEO_CA=.*|VELNEO_CA=$CA|" produccion.env
+chown 10001 produccion.env && chmod 600 produccion.env
+```
+- La clave pública hace que el runtime solo acepte versiones firmadas por tu editor.
+- La clave del perfil de **producción** de Velneo (`VELNEO_KEY=`) se pone más adelante, cuando tengas la app: `sudo nano produccion.env` y después `sudo docker compose up -d app`. El runtime corre con el usuario 10001 (sin privilegios): por eso el fichero es suyo.
+- `produccion.env` tiene que existir antes de arrancar: si no, Docker crearía una carpeta con ese nombre.
+
+**Tu cuenta y arrancar:**
+```bash
 sudo docker compose run --rm editor npm run nube --silent -- propietario tu@email.es "Tu nombre" <id-del-espacio>   # → enlace
 sudo docker compose up -d
 ```
 Abre el enlace (sirve una vez y dura 1 hora), pon tu contraseña y entra. Después, si quieres, activa el segundo factor en **Mi cuenta**.
+
+**Publicar** (cuando tengas una app): en la app → **Publicar** → **Añadir destino**:
+- Dirección: `http://app:3000` (la red interna: la versión no sale a internet);
+- Token: el de `APP_TOKEN_PUBLICAR` (`sudo grep APP_TOKEN .env`).
+
+Después, nota y **Publicar versión 1**. La app queda en `https://app.TUDOMINIO`.
 
 ## 5. Pasar tus apps a la nube
 

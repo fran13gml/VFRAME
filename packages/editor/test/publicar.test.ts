@@ -42,6 +42,17 @@ describe("publicar desde el editor", () => {
     expect(p.urlDestinoValida("http://app.ejemplo.es")).toBeNull();
     expect(p.urlDestinoValida("https://u:p@app.ejemplo.es")).toBeNull();
     expect(p.urlDestinoValida("http://127.0.0.1:3903/")).toBe("http://127.0.0.1:3903");
+    // Nombres internos del servidor (la nube: «app», el runtime de producción del mismo compose), solo si se declaran.
+    expect(p.urlDestinoValida("http://app:3000")).toBeNull();
+    process.env.VFRAME_DESTINOS_INTERNOS = "app, Mal Nombre,otro-runtime";
+    try {
+      expect(p.urlDestinoValida("http://app:3000")).toBe("http://app:3000");
+      expect(p.urlDestinoValida("http://otro-runtime:3000/")).toBe("http://otro-runtime:3000");
+      expect(p.urlDestinoValida("http://apps:3000")).toBeNull();
+      expect(p.urlDestinoValida("http://app.ejemplo.es")).toBeNull();
+    } finally {
+      delete process.env.VFRAME_DESTINOS_INTERNOS;
+    }
     expect((await p.guardarDestino("art", { id: "Mal id", nombre: "x", url: "https://a.es" })).ok).toBe(false);
     expect(await p.guardarDestino("art", { id: "produccion", nombre: "Producción", url: "https://app.ejemplo.es/", token: "secreto" })).toEqual({ ok: true });
     expect(await p.leerDestinos("art")).toEqual([{ id: "produccion", nombre: "Producción", url: "https://app.ejemplo.es" }]);

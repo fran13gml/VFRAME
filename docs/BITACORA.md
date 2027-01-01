@@ -5,6 +5,21 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-01 · Publicar en el VPS: app.DOMINIO en la nube (para la demo)
+
+- **Decisión de Frankie:** para la demo de esta semana, publicar apps en el mismo VPS. El agente completo (N2: descarga desde la nube y funciona sin ella) sigue pendiente.
+- **Compose de la nube:**
+  - servicio `app` (runtime de producción, una app) con su volumen de versiones, límites de memoria y CPU;
+  - conexión de producción con Velneo en `produccion.env`, solo en el servidor; lo lee el usuario 10001;
+  - Caddy sirve `app.DOMINIO` y no deja pasar `/api/vf-publicacion` desde internet.
+- **Publicar por la red interna:** `VFRAME_DESTINOS_INTERNOS=app` deja publicar a `http://app:3000`. Fuera de los nombres declarados, sigue siendo https:// o localhost.
+- **`npm run nube -- clave-publica <espacio>`:** la clave pública de firma para `APP_CLAVE_PUBLICA`. El runtime también la lee de `VFRAME_CLAVE_PUBLICA_FICHERO`, en cada publicación.
+- **Registro:** apunta también «Versión publicada» y «Versión puesta en marcha» (qué versión, a qué destinos y la nota, nunca el token).
+- **Pruebas:**
+  - e2e de la nube: 10, nueva la de publicar desde el editor en PostgreSQL al runtime de producción, ver la app servida con la conexión del servidor, comprobar que el token no llega al navegador y verlo en el registro;
+  - unitarias de destinos internos y de la clave desde un fichero.
+- **Guía** (`despliegue/nube/README.md` §4): token, clave pública, certificado del vServer en `produccion.env` y el destino `http://app:3000`.
+
 ## 2027-01-01 · El producto pasa a llamarse Velella (de TentaCode)
 
 - **Decisión de Frankie:** VFRAME se llama **Velella** y es un producto de **TentaCode**, la empresa de Frankie y Juanjo. Motivo: VFRAME coincidía con otros productos y con un término técnico muy común. Detalles en IDENTIDAD-VFRAME.md §0.

@@ -36,6 +36,10 @@ cpSync(join(raiz, "pruebas/app-e2e"), join(CARPETA, "apps", "art"), { recursive:
 // Conexión de desarrollo: el simulador (se guarda cifrada en la base de datos al importar).
 writeFileSync(join(CARPETA, "apps", "art", ".env"), `VELNEO_URL=${URL_SIMULADOR}/fwk_api/\nVELNEO_KEY=${CLAVE_SIMULADOR}\n`);
 execFileSync("npm", ["run", "nube", "--silent", "-w", "@velneo-builder/editor", "--", "importar", navarro, "art"], { cwd: raiz, env: { ...env, VFRAME_APPS: join(CARPETA, "apps") }, encoding: "utf8" });
+// Runtime de producción: su conexión con «Velneo» (el simulador) y la clave pública del espacio, como en el VPS.
+mkdirSync(join(CARPETA, "produccion"), { recursive: true });
+writeFileSync(join(CARPETA, "produccion", ".env"), `VELNEO_URL=${URL_SIMULADOR}/fwk_api/\nVELNEO_KEY=${CLAVE_SIMULADOR}\n`);
+writeFileSync(join(CARPETA, "clave-publica.txt"), nube("clave-publica", navarro));
 const enlace = (salida) => salida.split("\n").pop().trim();
 writeFileSync(
   DATOS,

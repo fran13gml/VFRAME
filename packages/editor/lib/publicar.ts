@@ -53,11 +53,21 @@ export async function clavePublica(): Promise<{ publica: string; huella: string 
 export const leerDestinos = (id: string): Promise<Destino[]> => almacenes().app(id).destinos.leer();
 const tokenDe = async (id: string, destino: string) => (await almacenes().app(id).secretos.leer())?.[variableToken(destino)];
 
-/** La URL de un destino: HTTPS (o http solo a este ordenador, para pruebas). */
+/**
+ * Nombres de la red interna del servidor a los que se puede publicar por http (VFRAME_DESTINOS_INTERNOS, separados
+ * por comas). En la nube: «app», el runtime de producción del mismo compose; la versión no sale a internet.
+ */
+const destinosInternos = () =>
+  (process.env.VFRAME_DESTINOS_INTERNOS ?? "")
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter((x) => /^[a-z][a-z0-9-]{0,62}$/.test(x));
+
+/** La URL de un destino: HTTPS (o http a este ordenador o a un nombre interno declarado por el servidor). */
 export function urlDestinoValida(url: string): string | null {
   try {
     const u = new URL(url.trim());
-    const local = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname) || destinosInternos().includes(u.hostname);
     if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return null;
     if (u.username || u.password || u.search || u.hash) return null;
     return u.toString().replace(/\/$/, "");
@@ -69,7 +79,7 @@ export function urlDestinoValida(url: string): string | null {
 export async function guardarDestino(id: string, d: { id: string; nombre: string; url: string; token?: string }): Promise<{ ok: true } | { ok: false; mensaje: string }> {
   if (!RE_DESTINO.test(d.id)) return { ok: false, mensaje: "Identificador: minúsculas, cifras y guiones (p. ej. produccion)" };
   const url = urlDestinoValida(d.url);
-  if (!url) return { ok: false, mensaje: "La dirección tiene que ser https:// (http solo para localhost)" };
+  if (!url) return { ok: false, mensaje: `La dirección tiene que ser https:// (http solo para localhost${destinosInternos().length ? ` o ${destinosInternos().map((x) => `http://${x}:3000`).join(", ")}` : ""})` };
   const nombre = d.nombre.trim().slice(0, 60) || d.id;
   const a = almacenes().app(id);
   const lista = (await a.destinos.leer()).filter((x) => x.id !== d.id);

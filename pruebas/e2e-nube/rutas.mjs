@@ -16,6 +16,10 @@ export const PUERTO_SIMULADOR = Number(process.env.VFRAME_E2E_NUBE_SIM ?? 8798);
 export const URL_SIMULADOR = `http://127.0.0.1:${PUERTO_SIMULADOR}`;
 export const CLAVE_SIMULADOR = "clave-de-pruebas";
 export const SECRETO_VISTA = "secreto-de-la-vista-e2e";
+// Runtime de producción (app.DOMINIO en el VPS): la clave pública la escribe preparar.mjs (npm run nube -- clave-publica).
+export const PUERTO_PRODUCCION = PUERTO + 2;
+export const URL_PRODUCCION = `http://127.0.0.1:${PUERTO_PRODUCCION}`;
+export const TOKEN_PRODUCCION = "token-de-produccion-e2e-nube";
 export const CARPETA = join(tmpdir(), "vframe-e2e-nube");
 export const DATOS = join(CARPETA, "datos.json");
 // Fijas de las pruebas: nunca se usan fuera de ellas.

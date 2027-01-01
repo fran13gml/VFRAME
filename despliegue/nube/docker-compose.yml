@@ -42,6 +42,8 @@ services:
       VFRAME_RUNTIME_INTERNO: http://vista:3000
       VFRAME_DISENO_SECRETO: ${VFRAME_SECRETO_VISTA:?falta VFRAME_SECRETO_VISTA en .env}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Publicar al runtime de producción de este mismo compose por la red interna (destino http://app:3000).
+      VFRAME_DESTINOS_INTERNOS: app
     # El vServer está en esta misma máquina (importar el esquema, probar la conexión).
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -74,6 +76,32 @@ services:
     expose:
       - "3000"
 
+  app:
+    # Runtime de PRODUCCIÓN (PUBLICAR-Y-DESPLEGAR.md): sirve solo lo publicado desde el editor, en app.DOMINIO.
+    # Una app por runtime. La conexión con Velneo de producción está en produccion.env, solo en este servidor.
+    image: ghcr.io/fran13gml/velella-runtime:${VFRAME_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      VFRAME_PUBLICADAS: /srv/vframe
+      VFRAME_TOKEN_PUBLICAR: ${APP_TOKEN_PUBLICAR:?falta APP_TOKEN_PUBLICAR en .env}
+      # npm run nube -- clave-publica <espacio>. Vacía: no admite publicaciones hasta ponerla.
+      VFRAME_CLAVE_PUBLICA: ${APP_CLAVE_PUBLICA:-}
+      VFRAME_PREFERENCIAS: /srv/vframe/preferencias
+      VFRAME_AUDITORIA: /srv/vframe/auditoria
+      VFRAME_SESIONES: /srv/vframe/sesiones
+      VFRAME_ORIGENES_PERMITIDOS: app.${DOMINIO}
+    volumes:
+      # Versiones publicadas, sesiones, preferencias y auditoría.
+      - app-datos:/srv/vframe
+      # Conexión de producción con Velneo (VELNEO_URL, claves por rol, VELNEO_CA): fichero de este servidor.
+      - ./produccion.env:/srv/vframe/.env:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 768m
+    cpus: 1.0
+    expose:
+      - "3000"
+
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -92,8 +120,10 @@ services:
     depends_on:
       - editor
       - vista
+      - app
 
 volumes:
   pg-datos:
+  app-datos:
   caddy-datos:
   caddy-config:

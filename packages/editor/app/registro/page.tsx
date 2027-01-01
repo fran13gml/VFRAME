@@ -15,6 +15,8 @@ const ACCIONES: Record<string, string> = {
   "invitacion.usada": "Invitación aceptada",
   conexion: "Conexión de desarrollo cambiada",
   importar: "Apps importadas",
+  publicar: "Versión publicada",
+  activar: "Versión puesta en marcha",
 };
 
 /** El detalle en palabras: nombres de apps, variables y permisos; nunca valores. */
@@ -23,6 +25,8 @@ function detalle(e: EntradaRegistro): string {
   const partes: string[] = [];
   if (typeof d.app === "string") partes.push(`app ${d.app}`);
   if (Array.isArray(d.apps)) partes.push(`apps ${d.apps.join(", ")}`);
+  if (typeof d.version === "number") partes.push(`versión ${d.version}`);
+  if (Array.isArray(d.destinos)) partes.push(`en ${d.destinos.join(", ")}`);
   if (Array.isArray(d.variables)) partes.push(d.variables.join(", "));
   if (typeof d.permiso === "string") partes.push(`permiso ${d.permiso}`);
   if (typeof d.email === "string") partes.push(d.email);
