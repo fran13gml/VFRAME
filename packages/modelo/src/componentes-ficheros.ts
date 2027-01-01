@@ -3,7 +3,7 @@
  *   · «Explorador de disco»: una carpeta del disco del servidor, como el explorador de vClient sobre el SDV;
  *   · «Documentos»: los documentos de la ficha en curso, guardados en una tabla de documentos (DOC_W en vERP) con la
  *     ruta del fichero. Subir, ver, reemplazar y quitar, según los roles de app.json › documentos.
- * Todo pasa por el servidor de VFRAME: tabla, campos, destino y carpeta salen de la definición; del navegador solo
+ * Todo pasa por el servidor de Velella: tabla, campos, destino y carpeta salen de la definición; del navegador solo
  * llegan la ruta dentro de la base del componente y el fichero.
  */
 import { z } from "zod";
@@ -87,7 +87,7 @@ export const ComponenteDocumentos = definirComponente({
     campoFecha: prop.campo({ etiqueta: "Campo de la fecha", de: { propTabla: "tabla" }, grupo: "Campos", ayuda: "Fecha y hora de subida (FCH_HOR)." }),
     campoTitulo: prop.campo({ etiqueta: "Campo del título", de: { propTabla: "tabla" }, grupo: "Campos", ayuda: "Lo que se enseña (NAME). Al subir, el nombre del fichero sin extensión." }),
     campoOrigen: prop.campo({ etiqueta: "Campo del nombre original", de: { propTabla: "tabla" }, grupo: "Campos", avanzada: true, ayuda: "En vClient, la senda local de la que se subió (FIC_SND). En la web, el nombre del fichero." }),
-    valoresAlta: prop.valoresTabla({ etiqueta: "Valores al añadir", propTabla: "tabla", grupo: "Campos", avanzada: true, ayuda: "Campo = fórmula (con #CAMPO de la ficha y $SESION). Tabla, clave y campos del fichero los pone VFRAME." }),
+    valoresAlta: prop.valoresTabla({ etiqueta: "Valores al añadir", propTabla: "tabla", grupo: "Campos", avanzada: true, ayuda: "Campo = fórmula (con #CAMPO de la ficha y $SESION). Tabla, clave y campos del fichero los pone Velella." }),
     destino: prop.destinoFicheros({ etiqueta: "Destino", ayuda: "Vacío = el de por defecto.", grupo: "Almacenamiento" }),
     carpeta: prop.carpetaDisco({ etiqueta: "Carpeta", propDestino: "destino", grupo: "Almacenamiento", ayuda: "Del disco del servidor. Con el gestor documental, vacía." }),
     plantillaRuta: prop.texto({

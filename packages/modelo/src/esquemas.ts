@@ -156,7 +156,7 @@ export const Contexto = z.object({
   /** Palabra de la que se dedujo («EPIS») y quién lo hizo. */
   origen: z.object({ tipo: z.enum(["manual", "plantilla", "ia"]), pista: z.string().optional() }).optional(),
   /**
-   * Lo que VFRAME no ha podido decidir solo: el valor de un filtro que es un dato («qué familia es la de EPIS») o
+   * Lo que Velella no ha podido decidir solo: el valor de un filtro que es un dato («qué familia es la de EPIS») o
    * un campo que hay que crear en Velneo. Mientras haya algo, sus páginas no se publican.
    */
   revisar: z
@@ -179,7 +179,7 @@ export const DominioVocabulario = z.object({
 });
 export type DominioVocabulario = z.infer<typeof DominioVocabulario>;
 
-/** Efecto de una regla de lógica de negocio: lo que VFRAME aplica (y la revisión comprueba) sin IA. */
+/** Efecto de una regla de lógica de negocio: lo que Velella aplica (y la revisión comprueba) sin IA. */
 export const EfectoLogica = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("camposImportan"), campos: z.array(idVelneo).min(1) }),
   z.object({ tipo: z.literal("camposSobran"), campos: z.array(idVelneo).min(1) }),
@@ -193,7 +193,7 @@ export const EfectoLogica = z.discriminatedUnion("tipo", [
 ]);
 export type EfectoLogica = z.infer<typeof EfectoLogica>;
 
-/** Regla de lógica de negocio del desarrollador (CONTEXTOS-DATOS §10): VFRAME la tiene en cuenta al generar. */
+/** Regla de lógica de negocio del desarrollador (CONTEXTOS-DATOS §10): Velella la tiene en cuenta al generar. */
 export const ReglaLogica = z.object({
   id: z.string().regex(/^[a-z][a-zA-Z0-9_]*$/),
   texto: z.string().min(1).max(500),
@@ -285,7 +285,7 @@ export const App = z.object({
   contextos: z.record(idNodo, Contexto).optional(),
   /** Ampliación del vocabulario de negocio (dominio → pistas, campos típicos y contrarios). */
   vocabulario: z.record(idNodo, DominioVocabulario).optional(),
-  /** Lógica de negocio del desarrollador: reglas que VFRAME tiene en cuenta al generar y revisar. */
+  /** Lógica de negocio del desarrollador: reglas que Velella tiene en cuenta al generar y revisar. */
   logica: z.array(ReglaLogica).optional(),
   /** Comandos propios: secuencias de comandos con parámetros, que se usan como uno más («Comando propio»). */
   comandos: z.lazy(() => z.record(idMayusculas, ComandoPropio)).optional(),

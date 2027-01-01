@@ -4,7 +4,7 @@ import { MiCuenta } from "@/componentes/acceso";
 import { enNube, exigirPagina } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Mi cuenta · VFRAME" };
+export const metadata = { title: "Mi cuenta · Velella" };
 
 export default async function PaginaCuenta() {
   if (!enNube()) redirect("/");

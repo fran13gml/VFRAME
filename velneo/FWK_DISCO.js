@@ -1,4 +1,4 @@
-// FWK_DISCO — disco del servidor para VFRAME (claude/DISCO-VIRTUAL.md).
+// FWK_DISCO — disco del servidor para Velella (claude/DISCO-VIRTUAL.md).
 //
 // Proceso JavaScript de Velneo 38 que corre en el vServer (3.er plano, lanzado por la API de instancia). Lee y escribe
 // en la SENDA FÍSICA de las carpetas compartidas declaradas abajo, y pasa los ficheros a/desde la tabla FWK_DISCO_TMP,
@@ -10,15 +10,15 @@
 //   - Variables locales (no privadas):
 //       OPERACION, RUTA, DESTINO, TOKEN, RESULTADO, ERROR  (alfanuméricas)
 //       MAXIMO                                              (numérica: máximo de entradas al listar; 0 = 500)
-//   - Rellenar CARPETAS con las carpetas compartidas que VFRAME puede usar y su senda física (la de vAdmin).
-//   - Permitido solo en el perfil de la ruta que usa VFRAME.
+//   - Rellenar CARPETAS con las carpetas compartidas que Velella puede usar y su senda física (la de vAdmin).
+//   - Permitido solo en el perfil de la ruta que usa Velella.
 //
 // OPERACION: carpetas · listar · atributos · bajar · subir · mover · borrar · crearDirectorio · entorno
 // RUTA:      «CARPETA/sub/fichero.pdf» (empieza por el nombre de la carpeta compartida, como en el SDV)
 // RESULTADO: JSON. ERROR: vacío si va bien.
 //
 // Seguridad: solo se toca lo que hay dentro de las carpetas de CARPETAS. Nunca rutas absolutas, «..», «\» ni
-// caracteres de control: lo que pida quien llama no puede salirse de ellas. Los permisos por rol los pone VFRAME.
+// caracteres de control: lo que pida quien llama no puede salirse de ellas. Los permisos por rol los pone Velella.
 // Escrito en ES5 (motor de scripts de Velneo). Lo marcado [VALIDAR] se comprueba con el sondeo 9.
 
 importClass("VFile");
@@ -79,7 +79,7 @@ function resolver(ruta, permitirRaiz) {
   }
   if (!limpias.length && !permitirRaiz) fallo("La ruta apunta a la carpeta, no a un fichero");
   var base = CARPETAS[carpeta].replace(/\/+$/, "");
-  if (esDeInstancias(base)) fallo("La carpeta " + carpeta + " tiene ficheros de instancias de Velneo: VFRAME no la usa (DISCO-VIRTUAL.md §8.3)");
+  if (esDeInstancias(base)) fallo("La carpeta " + carpeta + " tiene ficheros de instancias de Velneo: Velella no la usa (DISCO-VIRTUAL.md §8.3)");
   var relativa = limpias.join("/");
   return { carpeta: carpeta, relativa: relativa, ruta: carpeta + (relativa ? "/" + relativa : ""), fisica: base + (relativa ? "/" + relativa : ""), base: base };
 }
@@ -160,7 +160,7 @@ function fichaPorToken(token) {
 }
 
 // Borra la ficha de paso: transacción corta que se abre, bloquea, borra y se cierra aquí mismo (nunca un bloqueo
-// que quede abierto mientras se escribe el disco). Si no se puede, la purga de VFRAME la recoge.
+// que quede abierto mientras se escribe el disco). Si no se puede, la purga de Velella la recoge.
 function borrarPorToken(token) {
   try {
     theRoot.beginTrans("VFRAME borrar ficha de paso");

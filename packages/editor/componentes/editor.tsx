@@ -1,5 +1,5 @@
 "use client";
-import { SimboloVframe } from "./marca";
+import { SimboloVelella } from "./marca";
 import { notaSaludActual, Salud } from "./salud";
 import { BotonBuscar, Buscador, esVistaDePagina, nombreVista } from "./proyecto";
 import { BotonIA } from "./ia";
@@ -175,7 +175,7 @@ function Barra(p: { origen: string; sesion?: InfoSesion | null }) {
       <div className="marca-vframe">
         {/* Enlace normal (no de Next): si hay cambios sin guardar, el navegador pregunta antes de salir. */}
         <a href="/" className="volver-apps" title="Volver a la lista de apps">
-          <SimboloVframe tam={22} fondo="oscuro" /> VFRAME
+          <SimboloVelella tam={22} fondo="oscuro" /> VELELLA
         </a>
         <span className="barra-app">{e.app.app.nombre}</span>
       </div>

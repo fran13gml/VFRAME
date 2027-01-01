@@ -1,4 +1,4 @@
-# VFRAME — Publicar y desplegar (modo directo)
+# Velella — Publicar y desplegar (modo directo)
 
 > Estado: **implementado el 2026-12-19** (v1). Primer destino: el VPS de Contabo, junto al vServer.
 > Se apoya en `ARQUITECTURA-AGENTE-NUBE.md` (§6 manifiesto, §10 publicar, §11 orden: modo directo primero), `VERSIONADO.md` y `VISION-PRODUCTO.md` §10 (Ubuntu, puertos, Caddy).
@@ -77,9 +77,9 @@ VFRAME_PUBLICADAS/            (en Docker: /srv/vframe = despliegue/datos)
 **Requisitos:** Docker con el plugin compose, un **dominio** apuntando a la IP del VPS (p. ej. `app.midominio.es`), y los puertos 80 y 443 libres. El vServer usa hoy el 443 para la API.
 
 1. **vServer a un puerto interno.** En vAdmin, mueve el servicio HTTPS de la API (ruta `/fwk_api`) del 443 a **4443**. Cierra el 4443 en el cortafuegos hacia fuera (`ufw deny 4443`): solo lo usa esta máquina. **[VALIDAR]** si Velneo permite un host sin SSL solo en localhost; si se puede, mejor.
-2. **Código y configuración** (en `/opt/vframe`):
+2. **Código y configuración** (en `/opt/velella`):
    ```bash
-   git clone https://github.com/fran13gml/VFRAME.git /opt/vframe && cd /opt/vframe/despliegue
+   git clone https://github.com/fran13gml/VFRAME.git /opt/velella && cd /opt/velella/despliegue
    cp vframe.env.ejemplo vframe.env
    openssl rand -base64 36        # → VFRAME_TOKEN_PUBLICAR en vframe.env
    # VFRAME_CLAVE_PUBLICA: editor → Publicar → «Clave pública para el servidor»
@@ -99,7 +99,7 @@ VFRAME_PUBLICADAS/            (en Docker: /srv/vframe = despliegue/datos)
    ```
    Caddy obtiene el certificado solo. `https://app.midominio.es/api/salud` dará 503 hasta la primera publicación.
 5. **Publicar desde el editor:** Publicar → Añadir destino (`produccion`, `https://app.midominio.es`, el token) → nota → «Publicar versión 1».
-6. **Actualizar VFRAME en el servidor** (runtime nuevo): `git pull && DOMINIO=… docker compose up -d --build`. Las versiones, sesiones y preferencias están en `datos/` y no se pierden.
+6. **Actualizar Velella en el servidor** (runtime nuevo): `git pull && DOMINIO=… docker compose up -d --build`. Las versiones, sesiones y preferencias están en `datos/` y no se pierden.
 7. **Copia de seguridad:** la carpeta `datos/` (contiene las claves de Velneo: cifrada y fuera del VPS).
 
 ## 7. Pendiente y deuda

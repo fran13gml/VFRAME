@@ -2,7 +2,7 @@
  * Comandos de objetos y ventanas (OBJETOS-Y-VENTANAS.md). Dos niveles sobre el mismo motor:
  *   · Velneo, idéntico: Crear manejador de objeto, Set / Get variable local de objeto, Añadir ficha o lista al
  *     objeto, Disparar objeto.
- *   · VFRAME: «Abrir objeto» en un paso, con entradas, salidas y ramas (si acepta, si cancela, al recibir).
+ *   · Velella: «Abrir objeto» en un paso, con entradas, salidas y ramas (si acepta, si cancela, al recibir).
  * Dentro de la página abierta: Aceptar, Cancelar la ventana y Emitir (avisar sin cerrar).
  * Un objeto es una página (en ventana, panel o vista), un proceso o una búsqueda de Velneo.
  */

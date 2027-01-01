@@ -566,7 +566,7 @@ function PanelInsertables(p: { pestana: Pestana; filtro: string; ins: Insertable
         </button>
       ))}
       <div className="lateral-vacio">
-        Como en Velneo: si mezclas operadores de distinto nivel (por ejemplo <code>&</code> con <code>=</code>) pon paréntesis. Si se te olvidan, VFRAME te propone dónde.
+        Como en Velneo: si mezclas operadores de distinto nivel (por ejemplo <code>&</code> con <code>=</code>) pon paréntesis. Si se te olvidan, Velella te propone dónde.
       </div>
     </>
   );

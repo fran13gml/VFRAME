@@ -1,9 +1,9 @@
-# La nube de VFRAME en un VPS (NUBE-MINIMA.md §9): PostgreSQL + editor + vista previa + Caddy (HTTPS).
+# La nube de Velella en un VPS (NUBE-MINIMA.md §9): PostgreSQL + editor + vista previa + Caddy (HTTPS).
 # Las imágenes las construye la CI (ghcr.io/fran13gml/…): aquí no se compila nada.
 #   cp nube.env.ejemplo nube.env   (y rellénalo: guía en despliegue/nube/README.md)
 #   docker compose pull && docker compose up -d
 # Límites de memoria y CPU: el vServer de Velneo comparte la máquina y no puede quedarse sin recursos.
-name: vframe-nube
+name: velella-nube
 
 services:
   postgres:
@@ -27,7 +27,7 @@ services:
       retries: 10
 
   editor:
-    image: ghcr.io/fran13gml/vframe-editor:${VFRAME_VERSION:-latest}
+    image: ghcr.io/fran13gml/velella-editor:${VFRAME_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -51,7 +51,7 @@ services:
       - "3000"
 
   vista:
-    image: ghcr.io/fran13gml/vframe-runtime:${VFRAME_VERSION:-latest}
+    image: ghcr.io/fran13gml/velella-runtime:${VFRAME_VERSION:-latest}
     restart: unless-stopped
     environment:
       # Vista previa de la nube: cada sesión pide su vista al editor por la red interna (lib/vista-remota.ts).

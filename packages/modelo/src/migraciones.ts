@@ -74,7 +74,7 @@ export function migrarApp(
     return resultado;
   }
   if (compararVersiones(version, actual) > 0) {
-    resultado.error = `La app usa el formato ${version}, más nuevo que el que entiende esta versión de VFRAME (${actual}). Actualiza VFRAME.`;
+    resultado.error = `La app usa el formato ${version}, más nuevo que el que entiende esta versión de Velella (${actual}). Actualiza Velella.`;
     return resultado;
   }
 

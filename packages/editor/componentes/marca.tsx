@@ -1,5 +1,5 @@
 /**
- * Símbolo y logotipo de VFRAME (IDENTIDAD-VFRAME.md §2–3).
+ * Símbolo y logotipo de Velella (IDENTIDAD-VFRAME.md §2–3).
  * Tres piezas iguales: dos esquinas de selección y la V (la misma esquina girada 135°).
  * El grueso crece al encoger para que aguante en tamaños pequeños.
  */
@@ -13,13 +13,13 @@ export function grosorSimbolo(tam: number): number {
   return 12;
 }
 
-export function SimboloVframe(p: { tam?: number; fondo?: "oscuro" | "claro"; titulo?: string }) {
+export function SimboloVelella(p: { tam?: number; fondo?: "oscuro" | "claro"; titulo?: string }) {
   const tam = p.tam ?? 22;
   const oscuro = (p.fondo ?? "oscuro") === "oscuro";
   const g = grosorSimbolo(tam);
   return (
     <svg
-      className="simbolo-vframe"
+      className="simbolo-velella"
       width={tam}
       height={tam}
       viewBox="0 0 120 120"

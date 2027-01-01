@@ -2,7 +2,7 @@
 # Restaurar una copia (copia.sh). Necesita tu clave PRIVADA de age (cópiala al VPS solo para esto y bórrala después).
 #   ./restaurar.sh --listar
 #   ./restaurar.sh --prueba vframe-2027-01-05.dump.age clave-age.txt   → la restaura en una base APARTE y cuenta filas
-#   ./restaurar.sh --de-verdad vframe-2027-01-05.dump.age clave-age.txt → SUSTITUYE la base de VFRAME (para el editor antes)
+#   ./restaurar.sh --de-verdad vframe-2027-01-05.dump.age clave-age.txt → SUSTITUYE la base de Velella (para el editor antes)
 set -euo pipefail
 cd "$(dirname "$0")"
 set -a; source ./copias.env; set +a
@@ -21,7 +21,7 @@ case "$modo" in
     docker compose exec -T postgres psql -U vframe -d vframe -qc "DROP DATABASE vframe_prueba_restaurar"
     echo "La copia se restaura bien." ;;
   --de-verdad)
-    read -r -p "Esto SUSTITUYE la base de datos de VFRAME por la copia ${fichero}. Escribe SÍ para seguir: " ok
+    read -r -p "Esto SUSTITUYE la base de datos de Velella por la copia ${fichero}. Escribe SÍ para seguir: " ok
     [ "$ok" = "SÍ" ] || exit 1
     docker compose stop editor vista
     bajar | docker compose exec -T postgres pg_restore -U vframe -d vframe --clean --if-exists

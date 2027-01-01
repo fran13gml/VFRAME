@@ -87,7 +87,7 @@ export function problemasPorLinea(problemas: readonly ProblemaUbicado[], pagina:
 }
 
 /** «Dónde corre» en palabras. */
-export const DONDE_CORRE = { navegador: "En el navegador", servidor: "En el servidor de VFRAME", velneo: "En Velneo", agente: "En el agente" } as const;
+export const DONDE_CORRE = { navegador: "En el navegador", servidor: "En el servidor de Velella", velneo: "En Velneo", agente: "En el agente" } as const;
 
 /** ¿El comando es nuevo (no existe en Velneo)? */
 export const esNuevoWeb = (cmd: string) => buscarComando(cmd)?.velneo === null;

@@ -1,5 +1,5 @@
-# Runtime de producción de VFRAME (PUBLICAR-Y-DESPLEGAR.md). Sirve solo las versiones publicadas desde el editor.
-#   docker build -f despliegue/runtime.Dockerfile -t vframe-runtime .
+# Runtime de producción de Velella (PUBLICAR-Y-DESPLEGAR.md). Sirve solo las versiones publicadas desde el editor.
+#   docker build -f despliegue/runtime.Dockerfile -t velella-runtime .
 # Se configura con variables de entorno (ver despliegue/vframe.env.ejemplo) y un volumen en /srv/vframe.
 
 FROM node:22-bookworm-slim AS construir

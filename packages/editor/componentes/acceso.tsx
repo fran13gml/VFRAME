@@ -42,7 +42,7 @@ import {
   accionUsarEnlaceClave,
 } from "@/app/acciones-cuenta";
 import type { Miembro, Permiso } from "@/lib/auth/cuentas";
-import { SimboloVframe } from "./marca";
+import { SimboloVelella } from "./marca";
 
 const NOMBRES: Record<Permiso, string> = {
   propietario: "Propietario",
@@ -70,7 +70,7 @@ function Tarjeta(p: { titulo: string; sub?: ReactNode; children: ReactNode }) {
     <div className="acceso">
       <main className="acceso-tarjeta">
         <div className="marca-vframe acceso-marca">
-          <SimboloVframe tam={26} fondo="claro" /> VFRAME
+          <SimboloVelella tam={26} fondo="claro" /> VELELLA
         </div>
         <h1>{p.titulo}</h1>
         {p.sub && <p className="acceso-sub">{p.sub}</p>}

@@ -1,4 +1,4 @@
-// FWK_SONDEO_TRIGGERS — sondeo 11 de VFRAME: qué triggers (eventos de tabla) tiene cada tabla y qué hacen.
+// FWK_SONDEO_TRIGGERS — sondeo 11 de Velella: qué triggers (eventos de tabla) tiene cada tabla y qué hacen.
 //
 // Proceso JavaScript de Velneo 38, de PRUEBA. Devuelve ESTRUCTURA, nunca datos de negocio:
 // por tabla, sus triggers con su id, nombre, propiedades (momento: antes/tras alta, modificación, baja…),

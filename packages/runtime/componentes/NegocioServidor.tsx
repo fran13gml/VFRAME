@@ -177,7 +177,7 @@ export async function Actividad({ nodo, ctx, estado }: Props) {
   const reg = ctx.formulario?.registro ?? null;
   const clave = ctx.formulario?.clave;
   const entradas: EntradaActividad[] = [];
-  // Cambios: la auditoría de VFRAME de esta ficha (solo nombres de campos, nunca valores).
+  // Cambios: la auditoría de Velella de esta ficha (solo nombres de campos, nunca valores).
   if (p.cambios !== false && tabla && clave !== null && clave !== undefined && !ctx.diseno) {
     const d = destinoAuditoria();
     const nombreCampo = (c: string) => tabla.campos.find((x) => x.id === c)?.nombre ?? c;

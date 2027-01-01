@@ -211,7 +211,7 @@ export function manejadorATs(id: string, m: Manejador, o: OpcionesTs = {}): stri
   const cabecera = [
     `// Manejador ${id}${m.nombre ? ` · ${m.nombre}` : ""}`,
     ...(o.conexiones?.length ? [`// Conectado a: ${o.conexiones.join(", ")}`] : ["// (sin conectar)"]),
-    "// Generado por VFRAME a partir de los comandos: es de solo lectura. Lo que se ejecuta son los comandos.",
+    "// Generado por Velella a partir de los comandos: es de solo lectura. Lo que se ejecuta son los comandos.",
   ];
   const cuerpo = bloque(m.instrucciones, "  ");
   return [

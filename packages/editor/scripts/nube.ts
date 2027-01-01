@@ -1,5 +1,5 @@
 /**
- * Herramientas de la nube de VFRAME (NUBE-MINIMA.md N1.2 y N1.4). Uso:
+ * Herramientas de la nube de Velella (NUBE-MINIMA.md N1.2 y N1.4). Uso:
  *
  *   npm run nube -w @velneo-builder/editor -- migrar                    (VFRAME_BD_URL_DUENO)
  *   npm run nube -w @velneo-builder/editor -- espacio "Mi empresa"      → imprime el id del espacio

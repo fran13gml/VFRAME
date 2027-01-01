@@ -5,6 +5,25 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-01 · El producto pasa a llamarse Velella (de TentaCode)
+
+- **Decisión de Frankie:** VFRAME se llama **Velella** y es un producto de **TentaCode**, la empresa de Frankie y Juanjo. Motivo: VFRAME coincidía con otros productos y con un término técnico muy común. Detalles en IDENTIDAD-VFRAME.md §0.
+- **Cambiado, lo que se ve:**
+  - textos del editor y del runtime, títulos de página y logotipo («VELELLA»);
+  - el emisor del segundo factor en la app de códigos; solo afecta a las altas nuevas;
+  - el nombre del tema por defecto y los mensajes de las piezas de Velneo;
+  - README y guías; ficheros de marca `docs/marca/velella-*.svg`; componente `SimboloVelella`.
+- **Imágenes:** `ghcr.io/fran13gml/velella-editor` y `velella-runtime`. El compose pasa a `velella-nube` y la ruta de instalación a `/opt/velella`.
+- **Sin cambiar** (nombres internos, para no migrar instalaciones):
+  - variables `VFRAME_*`, cookies, papeles de PostgreSQL y carpetas `.vframe/` y `VFRAME-apps`;
+  - paquetes `@velneo-builder/*`;
+  - la carpeta compartida `VFRAME` del disco de pruebas de Velneo y los nombres de transacción de `FWK_DISCO.js`.
+- **Pendiente (Frankie):**
+  - renombrar el repositorio en GitHub (redirige el nombre antiguo);
+  - comprobar en TMview las marcas Velella y TentaCode;
+  - pedir la certificación negativa de TentaCode;
+  - dominio.
+
 ## 2026-12-31 · Nube N1.4: vista previa por sesión, certificado por conexión, imágenes en ghcr.io y despliegue en el VPS
 
 - **Decidido (Frankie):** dominio propio (`editor.` y `vista.`, más adelante `app.`) y copias en Contabo Object Storage.

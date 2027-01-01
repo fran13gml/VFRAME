@@ -24,7 +24,7 @@ export const PaginaPlan = z.object({
   /** Tabla de Velneo (listas y fichas; en los paneles, la principal si la hay). */
   tabla: z.string().regex(/^[A-Za-z0-9_]+$/).optional(),
   /**
-   * Solo una parte de la tabla (CONTEXTOS-DATOS.md): «EPIS» en «Artículos de EPIS». Al generar, VFRAME deduce el
+   * Solo una parte de la tabla (CONTEXTOS-DATOS.md): «EPIS» en «Artículos de EPIS». Al generar, Velella deduce el
    * contexto (o usa uno de la app con ese id) y la página lo declara.
    */
   de: z.string().max(80).optional(),
@@ -77,7 +77,7 @@ export const CampoNuevoPlan = z.object({
 export type CampoNuevoPlan = z.infer<typeof CampoNuevoPlan>;
 
 /**
- * Tabla que hay que crear en Velneo para el plan (la IA la define cuando no existe ninguna que sirva). VFRAME la
+ * Tabla que hay que crear en Velneo para el plan (la IA la define cuando no existe ninguna que sirva). Velella la
  * convierte en una tarea paso a paso para vDevelop; cuando aparece en el esquema, sus páginas se generan.
  */
 export const TablaNuevaPlan = z.object({

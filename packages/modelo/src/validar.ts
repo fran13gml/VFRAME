@@ -44,7 +44,7 @@ import { formula, PROPIEDADES_FILTRO_PANEL, RAICES_CONTEXTO } from "./valores.js
 export const RUTAS_RESERVADAS = ["entrar", "salir", "api", "_next", "_formulario"];
 
 
-/** Variable que VFRAME rellena en los procesos con el usuario de la sesión. */
+/** Variable que Velella rellena en los procesos con el usuario de la sesión. */
 export const VARIABLE_USUARIO = "FWK_USUARIO";
 
 /** Tipos de campo que la ficha muestra sin editar (de momento). */
@@ -234,7 +234,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
   for (const p of c.paginas) {
     if (esFormulario(p)) continue;
     const primera = p.ruta.split("/")[1];
-    if (primera && RUTAS_RESERVADAS.includes(primera)) err(`paginas/${p.id}.json › ruta`, `La ruta /${primera} la usa VFRAME (${RUTAS_RESERVADAS.map((r) => "/" + r).join(", ")})`);
+    if (primera && RUTAS_RESERVADAS.includes(primera)) err(`paginas/${p.id}.json › ruta`, `La ruta /${primera} la usa Velella (${RUTAS_RESERVADAS.map((r) => "/" + r).join(", ")})`);
   }
   if (esquema && c.app.login) {
     for (const pr of ["FWK_LOGIN_INICIO", "FWK_LOGIN", "FWK_SESION_VALIDA"]) {
@@ -1822,7 +1822,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
             case "argumentos": {
               const pr = procesos.get(String(i[meta.editor.propProceso] ?? ""));
               for (const [a, x] of Object.entries((v as Record<string, unknown>) ?? {})) {
-                if (a === VARIABLE_USUARIO) err(`${dk} › ${a}`, `${VARIABLE_USUARIO} lo rellena VFRAME con el usuario de la sesión: quítalo`);
+                if (a === VARIABLE_USUARIO) err(`${dk} › ${a}`, `${VARIABLE_USUARIO} lo rellena Velella con el usuario de la sesión: quítalo`);
                 else if (pr && !pr.variables.some((y) => y.id === a)) err(`${dk} › ${a}`, `${pr.id} no tiene la variable ${a}`);
                 validarValor(x, `${dk} › ${a}`, e.tabla, e.resultados, e.locales);
               }

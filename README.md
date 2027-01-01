@@ -82,11 +82,11 @@ npm run editor
 
 Abre **http://127.0.0.1:3100**. Arranca a la vez el editor y el runtime de la vista previa (:3000).
 
-- **Tus apps** viven en una carpeta de trabajo separada del código de VFRAME: `C:\VFRAME-apps` por defecto
+- **Tus apps** viven en una carpeta de trabajo separada del código de Velella: `C:\VFRAME-apps` por defecto
   (otra con `$env:VFRAME_APPS = "D:\mis-apps"`). Una carpeta por app con su `app.json`, `paginas/`,
   `esquema.lock.json` y `.env` (la conexión; no se sube a git).
 - **Nueva app**: conexión de desarrollo (dirección de la ruta «Apirest instancia» + clave + «Probar conexión»;
-  casilla «Certificado propio del vServer» si hace falta), nombre y crear. VFRAME crea la carpeta, guarda la
+  casilla «Certificado propio del vServer» si hace falta), nombre y crear. Velella crea la carpeta, guarda la
   clave en su `.env`, lee el esquema de Velneo y abre el editor con una página «Inicio» en blanco.
 - **Añadir una app existente**: copia a la carpeta de trabajo una app de otra carpeta (por ejemplo
   `C:\VFRAME\ejemplos\articulos`, con su `.env` y su esquema); el original no se toca.

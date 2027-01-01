@@ -1,8 +1,8 @@
 #!/bin/bash
-# Copia de seguridad de la nube de VFRAME (NUBE-MINIMA.md §9): volcado de PostgreSQL, CIFRADO con tu clave pública
+# Copia de seguridad de la nube de Velella (NUBE-MINIMA.md §9): volcado de PostgreSQL, CIFRADO con tu clave pública
 # de age y subido a Contabo Object Storage. Se guardan 14 diarias y 8 semanales (las del domingo).
 # Sin ficheros temporales: el volcado va cifrado directamente a la nube.
-#   Cada noche (crontab -e):  17 3 * * * /opt/vframe/despliegue/nube/copia.sh >> /var/log/vframe-copias.log 2>&1
+#   Cada noche (crontab -e):  17 3 * * * /opt/velella/despliegue/nube/copia.sh >> /var/log/vframe-copias.log 2>&1
 set -euo pipefail
 cd "$(dirname "$0")"
 set -a; source ./copias.env; set +a

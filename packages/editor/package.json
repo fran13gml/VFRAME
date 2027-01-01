@@ -2,7 +2,7 @@
   "name": "@velneo-builder/editor",
   "version": "0.1.0",
   "private": true,
-  "description": "Editor de apps VFRAME (local por ahora): árbol, propiedades por declaración, problemas y vista previa en vivo",
+  "description": "Editor de apps Velella (local por ahora): árbol, propiedades por declaración, problemas y vista previa en vivo",
   "type": "module",
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3100",

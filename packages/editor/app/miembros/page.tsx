@@ -4,7 +4,7 @@ import { Miembros } from "@/componentes/acceso";
 import { enNube, exigirPagina } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Miembros · VFRAME" };
+export const metadata = { title: "Miembros · Velella" };
 
 export default async function PaginaMiembros() {
   if (!enNube()) redirect("/");

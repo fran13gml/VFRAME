@@ -1,5 +1,5 @@
 /**
- * Ficheros en el servidor de VFRAME (DISCO-VIRTUAL.md): habla con FWK_DISCO (disco del servidor) o con los procesos
+ * Ficheros en el servidor de Velella (DISCO-VIRTUAL.md): habla con FWK_DISCO (disco del servidor) o con los procesos
  * del gestor documental, y mueve los ficheros por la tabla temporal (FWK_DISCO_TMP):
  *   · subir:  bytes → alta en la tabla temporal (base64) → proceso «subir» con su TOKEN → el proceso borra la ficha;
  *   · bajar:  proceso «bajar» con un TOKEN nuevo → ficha en la tabla temporal → su campo FICHERO en streaming al

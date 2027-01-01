@@ -1,13 +1,13 @@
-# Marca de VFRAME
+# Marca de Velella
 
 Ficheros del símbolo y del logotipo. Las normas completas están en el documento del proyecto `IDENTIDAD-VFRAME.md`.
 
 | Fichero | Uso |
 |---|---|
-| `vframe-simbolo-claro.svg` | Símbolo sobre fondo claro (esquinas grafito, V coral #E8532F) |
-| `vframe-simbolo-oscuro.svg` | Símbolo sobre grafito o tinta (esquinas papel, V coral #FF6B4A) |
-| `vframe-icono-app.svg` | Icono de app (512 px, fondo grafito) |
-| `vframe-logo-claro.svg` | Logotipo horizontal sobre claro (el texto usa Space Grotesk; para imprenta, convertir a contornos) |
+| `velella-simbolo-claro.svg` | Símbolo sobre fondo claro (esquinas grafito, V coral #E8532F) |
+| `velella-simbolo-oscuro.svg` | Símbolo sobre grafito o tinta (esquinas papel, V coral #FF6B4A) |
+| `velella-icono-app.svg` | Icono de app (512 px, fondo grafito) |
+| `velella-logo-claro.svg` | Logotipo horizontal sobre claro (el texto usa Space Grotesk; para imprenta, convertir a contornos) |
 
 El favicon del editor está en `packages/editor/app/icon.svg` (grueso 16 para que aguante a 16–32 px).
 

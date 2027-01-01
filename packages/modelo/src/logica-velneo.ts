@@ -38,7 +38,7 @@ export function resumenLogica(e: EsquemaLock | null, t: TablaEsquema): string {
 
 /**
  * Valores de una ficha nueva sacados del CONTENIDO INICIAL de cada campo en Velneo (p. ej. FCH = currentDate()).
- * Se evalúan con el lenguaje de fórmulas de VFRAME (sintaxis de Velneo); los textos "entre comillas dobles" de
+ * Se evalúan con el lenguaje de fórmulas de Velella (sintaxis de Velneo); los textos "entre comillas dobles" de
  * Velneo se pasan a comillas simples. Lo que no se sabe evaluar (variables globales con proyecto, fun:…) se deja
  * vacío: lo pondrá Velneo si lo aplica al dar de alta. Nunca tumba la ficha.
  */
@@ -51,7 +51,7 @@ export function valoresIniciales(t: TablaEsquema | undefined, ctx: ContextoValor
       const v = evaluarValor(f, ctx);
       if (v !== null && v !== "" && typeof v !== "object") r[c.id] = v;
     } catch {
-      /* fórmula que VFRAME no sabe evaluar: se deja a Velneo */
+      /* fórmula que Velella no sabe evaluar: se deja a Velneo */
     }
   }
   return r;

@@ -4,7 +4,7 @@
  * Regla de prioridad (FORMULAS.md F1): una cadena de operaciones SIN paréntesis solo puede mezclar operadores
  * del MISMO nivel. Si mezcla niveles (p. ej. `2 + 3 * 4` o `#A > 1 & #B < 2`) es ambigua: se rechaza y se
  * propone la versión con paréntesis según el orden de Velneo (de izquierda a derecha). Así cualquier fórmula
- * aceptada da el mismo resultado en Velneo, en VFRAME y en matemáticas.
+ * aceptada da el mismo resultado en Velneo, en Velella y en matemáticas.
  */
 import { analizarLexico, ErrorFormula, type Pieza } from "./lexico.js";
 

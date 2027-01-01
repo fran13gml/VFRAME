@@ -4,7 +4,7 @@
  * Un contexto es un subconjunto de una tabla con nombre propio y su perfil de campos («Artículos de EPIS» = ART_M
  * con ES_EPI = true; importan talla y norma, sobran PVP y tarifa). Se DEDUCE de la estructura (nombres de campos,
  * índices, búsquedas, valores de las estáticas) y de un vocabulario genérico de ERP, sin datos de negocio: lo puede
- * hacer VFRAME solo y lo puede ver la IA. Lo que no se puede deducir (el valor de un filtro que es un dato, o un campo
+ * hacer Velella solo y lo puede ver la IA. Lo que no se puede deducir (el valor de un filtro que es un dato, o un campo
  * que no existe) queda en `revisar`.
  */
 import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
@@ -340,8 +340,8 @@ export function pasosCampoContexto(c: Contexto, campo: string, indice: string | 
     indice ? `Nuevo índice ${indice}: «Acepta repetidas», partes ${campo}${nombre ? ` + ${nombre}` : ""}. Así la lista de «${c.nombre}» filtra y ordena rápido.` : `Un índice con la parte ${campo} para filtrar rápido.`,
     `Marca «Acceso web» en el campo (si no, la API no lo publica).`,
     `En vAdmin, en el perfil de seguridad de ${roles.length ? `cada rol que lo use (${roles.join(", ")})` : "cada rol que lo use"}: lectura y modificación de ${c.tabla}.${campo}.`,
-    "Guarda el proyecto: el editor de VFRAME lo ve solo y el contexto deja de estar en espera.",
-    `Luego marca los registros que son de «${c.nombre}»: VFRAME te genera la página «Clasificar ${c.nombre.toLowerCase()}» (o, si conoces la regla, te da el JS de un proceso que los marca de una vez).`,
+    "Guarda el proyecto: el editor de Velella lo ve solo y el contexto deja de estar en espera.",
+    `Luego marca los registros que son de «${c.nombre}»: Velella te genera la página «Clasificar ${c.nombre.toLowerCase()}» (o, si conoces la regla, te da el JS de un proceso que los marca de una vez).`,
   ];
 }
 
@@ -429,7 +429,7 @@ export function paginaClasificar(id: string, c: Contexto, t: TablaEsquema, campo
 // ---------------------------------------------------------------- lógica de negocio: proponer el efecto de una frase
 
 /**
- * Lo que VFRAME entiende de una regla escrita en frases (CONTEXTOS-DATOS §10.3), sin IA: campos que nombra (por id o
+ * Lo que Velella entiende de una regla escrita en frases (CONTEXTOS-DATOS §10.3), sin IA: campos que nombra (por id o
  * por nombre), y palabras clave. El desarrollador lo acepta, lo corrige o deja la regla solo como texto.
  */
 export function proponerEfecto(texto: string, t: TablaEsquema | undefined, vocabulario = VOCABULARIO_BASE): ReglaLogica["efecto"] | undefined {

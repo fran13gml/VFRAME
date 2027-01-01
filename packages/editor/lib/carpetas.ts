@@ -1,5 +1,5 @@
 /**
- * Carpeta de trabajo del modo ficheros: dónde viven las apps (una carpeta por app, separada del código de VFRAME).
+ * Carpeta de trabajo del modo ficheros: dónde viven las apps (una carpeta por app, separada del código de Velella).
  * Solo la usa la implementación en ficheros del almacén (`ficheros.ts`) y las piezas que son de ficheros por
  * naturaleza (la vista previa local).
  *

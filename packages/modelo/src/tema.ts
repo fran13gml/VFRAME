@@ -106,17 +106,17 @@ export const textoSobre = (fondo: string) => (contraste(fondo, "#ffffff") >= con
 const NEUTROS_CLAROS = { fondo: "#f6f7f9", superficie: "#ffffff", texto: "#1d2329", suave: "#5f6b76", borde: "#e1e5ea", exito: "#1e7b4c", aviso: "#8a5a00", error: "#b3261e", info: "#1d5fa8" };
 
 export const TEMAS_DE_SERIE: SistemaDiseno[] = [
-  // Por defecto, la identidad de VFRAME (IDENTIDAD-VFRAME.md): menú grafito, cabecera clara y acción en coral fuerte.
+  // Por defecto, la identidad de Velella (IDENTIDAD-VFRAME.md): menú grafito, cabecera clara y acción en coral fuerte.
   {
     id: "vframe",
-    nombre: "VFRAME",
+    nombre: "Velella",
     descripcion: "Grafito y coral: sobrio, claro y con la acción principal bien visible.",
     colores: { claro: { principal: "#c2410c", acento: "#1f2937", ...NEUTROS_CLAROS, fondo: "#f3f4f6", texto: "#111827", suave: "#4b5563", borde: "#e5e7eb" } },
     forma: { radio: 6 },
     cabecera: "superficie",
     menu: "oscuro",
   },
-  { id: "vframe-azul", nombre: "Azul VFRAME", descripcion: "El de antes: claro y neutro, con la cabecera azul.", colores: { claro: { principal: "#185fa5", acento: "#e8590c", ...NEUTROS_CLAROS } } },
+  { id: "vframe-azul", nombre: "Azul Velella", descripcion: "El de antes: claro y neutro, con la cabecera azul.", colores: { claro: { principal: "#185fa5", acento: "#e8590c", ...NEUTROS_CLAROS } } },
   { id: "vframe-campo", nombre: "Campo", descripcion: "Verde natural: agro, granjas, alimentación.", colores: { claro: { principal: "#2f6b3a", acento: "#c58b1b", ...NEUTROS_CLAROS, fondo: "#f5f6f1" } }, forma: { radio: 10 } },
   { id: "vframe-grafito", nombre: "Grafito", descripcion: "Sobrio y serio: despachos, administración.", colores: { claro: { principal: "#2b3440", acento: "#3b82c4", ...NEUTROS_CLAROS } }, forma: { radio: 4, sombra: "ninguna" }, cabecera: "superficie", menu: "oscuro" },
   { id: "vframe-burdeos", nombre: "Burdeos", descripcion: "Cálido y elegante: cárnicas, bodegas, alimentación gourmet.", colores: { claro: { principal: "#7d1f2c", acento: "#b8860b", ...NEUTROS_CLAROS, fondo: "#f8f5f3" } }, tipografia: { titulos: "serif" } },
@@ -173,15 +173,15 @@ export function temaDeApp(t: TemaApp | undefined): TemaParcial {
 }
 
 /**
- * Tema final: base de VFRAME + sistema de diseño (de serie o de la carpeta de trabajo) + retoques de la app.
+ * Tema final: base de Velella + sistema de diseño (de serie o de la carpeta de trabajo) + retoques de la app.
  * `buscar` da un sistema por id (los de serie ya los resuelve esto). Si el sistema no existe, se avisa y se sigue
  * con la base.
  */
 export function resolverTema(t: TemaApp | undefined, buscar: (id: string) => SistemaDiseno | null = () => null): { tema: TemaResuelto; aviso?: string } {
   const id = t?.sistema ?? null;
   const sistema = id ? (TEMAS_DE_SERIE.find((s) => s.id === id) ?? buscar(id)) : null;
-  // Sin sistema: el de VFRAME (el primero). Con sistema: encima del azul de antes, como siempre, para que los
-  // sistemas que no dicen su cabecera o su menú no hereden los de VFRAME.
+  // Sin sistema: el de Velella (el primero). Con sistema: encima del azul de antes, como siempre, para que los
+  // sistemas que no dicen su cabecera o su menú no hereden los de Velella.
   const serie = sistema ? TEMAS_DE_SERIE.find((s) => s.id === "vframe-azul")! : TEMAS_DE_SERIE[0]!;
   const { id: _i, nombre: _n, descripcion: _d, ...base } = sistema ?? serie;
   const p = encima(sistema ? encima(serie, base) : serie, temaDeApp(t));

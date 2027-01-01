@@ -1203,7 +1203,7 @@ function SelectorComando(p: { alElegir: (cmd: string) => void; alCerrar: () => v
   // Al buscar, por relevancia: nombre que empieza igual > nombre > equivalente de Velneo > id > carpeta > descripción.
   const puntos = (d: DeclaracionComando): number => {
     const n = d.nombre.toLowerCase();
-    // El nombre que tuvo en VFRAME (antes de usar el de Velneo): «si» sigue encontrando «If».
+    // El nombre que tuvo en Velella (antes de usar el de Velneo): «si» sigue encontrando «If».
     const alias = (d.alias ?? []).map((a) => a.toLowerCase());
     if (n === f || alias.includes(f)) return 120;
     if (n.startsWith(f)) return 100;

@@ -1,6 +1,6 @@
 /**
  * Almacén de preferencias de usuario (PERSONALIZACION-REJILLA §1): detrás de una interfaz para que en producción
- * las guarde el AGENTE VFRAME (junto al vServer, en casa del cliente). Mientras no exista el agente, un fichero
+ * las guarde el AGENTE Velella (junto al vServer, en casa del cliente). Mientras no exista el agente, un fichero
  * JSON por usuario fuera de la carpeta de la app (para que nunca acabe en git con la definición).
  *   VFRAME_PREFERENCIAS = carpeta (por defecto ~/.vframe/preferencias)
  */

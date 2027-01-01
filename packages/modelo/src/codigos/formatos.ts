@@ -73,7 +73,7 @@ export const ZXING: Record<FormatoLectura, string> = {
   maxicode: "MaxiCode",
 };
 
-/** De lo que devuelve un lector (nativo o ZXing) al nombre de VFRAME. */
+/** De lo que devuelve un lector (nativo o ZXing) al nombre de Velella. */
 export function formatoLeido(nombre: string): FormatoLectura | string {
   const n = nombre.replace(/[\s_-]/g, "").toLowerCase();
   const tabla: Record<string, FormatoLectura> = {

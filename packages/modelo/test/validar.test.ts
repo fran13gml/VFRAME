@@ -182,8 +182,8 @@ describe("login y sesión en el validador", () => {
     e.procesos.push({ id: "FWK_SESION_INICIO", variables: [{ id: "ID_USUARIO", tipo: "string" }, { id: "EMPRESA", tipo: "string" }] });
     const m = validarApp(c, e).map((p) => `${p.nivel}: ${p.mensaje}`);
     expect(m.some((x) => x.includes("$EMPRESA"))).toBe(false);
-    expect(m).toContain("error: FWK_USUARIO lo rellena VFRAME con el usuario de la sesión: quítalo");
-    expect(m.some((x) => x.startsWith("error: La ruta /entrar la usa VFRAME"))).toBe(true);
+    expect(m).toContain("error: FWK_USUARIO lo rellena Velella con el usuario de la sesión: quítalo");
+    expect(m.some((x) => x.startsWith("error: La ruta /entrar la usa Velella"))).toBe(true);
     expect(m).toContain("aviso: El proceso FWK_LOGIN no está en el esquema (créalo en Velneo con acceso web y vuelve a generar el esquema)");
   });
 

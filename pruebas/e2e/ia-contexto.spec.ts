@@ -93,7 +93,7 @@ test("IA sobre un componente: propiedades que cambian, marcado en el lienzo, ver
   await expect(page.locator("[data-propuesta-ia]")).toHaveCount(0);
 });
 
-test("IA en la fórmula: la describe, VFRAME la compila (y corrige), se usa y se explica", async ({ page }) => {
+test("IA en la fórmula: la describe, Velella la compila (y corrige), se usa y se explica", async ({ page }) => {
   await page.goto(`${EDITOR}/app/art`);
   await page.click(".paginas-carpetas .arbol-principal[title^='/articulos']");
   await page.getByRole("tab", { name: /Diseño/ }).click();

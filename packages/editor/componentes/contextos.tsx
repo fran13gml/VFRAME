@@ -1,7 +1,7 @@
 "use client";
 /**
  * Pestaña «Contextos» (CONTEXTOS-DATOS.md): subconjuntos de una tabla con su perfil de campos.
- * - «Nuevo contexto»: tabla + «¿de qué?» («artículos de EPIS») → VFRAME lo deduce de los nombres (puntos y motivos),
+ * - «Nuevo contexto»: tabla + «¿de qué?» («artículos de EPIS») → Velella lo deduce de los nombres (puntos y motivos),
  *   con alternativas. Sin clasificador, propone crear el campo en Velneo (pasos, página para clasificar y JS).
  * - Lo que queda por revisar: elegir el valor de un dato (buscador en Velneo, solo en el editor) o crear el campo.
  * - Perfil de campos: importa / neutro / sobra, con su porqué.

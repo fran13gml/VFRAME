@@ -1,5 +1,5 @@
 "use client";
-import { SimboloVframe } from "./marca";
+import { SimboloVelella } from "./marca";
 /**
  * Pantalla de inicio del editor: tus apps (carpeta de trabajo), «Nueva app» y «Añadir una app existente».
  *
@@ -34,7 +34,7 @@ export function Inicio(p: { apps: ResumenApp[]; carpeta: string; sesion?: InfoSe
     <div className="inicio">
       <header className="inicio-cabecera">
         <div className="marca-vframe">
-          <SimboloVframe tam={24} fondo="claro" /> VFRAME
+          <SimboloVelella tam={24} fondo="claro" /> VELELLA
         </div>
         {p.sesion ? (
           <MenuCuenta sesion={p.sesion} />
@@ -48,7 +48,7 @@ export function Inicio(p: { apps: ResumenApp[]; carpeta: string; sesion?: InfoSe
         <div className="inicio-titulo">
           <div>
             <h1>Tus apps</h1>
-            <p>{p.sesion ? `Las apps del espacio «${p.sesion.espacio}».` : "Cada app es una carpeta con su definición y su conexión con Velneo. El código de VFRAME va aparte."}</p>
+            <p>{p.sesion ? `Las apps del espacio «${p.sesion.espacio}».` : "Cada app es una carpeta con su definición y su conexión con Velneo. El código de Velella va aparte."}</p>
           </div>
           <div className="inicio-botones">
             {/* Añadir desde una carpeta es del modo ficheros; en la nube, las apps se importan (N1.4). */}
@@ -257,7 +257,7 @@ function NuevaApp(p: { carpeta: string; alCerrar: () => void }) {
 
       {paso === 2 && (
         <div className="formulario-asistente">
-          <p>VFRAME va a hacer esto:</p>
+          <p>Velella va a hacer esto:</p>
           <ol className="lista-pasos">
             <li>
               Crear la carpeta <code>{`${p.carpeta}${sep}${id}`}</code>.

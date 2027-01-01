@@ -51,7 +51,7 @@ test.describe("contextos de datos", () => {
     const logica = page.getByRole("region", { name: "Lógica de negocio" });
     await logica.getByLabel("Nueva regla", { exact: true }).fill("Todo artículo lleva la firma de quien lo da de alta");
     await logica.getByLabel("Ámbito de la nueva regla").selectOption("t:ART_M");
-    await expect(logica).toContainText("VFRAME entiende: Lleva un componente: firma");
+    await expect(logica).toContainText("Velella entiende: Lleva un componente: firma");
     await logica.getByRole("button", { name: "Añadir" }).click();
     const regla = logica.locator("[data-regla]").first();
     await expect(regla.getByLabel(/Efecto de la regla/)).toHaveValue("componente");

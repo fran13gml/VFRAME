@@ -1,5 +1,5 @@
 /**
- * Señales (conexiones de evento de Velneo → VFRAME, EVENTOS-Y-CODIGO.md §2). Cada componente declara las suyas
+ * Señales (conexiones de evento de Velneo → Velella, EVENTOS-Y-CODIGO.md §2). Cada componente declara las suyas
  * en su declaración (`senales`); las de la página están aquí.
  */
 export interface DeclaracionSenal {

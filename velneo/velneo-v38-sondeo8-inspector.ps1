@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Sondeo 8 de VFRAME: llama al proceso FWK_INSPECTOR (inspector de esquema) y guarda su resultado.
+  Sondeo 8 de Velella: llama al proceso FWK_INSPECTOR (inspector de esquema) y guarda su resultado.
 
 .DESCRIPTION
   1. OPERACION=huella (rapido): comprueba que el proceso existe, tiene acceso web y responde.

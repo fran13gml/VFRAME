@@ -249,7 +249,7 @@ export function VistaPlan() {
                           <Database size={12} /> Espera a Velneo · {p.plan.tabla}
                         </span>
                       ) : (
-                        <span className="plan-accion plan-accion-pendiente" title="VFRAME la crea sola, sin IA, al pulsar «Generar»">
+                        <span className="plan-accion plan-accion-pendiente" title="Velella la crea sola, sin IA, al pulsar «Generar»">
                           Pendiente · se crea sola
                         </span>
                       )}
@@ -350,9 +350,9 @@ function TablasPorCrear(p: { tablas: ReturnType<typeof tablasPendientes>; roles:
 }
 
 const AYUDA_TIPO: Record<TipoPaginaPlan, string> = {
-  lista: "Una rejilla de la tabla con búsqueda y filtros. VFRAME la crea sola, sin IA, al pulsar «Generar».",
-  ficha: "La ficha de un registro con sus campos. VFRAME la crea sola, sin IA, al pulsar «Generar».",
-  listaFicha: "La rejilla y la ficha de la tabla, enlazadas (pulsar una fila abre su ficha). VFRAME las crea solas, sin IA, al pulsar «Generar».",
+  lista: "Una rejilla de la tabla con búsqueda y filtros. Velella la crea sola, sin IA, al pulsar «Generar».",
+  ficha: "La ficha de un registro con sus campos. Velella la crea sola, sin IA, al pulsar «Generar».",
+  listaFicha: "La rejilla y la ficha de la tabla, enlazadas (pulsar una fila abre su ficha). Velella las crea solas, sin IA, al pulsar «Generar».",
   panel: "Indicadores, gráficos y filtros. La hace la IA con lo que escribas en «Para qué es».",
   inicio: "La primera página que ve un rol al entrar. La hace la IA con lo que escribas en «Para qué es».",
   libre: "Cualquier otra pantalla. La hace la IA con lo que escribas en «Para qué es».",
@@ -376,7 +376,7 @@ function SiguientePaso(p: { generables: number; paraIA: number; esperan: number;
         {paso === 2 && (
           <>
             <span>
-              Hay <strong>{p.generables}</strong> listas y fichas que VFRAME crea solas, sin IA ni coste.
+              Hay <strong>{p.generables}</strong> listas y fichas que Velella crea solas, sin IA ni coste.
             </span>
             <button type="button" className="boton-primario" onClick={p.alGenerar}>
               <Wand2 size={14} /> Generar las {p.generables}

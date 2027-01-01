@@ -119,7 +119,7 @@ describe("compilar el esbozo de la IA", () => {
       procesosNecesarios: [{ id: "ART_RECALCULAR", objetivo: "Recalcular precios", entradas: [{ nombre: "TXT", tipo: "texto" }], pasos: ["Cargar lista ( ART_M )"] }],
     });
     expect(errores(r).filter((e) => e.includes("ART_RECALCULAR"))).toEqual([]);
-    expect(r.tareasVelneo.map((t) => t.titulo)).toEqual(["Crear el proceso ART_RECALCULAR", "Dar permisos al rol «Administración» en vAdmin", "Actualizar el esquema en VFRAME"]);
+    expect(r.tareasVelneo.map((t) => t.titulo)).toEqual(["Crear el proceso ART_RECALCULAR", "Dar permisos al rol «Administración» en vAdmin", "Actualizar el esquema en Velella"]);
     expect(r.tareasVelneo[0]!.pasos.join("\n")).toMatch(/Para qué: Recalcular precios[\s\S]*de entrada: TXT \(texto\)[\s\S]*Cargar lista \( ART_M \)[\s\S]*Acceso web/);
     expect(r.tareasVelneo[1]!.pasos).toContain("Permitir ejecutar el proceso ART_RECALCULAR");
     expect(tareasComoTexto(r.tareasVelneo)).toMatch(/^1\. Crear el proceso ART_RECALCULAR\n {3}- En vDevelop/);

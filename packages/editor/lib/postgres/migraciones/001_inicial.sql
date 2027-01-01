@@ -1,4 +1,4 @@
--- VFRAME · almacén en PostgreSQL (NUBE-MINIMA.md §7). Lo aplica el papel dueño, nunca vframe_app.
+-- Velella · almacén en PostgreSQL (NUBE-MINIMA.md §7). Lo aplica el papel dueño, nunca vframe_app.
 -- Todas las tablas llevan `espacio` y seguridad por fila: cada consulta solo ve las filas del espacio fijado en la
 -- transacción (SET LOCAL vframe.espacio). Sin espacio fijado no se ve nada.
 

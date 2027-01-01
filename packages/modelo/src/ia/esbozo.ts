@@ -96,7 +96,7 @@ export const ProcesoNecesario = z.object({
   pasos: z.array(z.string()).default([]),
   /**
    * El proceso como script JavaScript de Velneo (ES5), listo para pegar en un proceso JavaScript con acceso web.
-   * VFRAME lo entrega como fichero <ID>.js en las tareas de Velneo.
+   * Velella lo entrega como fichero <ID>.js en las tareas de Velneo.
    */
   js: z.string().max(60_000).optional(),
   /** Páginas de la documentación de Velneo en que se apoya. */

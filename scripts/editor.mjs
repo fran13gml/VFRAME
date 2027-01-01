@@ -23,7 +23,7 @@ const procesos = [
   spawn(npm, ["run", "dev", "-w", "@velneo-builder/runtime"], { env, stdio: "inherit", shell: process.platform === "win32" }),
   spawn(npm, ["run", "dev", "-w", "@velneo-builder/editor"], { env, stdio: "inherit", shell: process.platform === "win32" }),
 ];
-setTimeout(() => console.log(`\n  VFRAME · editor:  http://127.0.0.1:3100   (vista previa: http://localhost:3000)\n  Apps en: ${apps}\n`), 4000);
+setTimeout(() => console.log(`\n  Velella · editor:  http://127.0.0.1:3100   (vista previa: http://localhost:3000)\n  Apps en: ${apps}\n`), 4000);
 const parar = () => procesos.forEach((p) => p.kill());
 process.on("SIGINT", parar);
 process.on("SIGTERM", parar);

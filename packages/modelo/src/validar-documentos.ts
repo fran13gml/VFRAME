@@ -13,7 +13,7 @@ export interface ProblemaFicheros {
   mensaje: string;
 }
 
-/** Variables que tiene que tener FWK_DISCO (local, no privada) para que VFRAME pueda llamarlo. */
+/** Variables que tiene que tener FWK_DISCO (local, no privada) para que Velella pueda llamarlo. */
 export const VARIABLES_FWK_DISCO = ["OPERACION", "RUTA", "DESTINO", "TOKEN", "RESULTADO", "ERROR", "MAXIMO"] as const;
 /** Campos de la tabla temporal. */
 export const CAMPOS_TABLA_TEMPORAL = ["TOKEN", "NAME", "FICHERO"] as const;

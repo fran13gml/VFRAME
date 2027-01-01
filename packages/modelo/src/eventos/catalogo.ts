@@ -47,7 +47,7 @@ export interface DeclaracionComando {
    * 2026-12-30). Los nuevos de la web y los que en Velneo son varios comandos llevan nombre propio.
    */
   nombre: string;
-  /** Otros nombres por los que se busca (el que tuvo en VFRAME antes de usar el de Velneo). */
+  /** Otros nombres por los que se busca (el que tuvo en Velella antes de usar el de Velneo). */
   alias?: readonly string[];
   /** Equivalente en Velneo (null si es nuevo de la web 🆕). */
   velneo: string | null;

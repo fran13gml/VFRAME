@@ -33,7 +33,7 @@ export const HERRAMIENTA_TEMA = {
   },
 };
 
-const SISTEMA = `Eres el diseñador visual de VFRAME, un constructor de apps web de gestión (ERP) para empresas.
+const SISTEMA = `Eres el diseñador visual de Velella, un constructor de apps web de gestión (ERP) para empresas.
 Te describen el negocio o el aire que quieren; propón UN tema con la herramienta proponer_tema.
 Reglas:
 - Es una herramienta de trabajo de horas al día: sobria, legible y profesional. Nada chillón.

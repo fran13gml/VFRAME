@@ -1,16 +1,16 @@
-# La nube de VFRAME en el VPS (N1.4)
+# La nube de Velella en el VPS (N1.4)
 
 En un solo `docker compose`: **PostgreSQL**, el **editor**, la **vista previa** y **Caddy** (HTTPS automático). Va en el mismo VPS que el vServer, con límites de memoria y CPU para no quitarle recursos a Velneo. Diseño en `NUBE-MINIMA.md` §9.
 
 - `https://editor.TUDOMINIO`: el editor.
 - `https://vista.TUDOMINIO`: la vista previa, una por persona y app. Va en otro subdominio para que el código de una app no pueda tocar la sesión del editor.
-- Las imágenes las construye GitHub (CI) y se publican en `ghcr.io/fran13gml/vframe-editor` y `vframe-runtime`. **El VPS no compila nada.**
+- Las imágenes las construye GitHub (CI) y se publican en `ghcr.io/fran13gml/velella-editor` y `velella-runtime`. **El VPS no compila nada.**
 - **Copias de seguridad:** se hacen cada noche, cifradas con tu clave, y se suben a Contabo Object Storage.
 
 ## 0. Antes de empezar (una vez)
 
 1. **Dominio.** Cómpralo y crea dos registros **A** que apunten a la IP del VPS: `editor` y `vista`. Más adelante habrá un tercero, `app`, para las apps publicadas.
-2. **Imágenes públicas.** Tras la primera subida a `main` con la CI en verde, haz esto con los dos paquetes, `vframe-editor` y `vframe-runtime`:
+2. **Imágenes públicas.** Tras la primera subida a `main` con la CI en verde, haz esto con los dos paquetes, `velella-editor` y `velella-runtime`:
    - entra en GitHub → tu perfil → **Packages** → el paquete;
    - pulsa **Package settings** → **Change visibility** → **Public**.
 
@@ -34,8 +34,8 @@ sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo
 ## 2. Código y configuración
 
 ```bash
-sudo git clone https://github.com/fran13gml/VFRAME.git /opt/vframe
-cd /opt/vframe/despliegue/nube
+sudo git clone https://github.com/fran13gml/VFRAME.git /opt/velella
+cd /opt/velella/despliegue/nube
 sudo cp nube.env.ejemplo nube.env && sudo chmod 600 nube.env
 openssl rand -hex 24      # → PG_CLAVE_DUENO
 openssl rand -hex 24      # → PG_CLAVE_EDITOR
@@ -99,7 +99,7 @@ sudo shred -u /root/clave-age.txt          # la privada NO se queda en el VPS
 sudo cp copias.env.ejemplo copias.env && sudo chmod 600 copias.env
 sudo nano copias.env                       # claves S3, endpoint, cubo y AGE_DESTINATARIO=age1…
 sudo ./copia.sh                            # la primera, a mano
-sudo crontab -e                            # añade: 17 3 * * * /opt/vframe/despliegue/nube/copia.sh >> /var/log/vframe-copias.log 2>&1
+sudo crontab -e                            # añade: 17 3 * * * /opt/velella/despliegue/nube/copia.sh >> /var/log/vframe-copias.log 2>&1
 ```
 **Prueba que se puede restaurar.** Copia tu clave privada al VPS solo para esto y bórrala después:
 ```bash
@@ -110,7 +110,7 @@ sudo ./restaurar.sh --prueba vframe-AAAA-MM-DD.dump.age /root/clave-age.txt && s
 ## Actualizar
 
 ```bash
-cd /opt/vframe && sudo git pull && cd despliegue/nube
+cd /opt/velella && sudo git pull && cd despliegue/nube
 sudo docker compose pull && sudo docker compose up -d
 sudo docker compose run --rm editor npm run nube --silent -- migrar
 ```

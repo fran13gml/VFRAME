@@ -162,7 +162,7 @@ export function Marco(p: PropsMarco) {
         </nav>
       )}
       <main className="vf-contenido">{p.children}</main>
-      {p.usuario === null && !p.diseno && <footer className="pie">VFRAME · rol: {p.rol} (sin login: modo desarrollo)</footer>}
+      {p.usuario === null && !p.diseno && <footer className="pie">Velella · rol: {p.rol} (sin login: modo desarrollo)</footer>}
     </div>
   );
 }

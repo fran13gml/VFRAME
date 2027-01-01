@@ -67,7 +67,7 @@ Escribes UNA fórmula para ese sitio. Fórmula actual: ${a.actual.trim() ? a.act
 ${a.tabla ? `Registro en curso: tabla ${a.tabla}. Campos que se pueden usar (#CAMPO): ${a.campos.join(", ") || "ninguno"}.` : "Aquí no hay registro en curso: no uses campos (#)."}
 Variables que se pueden usar: ${a.variables.join(", ") || "ninguna"}.
 Entrégala con la herramienta «proponer_formula» (la fórmula y una explicación corta). Sintaxis de Velneo: textos entre
-comillas simples, funciones de Velneo y de VFRAME. VFRAME la compila: si no compila, te devuelve el error para corregirla.`;
+comillas simples, funciones de Velneo y de Velella. Velella la compila: si no compila, te devuelve el error para corregirla.`;
   const p = app.paginas.find((x) => x.id === a.pagina);
   if (!p) return "";
   if (a.tipo === "nodo") {
@@ -80,7 +80,7 @@ comillas simples, funciones de Velneo y de VFRAME. VFRAME la compila: si no comp
 Trabajas SOBRE ESTE COMPONENTE y lo que tiene dentro. Entrega «retoques» con "pagina":"${p.id}" que toquen solo este nodo o
 sus hijos: «cambiar» (props y propiedades comunes como visibleSi, activoSi, estiloSi…), «insertar» dentro de él, «borrar» o
 «mover» dentro de él y «evento» sobre él o sus hijos. Si de verdad hace falta algo fuera (una fuente o una variable de la
-página, otra parte de la página), inclúyelo: VFRAME lo enseña aparte, marcado. Cambia lo justo.
+página, otra parte de la página), inclúyelo: Velella lo enseña aparte, marcado. Cambia lo justo.
 Definición actual: ${def.length > 8000 ? `${def.slice(0, 8000)}…` : def}
 Sus eventos: ${con.length ? con.map((c) => `${nombreConexion(c)} → ${c.manejador} ${JSON.stringify(p.manejadores[c.manejador]?.instrucciones ?? [])}`).join("; ").slice(0, 4000) : "ninguno"}.`;
   }
@@ -88,7 +88,7 @@ Sus eventos: ${con.length ? con.map((c) => `${nombreConexion(c)} → ${c.manejad
     return `# ÁMBITO: página ${p.id}
 Trabajas SOBRE ESTA PÁGINA (la tienes arriba, en PÁGINA ABIERTA). Entrega solo «retoques» con "pagina":"${p.id}": no crees páginas
 nuevas ni toques otras salvo que sin ello no funcione. Si de verdad hace falta algo fuera de la página (otra página, el menú,
-la app), inclúyelo igualmente: VFRAME se lo enseña aparte al desarrollador, marcado como «fuera de esta página».
+la app), inclúyelo igualmente: Velella se lo enseña aparte al desarrollador, marcado como «fuera de esta página».
 Cambia lo justo: conserva ids, textos y eventos de lo que no te pidan cambiar.`;
   if (a.tipo !== "manejador") return `# ÁMBITO: página ${p.id}`;
   const m = p.manejadores[a.manejador]!;
@@ -102,7 +102,7 @@ Entrega UN retoque {"tipo":"manejador","pagina":"${p.id}","manejador":"${a.manej
 con la lista COMPLETA de instrucciones tal como debe quedar: conserva las actuales (iguales, en su sitio) salvo que pidan
 cambiarlas y añade las nuevas donde toque. Solo comandos del catálogo, con sus parámetros y subramas; las variables locales
 nuevas, declaradas en "variables" (se suman a las que ya tiene). Si hace falta algo fuera del manejador (una variable de
-página, un proceso en Velneo…), inclúyelo con su retoque o en procesosNecesarios: VFRAME lo enseña aparte, marcado.`;
+página, un proceso en Velneo…), inclúyelo con su retoque o en procesosNecesarios: Velella lo enseña aparte, marcado.`;
 }
 
 // ---------------------------------------------------------------- qué se sale del ámbito

@@ -18,7 +18,7 @@
  *        `estado`: responde ese código (503, 401, 404…); `cuerpoVacio`: sin cuerpo (como una ruta inexistente).
  *
  * Ficheros (DISCO-VIRTUAL.md): tablas FWK_DISCO_TMP y DOC_W (en memoria) y el proceso FWK_DISCO sobre un disco
- * en memoria con la carpeta compartida VFRAME (mismas reglas y mensajes que velneo/FWK_DISCO.js).
+ * en memoria con la carpeta compartida Velella (mismas reglas y mensajes que velneo/FWK_DISCO.js).
  *   GET /__simulador/disco → { ruta: bytes } de lo que hay en el disco
  *
  * Uso: node simulador.mjs  (VELNEO_SIM_PUERTO=8766, VELNEO_SIM_CLAVE=clave-de-pruebas)
@@ -220,7 +220,7 @@ async function atender(req, res) {
   if (mo) return tablaFicheros(req, res, q, mo[1], mo[2], mo[3], p + url.search);
   if (p === "data/processes/FWK_DISCO" && req.method === "POST") return fwkDisco(req, res);
 
-  // Maestro de familias: ficha por clave (lo que hace VFRAME para #FAM.NAME).
+  // Maestro de familias: ficha por clave (lo que hace Velella para #FAM.NAME).
   const mf = /^data\/tables\/FAM_M\/records\/(\w+)$/.exec(p);
   if (mf && req.method === "GET") {
     const id = q["key[ID]"] ?? mf[1];

@@ -1,4 +1,4 @@
--- VFRAME · cuentas, sesiones y permisos (NUBE-MINIMA.md §8). Lo aplica el papel dueño, nunca vframe_app.
+-- Velella · cuentas, sesiones y permisos (NUBE-MINIMA.md §8). Lo aplica el papel dueño, nunca vframe_app.
 --
 -- Las tablas de entrada (cuentas, sesiones, invitaciones, enlaces_clave, intentos) no son de un espacio: el editor
 -- las consulta por email o por la huella de un testigo, nunca enteras. Lo que sí es de un espacio (miembros,

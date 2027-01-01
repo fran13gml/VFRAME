@@ -56,7 +56,7 @@ export const VISTAS: {
     nombre: "Lógica de negocio",
     icono: <Scale size={14} />,
     ayuda:
-      "Reglas que VFRAME tiene en cuenta al generar, y lo que hace Velneo solo",
+      "Reglas que Velella tiene en cuenta al generar, y lo que hace Velneo solo",
   },
   {
     centro: "roles",

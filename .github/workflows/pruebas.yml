@@ -98,18 +98,18 @@ jobs:
       - uses: actions/checkout@v5
       - name: Construir las imágenes
         run: |
-          docker build -f despliegue/runtime.Dockerfile -t vframe-runtime:ci .
-          docker build -f despliegue/editor.Dockerfile -t vframe-editor:ci .
+          docker build -f despliegue/runtime.Dockerfile -t velella-runtime:ci .
+          docker build -f despliegue/editor.Dockerfile -t velella-editor:ci .
       - name: El runtime de producción arranca y responde (sin versión publicada todavía)
         run: |
-          docker run -d --name vf -p 3000:3000 -e VFRAME_TOKEN_PUBLICAR=t -e VFRAME_CLAVE_PUBLICA=x vframe-runtime:ci
+          docker run -d --name vf -p 3000:3000 -e VFRAME_TOKEN_PUBLICAR=t -e VFRAME_CLAVE_PUBLICA=x velella-runtime:ci
           for i in $(seq 1 30); do s=$(curl -s -o /dev/null -w "%{http_code}" -H "authorization: Bearer t" localhost:3000/api/vf-publicacion || true); [ "$s" = "200" ] && break; sleep 2; done
           curl -sf -H "authorization: Bearer t" localhost:3000/api/vf-publicacion
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/salud)" = "503"
           docker logs vf | tail -20
       - name: El mismo runtime como vista previa de la nube
         run: |
-          docker run -d --name vista -p 3001:3000 -e VFRAME_PUBLICADAS= -e VFRAME_VISTA_REMOTA=http://127.0.0.1:9 -e VFRAME_DISENO=1 -e VFRAME_DISENO_SECRETO=s vframe-runtime:ci
+          docker run -d --name vista -p 3001:3000 -e VFRAME_PUBLICADAS= -e VFRAME_VISTA_REMOTA=http://127.0.0.1:9 -e VFRAME_DISENO=1 -e VFRAME_DISENO_SECRETO=s velella-runtime:ci
           for i in $(seq 1 30); do curl -sf localhost:3001/api/salud && break; sleep 2; done
           curl -sf localhost:3001/api/salud | grep -q '"vista":true'
           # Sin cookie de vista: no hay app que servir.
@@ -117,10 +117,10 @@ jobs:
       - name: El editor migra la base, crea un espacio y arranca
         run: |
           D=postgres://postgres:pruebas@127.0.0.1:5432/postgres
-          docker run --rm --network host -e VFRAME_BD_URL_DUENO=$D vframe-editor:ci npm run nube --silent -- migrar
-          ESP=$(docker run --rm --network host -e VFRAME_BD_URL=$D -e VFRAME_CLAVE_MAESTRA=$(openssl rand -base64 32) vframe-editor:ci npm run nube --silent -- espacio "Prueba CI" | tail -1)
+          docker run --rm --network host -e VFRAME_BD_URL_DUENO=$D velella-editor:ci npm run nube --silent -- migrar
+          ESP=$(docker run --rm --network host -e VFRAME_BD_URL=$D -e VFRAME_CLAVE_MAESTRA=$(openssl rand -base64 32) velella-editor:ci npm run nube --silent -- espacio "Prueba CI" | tail -1)
           echo "espacio $ESP"
-          docker run -d --name ed --network host -e PORT=3002 -e VFRAME_BD_URL=$D -e VFRAME_CLAVE_MAESTRA=$(openssl rand -base64 32) vframe-editor:ci
+          docker run -d --name ed --network host -e PORT=3002 -e VFRAME_BD_URL=$D -e VFRAME_CLAVE_MAESTRA=$(openssl rand -base64 32) velella-editor:ci
           for i in $(seq 1 30); do s=$(curl -s -o /dev/null -w "%{http_code}" localhost:3002/entrar || true); [ "$s" = "200" ] && break; sleep 2; done
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3002/entrar)" = "200" || { docker logs ed | tail -40; exit 1; }
           # Sin sesión, la portada lleva a entrar; las internas no existen sin el secreto.
@@ -133,5 +133,5 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           SHA=sha-${GITHUB_SHA::7}
           for n in runtime editor; do
-            for t in latest $SHA; do docker tag vframe-$n:ci ghcr.io/fran13gml/vframe-$n:$t; docker push ghcr.io/fran13gml/vframe-$n:$t; done
+            for t in latest $SHA; do docker tag velella-$n:ci ghcr.io/fran13gml/velella-$n:$t; docker push ghcr.io/fran13gml/velella-$n:$t; done
           done

@@ -85,7 +85,7 @@ describe("Decodificar EPC", () => {
 });
 
 describe("formatos y ficheros", () => {
-  it("nombres del lector nativo y de ZXing a VFRAME", () => {
+  it("nombres del lector nativo y de ZXing a Velella", () => {
     expect(formatoLeido("qr_code")).toBe("qr");
     expect(formatoLeido("EAN13")).toBe("ean13");
     expect(formatoLeido("DataBarExp")).toBe("databarExpandido");

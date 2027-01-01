@@ -5,7 +5,7 @@
  *   - destino `disco`: carpetas compartidas del vServer, servidas por el proceso JavaScript FWK_DISCO (lista blanca
  *     de carpetas en el propio script);
  *   - destino `proceso`: el gestor documental de la solución (S3, Drive, Dropbox, OneDrive…), con procesos de Velneo
- *     propios. VFRAME nunca habla con esas plataformas ni ve sus credenciales.
+ *     propios. Velella nunca habla con esas plataformas ni ve sus credenciales.
  * El fichero viaja SIEMPRE por la tabla temporal (FWK_DISCO_TMP): un registro con el fichero entero en un campo objeto.
  *
  * Aquí solo hay estructura y reglas puras (sin E/S): las usan el validador, el BFF y el editor.

@@ -6,7 +6,7 @@ import { enNube } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 // El testigo va en la dirección: que no salga a otras webs en la cabecera Referer.
-export const metadata = { title: "Invitación · VFRAME", referrer: "no-referrer" as const };
+export const metadata = { title: "Invitación · Velella", referrer: "no-referrer" as const };
 
 export default async function PaginaInvitacion({ params }: { params: Promise<{ testigo: string }> }) {
   if (!enNube()) redirect("/");

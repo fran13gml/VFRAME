@@ -54,8 +54,8 @@ export function PiezasVelneo() {
           id="inspector"
           titulo="FWK_INSPECTOR · inspector de esquema"
           hecho={!!esquema?.inspector}
-          detalle={esquema?.inspector ? "Instalado: VFRAME conoce maestros, plurales e índices." : "Sin él no se sabe a qué maestro apunta cada puntero ni qué plurales hay."}
-          pasos={["En vDevelop: fichero de script FWK_INSPECTOR.js (el que da VFRAME) y proceso JavaScript FWK_INSPECTOR apuntando a él, con «Acceso web» y sin estilo privado", "Variables locales, no privadas: RESULTADO y ERROR (alfa), PARTE, TAM_PARTE y PARTES (numéricas)", "Perfil de la ruta de la API: permite ejecutarlo", "Después: «Actualizar esquema»"]}
+          detalle={esquema?.inspector ? "Instalado: Velella conoce maestros, plurales e índices." : "Sin él no se sabe a qué maestro apunta cada puntero ni qué plurales hay."}
+          pasos={["En vDevelop: fichero de script FWK_INSPECTOR.js (el que da Velella) y proceso JavaScript FWK_INSPECTOR apuntando a él, con «Acceso web» y sin estilo privado", "Variables locales, no privadas: RESULTADO y ERROR (alfa), PARTE, TAM_PARTE y PARTES (numéricas)", "Perfil de la ruta de la API: permite ejecutarlo", "Después: «Actualizar esquema»"]}
           fichero={{ nombre: "FWK_INSPECTOR.js", contenido: PIEZAS_VELNEO["FWK_INSPECTOR.js"]! }}
         />
         {doc && (

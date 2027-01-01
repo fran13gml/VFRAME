@@ -1,5 +1,5 @@
-# Editor de VFRAME para la nube (NUBE-MINIMA.md §9). Lo construye la CI y lo publica en ghcr.io: el VPS no compila.
-#   docker build -f despliegue/editor.Dockerfile -t vframe-editor .
+# Editor de Velella para la nube (NUBE-MINIMA.md §9). Lo construye la CI y lo publica en ghcr.io: el VPS no compila.
+#   docker build -f despliegue/editor.Dockerfile -t velella-editor .
 # Se configura con variables (despliegue/nube/nube.env.ejemplo). Las herramientas: `npm run nube --silent -- <orden>`.
 
 FROM node:22-bookworm-slim AS construir

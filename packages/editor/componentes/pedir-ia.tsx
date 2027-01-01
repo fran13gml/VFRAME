@@ -438,7 +438,7 @@ export function TarjetaPropuestaIA(p: { ambito: AmbitoIA }) {
 // ---------------------------------------------------------------- fórmulas
 
 /**
- * En el editor de fórmulas: «Descríbela» («días que faltan para caducar») devuelve una fórmula que VFRAME ya ha
+ * En el editor de fórmulas: «Descríbela» («días que faltan para caducar») devuelve una fórmula que Velella ya ha
  * compilado; se enseña con su explicación y «Usarla» la pone en el editor (que se acepta como siempre).
  * «Explícamela» explica la fórmula que hay escrita.
  */
@@ -500,7 +500,7 @@ export function PedirFormulaIA(p: { para: string; actual: string; tabla: string 
             <button type="button" className="boton boton-secundario" onClick={() => setPropuesta(null)}>
               <X size={14} /> Descartar
             </button>
-            <span className="prop-ayuda">VFRAME ya la ha compilado. Se aplica al aceptar la ventana.</span>
+            <span className="prop-ayuda">Velella ya la ha compilado. Se aplica al aceptar la ventana.</span>
           </div>
         </div>
       )}

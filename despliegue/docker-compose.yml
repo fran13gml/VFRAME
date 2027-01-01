@@ -1,9 +1,9 @@
-# VFRAME en producción: runtime + Caddy (HTTPS con Let's Encrypt). PUBLICAR-Y-DESPLEGAR.md §6.
+# Velella en producción: runtime + Caddy (HTTPS con Let's Encrypt). PUBLICAR-Y-DESPLEGAR.md §6.
 #   cp vframe.env.ejemplo vframe.env   (y rellénalo)
 #   DOMINIO=app.midominio.es docker compose up -d
 services:
   runtime:
-    image: vframe-runtime:latest
+    image: velella-runtime:latest
     build:
       context: ..
       dockerfile: despliegue/runtime.Dockerfile

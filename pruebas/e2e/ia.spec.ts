@@ -42,7 +42,7 @@ test.describe("generador por intención (IA)", () => {
     const ultima = v.locator("[data-propuesta]").last();
     const tareas = ultima.locator("[data-tareas-velneo]");
     await expect(tareas).toContainText("Qué hacer en Velneo para que funcione");
-    await expect(tareas.locator("summary")).toHaveText([/Crear el proceso ART_RECALCULAR_IA/, /Dar permisos al rol «Administración» en vAdmin/, /Actualizar el esquema en VFRAME/]);
+    await expect(tareas.locator("summary")).toHaveText([/Crear el proceso ART_RECALCULAR_IA/, /Dar permisos al rol «Administración» en vAdmin/, /Actualizar el esquema en Velella/]);
     await tareas.locator("summary", { hasText: "ART_RECALCULAR_IA" }).click();
     await expect(tareas).toContainText("Para qué: Recalcular los precios de venta");
     await expect(tareas).toContainText("Marca «Acceso web» en el proceso");

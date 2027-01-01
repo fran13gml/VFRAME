@@ -1,6 +1,6 @@
 /**
  * Bucle del generador por intención (GENERADOR-IA.md §2): la IA consulta lo que necesite (tablas, procesos,
- * páginas), propone un esbozo, VFRAME lo compila y valida, y si hay problemas NUEVOS se los devuelve para que
+ * páginas), propone un esbozo, Velella lo compila y valida, y si hay problemas NUEVOS se los devuelve para que
  * corrija (máx. 3 vueltas). Cada paso se avisa al editor para que el desarrollador vea qué está pasando.
  */
 import "server-only";
@@ -217,7 +217,7 @@ export async function* generar(o: {
       } else esbozo = h.entrada.esbozo;
       yield { tipo: "estado", texto: "Comprobando la propuesta con el validador…" };
       let c = compilarEsbozo(o.app, o.esquema, esbozo);
-      // Lo que tiene arreglo claro (un campo o una tabla mal escrita) lo arregla VFRAME, sin otra vuelta de la IA.
+      // Lo que tiene arreglo claro (un campo o una tabla mal escrita) lo arregla Velella, sin otra vuelta de la IA.
       const errores0 = c.problemas.filter((p) => p.nivel === "error");
       let arreglos: string[] = [];
       if (errores0.length) {
@@ -256,7 +256,7 @@ export async function* generar(o: {
       if ((errores.length || !c.ops.length) && correcciones < MAX_CORRECCIONES) {
         correcciones++;
         yield { tipo: "estado", texto: `Corrigiendo ${errores.length || 1} problema${errores.length === 1 ? "" : "s"} (vuelta ${correcciones} de ${MAX_CORRECCIONES})…` };
-        resultados.push({ tipo: "resultado", id: h.id, error: true, contenido: errores.length ? `El validador de VFRAME rechaza la propuesta.${arreglos.length ? ` (Ya he arreglado yo: ${arreglos.join(", ")}; tu esbozo actual los lleva.)` : ""} Arregla esto con «corregir» (solo los cambios, sobre este JSON compacto):\n${listaProblemas(conPistas(errores, o.esquema))}\n\nTu esbozo actual:\n${JSON.stringify(esbozo)}` : "La propuesta no cambia nada: entrega páginas o retoques, o preguntas si falta información." });
+        resultados.push({ tipo: "resultado", id: h.id, error: true, contenido: errores.length ? `El validador de Velella rechaza la propuesta.${arreglos.length ? ` (Ya he arreglado yo: ${arreglos.join(", ")}; tu esbozo actual los lleva.)` : ""} Arregla esto con «corregir» (solo los cambios, sobre este JSON compacto):\n${listaProblemas(conPistas(errores, o.esquema))}\n\nTu esbozo actual:\n${JSON.stringify(esbozo)}` : "La propuesta no cambia nada: entrega páginas o retoques, o preguntas si falta información." });
         continue;
       }
       // Válida: antes de entregarla, una vuelta para que mire a qué más afecta (la app es un todo).

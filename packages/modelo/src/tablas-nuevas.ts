@@ -93,6 +93,6 @@ export function pasosTablaNueva(t: TablaNuevaPlan, roles: readonly string[] = []
     ...(t.plurales.length ? ["Plurales (las líneas de esta tabla):", ...t.plurales.map((p) => `  · ${p.id} «${p.nombre}»: tabla ${p.tabla}, por el índice ${p.indice} (su campo ${p.campo} apunta a ${t.id})`)] : []),
     "En la tabla, marca «Acceso web» (si no, la API no la publica)",
     `En vAdmin, ruta de la API: en el perfil de seguridad de ${roles.length ? `cada rol que la use (${roles.join(", ")})` : "cada rol que la use"}, permite leer, dar altas, modificar y eliminar en ${t.id}`,
-    "Guarda el proyecto: el editor de VFRAME lo detecta solo (o «Actualizar ahora» en el indicador del esquema) y ya podrás generar sus páginas",
+    "Guarda el proyecto: el editor de Velella lo detecta solo (o «Actualizar ahora» en el indicador del esquema) y ya podrás generar sus páginas",
   ];
 }

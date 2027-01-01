@@ -1,6 +1,6 @@
 /**
  * Disco del servidor (DISCO-VIRTUAL.md), con los nombres de los comandos SDV de Velneo. Corren en el servidor de
- * VFRAME, que llama al proceso FWK_DISCO (o a los procesos del gestor documental, destino «proceso»):
+ * Velella, que llama al proceso FWK_DISCO (o a los procesos del gestor documental, destino «proceso»):
  *   · destino y carpeta salen de la definición; del navegador solo llega la ruta dentro de la carpeta (ya calculada);
  *   · el servidor comprueba que la carpeta está en app.json › documentos y que el rol puede leer, escribir o borrar;
  *   · el fichero viaja entero por la tabla temporal (FWK_DISCO_TMP), sin trocear.

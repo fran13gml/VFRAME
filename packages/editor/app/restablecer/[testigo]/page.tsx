@@ -5,7 +5,7 @@ import { Restablecer } from "@/componentes/acceso";
 import { enNube } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Contraseña nueva · VFRAME", referrer: "no-referrer" as const };
+export const metadata = { title: "Contraseña nueva · Velella", referrer: "no-referrer" as const };
 
 export default async function PaginaRestablecer({ params }: { params: Promise<{ testigo: string }> }) {
   if (!enNube()) redirect("/");

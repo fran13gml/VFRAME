@@ -1,5 +1,5 @@
 /**
- * Piezas que el desarrollador pega en Velneo (DISCO-VIRTUAL.md §9, PLAN-VERSION-INTERNA.md §2). Todo lo que VFRAME
+ * Piezas que el desarrollador pega en Velneo (DISCO-VIRTUAL.md §9, PLAN-VERSION-INTERNA.md §2). Todo lo que Velella
  * necesita en el servidor se entrega como script JavaScript listo para pegar, con la configuración de la app ya
  * escrita, y con la guía de las tablas que hay que crear a mano, campo a campo.
  */
@@ -15,7 +15,7 @@ export interface PiezaVelneo {
 }
 
 /**
- * FWK_DISCO.js con la lista blanca de carpetas de la app. La senda física de cada carpeta la sabe vAdmin, no VFRAME:
+ * FWK_DISCO.js con la lista blanca de carpetas de la app. La senda física de cada carpeta la sabe vAdmin, no Velella:
  * se rellena con `sendas` si se conoce y, si no, se deja una marca bien visible para escribirla.
  */
 export function scriptDisco(documentos: Documentos | undefined, sendas: Record<string, string> = {}): PiezaVelneo {
@@ -40,7 +40,7 @@ export interface CampoTablaVelneo {
 /** FWK_DISCO_TMP: la tabla de paso de los ficheros (sondeo 9: tipos comprobados contra la API real). */
 export const TABLA_FWK_DISCO_TMP: { id: string; nombre: string; campos: CampoTablaVelneo[]; indices: { id: string; tipo: string; partes: string[] }[]; notas: string[] } = {
   id: "FWK_DISCO_TMP",
-  nombre: "Ficheros en tránsito (VFRAME)",
+  nombre: "Ficheros en tránsito (Velella)",
   campos: [
     { id: "ID", nombre: "Código", tipo: "Numérico, autonumérico (clave primaria)" },
     { id: "TOKEN", nombre: "Token", tipo: "Alfa 256, longitud 40", notas: "No uses Alfa 40/64: pasan a mayúsculas y el token no casaría" },
@@ -68,7 +68,7 @@ export function pasosProcesoDisco(documentos: Documentos | undefined): string[] 
   const carpetas = Object.values(documentos?.destinos ?? {}).flatMap((d) => (d.tipo === "disco" ? Object.keys(d.carpetas) : []));
   return [
     "En vAdmin › Disco › Carpetas compartidas: una carpeta propia para los documentos" + (carpetas.length ? ` (${carpetas.join(", ")})` : "") + ", sin «Crear instancias» ni «Destino copias». Nunca la carpeta de las instancias",
-    "En vDevelop, en el proyecto que ve FWK_DISCO_TMP: fichero de script FWK_DISCO.js. Pega el que da VFRAME (botón «Descargar FWK_DISCO.js»)",
+    "En vDevelop, en el proyecto que ve FWK_DISCO_TMP: fichero de script FWK_DISCO.js. Pega el que da Velella (botón «Descargar FWK_DISCO.js»)",
     "En el script, revisa CARPETAS: cada carpeta con la senda física que tiene en vAdmin",
     "Proceso FWK_DISCO de tipo JavaScript apuntando a ese fichero: sin origen, sin salida, «Acceso web» marcado y sin estilo privado",
     "Variables locales del proceso, no privadas: OPERACION, RUTA, DESTINO, TOKEN, RESULTADO, ERROR (alfa) y MAXIMO (numérica)",

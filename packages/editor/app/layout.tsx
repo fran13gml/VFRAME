@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-// Fuentes de la identidad de VFRAME, servidas desde el propio servidor (sin Google en ejecución).
+// Fuentes de la identidad de Velella, servidas desde el propio servidor (sin Google en ejecución).
 import "@fontsource-variable/inter";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/700.css";
@@ -8,7 +8,7 @@ import "@fontsource/jetbrains-mono/500.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VFRAME · Editor",
+  title: "Velella · Editor",
   description: "Editor de apps web para Velneo",
 };
 

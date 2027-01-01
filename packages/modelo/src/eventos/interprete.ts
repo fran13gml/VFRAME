@@ -123,7 +123,7 @@ export interface Anfitrion {
   guardarFichero?(p: PeticionServidor, valores: { clave: unknown; fichero: Fichero }): Promise<void>;
   descargarDatos?(nombre: string, datos: string): void;
   /**
-   * Disco del servidor (DISCO-VIRTUAL.md): el servidor de VFRAME comprueba la instrucción, la carpeta y el rol, y
+   * Disco del servidor (DISCO-VIRTUAL.md): el servidor de Velella comprueba la instrucción, la carpeta y el rol, y
    * habla con FWK_DISCO. `ruta` (y `nueva`) relativas a la carpeta de la instrucción. Un fichero que no existe sale
    * como ErrorManejador con código «noExiste».
    */
@@ -157,7 +157,7 @@ export interface Fichero {
 export interface EspecEscaner {
   origen: "cualquiera" | "camara" | "teclado";
   modo: "uno" | "varios" | "rafaga";
-  /** Formatos de VFRAME (qr, ean13…); vacío = los habituales. */
+  /** Formatos de Velella (qr, ean13…); vacío = los habituales. */
   formatos: string[];
   titulo?: string;
   sinRepetidos: boolean;

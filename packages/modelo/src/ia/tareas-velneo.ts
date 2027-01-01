@@ -86,7 +86,7 @@ export function tareasVelneo(app: App, problemas: readonly Problema[], declarado
       titulo: `Crear el proceso ${p.id}`,
       pasos: p.js
         ? [
-            `En vDevelop, proyecto de datos${p.tabla ? ` (tabla ${p.tabla})` : ""}: fichero de script ${p.id}.js con el código que da VFRAME (botón «Descargar ${p.id}.js»). Para qué: ${p.objetivo}`,
+            `En vDevelop, proyecto de datos${p.tabla ? ` (tabla ${p.tabla})` : ""}: fichero de script ${p.id}.js con el código que da Velella (botón «Descargar ${p.id}.js»). Para qué: ${p.objetivo}`,
             `Proceso ${p.id} de tipo JavaScript apuntando a ese fichero, sin origen${p.tabla ? " (o con origen ficha de " + p.tabla + " si el script usa theRegisterIn)" : ""}`,
             `Variables locales, no privadas: de entrada ${vars(p.entradas)}; de salida ${vars(p.salidas)}`,
             ...p.pasos.map((x) => `  ${x}`),
@@ -185,7 +185,7 @@ export function tareasVelneo(app: App, problemas: readonly Problema[], declarado
           tipo: "permiso",
           objeto: `perfil de ${r?.nombre ?? rol}`,
           titulo: `Dar permisos al rol «${r?.nombre ?? rol}» en vAdmin`,
-          pasos: [`vAdmin → ruta de la API REST → perfil de seguridad de la clave ${r?.apiKeyEnv ?? "del rol"}`, paso, "Si no quieres darle ese permiso, limita la página o el control con «roles» en VFRAME"],
+          pasos: [`vAdmin → ruta de la API REST → perfil de seguridad de la clave ${r?.apiKeyEnv ?? "del rol"}`, paso, "Si no quieres darle ese permiso, limita la página o el control con «roles» en Velella"],
           porque: p.mensaje,
         });
       continue;
@@ -200,15 +200,15 @@ export function tareasVelneo(app: App, problemas: readonly Problema[], declarado
   }
 
   const lista = [...tareas.values()];
-  // Después de crear o cambiar objetos en Velneo, VFRAME tiene que volver a leer el esquema.
+  // Después de crear o cambiar objetos en Velneo, Velella tiene que volver a leer el esquema.
   if (lista.length)
-    lista.push({ clave: "esquema", tipo: "otro", objeto: "esquema", titulo: "Actualizar el esquema en VFRAME", pasos: ["Cuando esté hecho en Velneo: botón «Actualizar esquema» (en la IA o en Conexión). VFRAME vuelve a leer tablas, procesos y permisos y comprueba que ya está todo"] });
+    lista.push({ clave: "esquema", tipo: "otro", objeto: "esquema", titulo: "Actualizar el esquema en Velella", pasos: ["Cuando esté hecho en Velneo: botón «Actualizar esquema» (en la IA o en Conexión). Velella vuelve a leer tablas, procesos y permisos y comprueba que ya está todo"] });
   return { tareas: lista, restantes };
 }
 
 /** Todas las tareas en texto, para copiar y tenerlo delante en vDevelop y vAdmin. */
 export function tareasComoTexto(tareas: readonly TareaVelneo[]): string {
-  return tareas.map((t, i) => [`${i + 1}. ${t.titulo}`, ...t.pasos.map((p) => `   - ${p}`), ...(t.fichero ? [`   - Fichero para pegar: ${t.fichero.nombre} (descárgalo desde VFRAME)`] : []), ...(t.porque ? [`   (${t.porque})`] : []), ...(t.doc ?? []).map((u) => `   Documentación: ${u}`)].join("\n")).join("\n\n");
+  return tareas.map((t, i) => [`${i + 1}. ${t.titulo}`, ...t.pasos.map((p) => `   - ${p}`), ...(t.fichero ? [`   - Fichero para pegar: ${t.fichero.nombre} (descárgalo desde Velella)`] : []), ...(t.porque ? [`   (${t.porque})`] : []), ...(t.doc ?? []).map((u) => `   Documentación: ${u}`)].join("\n")).join("\n\n");
 }
 
 export type EstadoTarea = "hecha" | "pendiente" | "aMano";

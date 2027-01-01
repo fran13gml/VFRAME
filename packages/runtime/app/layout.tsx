@@ -9,11 +9,11 @@ import { aspectoValido, COOKIE_ASPECTO, temaDe } from "@/lib/tema";
 
 export async function generateMetadata(): Promise<Metadata> {
   const c = await appDeLaPeticion();
-  if (!c.ok) return { title: "VFRAME" };
+  if (!c.ok) return { title: "Velella" };
   const t = temaDe(c.app);
   return {
     title: c.app.app.nombre,
-    description: "App generada con VFRAME sobre Velneo",
+    description: "App generada con Velella sobre Velneo",
     ...(t.favicon ? { icons: { icon: `/api/recurso/${t.favicon}` } } : {}),
   };
 }

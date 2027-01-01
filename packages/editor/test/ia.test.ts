@@ -50,7 +50,7 @@ describe("coste y límites del generador", () => {
 });
 
 describe("bucle del generador", () => {
-  it("un campo mal escrito lo arregla VFRAME sin otra vuelta de la IA", async () => {
+  it("un campo mal escrito lo arregla Velella sin otra vuelta de la IA", async () => {
     const ev = await todo("una pantalla de artículos con un campo mal escrito");
     expect(ev.some((e) => e.tipo === "estado" && e.texto === "Arreglados sin IA: ART_M.PVPP → PVP")).toBe(true);
     expect(ev.some((e) => e.tipo === "estado" && e.texto.startsWith("Corrigiendo"))).toBe(false);
@@ -116,7 +116,7 @@ describe("bucle del generador", () => {
     const r = (await todo("añade un botón", "articulos")).at(-1)!;
     expect(r).toMatchObject({ tipo: "propuesta", propuesta: { tocadas: ["articulos"], creadas: [] } });
     const p = (await todo("con un proceso de recálculo")).at(-1)!;
-    expect(p.tipo === "propuesta" && p.propuesta.tareasVelneo.map((t) => t.titulo)).toEqual(["Crear el proceso ART_RECALCULAR_IA", "Dar permisos al rol «Administración» en vAdmin", "Actualizar el esquema en VFRAME"]);
+    expect(p.tipo === "propuesta" && p.propuesta.tareasVelneo.map((t) => t.titulo)).toEqual(["Crear el proceso ART_RECALCULAR_IA", "Dar permisos al rol «Administración» en vAdmin", "Actualizar el esquema en Velella"]);
     expect(p.tipo === "propuesta" && p.propuesta.declarado.procesos[0]!.id).toBe("ART_RECALCULAR_IA");
   });
 });

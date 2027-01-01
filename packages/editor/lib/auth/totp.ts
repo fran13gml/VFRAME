@@ -70,7 +70,7 @@ export function comprobarTotp(secretoBase32: string, codigo: string, ahora = Dat
 }
 
 /** El enlace que leen las apps (lo que va dentro del QR). */
-export function urlOtpauth(secretoBase32: string, email: string, emisor = "VFRAME"): string {
+export function urlOtpauth(secretoBase32: string, email: string, emisor = "Velella"): string {
   const etiqueta = encodeURIComponent(`${emisor}:${email}`);
   return `otpauth://totp/${etiqueta}?secret=${secretoBase32}&issuer=${encodeURIComponent(emisor)}&algorithm=SHA1&digits=6&period=30`;
 }

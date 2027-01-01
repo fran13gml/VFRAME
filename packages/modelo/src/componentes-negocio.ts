@@ -4,9 +4,9 @@
  *   · Calendario: registros por fecha (mes, semana, día, agenda); mover por arrastre o con el teclado (2.5.7);
  *   · Línea de estados: el estado de un documento (borrador → confirmado → servido), como la barra de Odoo;
  *   · Árbol: tablas arboladas (familias, cuentas, ubicaciones) con el patrón «tree» de WAI-ARIA;
- *   · Actividad: historial de la ficha (quién cambió qué, de la auditoría de VFRAME) y notas en una tabla de Velneo;
+ *   · Actividad: historial de la ficha (quién cambió qué, de la auditoría de Velella) y notas en una tabla de Velneo;
  *   · Firma: firma manuscrita (firma electrónica simple) para albaranes y partes de trabajo.
- * Lo que hacen al pulsar, mover, elegir o firmar lo decide el manejador conectado, como en todo VFRAME.
+ * Lo que hacen al pulsar, mover, elegir o firmar lo decide el manejador conectado, como en todo Velella.
  */
 import { z } from "zod";
 import type { TablaEsquema } from "@velneo-builder/conector";
@@ -137,7 +137,7 @@ export const Arbol = definirComponente({
   senales: [{ id: "alElegir", nombre: "Al elegir un nodo", velneo: "Doble clic en un ítem", descripcion: "Al elegir una rama u hoja. #CAMPO es su registro.", registro: "fila" }],
   propiedades: z.object({
     fuente: prop.fuente({ etiqueta: "Fuente", tipos: ["lista"], grupo: "Datos" }),
-    campoPadre: prop.campo({ etiqueta: "Campo del padre", ayuda: "El puntero de la tabla a sí misma. Vacío: el que encuentre VFRAME.", de: { propFuente: "fuente" }, grupo: "Datos" }),
+    campoPadre: prop.campo({ etiqueta: "Campo del padre", ayuda: "El puntero de la tabla a sí misma. Vacío: el que encuentre Velella.", de: { propFuente: "fuente" }, grupo: "Datos" }),
     titulo: prop.formula({ etiqueta: "Texto del nodo", contexto: "fila", requerida: true, grupo: "Datos" }),
     detalle: prop.formula({ etiqueta: "Detalle (a la derecha)", ayuda: "P. ej. un código o un total.", contexto: "fila", grupo: "Datos" }),
     icono: prop.icono({ etiqueta: "Icono de las hojas", grupo: "Aspecto" }),
@@ -155,12 +155,12 @@ export const Actividad = definirComponente({
   nombre: "Actividad",
   categoria: "relaciones",
   descripcion:
-    "El historial de la ficha en una línea de tiempo: quién la cambió y cuándo (auditoría de VFRAME, sin valores) y las notas de una tabla de Velneo, con caja para escribir una nota.",
+    "El historial de la ficha en una línea de tiempo: quién la cambió y cuándo (auditoría de Velella, sin valores) y las notas de una tabla de Velneo, con caja para escribir una nota.",
   icono: "actividad",
   hijos: false,
   senales: [{ id: "alEnviarNota", nombre: "Al escribir una nota", descripcion: "Al enviar una nota. #TEXTO es lo escrito; #CAMPO, la ficha. Conecta «Crear registro» en la tabla de notas y «Interfaz: refrescar».", registro: "ficha" }],
   propiedades: z.object({
-    cambios: prop.booleano({ etiqueta: "Ver los cambios (auditoría)", ayuda: "Altas, modificaciones y procesos hechos desde VFRAME, con los campos tocados. Lo cambiado en vClient no está.", defecto: true, grupo: "Datos" }),
+    cambios: prop.booleano({ etiqueta: "Ver los cambios (auditoría)", ayuda: "Altas, modificaciones y procesos hechos desde Velella, con los campos tocados. Lo cambiado en vClient no está.", defecto: true, grupo: "Datos" }),
     diasCambios: prop.numero({ etiqueta: "Días de cambios", min: 1, max: 365, entero: true, defecto: 90, grupo: "Datos" }),
     notas: prop.fuente({ etiqueta: "Notas: fuente", ayuda: "Lista de la tabla de notas filtrada por esta ficha.", tipos: ["lista"], grupo: "Notas" }),
     campoTexto: prop.campo({ etiqueta: "Campo del texto", de: { propFuente: "notas" }, grupo: "Notas" }),

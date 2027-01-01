@@ -53,7 +53,7 @@ describe("TOTP (RFC 6238)", () => {
     expect(comprobarTotp(s, codigo, t + 30)).not.toBeNull();
     expect(comprobarTotp(s, codigo, t + 95)).toBeNull();
     expect(comprobarTotp(s, "12345", t)).toBeNull();
-    expect(urlOtpauth(s, "ana@x.es")).toBe(`otpauth://totp/VFRAME%3Aana%40x.es?secret=${s}&issuer=VFRAME&algorithm=SHA1&digits=6&period=30`);
+    expect(urlOtpauth(s, "ana@x.es")).toBe(`otpauth://totp/Velella%3Aana%40x.es?secret=${s}&issuer=Velella&algorithm=SHA1&digits=6&period=30`);
   });
 });
 

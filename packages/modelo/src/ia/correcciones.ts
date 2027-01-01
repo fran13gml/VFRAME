@@ -1,6 +1,6 @@
 /**
  * Correcciones del esbozo sin rehacerlo entero (más rápido y más barato):
- * - `autoCorregir`: VFRAME arregla solo los nombres de campo o tabla mal escritos cuando hay UN candidato claro
+ * - `autoCorregir`: Velella arregla solo los nombres de campo o tabla mal escritos cuando hay UN candidato claro
  *   (mayúsculas, una letra de diferencia, o el nombre en vez del id).
  * - `conPistas`: a los errores que quedan les añade los candidatos del esquema, para que la IA no tenga que consultar.
  * - `aplicarReemplazos`: la IA manda solo los cambios («buscar» → «poner») sobre su último esbozo.

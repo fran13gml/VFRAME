@@ -53,7 +53,7 @@ function VentanaRevision({ alCerrar }: { alCerrar: () => void }) {
   const ficheros = r.tareas.flatMap((t) => (t.fichero ? [t.fichero] : []));
   const bajarTodo = () => {
     const unicos = [...new Map(ficheros.map((f) => [f.nombre, f])).values()];
-    const guia = `# Tareas de Velneo de ${app.app.nombre}\n\nGenerado por VFRAME el ${new Date().toLocaleString("es-ES")}. Hazlas en orden; al terminar, «Actualizar esquema» en VFRAME.\n\n${tareasComoTexto(r.tareas)}\n`;
+    const guia = `# Tareas de Velneo de ${app.app.nombre}\n\nGenerado por Velella el ${new Date().toLocaleString("es-ES")}. Hazlas en orden; al terminar, «Actualizar esquema» en Velella.\n\n${tareasComoTexto(r.tareas)}\n`;
     const zip = crearZip([{ nombre: "TAREAS-VELNEO.md", contenido: guia }, ...unicos.map((f) => ({ nombre: f.nombre, contenido: f.contenido }))]);
     const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: "application/zip" }));
     const a = document.createElement("a");

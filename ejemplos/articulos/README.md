@@ -36,6 +36,6 @@ Para entrar con tu usuario de vERP:
    la pantalla de entrada use una clave sin acceso a datos, crea un perfil que solo ejecute esos procesos y
    pon `"login": { "apiKeyEnv": "VELNEO_KEY_LOGIN" }` (cada clave abre su propio enganche).
 
-3. Vuelve a generar el esquema (así VFRAME sabe qué procesos tienen `FWK_USUARIO`).
+3. Vuelve a generar el esquema (así Velella sabe qué procesos tienen `FWK_USUARIO`).
 4. Prueba en una fórmula: por ejemplo, en el texto del aviso del botón
    `'Velneo: ' + resultado.prueba.variables.TXT + ' · empresa ' + $EMPRESA + ' · ' + usuario.nombre`.

@@ -1,4 +1,4 @@
-/* VFRAME · Editor. Paleta neutra, un solo color de acento, jerarquía clara y filas compactas. */
+/* Velella · Editor. Paleta neutra, un solo color de acento, jerarquía clara y filas compactas. */
 :root {
   --fondo: #f3f4f6;
   --panel: #ffffff;
@@ -33,7 +33,7 @@
   --sombra-alta: 0 12px 32px rgb(16 24 40 / 14%), 0 2px 6px rgb(16 24 40 / 8%);
   --radio: 8px;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  /* Identidad VFRAME (IDENTIDAD-VFRAME.md) */
+  /* Identidad Velella (IDENTIDAD-VFRAME.md) */
   --grafito: #1f2937;
   --tinta: #111827;
   --coral: #ff6b4a;
@@ -79,7 +79,7 @@ code { font-family: var(--mono); font-size: 12px; }
 /* ---------- barra superior ---------- */
 .barra { height: 52px; display: flex; align-items: center; gap: 16px; padding: 0 14px; background: var(--grafito); color: #fafaf9; border-bottom: 1px solid var(--tinta); }
 .marca-vframe { display: flex; align-items: center; gap: 9px; font-family: var(--titulo); font-weight: 700; font-size: 16px; letter-spacing: -0.01em; min-width: 260px; }
-.simbolo-vframe { flex: none; display: block; }
+.simbolo-velella { flex: none; display: block; }
 .barra-app { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 500; color: #d1d5db; padding-left: 10px; border-left: 1px solid #4b5563; letter-spacing: 0; }
 /* La barra es grafito: sus controles van en claro. */
 .barra .volver-apps { color: inherit; }
@@ -1553,7 +1553,7 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .perfil-campo-textos span { color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .perfil-mover { display: flex; flex: none; }
 .perfil-vacia { color: var(--texto-3); font-size: 12px; padding: 10px; text-align: center; border: 1px dashed var(--borde-fuerte); border-radius: 6px; }
-/* Selección del lienzo con las dos esquinas del símbolo de VFRAME (IDENTIDAD-VFRAME.md §2, U6). */
+/* Selección del lienzo con las dos esquinas del símbolo de Velella (IDENTIDAD-VFRAME.md §2, U6). */
 .lz-seleccion { border: 1px solid rgba(255, 107, 74, .7); }
 .lz-seleccion::before, .lz-seleccion::after { content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none; border: 0 solid #ff6b4a; }
 .lz-seleccion::before { left: -5px; top: -5px; border-top-width: 3px; border-left-width: 3px; }

@@ -5,7 +5,7 @@ import { registroDe, type EntradaRegistro } from "@/lib/auth/cuentas";
 import { enNube, exigirPagina, infoSesion } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Registro · VFRAME" };
+export const metadata = { title: "Registro · Velella" };
 
 const ACCIONES: Record<string, string> = {
   "propietario.creado": "Propietario creado",

@@ -303,7 +303,7 @@ describe("validador de manejadores y conexiones", () => {
     expect(m).toContain('error: El control "no_esta" no existe en la página');
     expect(m).toContain("error: El manejador OTRO no existe en la página");
     expect(m).toContain("error: El proceso NO_HAY no existe, es privado o no tiene acceso web");
-    expect(m).toContain("error: FWK_USUARIO lo rellena VFRAME con el usuario de la sesión: quítalo");
+    expect(m).toContain("error: FWK_USUARIO lo rellena Velella con el usuario de la sesión: quítalo");
     expect(m).toContain("error: $EMPRESA: variable de sesión no declarada en app.json › sesion › variables");
     expect(m).toContain('error: La fuente "nada" no existe en la página');
   });

@@ -257,7 +257,7 @@ function VentanaIA({ chat, setChat, inicial, alCerrar }: { chat: Entrada[]; setC
             {chat.length === 0 && (
               <div className="ia-vacio">
                 <Sparkles size={22} />
-                <p>Describe la pantalla que quieres: qué datos, qué hace cada botón, quién la usa. La IA la monta con los componentes y comandos de VFRAME y el validador la comprueba antes de enseñártela.</p>
+                <p>Describe la pantalla que quieres: qué datos, qué hace cada botón, quién la usa. La IA la monta con los componentes y comandos de Velella y el validador la comprueba antes de enseñártela.</p>
                 <div className="ia-ejemplos">
                   {EJEMPLOS.map((e) => (
                     <button key={e} type="button" className="chip" onClick={() => setTexto(e)}>

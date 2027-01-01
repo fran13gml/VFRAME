@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Sondeo 9 de VFRAME: disco virtual (SDV) por el proceso FWK_DISCO y la tabla FWK_DISCO_TMP (DISCO-VIRTUAL.md).
+  Sondeo 9 de Velella: disco virtual (SDV) por el proceso FWK_DISCO y la tabla FWK_DISCO_TMP (DISCO-VIRTUAL.md).
 
 .DESCRIPTION
   Prueba, contra la API de instancia:

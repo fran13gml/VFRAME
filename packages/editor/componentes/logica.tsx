@@ -2,8 +2,8 @@
 /**
  * Pestaña «Lógica de negocio» (CONTEXTOS-DATOS.md §10).
  * - «Lo que hace Velneo»: triggers y actualizaciones de cada tabla (inspector), de solo lectura.
- * - «Lo que tiene que saber VFRAME»: reglas del desarrollador en frases, con su ámbito y, si se entiende, su efecto
- *   (lo aplica VFRAME al generar y lo comprueba la revisión). Lo que hay que hacer cumplir va a Velneo, no a la web.
+ * - «Lo que tiene que saber Velella»: reglas del desarrollador en frases, con su ámbito y, si se entiende, su efecto
+ *   (lo aplica Velella al generar y lo comprueba la revisión). Lo que hay que hacer cumplir va a Velneo, no a la web.
  * Todo es app.json › logica (cambiarApp): se deshace con Ctrl+Z.
  */
 import { Plus, Trash2 } from "lucide-react";
@@ -69,8 +69,8 @@ export function VistaLogica() {
   return (
     <section className="vista-logica" aria-label="Lógica de negocio">
       <div className="logica-columna">
-        <h3>Lo que tiene que saber VFRAME</h3>
-        <p className="prop-ayuda">Cómo funciona tu negocio, en frases. VFRAME las tiene en cuenta cada vez que genera o revisa una página (y la IA también). Lo que hay que hacer cumplir de verdad se hace en Velneo: VFRAME te deja la tarea.</p>
+        <h3>Lo que tiene que saber Velella</h3>
+        <p className="prop-ayuda">Cómo funciona tu negocio, en frases. Velella las tiene en cuenta cada vez que genera o revisa una página (y la IA también). Lo que hay que hacer cumplir de verdad se hace en Velneo: Velella te deja la tarea.</p>
         <div className="logica-nueva">
           <input className="entrada" aria-label="Nueva regla" placeholder="p. ej. Toda entrega de EPI lleva la firma del empleado" value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === "Enter" && texto.trim() && anadir()} />
           <select className="entrada" aria-label="Ámbito de la nueva regla" value={ambito} onChange={(e) => setAmbito(e.target.value)}>
@@ -94,7 +94,7 @@ export function VistaLogica() {
             <Plus size={13} /> Añadir
           </button>
         </div>
-        {texto.trim() && <p className="prop-ayuda">{propuesta ? `VFRAME entiende: ${TIPOS[propuesta.tipo]}${describir(propuesta)}` : "VFRAME no le saca un efecto: quedará como texto (lo lee la IA)."}</p>}
+        {texto.trim() && <p className="prop-ayuda">{propuesta ? `Velella entiende: ${TIPOS[propuesta.tipo]}${describir(propuesta)}` : "Velella no le saca un efecto: quedará como texto (lo lee la IA)."}</p>}
         <ul className="logica-reglas">
           {reglas.map((r, i) => {
             const cumple = cumplimientoRegla(r, app.app, app.paginas);

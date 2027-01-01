@@ -1,10 +1,10 @@
-// FWK_INSPECTOR — inspector de esquema de VFRAME (contrato 1.1, claude/INSPECTOR-ESQUEMA-CONTRATO.md).
+// FWK_INSPECTOR — inspector de esquema de Velella (contrato 1.1, claude/INSPECTOR-ESQUEMA-CONTRATO.md).
 // 1.1 (2026-12-29): cada tabla trae sus triggers y sus actualizaciones (sondeo 11, HALLAZGOS-TRIGGERS.md),
 //     y cada campo su contenido inicial (fórmula de Velneo).
 // 1.2 (2026-12-29): más rápido.
 //     - OPERACION "huella" ya no recorre las tablas: solo los proyectos (fecha de guardado e historia), en ~1 s.
-//       Si no cambia, VFRAME no relee nada.
-//     - OPERACION "esquema:N/M" describe solo el trozo N de M de las tablas (VFRAME pide los M trozos a la vez).
+//       Si no cambia, Velella no relee nada.
+//     - OPERACION "esquema:N/M" describe solo el trozo N de M de las tablas (Velella pide los M trozos a la vez).
 //       Los objetos (búsquedas, procesos, estáticas) van en el trozo 1. "esquema" a secas = todo, como antes.
 //
 // Proceso JavaScript de Velneo 38. Devuelve la ESTRUCTURA de la solución (nunca datos de negocio,
