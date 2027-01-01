@@ -21,10 +21,11 @@ type Tablero = { incidencias: Incidencia[]; miembros: { id: string; nombre: stri
 const fecha = (iso: string) => new Date(iso).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
 const cifra = (v: number | null, u: string) => (v === null ? "—" : `${Math.round(v * 10) / 10} ${u}`);
 
-export function TableroSoporte({ puedeEditar }: { puedeEditar: boolean }) {
+export function TableroSoporte({ puedeEditar, abrir }: { puedeEditar: boolean; abrir?: number }) {
   const [t, setT] = useState<Tablero | null>(null);
   const [mal, setMal] = useState("");
-  const [abierta, setAbierta] = useState<number | null>(null);
+  // Desde el enlace de un aviso por correo: /soporte?incidencia=N abre su ficha.
+  const [abierta, setAbierta] = useState<number | null>(abrir ?? null);
   const [app, setApp] = useState("");
   const [quien, setQuien] = useState("");
   const [tipo, setTipo] = useState("");

@@ -257,10 +257,10 @@ export async function verDeUsuario(canal: Canal, usuario: string, numero: number
 }
 
 /** El cliente escribe (o confirma que está resuelto, o dice que sigue pasando). */
-export async function escribirCliente(canal: Canal, usuario: { id: string; nombre: string }, numero: number, texto: string, r: RespuestaCliente): Promise<{ ok: true; estado: EstadoIncidencia } | { ok: false }> {
+export async function escribirCliente(canal: Canal, usuario: { id: string; nombre: string }, numero: number, texto: string, r: RespuestaCliente): Promise<{ ok: true; estado: EstadoIncidencia; asignado: string | null } | { ok: false }> {
   return enEspacio(canal.espacio, async (c) => {
     const f = (
-      await c.query<{ estado: EstadoIncidencia }>("SELECT estado FROM incidencias WHERE espacio = $1 AND numero = $2 AND app = $3 AND destino = $4 AND usuario_id = $5 FOR UPDATE", [
+      await c.query<{ estado: EstadoIncidencia; asignado: string | null }>("SELECT estado, asignado FROM incidencias WHERE espacio = $1 AND numero = $2 AND app = $3 AND destino = $4 AND usuario_id = $5 FOR UPDATE", [
         canal.espacio,
         numero,
         canal.app,
@@ -281,7 +281,7 @@ export async function escribirCliente(canal: Canal, usuario: { id: string; nombr
       [canal.espacio, numero, sig.estado, sig.reabre ? 1 : 0],
     );
     if (sig.reabre) await escribir(c, canal.espacio, numero, { autor: "sistema", texto: "Reabierta: el cliente dice que sigue pasando." });
-    return { ok: true as const, estado: sig.estado };
+    return { ok: true as const, estado: sig.estado, asignado: f.asignado };
   });
 }
 

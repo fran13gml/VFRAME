@@ -135,6 +135,25 @@ sudo ./restaurar.sh --listar
 sudo ./restaurar.sh --prueba vframe-AAAA-MM-DD.dump.age /root/clave-age.txt && sudo shred -u /root/clave-age.txt
 ```
 
+## 8. Correo (opcional): Brevo
+
+Sin correo todo funciona: las invitaciones y las contraseñas nuevas son enlaces que se copian. Con correo, además: la invitación llega por correo, «¿Has olvidado tu contraseña?» en la pantalla de entrar y avisos de soporte al equipo.
+
+1. **Cuenta en Brevo** (brevo.com, plan gratuito: 300 correos al día).
+2. **Verificar el dominio:** *Senders, Domains & Dedicated IPs → Domains → Add a domain* → `tentacode.es`. Brevo da unos registros (TXT de verificación, DKIM y SPF): créalos en la zona DNS de Contabo tal cual. Sin esto, los correos acaban en spam.
+3. **Remitente:** *Senders → Add a sender* → `avisos@tentacode.es` (no hace falta que exista el buzón).
+4. **Clave SMTP:** *SMTP & API → SMTP* → el usuario (login) y *Generate a new SMTP key*.
+5. **En `.env`:**
+   ```
+   CORREO=smtp
+   SMTP_USUARIO=<login de Brevo>
+   SMTP_CLAVE=<clave SMTP>
+   CORREO_DE=Velella <avisos@tentacode.es>
+   ```
+6. `docker compose up -d editor` y prueba: «¿Has olvidado tu contraseña?» con tu email.
+
+**Qué viaja por Brevo:** emails y nombres de tu equipo, enlaces de un solo uso y números de incidencia. **Nunca** lo que escribe un cliente en «Ayuda».
+
 ## Actualizar
 
 ```bash

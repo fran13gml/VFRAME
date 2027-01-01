@@ -5,6 +5,18 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-01 · Correo saliente (Brevo por SMTP)
+
+- **Decisiones de Frankie:** orden correo → asistente de Velneo → agente; proveedor Brevo; **sin correo a los usuarios de las apps** (el aviso de respuesta se ve en «Ayuda»).
+- **Tres modos** (`VFRAME_CORREO`): `smtp`, `fichero` (pruebas) y `apagado` (por defecto: todo sigue funcionando con enlaces para copiar). Una dependencia nueva: `nodemailer`, sin dependencias propias. Un correo que falla nunca rompe lo que lo provocó.
+- **Correos:**
+  - invitación con email (el enlace se sigue enseñando);
+  - «¿Has olvidado tu contraseña?» en la pantalla de entrar: siempre la misma respuesta (no dice qué emails tienen cuenta) y el mismo límite que entrar (5 por email y 30 por IP cada 15 minutos);
+  - avisos de soporte al equipo: incidencia nueva → editores y propietarios; el cliente escribe → quien la tiene asignada (o todos). **Sin el texto del cliente**: número, app y motivo, con enlace a `/soporte?incidencia=N`, que abre su ficha.
+- **«Mi cuenta»:** casilla para apagar los avisos de soporte (migración `004_avisos.sql`).
+- **Despliegue:** variables `CORREO`, `SMTP_*` y `CORREO_DE` en `.env`; guía de Brevo en `despliegue/nube/README.md` §8. Se enciende cuando esté el dominio (SPF y DKIM).
+- **Pruebas:** unitarias (modos, escapado, cabeceras inyectadas, límite de peticiones, destinatarios); e2e de la nube (12) con correo en fichero: invitación por correo, contraseña olvidada (también con un email sin cuenta), apagar avisos y aviso de incidencia sin el texto del cliente.
+
 ## 2027-01-01 · Dos logins que no se mezclan; arreglo del login en la vista previa
 
 - **Aclarado por Frankie:** el login de **Velella** va por PostgreSQL y es para los **desarrolladores**; el de **las apps generadas** va contra la **tabla de usuarios de Velneo** (`FWK_LOGIN*`). Una app sin login es modo desarrollo. Escrito en NUBE-MINIMA.md §1.1.

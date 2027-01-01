@@ -104,12 +104,12 @@ describe.skipIf(!hayPg)("soporte en PostgreSQL", () => {
     expect(pub.mensajes.at(-1)!.texto).toMatch(/versión 5/);
 
     // Sigue pasando → reabre; luego resuelto → cerrada.
-    expect(await s.escribirCliente(canal, yo, 1, "", "sigue")).toEqual({ ok: true, estado: "analisis" });
+    expect(await s.escribirCliente(canal, yo, 1, "", "sigue")).toMatchObject({ ok: true, estado: "analisis" });
     expect((await s.detalle(A, 1))!.incidencia.reaperturas).toBe(1);
-    expect(await s.escribirCliente(canal, yo, 1, "", "resuelto")).toEqual({ ok: true, estado: "analisis" }); // solo cierra si está publicada
+    expect(await s.escribirCliente(canal, yo, 1, "", "resuelto")).toMatchObject({ ok: true, estado: "analisis" }); // solo cierra si está publicada
     await s.cambiar(A, 1, { estado: "revision" });
     expect(await s.alPublicar(A, "pedidos", "produccion", 6, new Set(["p-1"]))).toEqual([1]);
-    expect(await s.escribirCliente(canal, yo, 1, "", "resuelto")).toEqual({ ok: true, estado: "cerrada" });
+    expect(await s.escribirCliente(canal, yo, 1, "", "resuelto")).toMatchObject({ ok: true, estado: "cerrada" });
     expect(await s.escribirCliente(canal, { id: "u2", nombre: "Otra" }, 1, "hola", "mensaje")).toEqual({ ok: false });
 
     const m = await s.metricasDe(A);

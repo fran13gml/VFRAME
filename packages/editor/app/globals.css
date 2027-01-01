@@ -1843,3 +1843,4 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .soporte-responder textarea { width: 100%; font: inherit; }
 .soporte-responder > div { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; }
 .propuesta-incidencias { display: inline-flex; gap: 6px; align-items: center; }
+.acceso-casilla { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }

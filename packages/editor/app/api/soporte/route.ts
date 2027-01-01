@@ -4,7 +4,8 @@
  */
 import { exigirSoporte, usuarioDe } from "@/lib/soporte/canal";
 import { crearDesdeCliente, escribirCliente, listarDeUsuario, verDeUsuario } from "@/lib/soporte/almacen";
-import { MOTIVOS, type MotivoIncidencia, type RespuestaCliente } from "@/lib/soporte/reglas";
+import { MOTIVOS, NOMBRE_MOTIVO, type MotivoIncidencia, type RespuestaCliente } from "@/lib/soporte/reglas";
+import { avisarSoporte } from "@/lib/correo/avisos";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export const POST = (req: Request) =>
         const contexto = c.contexto && typeof c.contexto === "object" && !Array.isArray(c.contexto) ? (c.contexto as Record<string, unknown>) : {};
         if (JSON.stringify(contexto).length > 20_000) return mal("Contexto demasiado grande");
         const n = await crearDesdeCliente(canal, { motivo, texto, usuario, rol: typeof c.rol === "string" ? c.rol : "", contexto });
+        avisarSoporte(canal.espacio, canal.app, n, { tipo: "nueva", motivo: NOMBRE_MOTIVO[motivo] });
         return Response.json({ ok: true, numero: n });
       }
       case "mias":
@@ -37,7 +39,10 @@ export const POST = (req: Request) =>
         const r: RespuestaCliente = c.respuesta === "resuelto" || c.respuesta === "sigue" ? c.respuesta : "mensaje";
         const texto = typeof c.texto === "string" ? c.texto.slice(0, 5000) : "";
         const res = await escribirCliente(canal, usuario, numero, texto, r);
-        return res.ok ? Response.json(res) : Response.json({ ok: false, error: "No existe o no hay texto" }, { status: 404 });
+        if (!res.ok) return Response.json({ ok: false, error: "No existe o no hay texto" }, { status: 404 });
+        // «Resuelto» no necesita a nadie; un mensaje o «Sigue pasando», sí.
+        if (r !== "resuelto") avisarSoporte(canal.espacio, canal.app, numero, { tipo: "cliente", asignado: res.asignado });
+        return Response.json({ ok: true, estado: res.estado });
       }
       default:
         return mal("Operación desconocida");

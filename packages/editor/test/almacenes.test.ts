@@ -17,6 +17,7 @@ const PERMITIDOS = new Set([
   "lib/apps.ts", // solo «Añadir una app existente» desde una carpeta, que es del modo ficheros
   "lib/postgres/migrar.ts", // lee sus propios ficheros .sql, no datos de las apps
   "lib/importar-zip.ts", // carpeta temporal para leer un .zip como carpeta de trabajo; se borra al terminar
+  "lib/correo/correo.ts", // modo «fichero» del correo (pruebas): escribe cada correo en su carpeta
 ]);
 
 function ficheros(dir: string, base = dir): string[] {

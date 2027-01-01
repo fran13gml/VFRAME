@@ -5,7 +5,7 @@
  */
 import { defineConfig, devices } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA, CLAVE_MAESTRA, CLAVE_SIMULADOR, PUERTO, PUERTO_PRODUCCION, PUERTO_SIMULADOR, PUERTO_VISTA, SECRETO_VISTA, TOKEN_PRODUCCION, URL_PRODUCCION, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, URL_SIMULADOR, URL_VISTA } from "./pruebas/e2e-nube/rutas.mjs";
+import { CARPETA, CLAVE_MAESTRA, CLAVE_SIMULADOR, CORREOS, PUERTO, PUERTO_PRODUCCION, PUERTO_SIMULADOR, PUERTO_VISTA, SECRETO_VISTA, TOKEN_PRODUCCION, URL_PRODUCCION, URL_BD_EDITOR, URL_DUENO, URL_EDITOR, URL_SIMULADOR, URL_VISTA } from "./pruebas/e2e-nube/rutas.mjs";
 import { join } from "node:path";
 
 const ci = !!process.env.CI;
@@ -80,6 +80,9 @@ export default defineConfig({
       VFRAME_DISENO_SECRETO: SECRETO_VISTA,
       VFRAME_DIST_DIR: ".next-e2e-nube",
       VFRAME_IA: "simulado",
+      VFRAME_CORREO: "fichero",
+      VFRAME_CORREO_CARPETA: CORREOS,
+      VFRAME_CORREO_DE: "Velella <avisos@pruebas.es>",
     },
     reuseExistingServer: false,
     timeout: 240_000,

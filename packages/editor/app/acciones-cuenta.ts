@@ -7,8 +7,11 @@
 import QRCode from "qrcode";
 import * as cuentas from "@/lib/auth/cuentas";
 import type { Miembro, Permiso } from "@/lib/auth/cuentas";
+import { correoClave, correoInvitacion } from "@/lib/correo/avisos";
+import { correoActivo } from "@/lib/correo/correo";
 import { accion, contextoActual, enNube, origenPeticion, ponerCookieSesion, quitarCookieSesion, testigoDeCookie, urlPublica } from "@/lib/sesion";
 
+const NOMBRE_PERMISO: Record<Permiso, string> = { propietario: "propietario", editor: "editor", lectura: "solo lectura" };
 type Hecho<T = object> = ({ ok: true } & T) | { ok: false; mensaje: string };
 const SIN_NUBE = { ok: false as const, mensaje: "Las cuentas solo existen en el editor en la nube" };
 /** Quién está (lo ha comprobado `accion`). */
@@ -89,12 +92,14 @@ export interface MiCuenta {
   espacio: { id: string; nombre: string } | null;
   permiso: Permiso | null;
   espacios: { id: string; nombre: string; permiso: Permiso }[];
+  /** Avisos de soporte por correo (null: el correo está apagado en este servidor). */
+  avisosSoporte: boolean | null;
 }
 
 export const accionMiCuenta = accion("cuenta", async function accionMiCuenta(): Promise<MiCuenta> {
   const { cuenta } = yo();
   const c = contextoActual()!;
-  return { nombre: cuenta.nombre, email: cuenta.email, totpActivo: cuenta.totpActivo, espacio: c.espacio, permiso: c.espacio ? c.permiso : null, espacios: await cuentas.espaciosDe(cuenta.id) };
+  return { nombre: cuenta.nombre, email: cuenta.email, totpActivo: cuenta.totpActivo, espacio: c.espacio, permiso: c.espacio ? c.permiso : null, espacios: await cuentas.espaciosDe(cuenta.id), avisosSoporte: correoActivo() ? await cuentas.avisosSoporte(cuenta.id) : null };
 });
 
 export const accionElegirEspacio = accion("cuenta", async function accionElegirEspacio(espacio: string): Promise<Hecho> {
@@ -136,11 +141,30 @@ export const accionMiembros = accion("propietario", async function accionMiembro
   return { miembros: await cuentas.miembrosDe(espacio!.id), yo: cuenta.id };
 });
 
-export const accionInvitar = accion("propietario", async function accionInvitar(permiso: Permiso, nota: string): Promise<Hecho<{ enlace: string; dias: number }>> {
+/** Con `email` y el correo encendido, la invitación le llega por correo; el enlace se enseña igualmente. */
+export const accionInvitar = accion("propietario", async function accionInvitar(permiso: Permiso, nota: string, email = ""): Promise<Hecho<{ enlace: string; dias: number; enviada: boolean }>> {
   const { cuenta, espacio } = yo();
   if (!cuentas.PERMISOS.includes(permiso)) return { ok: false, mensaje: "Permiso no válido" };
-  const t = await cuentas.crearInvitacion(espacio!.id, cuenta.id, permiso, String(nota ?? ""));
-  return { ok: true, enlace: await urlPublica(`/invitacion/${t}`), dias: cuentas.DIAS_INVITACION };
+  const para = String(email ?? "").trim().toLowerCase().slice(0, 200);
+  if (para && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(para)) return { ok: false, mensaje: "Ese email no es válido" };
+  const t = await cuentas.crearInvitacion(espacio!.id, cuenta.id, permiso, String(nota ?? "") || para);
+  const enlace = await urlPublica(`/invitacion/${t}`);
+  const enviada = para ? await correoInvitacion(para, espacio!.nombre, cuenta.nombre, NOMBRE_PERMISO[permiso], enlace, cuentas.DIAS_INVITACION) : false;
+  return { ok: true, enlace, dias: cuentas.DIAS_INVITACION, enviada };
+});
+
+/** «¿Has olvidado tu contraseña?» (con el correo encendido). Responde siempre lo mismo: no dice si el email tiene cuenta. */
+export const accionOlvideClave = accion("publica", async function accionOlvideClave(email: string): Promise<Hecho> {
+  if (!enNube() || !correoActivo()) return { ok: false, mensaje: "Pide al propietario de tu espacio un enlace para poner una contraseña nueva" };
+  const { ip } = await origenPeticion();
+  const r = await cuentas.pedirEnlaceClave(String(email ?? ""), ip);
+  if (r) await correoClave(r.email, r.nombre, await urlPublica(`/restablecer/${r.testigo}`), cuentas.MINUTOS_ENLACE);
+  return { ok: true };
+});
+
+export const accionAvisosSoporte = accion("cuenta", async function accionAvisosSoporte(si: boolean): Promise<Hecho> {
+  await cuentas.ponerAvisosSoporte(yo().cuenta.id, !!si);
+  return { ok: true };
 });
 
 export const accionCambiarPermiso = accion("propietario", async function accionCambiarPermiso(miembro: string, permiso: Permiso): Promise<Hecho> {

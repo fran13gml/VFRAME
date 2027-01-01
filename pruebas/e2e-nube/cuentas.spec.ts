@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { crearZip } from "../../packages/editor/lib/zip";
 // @ts-expect-error módulo .mjs sin tipos
-import { CLAVE_SIMULADOR, DATOS, TOKEN_PRODUCCION, URL_EDITOR, URL_PRODUCCION, URL_VISTA } from "./rutas.mjs";
+import { CLAVE_SIMULADOR, CORREOS, DATOS, TOKEN_PRODUCCION, URL_EDITOR, URL_PRODUCCION, URL_VISTA } from "./rutas.mjs";
 
 /**
  * La nube de punta a punta (NUBE-MINIMA.md §8.7): entrar, invitar, permisos, segundo factor, restablecer, quitar a
@@ -34,6 +34,21 @@ function totp(b32: string, desfase = 0): string {
   const h = createHmac("sha1", Buffer.from(out)).update(ctr).digest();
   const o = h[19]! & 15;
   return String((((h[o]! & 127) << 24) | (h[o + 1]! << 16) | (h[o + 2]! << 8) | h[o + 3]!) % 1e6).padStart(6, "0");
+}
+
+/** Correos enviados (modo «fichero») a una dirección, del más viejo al más nuevo. */
+function correosA(para: string): { asunto: string; texto: string; html: string; enlace: string | null }[] {
+  let fs: string[] = [];
+  try {
+    fs = readdirSync(CORREOS).filter((f) => f.endsWith(".json") && !f.startsWith(".")).sort();
+  } catch {
+    return [];
+  }
+  return fs.map((f) => JSON.parse(readFileSync(join(CORREOS, f), "utf8"))).filter((c) => c.para === para);
+}
+async function ultimoCorreo(para: string, asunto: RegExp) {
+  await expect.poll(() => correosA(para).filter((c) => asunto.test(c.asunto)).length, { timeout: 15_000 }).toBeGreaterThan(0);
+  return correosA(para).filter((c) => asunto.test(c.asunto)).at(-1)!;
 }
 
 async function nueva(b: Browser): Promise<Page> {
@@ -228,6 +243,53 @@ test("en la nube: cambiar la conexión de desarrollo, importar un .zip y verlo e
   expect(await frankie.content()).not.toContain(CLAVE_SIMULADOR);
 });
 
+test("correo: invitación por correo y contraseña olvidada, sin decir qué emails tienen cuenta", async ({ browser }) => {
+  await frankie.goto(`${B}/miembros`);
+  await frankie.getByLabel("Permiso de la invitación").selectOption("editor");
+  await frankie.getByLabel("Email de la invitación").fill("luis@vframe.es");
+  await frankie.getByRole("button", { name: "Enviar la invitación" }).click();
+  await expect(frankie.getByRole("region", { name: "Enlace creado" })).toContainText("Invitación enviada a luis@vframe.es");
+  const inv = await ultimoCorreo("luis@vframe.es", /te invita a «Granja Navarro»/);
+  expect(inv.enlace).toMatch(/\/invitacion\/[A-Za-z0-9_-]{43}$/);
+  expect(inv.texto).toContain("permiso de editor");
+
+  const luis = await nueva(browser);
+  await luis.goto(inv.enlace!);
+  await luis.getByLabel("Tu nombre").fill("Luis");
+  await luis.getByLabel("Email").fill("luis@vframe.es");
+  await luis.getByLabel("Contraseña", { exact: true }).fill("la clave de Luis");
+  await luis.getByRole("button", { name: "Crear mi cuenta" }).click();
+  await expect(luis.getByRole("heading", { name: "Tus apps" })).toBeVisible();
+
+  // Se le olvida: pide un enlace. Con un email sin cuenta, la misma respuesta y ningún correo.
+  const fuera = await nueva(browser);
+  await fuera.goto(`${B}/entrar`);
+  await fuera.getByRole("button", { name: "¿Has olvidado tu contraseña?" }).click();
+  await fuera.getByLabel("Email").fill("nadie@vframe.es");
+  await fuera.getByRole("button", { name: "Enviar el enlace" }).click();
+  await expect(fuera.getByRole("status")).toContainText("Si hay una cuenta con ese email");
+  expect(correosA("nadie@vframe.es")).toHaveLength(0);
+  await fuera.goto(`${B}/entrar`);
+  await fuera.getByRole("button", { name: "¿Has olvidado tu contraseña?" }).click();
+  await fuera.getByLabel("Email").fill("LUIS@vframe.es");
+  await fuera.getByRole("button", { name: "Enviar el enlace" }).click();
+  await expect(fuera.getByRole("status")).toContainText("Si hay una cuenta con ese email");
+  const clave = await ultimoCorreo("luis@vframe.es", /contraseña nueva/);
+  expect(clave.enlace).toMatch(/\/restablecer\//);
+  await ponerClave(fuera, clave.enlace!, "la nueva de Luis");
+  await entrar(fuera, "luis@vframe.es", "la nueva de Luis");
+  await expect(fuera.getByRole("heading", { name: "Tus apps" })).toBeVisible();
+
+  // Los avisos de soporte se apagan en «Mi cuenta».
+  await fuera.goto(`${B}/cuenta`);
+  const avisos = fuera.getByRole("checkbox", { name: "Avisos de soporte por correo" });
+  await expect(avisos).toBeChecked();
+  await avisos.uncheck();
+  await expect(fuera.getByText("Ya no recibirás los avisos de soporte por correo.")).toBeVisible();
+  await luis.close();
+  await fuera.close();
+});
+
 test("publicar desde la nube al runtime de producción del mismo servidor (app.DOMINIO) y verlo en el registro", async ({ request }) => {
   await frankie.goto(`${B}/app/art`);
   await expect(frankie.locator(".paginas-carpetas").first()).toBeVisible();
@@ -294,6 +356,12 @@ test("soporte: el cliente pide ayuda desde producción, el equipo la lleva en el
   await ayuda.getByRole("button", { name: "Enviar" }).click();
   await expect(ayuda).toContainText("INC-1 · El botón de alta no se entiende");
   await expect(ayuda).toContainText("Recibida");
+
+  // Aviso por correo al equipo, sin lo que escribió el cliente; Luis apagó los suyos.
+  const aviso = await ultimoCorreo("frankie@vframe.es", /Nueva incidencia INC-1 en «art»/);
+  expect(aviso.texto + aviso.html).not.toContain("botón de alta");
+  expect(aviso.enlace).toBe(`${B}/soporte?incidencia=1`);
+  expect(correosA("luis@vframe.es").filter((c) => /INC-1/.test(c.asunto))).toHaveLength(0);
 
   // Sin el token del canal, la nube no atiende.
   expect((await request.post(`${B}/api/soporte`, { data: { op: "mias", usuario: { id: "x" } } })).status()).toBe(401);

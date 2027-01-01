@@ -22,6 +22,8 @@ export const URL_PRODUCCION = `http://127.0.0.1:${PUERTO_PRODUCCION}`;
 export const TOKEN_PRODUCCION = "token-de-produccion-e2e-nube";
 export const CARPETA = join(tmpdir(), "vframe-e2e-nube");
 export const DATOS = join(CARPETA, "datos.json");
+// Correo en modo «fichero»: cada correo enviado, un .json aquí.
+export const CORREOS = join(CARPETA, "correos");
 // Fijas de las pruebas: nunca se usan fuera de ellas.
 export const CLAVE_MAESTRA = Buffer.alloc(32, 9).toString("base64");
 export const USUARIO = "vframe_editor_e2e";

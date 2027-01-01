@@ -444,3 +444,45 @@ export async function registroDe(espacio: string, limite = 300): Promise<Entrada
   ).rows;
   return filas.map((f) => ({ cuando: new Date(f.cuando).toISOString(), quien: f.nombre ? `${f.nombre} (${f.email})` : null, accion: f.accion, detalle: f.detalle ?? {} }));
 }
+
+// ---------------------------------------------------------------- correo (NUBE-MINIMA.md §11)
+
+/**
+ * «¿Has olvidado tu contraseña?»: enlace de un solo uso para esa cuenta, si existe. Cuenta como intento (el mismo
+ * límite que entrar, por email y por IP): nadie puede inundar un buzón ni averiguar qué emails tienen cuenta, porque
+ * quien lo pide ve siempre la misma respuesta.
+ */
+export async function pedirEnlaceClave(email: string, ip: string): Promise<{ email: string; nombre: string; testigo: string } | null> {
+  const e = normalizarEmail(email).slice(0, 200);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return null;
+  if (await sin((c) => demasiadosIntentos(c, e, ip))) return null;
+  await anotarIntento(e, ip, false);
+  const cuenta = await buscarCuenta(e);
+  if (!cuenta) return null;
+  return { email: cuenta.email, nombre: cuenta.nombre, testigo: await crearEnlaceClave(cuenta.id, null) };
+}
+
+export async function avisosSoporte(cuenta: string): Promise<boolean> {
+  return !!(await sin((c) => c.query<{ a: boolean }>("SELECT avisos_soporte AS a FROM cuentas WHERE id = $1", [cuenta]))).rows[0]?.a;
+}
+
+export async function ponerAvisosSoporte(cuenta: string, si: boolean): Promise<void> {
+  await sin((c) => c.query("UPDATE cuentas SET avisos_soporte = $2 WHERE id = $1", [cuenta, si]));
+}
+
+/**
+ * A quién avisar de una incidencia: los miembros que pueden trabajarla (editor o propietario) y quieren avisos.
+ * Con `solo`, únicamente esa cuenta (la persona asignada), si sigue siéndolo y los quiere.
+ */
+export async function destinatariosSoporte(espacio: string, solo?: string | null): Promise<{ email: string; nombre: string }[]> {
+  const r = await enContexto({ espacio }, (c) =>
+    c.query<{ email: string; nombre: string }>(
+      `SELECT c.email, c.nombre FROM miembros m JOIN cuentas c ON c.id = m.cuenta
+       WHERE m.espacio = $1 AND m.permiso IN ('editor', 'propietario') AND c.desactivada IS NULL AND c.avisos_soporte
+         AND ($2::uuid IS NULL OR c.id = $2::uuid)
+       ORDER BY c.nombre`,
+      [espacio, solo ?? null],
+    ),
+  );
+  return r.rows;
+}

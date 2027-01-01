@@ -36,6 +36,8 @@ import {
   accionEntrar,
   accionIniciarTotp,
   accionInvitar,
+  accionOlvideClave,
+  accionAvisosSoporte,
   accionMiembros,
   accionQuitarMiembro,
   accionQuitarTotp,
@@ -112,8 +114,9 @@ function useEnvio() {
 
 // ---------------------------------------------------------------- entrar
 
-export function Entrar(p: { paso?: string }) {
+export function Entrar(p: { paso?: string; conCorreo?: boolean }) {
   const router = useRouter();
+  const [olvido, setOlvido] = useState<"no" | "pedir" | "pedido">("no");
   const [paso, setPaso] = useState<"clave" | "codigo">(
     p.paso === "codigo" ? "codigo" : "clave",
   );
@@ -177,6 +180,68 @@ export function Entrar(p: { paso?: string }) {
         </form>
       </Tarjeta>
     );
+  if (olvido !== "no")
+    return (
+      <Tarjeta
+        titulo="Contraseña nueva"
+        sub="Escribe el email de tu cuenta y te enviaremos un enlace para poner una contraseña nueva."
+      >
+        {olvido === "pedido" ? (
+          <div className="acceso-form">
+            <p className="acceso-bien" role="status">
+              Si hay una cuenta con ese email, te llegará un enlace en unos
+              minutos. Caduca en una hora. Mira también en el correo no deseado.
+            </p>
+            <button
+              type="button"
+              className="boton-enlace"
+              onClick={() => setOlvido("no")}
+            >
+              Volver a entrar
+            </button>
+          </div>
+        ) : (
+          <form
+            className="acceso-form"
+            onSubmit={enviar(async () => {
+              const r = await accionOlvideClave(email);
+              if (!r.ok) return setError(r.mensaje);
+              setOlvido("pedido");
+            })}
+          >
+            <label>
+              Email
+              <input
+                className="entrada"
+                type="email"
+                autoComplete="username"
+                autoFocus
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                aria-label="Email"
+              />
+            </label>
+            <Error_ texto={error} />
+            <button
+              type="submit"
+              className="boton acceso-boton"
+              disabled={trabajando}
+            >
+              {trabajando && <Loader2 size={15} className="gira" />} Enviar
+              el enlace
+            </button>
+            <button
+              type="button"
+              className="boton-enlace"
+              onClick={() => setOlvido("no")}
+            >
+              Volver a entrar
+            </button>
+          </form>
+        )}
+      </Tarjeta>
+    );
   return (
     <Tarjeta
       titulo="Entrar"
@@ -225,10 +290,23 @@ export function Entrar(p: { paso?: string }) {
         >
           {trabajando && <Loader2 size={15} className="gira" />} Entrar
         </button>
-        <p className="acceso-nota">
-          ¿La has olvidado? Pide al propietario de tu espacio un enlace para
-          poner una nueva.
-        </p>
+        {p.conCorreo ? (
+          <button
+            type="button"
+            className="boton-enlace"
+            onClick={() => {
+              setError(null);
+              setOlvido("pedir");
+            }}
+          >
+            ¿Has olvidado tu contraseña?
+          </button>
+        ) : (
+          <p className="acceso-nota">
+            ¿La has olvidado? Pide al propietario de tu espacio un enlace para
+            poner una nueva.
+          </p>
+        )}
       </form>
     </Tarjeta>
   );
@@ -608,7 +686,10 @@ export function MiCuenta(p: {
   email: string;
   totpActivo: boolean;
   espacio: string | null;
+  /** null: el correo está apagado en este servidor. */
+  avisosSoporte?: boolean | null;
 }) {
+  const [avisos, setAvisos] = useState(!!p.avisosSoporte);
   const [actual, setActual] = useState("");
   const [nueva, setNueva] = useState("");
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -685,6 +766,36 @@ export function MiCuenta(p: {
             </button>
           </form>
         </section>
+
+        {p.avisosSoporte !== null && p.avisosSoporte !== undefined && (
+          <section className="acceso-seccion" aria-label="Avisos por correo">
+            <h2>Avisos por correo</h2>
+            <label className="acceso-casilla">
+              <input
+                type="checkbox"
+                checked={avisos}
+                onChange={async (e) => {
+                  const si = e.target.checked;
+                  setAvisos(si);
+                  const r = await accionAvisosSoporte(si);
+                  if (r.ok)
+                    setMensaje(
+                      si
+                        ? "Recibirás los avisos de soporte por correo."
+                        : "Ya no recibirás los avisos de soporte por correo.",
+                    );
+                }}
+                aria-label="Avisos de soporte por correo"
+              />{" "}
+              Incidencias nuevas y respuestas de los clientes, si puedo
+              trabajar el soporte del espacio
+            </label>
+            <p className="acceso-nota">
+              El correo solo dice el número y la app: lo que escribe el cliente
+              se lee en el tablero de soporte.
+            </p>
+          </section>
+        )}
 
         <section className="acceso-seccion" aria-label="Segundo factor">
           <h2>Segundo factor</h2>
@@ -820,7 +931,8 @@ export function MiCuenta(p: {
 
 // ---------------------------------------------------------------- miembros del espacio
 
-export function Miembros(p: { espacio: string }) {
+export function Miembros(p: { espacio: string; conCorreo?: boolean }) {
+  const [emailInv, setEmailInv] = useState("");
   const [datos, setDatos] = useState<{
     miembros: Miembro[];
     yo: string;
@@ -866,13 +978,14 @@ export function Miembros(p: { espacio: string }) {
             className="acceso-fila"
             onSubmit={async (e) => {
               e.preventDefault();
-              const r = await accionInvitar(permiso, nota);
+              const r = await accionInvitar(permiso, nota, emailInv);
               if (!r.ok) return setError(r.mensaje);
               setEnlace({
                 texto: r.enlace,
-                para: `Invitación (${NOMBRES[permiso].toLowerCase()}, caduca en ${r.dias} días, un solo uso)`,
+                para: `${r.enviada ? `Invitación enviada a ${emailInv.trim()}` : "Invitación"} (${NOMBRES[permiso].toLowerCase()}, caduca en ${r.dias} días, un solo uso)`,
               });
               setNota("");
+              setEmailInv("");
             }}
           >
             <label>
@@ -892,6 +1005,20 @@ export function Miembros(p: { espacio: string }) {
                 )}
               </select>
             </label>
+            {p.conCorreo && (
+              <label className="crece">
+                Email (se la enviamos)
+                <input
+                  className="entrada"
+                  type="email"
+                  maxLength={200}
+                  value={emailInv}
+                  onChange={(e) => setEmailInv(e.target.value)}
+                  placeholder="marta@empresa.es"
+                  aria-label="Email de la invitación"
+                />
+              </label>
+            )}
             <label className="crece">
               Para quién (nota, opcional)
               <input
@@ -904,7 +1031,9 @@ export function Miembros(p: { espacio: string }) {
               />
             </label>
             <button type="submit" className="boton">
-              Crear enlace de invitación
+              {p.conCorreo && emailInv.trim()
+                ? "Enviar la invitación"
+                : "Crear enlace de invitación"}
             </button>
           </form>
           <p className="acceso-nota">{AYUDA[permiso]}.</p>

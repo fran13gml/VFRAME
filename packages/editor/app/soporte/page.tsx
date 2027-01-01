@@ -7,7 +7,8 @@ import { enNube, exigirPagina, infoSesion } from "@/lib/sesion";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Soporte · Velella" };
 
-export default async function PaginaSoporte() {
+export default async function PaginaSoporte({ searchParams }: { searchParams: Promise<{ incidencia?: string }> }) {
+  const n = Number((await searchParams).incidencia);
   if (!enNube()) redirect("/");
   return exigirPagina("lectura", async (ctx) => {
     const sesion = await infoSesion(ctx);
@@ -20,7 +21,7 @@ export default async function PaginaSoporte() {
           <h1>Soporte de «{ctx.espacio!.nombre}»</h1>
           <MenuCuenta sesion={sesion} />
         </header>
-        <TableroSoporte puedeEditar={ctx.permiso !== "lectura"} />
+        <TableroSoporte puedeEditar={ctx.permiso !== "lectura"} {...(Number.isInteger(n) && n > 0 ? { abrir: n } : {})} />
       </div>
     );
   });
