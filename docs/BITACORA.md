@@ -5,6 +5,28 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-01 · Informes de la app (I1): motor por bandas, paginador y pestaña «Informes»
+
+- **Decisión de Frankie:** el diseño de `claude/INFORMES-DISENO.md` (motor propio por bandas, paginador propio, impresor con Chromium en I2) y su orden de entregas.
+- **Modelo** (`src/informes/`):
+  - `app.json › informes`, con bandas, grupos, variables, tabla rápida, estilos y página. Solo se añade y no hace falta migración: el formato sigue en 0.5, como las listas; se apunta en CAMBIOS-MODELO;
+  - el motor construye el documento lógico: ordena de forma estable por los grupos, calcula totales finales (un total puede ir en una cabecera) y corridos (saldo), y formatea en es-ES;
+  - el paginador: textos que crecen y bajan solo lo que tienen debajo, saltos, «mantener junto», repetir la cabecera de columnas y las de grupo, «Página X de Y», totales por página y suma y sigue. Una banda no se parte;
+  - el HTML va en mm, con los textos escapados y solo imágenes propias;
+  - el validador revisa fuentes contra el esquema, fórmulas y su contexto, variables, estilos, roles, elementos que se salen o se solapan y la página sin sitio;
+  - el asistente de tabla pide «desde» y «hasta» en los documentos y pone totales; los datos de muestra salen del esquema.
+- **Runtime:**
+  - `/vf-informe/<id>` exige sesión y rol, valida los parámetros por su tipo y pregunta los que faltan;
+  - los datos se leen con la clave del rol y sus reglas de datos, enteros hasta `limiteFilas`, con un plazo propio (`VFRAME_PLAZO_INFORME_MS`, 60 s);
+  - el visor mide con el DOM, pagina e imprime desde el navegador (también para guardar en PDF).
+- **Comando nuevo «Informe de la app»** (`informeApp`): abre el informe con sus parámetros, para verlo o para imprimirlo. **Ya había un «Imprimir informe»**, el PDF de vReport hecho por un proceso, y lo dejo tal cual: los dos conviven.
+- **Editor:** pestaña «Informes» con el asistente (tabla y agrupar por), columnas (título, fórmula, ancho, formato, total, orden), roles, papel, la definición en JSON y una vista previa con datos de muestra. El validador también revisa el comando.
+- **Deuda (se resuelve en su entrega):**
+  - el documento lógico viaja al navegador: con muchas filas pesa (I2: PDF en el servidor con el impresor);
+  - las páginas de un informe no aplican los contextos de datos, solo las reglas de datos (I2);
+  - sin diseñador visual ni IA de informes (I3);
+  - una banda más alta que la página se corta con aviso.
+
 ## 2027-01-01 · Agente junto al vServer del cliente (N2)
 
 - **Decisiones de Frankie:** un subdominio por app; un solo proceso para todas las apps; las claves de producción en un fichero por app en el servidor; Caddy con certificados solo para los subdominios de sus apps.

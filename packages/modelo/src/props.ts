@@ -70,6 +70,8 @@ export type Control =
   | { control: "componentePropio" }
   | { control: "listaReutilizable" }
   | { control: "entradasLista"; propLista: string }
+  | { control: "informe" }
+  | { control: "parametrosInforme"; propInforme: string }
   /** Valores de las propiedades del componente propio de la prop hermana. */
   | { control: "valoresPropio"; propComponente: string }
   /** Un comando propio de la app (app.json › comandos). */
@@ -344,6 +346,12 @@ export const prop = {
   },
   listaReutilizable(o: Base & { requerida?: boolean }) {
     return cerrar(z.string().regex(/^([a-z][a-zA-Z0-9_]*)?$/), o, { control: "listaReutilizable" });
+  },
+  informe(o: Base & { requerida?: boolean }) {
+    return cerrar(z.string().regex(/^([a-z][a-zA-Z0-9_]*)?$/), o, { control: "informe" });
+  },
+  parametrosInforme(o: Base & { propInforme: string }) {
+    return cerrar(z.record(z.string(), ValorExpresion), { ...o, defecto: {} }, { control: "parametrosInforme", propInforme: o.propInforme });
   },
   entradasLista(o: Base & { propLista: string }) {
     return cerrar(z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])), { ...o, defecto: {} }, { control: "entradasLista", propLista: o.propLista });

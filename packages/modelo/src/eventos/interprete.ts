@@ -759,6 +759,13 @@ async function uno(
     case "abrirUrl":
       a.abrirUrl(texto(i.url, m, e), i.nuevaPestana !== false);
       return;
+    case "informeApp": {
+      const q = new URLSearchParams(Object.entries((i.parametros as Record<string, unknown>) ?? {}).map(([k, v]): [string, string] => [k, texto(v, m, e)]));
+      if (i.destino === "imprimir") q.set("_imprimir", "1");
+      const qs = q.toString();
+      a.abrirUrl(`/vf-informe/${encodeURIComponent(s("informe"))}${qs ? `?${qs}` : ""}`, true);
+      return;
+    }
     case "copiar":
       await a.copiar(texto(i.texto, m, e));
       return;

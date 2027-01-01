@@ -308,5 +308,13 @@ describe("migración 0.4 → 0.5: For con condición", () => {
     expect(r.avisos.join(" ")).toContain("3 bucles");
     expect(r.avisos.join(" ")).toContain("Revisa la condición de este For (K)");
   });
-});
 
+  it("«Informe de la app» abre /vf-informe/<id> con sus parámetros (y _imprimir=1 para imprimir)", async () => {
+    const r = await correr([
+      { cmd: "informeApp", informe: "albaran", parametros: { pedido: "param.id", nota: "'a b'" }, destino: "ver" },
+      { cmd: "informeApp", informe: "albaran", parametros: {}, destino: "imprimir" },
+    ]);
+    expect(r.log).toContain("abrir /vf-informe/albaran?pedido=7&nota=a+b");
+    expect(r.log).toContain("abrir /vf-informe/albaran?_imprimir=1");
+  });
+});

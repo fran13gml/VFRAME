@@ -131,6 +131,9 @@ export interface ContextoEditor {
   /** Lista reutilizable abierta en la pestaña «Listas». */
   listaAbierta: string | null;
   abrirLista(id: string | null): void;
+  /** Informe abierto en la pestaña «Informes». */
+  informeAbierto: string | null;
+  abrirInforme(id: string | null): void;
 }
 
 export interface InfoPropuesta {
@@ -139,7 +142,7 @@ export interface InfoPropuesta {
   autor: string;
 }
 
-export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas" | "contextos" | "logica" | "diario" | "propuestas" | "velneo";
+export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas" | "informes" | "contextos" | "logica" | "diario" | "propuestas" | "velneo";
 
 export interface LineaConsola {
   n: number;
@@ -297,6 +300,7 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
   const [trazas, setTrazas] = useState<LineaConsola[]>([]);
   const [rolVista, setRolVista] = useState("");
   const [listaAbierta, setListaAbierta] = useState<string | null>(null);
+  const [informeAbierto, setInformeAbierto] = useState<string | null>(null);
   // Traza de los manejadores: solo se aceptan mensajes del runtime de la vista previa.
   useEffect(() => {
     let origen = "";
@@ -357,6 +361,11 @@ export function ProveedorEditor(props: { appId: string; app: AppCargada; esquema
     abrirLista: (id: string | null) => {
       setListaAbierta(id);
       if (id) setCentro("listas");
+    },
+    informeAbierto,
+    abrirInforme: (id: string | null) => {
+      setInformeAbierto(id);
+      if (id) setCentro("informes");
     },
     setRolVista,
   };

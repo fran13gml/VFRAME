@@ -184,6 +184,48 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
         </Fila>
       );
     }
+    case "informe": {
+      // Informes de la app (pestaña «Informes»).
+      const informes = (app.app.informes ?? {}) as Record<string, { nombre?: string; descripcion?: string }>;
+      const elegido = typeof valor === "string" ? informes[valor] : undefined;
+      return (
+        <Fila {...comun}>
+          <Selector opciones={Object.entries(informes).map(([k, x]) => ({ valor: k, etiqueta: x.nombre ?? k }))} valor={(valor as string | undefined) || undefined} vacio="(elige un informe)" alCambiar={(v) => alCambiar(v ?? "")} />
+          {elegido?.descripcion && <div className="prop-ayuda">{elegido.descripcion}</div>}
+        </Fila>
+      );
+    }
+    case "parametrosInforme": {
+      const inf = ((app.app.informes ?? {}) as Record<string, { parametros?: Record<string, { tipo?: string; obligatorio?: boolean; etiqueta?: string }> }>)[entorno.hermanas[ed.propInforme] as string];
+      const lista = Object.entries(inf?.parametros ?? {});
+      const actual = (valor as Record<string, unknown> | undefined) ?? {};
+      if (!lista.length) return null;
+      return (
+        <Fila {...comun} ancho>
+          {lista.map(([k, d]) => (
+            <div key={k} className="argumento">
+              <span className="argumento-nombre" title={`${d.etiqueta ?? k} · ${d.tipo ?? "texto"}${d.obligatorio ? " · obligatorio" : ""}`}>
+                {k}
+                {d.obligatorio && <span className="prop-requerida">*</span>}
+              </span>
+              <EntradaFormula
+                titulo={`Parámetro ${k}`}
+                valor={typeof actual[k] === "string" ? (actual[k] as string) : actual[k] === undefined ? "" : String(actual[k])}
+                tabla={null}
+                pagina={entorno.pagina}
+                {...(entorno.extra ? { extra: entorno.extra } : {})}
+                alCambiar={(t) => {
+                  const n = { ...actual };
+                  if (t === "") delete n[k];
+                  else n[k] = t;
+                  alCambiar(n);
+                }}
+              />
+            </div>
+          ))}
+        </Fila>
+      );
+    }
     case "entradasLista": {
       const l = ((app.app.listas ?? {}) as Record<string, { entradas?: Record<string, { tipo: string; obligatoria?: boolean }> }>)[entorno.hermanas[ed.propLista] as string];
       const entradas = Object.entries(l?.entradas ?? {});

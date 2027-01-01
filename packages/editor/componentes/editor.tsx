@@ -29,6 +29,7 @@ import { MapaApp } from "./mapa";
 import { VistaPlan } from "./plan";
 import { VistaPropios } from "./propios";
 import { VistaListas } from "./listas";
+import { VistaInformes } from "./informes";
 import { VistaContextos } from "./contextos";
 import { VistaLogica } from "./logica";
 import { VistaMenu } from "./menu";
@@ -117,6 +118,7 @@ function Marco(p: { origen: string; avisos: string[]; sesion: InfoSesion | null 
           {centro === "propios" && <VistaPropios />}
           {centro === "menu" && <VistaMenu />}
           {centro === "listas" && <VistaListas />}
+          {centro === "informes" && <VistaInformes />}
           {centro === "contextos" && <VistaContextos />}
           {centro === "logica" && <VistaLogica />}
           {centro === "roles" && <VistaRoles />}

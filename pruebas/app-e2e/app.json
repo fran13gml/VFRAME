@@ -317,5 +317,117 @@
       "revisar": [],
       "descripcion": "Prueba de contexto: PVP desde 50"
     }
+  },
+  "informes": {
+    "articulos": {
+      "nombre": "Artículos por familia",
+      "parametros": {
+        "minimo": {
+          "tipo": "numero",
+          "etiqueta": "Desde el artículo",
+          "obligatorio": true
+        }
+      },
+      "datos": {
+        "filas": {
+          "tipo": "lista",
+          "tabla": "ART_M",
+          "filtros": [
+            {
+              "campo": "ID",
+              "op": "gte",
+              "valor": "param.minimo"
+            }
+          ],
+          "orden": [
+            "ID"
+          ]
+        }
+      },
+      "recorre": "filas",
+      "grupos": [
+        {
+          "id": "fam",
+          "por": "#FAM",
+          "nombre": "Familia",
+          "cabecera": {
+            "alto": 7,
+            "elementos": [
+              {
+                "tipo": "texto",
+                "id": "t",
+                "x": 0,
+                "y": 0.5,
+                "ancho": 150,
+                "alto": 6,
+                "valor": "'Familia ' + #FAM.NAME",
+                "estiloPropio": {
+                  "negrita": true
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "tabla": {
+        "columnas": [
+          {
+            "titulo": "Código",
+            "valor": "#ID",
+            "ancho": 20
+          },
+          {
+            "titulo": "Artículo",
+            "valor": "#NAME"
+          },
+          {
+            "titulo": "PVP",
+            "valor": "#PVP",
+            "ancho": 30,
+            "formato": {
+              "tipo": "numero",
+              "decimales": 2
+            },
+            "total": "suma"
+          }
+        ]
+      },
+      "bandas": {
+        "titulo": {
+          "alto": 12,
+          "elementos": [
+            {
+              "tipo": "texto",
+              "id": "t",
+              "x": 0,
+              "y": 0,
+              "ancho": 150,
+              "alto": 9,
+              "texto": "Artículos por familia",
+              "estiloPropio": {
+                "tamano": 16,
+                "negrita": true
+              }
+            }
+          ]
+        },
+        "piePagina": {
+          "alto": 8,
+          "elementos": [
+            {
+              "tipo": "numeroPagina",
+              "id": "np",
+              "x": 100,
+              "y": 1,
+              "ancho": 86,
+              "alto": 5,
+              "estiloPropio": {
+                "alineacion": "derecha"
+              }
+            }
+          ]
+        }
+      }
+    }
   }
 }

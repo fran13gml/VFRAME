@@ -136,6 +136,7 @@ export function resumirCambios(antes: AppJson, despues: AppJson): CambioDiario[]
     navegacion: "Menú y navegación",
     roles: "Roles",
     listas: "Lista",
+    informes: "Informe",
     contextos: "Contexto",
     logica: "Lógica de negocio",
     componentes: "Componente propio",
@@ -151,7 +152,7 @@ export function resumirCambios(antes: AppJson, despues: AppJson): CambioDiario[]
     const xa = antes.app[k];
     const xd = despues.app[k];
     const mapa = (v: unknown) => v !== null && typeof v === "object" && !Array.isArray(v);
-    if ((k === "listas" || k === "contextos" || k === "componentes" || k === "comandos") && (mapa(xa) || mapa(xd))) {
+    if ((k === "listas" || k === "informes" || k === "contextos" || k === "componentes" || k === "comandos") && (mapa(xa) || mapa(xd))) {
       const ya = (xa ?? {}) as Crudo;
       const yd = (xd ?? {}) as Crudo;
       for (const v of new Set([...Object.keys(ya), ...Object.keys(yd)])) {

@@ -25,6 +25,7 @@ import {
   Table2,
   Users,
   Zap,
+  Printer,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { declaracion, type Nodo } from "@velneo-builder/modelo";
@@ -43,6 +44,13 @@ export const VISTAS: {
     icono: <Rows3 size={14} />,
     ayuda:
       "Listas reutilizables: columnas, qué traen al abrirse, búsqueda, filtros y vistas",
+  },
+  {
+    centro: "informes",
+    nombre: "Informes",
+    icono: <Printer size={14} />,
+    ayuda:
+      "Informes por bandas: listados, albaranes, etiquetas… con grupos, totales y «Página X de Y»",
   },
   {
     centro: "contextos",
@@ -120,6 +128,10 @@ function useCuentas() {
     const conContexto = problemas.some((p) => /contexto/i.test(p.mensaje));
     return {
       listas: { n: Object.keys(a.listas ?? {}).length },
+      informes: {
+        n: Object.keys(a.informes ?? {}).length,
+        punto: problemas.some((p) => p.nivel === "error" && p.donde.startsWith("app.json › informes")),
+      },
       contextos: {
         n: Object.keys(a.contextos ?? {}).length,
         punto: conContexto,
@@ -331,6 +343,15 @@ export function Buscador() {
         detalle: l.tabla,
         icono: <Rows3 size={15} />,
         hacer: () => e.abrirLista(id),
+      });
+    for (const [id, x] of Object.entries((e.app.app.informes ?? {}) as Record<string, { nombre?: string }>))
+      r.push({
+        grupo: "Ir a",
+        tipo: "Informe",
+        texto: x.nombre ?? id,
+        detalle: id,
+        icono: <Printer size={15} />,
+        hacer: () => e.abrirInforme(id),
       });
     for (const [id, c] of Object.entries(e.app.app.contextos ?? {}))
       r.push({

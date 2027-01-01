@@ -31,6 +31,7 @@ import { migrarApp, type AppCruda, type ResultadoMigracion } from "./migraciones
 import { parametrosRuta, segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
 import { validarListas } from "./listas.js";
+import { validarInformes } from "./informes/validar.js";
 import { validarContextos, validarLogica } from "./validar-contextos.js";
 import { problemasDeCoherencia } from "./coherencia.js";
 import { CONTENEDORES_FORMULARIO, esFormulario, expandirPagina, formulariosDe, rutaFormulario } from "./formularios.js";
@@ -339,6 +340,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
   // Componentes y comandos propios (propios.ts): sus definiciones aquí; su contenido, expandido en cada página.
   for (const pr of validarPropios(c.app, (t) => !!declaracion(t), (id) => !!buscarComando(id))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of validarListas(c.app.listas as Record<string, unknown> | undefined, esquema, c.paginas)) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
+  for (const pr of validarInformes(c.app.informes as Record<string, unknown> | undefined, esquema, c.app.roles.map((r) => r.id))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of [...validarContextos(c.app, esquema, c.paginas), ...validarLogica(c.app, esquema), ...problemasDeCoherencia(c, esquema)]) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pSinExpandir of c.paginas) {
     paginaActual = esFormulario(pSinExpandir) ? null : pSinExpandir.id;
@@ -1661,6 +1663,16 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
         if (typeof i.variablePdf === "string" && i.variablePdf && typeof i.proceso === "string" && esquema) {
           const pr = esquema.procesos.find((x) => x.id === i.proceso);
           if (pr && !pr.variables.some((v) => v.id === i.variablePdf)) err(`${d} › variablePdf`, `El proceso ${i.proceso} no tiene la variable ${i.variablePdf} (local y no privada)`);
+        }
+      } else if (i.cmd === "informeApp") {
+        const id = typeof i.informe === "string" ? i.informe : "";
+        const inf = id ? (c.app.informes as Record<string, { parametros?: Record<string, { obligatorio?: boolean; inicial?: string }> }> | undefined)?.[id] : undefined;
+        if (id && !inf) err(`${d} › informe`, `El informe ${id} no existe`);
+        if (inf) {
+          const dados = Object.keys((i.parametros as Record<string, unknown> | undefined) ?? {});
+          for (const k of dados) if (!inf.parametros?.[k]) err(`${d} › parametros`, `El informe ${id} no tiene el parámetro ${k}`);
+          const faltan = Object.entries(inf.parametros ?? {}).filter(([k, p]) => p.obligatorio && !p.inicial && !dados.includes(k)).map(([k]) => k);
+          if (faltan.length) aviso(`${d} › parametros`, `Sin ${faltan.join(", ")}: el informe se los preguntará al usuario`);
         }
       } else if (i.cmd === "localizar") {
         debe("variable", (t) => t === "objeto" || t === "registro", "un registro");

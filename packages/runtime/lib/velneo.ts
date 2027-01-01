@@ -44,7 +44,18 @@ function memoriaDe(c: ClienteVelneo): Memoria | null {
   }
 }
 
-const plazoPeticion = cache(() => Date.now() + numero(process.env.VFRAME_PLAZO_PAGINA_MS, 8000));
+/** Plazo propio de la petición (informes: leen muchas páginas de Velneo). Se pide antes de la primera llamada. */
+const plazoPropio = cache(() => ({ ms: 0 }));
+const plazoPeticion = cache(() => Date.now() + (plazoPropio().ms || numero(process.env.VFRAME_PLAZO_PAGINA_MS, 8000)));
+
+/** Esta petición es un informe: su plazo total es VFRAME_PLAZO_INFORME_MS (60 s por defecto), no el de una página. */
+export function usarPlazoDeInforme(): void {
+  try {
+    plazoPropio().ms = numero(process.env.VFRAME_PLAZO_INFORME_MS, 60_000);
+  } catch {
+    /* fuera de una petición: cada llamada tiene su plazo */
+  }
+}
 
 function cliente(app: AppEnEjecucion, envClave: string, descripcion: string): ClienteVelneo {
   // Primero el .env de la app; si no, el entorno del proceso (agente configurado por variables).

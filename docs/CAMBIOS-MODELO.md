@@ -384,3 +384,11 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - `historial.ts` exporta `leerDoc`, `ponerDoc` e `igualContenido`.
 - `EntradaDiario.propuesta?`: el guardado fue en una propuesta, no en la app.
 - **Migración:** ninguna. Las propuestas guardan su `modelo` y se migran al leerlas si cambia el formato.
+
+## 0.5 — 2027-01-01 (menor) — Informes de la app
+
+**Añadido**
+- `App.informes` (`app.json › informes`): informes por bandas (INFORMES-DISENO.md). Esquema en `informes/esquema.ts`: `Informe`, `BandaInforme`, `GrupoInforme`, `VariableInforme`, `TablaInforme`, `FuenteInforme` (lista, registro, búsqueda, proceso), `ParametroInforme`, `EstiloInforme`, `FormatoInforme`, `PaginaInforme`.
+- `expandirTabla`, `construirDocumento` (documento lógico), `paginar` y `maquetarBanda`, `htmlPaginas`, `documentoHtmlInforme`, `cssTexto` y `cssInforme`, `validarInformes`, `informeDeTabla`, `datosDeMuestra` y `camposDeInforme`, `formatearValor`, `informesDeApp`.
+- Comando `informeApp` («Informe de la app»: informe, parámetros, destino ver o imprimir) y los controles `informe` y `parametrosInforme`.
+- **Migración:** ninguna (solo se añade; una app sin `informes` no cambia).

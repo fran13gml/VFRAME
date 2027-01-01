@@ -281,6 +281,11 @@ export const App = z.object({
    * búsqueda, filtros y vistas. Las páginas la usan con un nodo «lista»; si cambia, cambia en todas.
    */
   listas: z.lazy(() => z.record(idNodo, Lista)).optional(),
+  /**
+   * Informes (INFORMES-DISENO.md): motor por bandas con grupos, totales y paginador propio. Se validan con su
+   * esquema en el validador (informes/esquema.ts); aquí solo se guardan.
+   */
+  informes: z.record(idNodo, z.unknown()).optional(),
   /** Contextos de datos (CONTEXTOS-DATOS.md): subconjuntos de una tabla con su perfil de campos. */
   contextos: z.record(idNodo, Contexto).optional(),
   /** Ampliación del vocabulario de negocio (dominio → pistas, campos típicos y contrarios). */
