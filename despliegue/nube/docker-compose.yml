@@ -1,6 +1,6 @@
 # La nube de Velella en un VPS (NUBE-MINIMA.md §9): PostgreSQL + editor + vista previa + Caddy (HTTPS).
 # Las imágenes las construye la CI (ghcr.io/fran13gml/…): aquí no se compila nada.
-#   cp nube.env.ejemplo nube.env   (y rellénalo: guía en despliegue/nube/README.md)
+#   cp nube.env.ejemplo .env   (y rellénalo: guía en despliegue/nube/README.md). Compose lee .env solo.
 #   docker compose pull && docker compose up -d
 # Límites de memoria y CPU: el vServer de Velneo comparte la máquina y no puede quedarse sin recursos.
 name: velella-nube
@@ -12,8 +12,8 @@ services:
     environment:
       POSTGRES_USER: vframe
       POSTGRES_DB: vframe
-      POSTGRES_PASSWORD: ${PG_CLAVE_DUENO:?falta PG_CLAVE_DUENO en nube.env}
-      PG_CLAVE_EDITOR: ${PG_CLAVE_EDITOR:?falta PG_CLAVE_EDITOR en nube.env}
+      POSTGRES_PASSWORD: ${PG_CLAVE_DUENO:?falta PG_CLAVE_DUENO en .env}
+      PG_CLAVE_EDITOR: ${PG_CLAVE_EDITOR:?falta PG_CLAVE_EDITOR en .env}
     volumes:
       - pg-datos:/var/lib/postgresql/data
       - ./postgres-inicio.sh:/docker-entrypoint-initdb.d/10-vframe.sh:ro
@@ -36,11 +36,11 @@ services:
       VFRAME_BD_URL: postgres://vframe_editor:${PG_CLAVE_EDITOR}@postgres:5432/vframe
       # Solo para las herramientas (migrar, propietario…): el editor en marcha usa la de arriba.
       VFRAME_BD_URL_DUENO: postgres://vframe:${PG_CLAVE_DUENO}@postgres:5432/vframe
-      VFRAME_CLAVE_MAESTRA: ${VFRAME_CLAVE_MAESTRA:?falta VFRAME_CLAVE_MAESTRA en nube.env}
-      VFRAME_URL_PUBLICA: https://editor.${DOMINIO:?falta DOMINIO en nube.env}
+      VFRAME_CLAVE_MAESTRA: ${VFRAME_CLAVE_MAESTRA:?falta VFRAME_CLAVE_MAESTRA en .env}
+      VFRAME_URL_PUBLICA: https://editor.${DOMINIO:?falta DOMINIO en .env}
       VFRAME_URL_VISTA: https://vista.${DOMINIO}
       VFRAME_RUNTIME_INTERNO: http://vista:3000
-      VFRAME_DISENO_SECRETO: ${VFRAME_SECRETO_VISTA:?falta VFRAME_SECRETO_VISTA en nube.env}
+      VFRAME_DISENO_SECRETO: ${VFRAME_SECRETO_VISTA:?falta VFRAME_SECRETO_VISTA en .env}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     # El vServer está en esta misma máquina (importar el esquema, probar la conexión).
     extra_hosts:
@@ -83,7 +83,7 @@ services:
     environment:
       DOMINIO: ${DOMINIO}
       # Let's Encrypt avisa aquí si un certificado no se puede renovar.
-      EMAIL_AVISOS: ${EMAIL_AVISOS:?falta EMAIL_AVISOS en nube.env}
+      EMAIL_AVISOS: ${EMAIL_AVISOS:?falta EMAIL_AVISOS en .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-datos:/data

@@ -36,12 +36,12 @@ sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo
 ```bash
 sudo git clone https://github.com/fran13gml/VFRAME.git /opt/velella
 cd /opt/velella/despliegue/nube
-sudo cp nube.env.ejemplo nube.env && sudo chmod 600 nube.env
+sudo cp nube.env.ejemplo .env && sudo chmod 600 .env
 openssl rand -hex 24      # → PG_CLAVE_DUENO
 openssl rand -hex 24      # → PG_CLAVE_EDITOR
 openssl rand -base64 32   # → VFRAME_CLAVE_MAESTRA  (¡guárdala también en tu gestor de contraseñas!)
 openssl rand -hex 32      # → VFRAME_SECRETO_VISTA
-sudo nano nube.env        # DOMINIO, EMAIL_AVISOS y las cuatro de arriba
+sudo nano .env            # DOMINIO, EMAIL_AVISOS y las cuatro de arriba
 ```
 **Sin `VFRAME_CLAVE_MAESTRA` no se pueden leer las claves de desarrollo guardadas.** Si se pierde, habrá que volver a poner la conexión de cada app.
 
@@ -114,7 +114,7 @@ cd /opt/velella && sudo git pull && cd despliegue/nube
 sudo docker compose pull && sudo docker compose up -d
 sudo docker compose run --rm editor npm run nube --silent -- migrar
 ```
-Para fijar una versión, pon `VFRAME_VERSION=sha-xxxxxxx` en `nube.env`.
+Para fijar una versión, pon `VFRAME_VERSION=sha-xxxxxxx` en `.env`.
 
 ## Si algo va mal
 
