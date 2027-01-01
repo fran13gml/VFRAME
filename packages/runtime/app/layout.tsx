@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { Notificaciones } from "@/componentes/eventos/Notificaciones";
+import { Ayuda } from "@/componentes/Ayuda";
 import { EstiloTema } from "@/componentes/EstiloTema";
 import { resolverTema } from "@velneo-builder/modelo";
 import { appDeLaPeticion } from "@/lib/app-peticion";
@@ -29,7 +30,10 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <EstiloTema tema={tema} />
       </head>
       <body>
-        <Notificaciones>{children}</Notificaciones>
+        <Notificaciones>
+          {children}
+          <Ayuda />
+        </Notificaciones>
       </body>
     </html>
   );

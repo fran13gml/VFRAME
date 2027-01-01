@@ -1803,3 +1803,43 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .registro-tabla { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
 .registro-tabla th, .registro-tabla td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borde); vertical-align: top; }
 .registro-tabla th { font-weight: 550; color: var(--texto-2); }
+
+/* Soporte (E4): tablero de incidencias. */
+.menu-cuenta-aviso { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--acento); color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.soporte { min-height: 100vh; padding: 16px 20px; background: var(--fondo); color: var(--texto); }
+.soporte-cabecera { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.soporte-cabecera h1 { flex: 1; font-size: 18px; margin: 0; }
+.soporte-nota { display: flex; gap: 8px; align-items: center; color: var(--texto-suave); }
+.soporte-metricas { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.soporte-metricas > div { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; font-size: 12px; color: var(--texto-suave); }
+.soporte-metricas strong { font-size: 18px; color: var(--texto); }
+.soporte-metricas .soporte-metricas-tipos { flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: center; }
+.soporte-filtros { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.soporte-columnas { display: grid; grid-template-columns: repeat(6, minmax(200px, 1fr)); gap: 10px; overflow-x: auto; align-items: start; }
+.soporte-columna { background: var(--panel-2); border-radius: 10px; padding: 8px; min-height: 200px; display: flex; flex-direction: column; gap: 8px; }
+.soporte-columna h2 { font-size: 13px; margin: 2px 4px; display: flex; justify-content: space-between; }
+.soporte-columna h2 span { color: var(--texto-suave); font-weight: 400; }
+.soporte-tarjeta { text-align: left; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; font: inherit; color: inherit; }
+.soporte-tarjeta.pendiente { border-left: 3px solid var(--acento); }
+.soporte-tarjeta-num { font-size: 11px; color: var(--texto-suave); }
+.soporte-tarjeta-titulo { font-size: 13px; font-weight: 600; }
+.soporte-tarjeta-pie { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 11px; }
+.soporte-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--acento); }
+.soporte-ficha { position: fixed; right: 0; top: 0; bottom: 0; width: min(560px, 100vw); background: var(--panel); border-left: 1px solid var(--borde); padding: 14px; overflow: auto; display: flex; flex-direction: column; gap: 12px; z-index: 130; }
+.soporte-ficha header { display: flex; justify-content: space-between; gap: 8px; }
+.soporte-ficha-campos { display: flex; gap: 8px; flex-wrap: wrap; }
+.soporte-ficha-campos label { display: flex; flex-direction: column; font-size: 12px; gap: 2px; }
+.soporte-contexto { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 12px; margin: 0; }
+.soporte-contexto dt { color: var(--texto-suave); }
+.soporte-contexto dd { margin: 0; }
+.soporte-errores { margin: 0; padding-left: 16px; }
+.soporte-ficha-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+.soporte-hilo { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.soporte-msg { padding: 8px 10px; border-radius: 8px; background: var(--panel-2); font-size: 13px; }
+.soporte-msg p { margin: 4px 0 0; white-space: pre-wrap; }
+.soporte-msg.soporte-equipo { margin-left: 32px; background: var(--acento-suave); }
+.soporte-msg.interno { border: 1px dashed var(--borde); background: transparent; }
+.soporte-msg.soporte-sistema { font-style: italic; }
+.soporte-responder textarea { width: 100%; font: inherit; }
+.soporte-responder > div { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; }
+.propuesta-incidencias { display: inline-flex; gap: 6px; align-items: center; }

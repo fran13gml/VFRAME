@@ -5,6 +5,25 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-01 · Soporte (E4): «Ayuda» en las apps publicadas y tablero de incidencias
+
+- **Decisiones de Frankie:** solo en la nube; el botón «Ayuda» lo ven todos los usuarios; se cierra cuando el cliente confirma o tras 7 días publicada sin respuesta. La IA queda fuera del chat del cliente.
+- **Recorrido:** el cliente cuenta qué pasa desde la app → tarjeta en el tablero (Nueva) → el equipo responde (En análisis) → «Crear propuesta» (En curso) → «Pedir revisión» en la propuesta (En revisión) → fusionar y publicar → Publicada, con aviso al cliente → «Resuelto» (Cerrada) o «Sigue pasando» (se reabre).
+- **Canal runtime ↔ nube:** al publicar, el editor entrega al runtime la dirección y un token de soporte nuevo (`/api/vf-publicacion/soporte`). El runtime lo guarda en `soporte.json`; en la nube solo queda su huella. El navegador habla solo con su servidor (`/api/ayuda`), y el servidor con la nube (`/api/soporte`, con el token). Se puede apagar por destino.
+- **Quién informa:**
+  - con login, el usuario de Velneo de la sesión;
+  - sin login, un identificador al azar por navegador (cookie), para que cada persona vea solo lo suyo. Amplía la decisión «usuarios que han entrado»: a confirmar con Frankie.
+- **Contexto adjunto:** página, versión y los últimos errores, limpios de datos (correos, textos entre comillas y números). El cliente ve qué se adjunta y que va a la nube.
+- **Editor:**
+  - página Soporte: columnas, filtros, métricas del servicio, ficha con conversación, notas internas, clasificación, asignación y contexto;
+  - aviso con el número pendiente en el menú de la cuenta;
+  - las incidencias enlazadas aparecen en la banda de la propuesta.
+- **Base de datos:** migración `003_soporte.sql` (canales, incidencias y mensajes), con seguridad por fila por espacio en incidencias y mensajes.
+- **Pruebas:**
+  - unitarias de reglas, almacén en PostgreSQL y runtime;
+  - guardas: la ruta `/api/soporte` es la única con `exigirSoporte`;
+  - e2e de la nube (11): el ciclo entero, del cliente a Cerrada, con el runtime de producción.
+
 ## 2027-01-01 · Publicar en el VPS: app.DOMINIO en la nube (para la demo)
 
 - **Decisión de Frankie:** para la demo de esta semana, publicar apps en el mismo VPS. El agente completo (N2: descarga desde la nube y funciona sin ella) sigue pendiente.

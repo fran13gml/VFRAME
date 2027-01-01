@@ -105,10 +105,11 @@ export async function exigirPagina<T>(permiso: Permiso | "cuenta", fn: (ctx: Con
 }
 
 /** Lo que el navegador puede saber de la sesión (para el menú de la cuenta). Null en modo ficheros. */
-export async function infoSesion(ctx: Contexto): Promise<{ nombre: string; email: string; espacio: string; permiso: Permiso; variosEspacios: boolean } | null> {
+export async function infoSesion(ctx: Contexto): Promise<{ nombre: string; email: string; espacio: string; permiso: Permiso; variosEspacios: boolean; soporte: number } | null> {
   if (ctx.modo !== "nube" || !ctx.cuenta || !ctx.espacio) return null;
-  const { espaciosDe } = await import("./auth/cuentas");
-  return { nombre: ctx.cuenta.nombre, email: ctx.cuenta.email, espacio: ctx.espacio.nombre, permiso: ctx.permiso, variosEspacios: (await espaciosDe(ctx.cuenta.id)).length > 1 };
+  const [{ espaciosDe }, { pendientesDe }] = await Promise.all([import("./auth/cuentas"), import("./soporte/almacen")]);
+  const [espacios, soporte] = await Promise.all([espaciosDe(ctx.cuenta.id), pendientesDe(ctx.espacio.id).catch(() => 0)]);
+  return { nombre: ctx.cuenta.nombre, email: ctx.cuenta.email, espacio: ctx.espacio.nombre, permiso: ctx.permiso, variosEspacios: espacios.length > 1, soporte };
 }
 
 // ---------------------------------------------------------------- cookie de sesión y direcciones

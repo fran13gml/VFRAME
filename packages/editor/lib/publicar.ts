@@ -180,6 +180,33 @@ async function llamar(id: string, destino: string, ruta: string, init: RequestIn
   }
 }
 
+/**
+ * Soporte (E4): le dice al runtime de un destino a qué dirección de la nube mandar las incidencias, con qué token y
+ * si el botón «Ayuda» está encendido. Va por el canal de publicar (ya autenticado): nadie lo configura a mano.
+ */
+export async function enviarSoporte(id: string, destino: string, conf: { url: string; token: string; activo: boolean }, f: typeof fetch = fetch): Promise<{ ok: boolean; mensaje: string }> {
+  const r = await llamar(id, destino, "/api/vf-publicacion/soporte", { method: "POST", body: JSON.stringify(conf) }, f);
+  return { ok: r.ok, mensaje: String(r.ok ? "Soporte listo" : (r.datos.error ?? `Error ${r.status}`)) };
+}
+
+/**
+ * La dirección de la nube que usará el runtime de un destino: por la red interna si el destino es interno (el mismo
+ * servidor, VFRAME_URL_SOPORTE_INTERNA) y, si no, la pública del editor (VFRAME_URL_PUBLICA).
+ */
+export async function urlSoporteDe(id: string, destino: string): Promise<string | null> {
+  const d = (await leerDestinos(id)).find((x) => x.id === destino);
+  if (!d) return null;
+  let host = "";
+  try {
+    host = new URL(d.url).hostname;
+  } catch {
+    return null;
+  }
+  const interno = ["localhost", "127.0.0.1", "[::1]"].includes(host) || destinosInternos().includes(host);
+  const url = (interno ? process.env.VFRAME_URL_SOPORTE_INTERNA : undefined) ?? process.env.VFRAME_URL_PUBLICA;
+  return url ? url.replace(/\/$/, "") : null;
+}
+
 export async function estadoDestino(id: string, destino: string, f: typeof fetch = fetch): Promise<EstadoDestino> {
   const tieneToken = !!(await tokenDe(id, destino));
   const r = await llamar(id, destino, "/api/vf-publicacion", { method: "GET" }, f);

@@ -258,6 +258,101 @@ test("publicar desde la nube al runtime de producción del mismo servidor (app.D
   await expect(frankie.locator("[data-accion='publicar']")).toContainText("produccion");
 });
 
+const cambiarTextoAlta = async (p: Page, texto: string) => {
+  await p.click(".paginas-carpetas .arbol-principal[title^='/articulos']");
+  await p.getByRole("tab", { name: /Diseño/ }).click();
+  await p.click(".lado-izq .arbol-principal[title$=' · nuevo']");
+  const t = p.locator(".lado-der").getByRole("textbox", { name: /^Texto/ }).first();
+  await t.fill(texto);
+  await t.press("Tab");
+  await p.keyboard.press("Control+s");
+  await expect(p.locator(".barra .mensaje")).toHaveText("Guardado");
+};
+
+test("soporte: el cliente pide ayuda desde producción, el equipo la lleva en el tablero hasta publicarla y el cliente la cierra", async ({ browser, request }) => {
+  // El cliente, en la app publicada (sin login: se le identifica por su navegador).
+  const cliente = await nueva(browser);
+  await cliente.goto(`${URL_PRODUCCION}/articulos`);
+  await cliente.getByRole("button", { name: /Ayuda/ }).click();
+  const ayuda = cliente.getByRole("dialog", { name: "Ayuda" });
+  await ayuda.getByRole("button", { name: "Contar un problema o pedir algo" }).click();
+  await ayuda.getByLabel("Qué pasa").fill("El botón de alta no se entiende\nPone «+ Nuevo artículo» y no sé qué hace");
+  await expect(ayuda).toContainText("Tu mensaje llega al equipo");
+  await ayuda.getByRole("button", { name: "Enviar" }).click();
+  await expect(ayuda).toContainText("INC-1 · El botón de alta no se entiende");
+  await expect(ayuda).toContainText("Recibida");
+
+  // Otro navegador no ve las consultas de este.
+  const otro = await nueva(browser);
+  await otro.goto(`${URL_PRODUCCION}/articulos`);
+  await otro.getByRole("button", { name: /Ayuda/ }).click();
+  await expect(otro.getByRole("dialog", { name: "Ayuda" })).toContainText("Aún no has hecho ninguna consulta");
+  await otro.close();
+
+  // Sin el token del canal, la nube no atiende.
+  expect((await request.post(`${B}/api/soporte`, { data: { op: "mias", usuario: { id: "x" } } })).status()).toBe(401);
+
+  // El equipo: tablero, aviso en el menú, ficha con el contexto, respuesta y propuesta.
+  await frankie.goto(`${B}/soporte`);
+  await expect(frankie.locator("[data-soporte-pendientes]")).toHaveText("1");
+  const tarjeta = frankie.locator("[data-columna='nueva'] [data-incidencia='1']");
+  await expect(tarjeta).toContainText("El botón de alta no se entiende");
+  await tarjeta.click();
+  const ficha = frankie.getByRole("dialog", { name: "Incidencia 1" });
+  await expect(ficha).toContainText("/articulos");
+  await expect(ficha).toContainText("versión 1");
+  await ficha.getByRole("checkbox", { name: "Nota interna" }).check();
+  await ficha.getByLabel("Respuesta").fill("Cambiar el texto del botón");
+  await ficha.getByRole("button", { name: "Guardar nota" }).click();
+  await expect(ficha.locator(".soporte-msg.interno")).toContainText("Cambiar el texto del botón");
+  await ficha.getByRole("checkbox", { name: "Nota interna" }).uncheck();
+  await ficha.getByLabel("Respuesta").fill("Lo cambiamos en la próxima versión");
+  await ficha.getByRole("button", { name: "Responder" }).click();
+  await expect(ficha.locator(".soporte-equipo:not(.interno)")).toContainText("Lo cambiamos");
+  await ficha.getByLabel("Tipo de incidencia").selectOption("fallo-app");
+  await ficha.getByRole("button", { name: "Crear propuesta" }).click();
+  await expect(frankie).toHaveURL(/\/app\/art\?propuesta=/);
+  const banda = frankie.locator("[data-modo-propuesta]");
+  await expect(banda.locator("[data-incidencias-propuesta='1']")).toBeVisible();
+
+  // El cliente ve la respuesta; la nota interna, no.
+  await ayuda.getByRole("button", { name: "← Mis consultas" }).click();
+  await expect(ayuda).toContainText("respuesta nueva");
+  await ayuda.getByRole("button", { name: /INC-1/ }).click();
+  await expect(ayuda).toContainText("Lo cambiamos en la próxima versión");
+  await expect(ayuda).not.toContainText("Cambiar el texto del botón");
+
+  // El cambio, en la propuesta; revisión, fusión y publicación.
+  await cambiarTextoAlta(frankie, "+ Alta de artículo");
+  await banda.getByRole("button", { name: "Pedir revisión" }).click();
+  await expect(banda.getByRole("button", { name: "Pedir revisión" })).toHaveCount(0);
+  await banda.getByRole("button", { name: "Volver a la app" }).click();
+  await frankie.getByRole("button", { name: /Propuestas de cambio/ }).click();
+  await frankie.locator(".pc-item", { hasText: "INC-1" }).click();
+  await frankie.getByRole("region", { name: /Revisión de la propuesta INC-1/ }).getByRole("button", { name: "Fusionar en la app" }).click();
+  await expect(frankie).toHaveURL(/\/app\/art$/);
+  await frankie.getByRole("button", { name: "Publicar" }).click();
+  const v = frankie.getByRole("dialog", { name: "Publicar" });
+  await v.getByLabel("Nota de la versión").fill("Texto del alta más claro");
+  await v.getByRole("button", { name: "Publicar versión 2" }).click();
+  await expect(v.getByRole("status")).toContainText("Versión 2 en marcha en produccion", { timeout: 60_000 });
+  await frankie.keyboard.press("Escape");
+
+  await frankie.goto(`${B}/soporte`);
+  await expect(frankie.locator("[data-columna='publicada'] [data-incidencia='1']")).toBeVisible();
+
+  // El cliente confirma: cerrada.
+  await ayuda.getByRole("button", { name: "← Mis consultas" }).click();
+  await ayuda.getByRole("button", { name: /INC-1/ }).click();
+  await expect(ayuda).toContainText("versión 2");
+  await ayuda.getByRole("button", { name: "Resuelto", exact: true }).click();
+  await expect(ayuda).toContainText("Cerrada");
+  await frankie.reload();
+  await expect(frankie.locator("[data-columna='cerrada'] [data-incidencia='1']")).toBeVisible();
+  await expect(frankie.locator(".soporte-metricas")).toContainText("Fallo de la app: 1");
+  await cliente.close();
+});
+
 test("vista previa por sesión: la de Frankie funciona con su conexión, nadie más la ve y se cierra al salir", async ({ browser }) => {
   await frankie.goto(`${B}/app/art`);
   await frankie.click(".paginas-carpetas .arbol-principal[title^='/articulos']");

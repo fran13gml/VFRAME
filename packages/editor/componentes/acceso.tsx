@@ -14,6 +14,7 @@ import {
   UserPlus,
   ScrollText,
   Users,
+  LifeBuoy,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -62,6 +63,8 @@ export interface InfoSesion {
   espacio: string;
   permiso: Permiso;
   variosEspacios: boolean;
+  /** Incidencias de soporte que piden atención (aviso en el menú). */
+  soporte?: number;
 }
 
 /** Marco común de las pantallas de entrar. */
@@ -528,6 +531,11 @@ export function MenuCuenta(p: { sesion: InfoSesion | null; oscuro?: boolean }) {
           {s.nombre.slice(0, 1).toUpperCase()}
         </span>
         <span className="menu-cuenta-nombre">{s.espacio}</span>
+        {s.soporte ? (
+          <span className="menu-cuenta-aviso" data-soporte-pendientes={s.soporte} aria-label={`${s.soporte} incidencias piden atención`}>
+            {s.soporte}
+          </span>
+        ) : null}
         <ChevronDown size={13} aria-hidden />
       </button>
       {abierto && (
@@ -539,6 +547,9 @@ export function MenuCuenta(p: { sesion: InfoSesion | null; oscuro?: boolean }) {
               {s.espacio} · {NOMBRES[s.permiso]}
             </span>
           </div>
+          <a role="menuitem" href="/soporte">
+            <LifeBuoy size={14} /> Soporte{s.soporte ? ` (${s.soporte})` : ""}
+          </a>
           <a role="menuitem" href="/cuenta">
             <KeyRound size={14} /> Mi cuenta
           </a>

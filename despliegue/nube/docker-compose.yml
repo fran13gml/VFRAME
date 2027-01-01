@@ -44,6 +44,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # Publicar al runtime de producción de este mismo compose por la red interna (destino http://app:3000).
       VFRAME_DESTINOS_INTERNOS: app
+      # Soporte (E4): el runtime «app» manda las incidencias al editor por la red interna de Docker.
+      VFRAME_URL_SOPORTE_INTERNA: http://editor:3000
     # El vServer está en esta misma máquina (importar el esquema, probar la conexión).
     extra_hosts:
       - "host.docker.internal:host-gateway"

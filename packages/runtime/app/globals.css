@@ -1177,3 +1177,26 @@ button.vf-fichero-nombre:hover:not(:disabled) { text-decoration: underline; }
 @media (max-width: 720px) {
   .herramientas-rejilla:has(> .lista-mas) > .barra-rejilla { padding-right: 52px; }
 }
+
+/* Ayuda (E4, NUBE-MINIMA.md §10): abajo a la izquierda, para no chocar con las notificaciones. */
+.vf-ayuda-boton {
+  position: fixed; left: 1rem; bottom: 1rem; z-index: 55; border: 1px solid var(--borde-fuerte);
+  background: var(--superficie); color: var(--texto); border-radius: 999px; padding: 0.45rem 0.9rem;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 0.15); cursor: pointer; font: inherit;
+}
+.vf-ayuda-punto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--principal); margin-left: 0.4rem; vertical-align: middle; }
+.vf-ayuda {
+  position: fixed; left: 1rem; bottom: 3.6rem; z-index: 56; width: min(92vw, 24rem); max-height: min(75vh, 36rem);
+  display: flex; flex-direction: column; background: var(--superficie); border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio); box-shadow: 0 12px 32px rgb(15 23 42 / 0.22);
+}
+.vf-ayuda-cabeza { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--borde-fuerte); }
+.vf-ayuda-cuerpo { padding: 0.8rem; overflow: auto; display: flex; flex-direction: column; gap: 0.6rem; }
+.vf-ayuda-cuerpo textarea { width: 100%; font: inherit; }
+.vf-ayuda-lista, .vf-ayuda-hilo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.vf-ayuda-item { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 0.15rem; background: none; border: 1px solid var(--borde-fuerte); border-radius: var(--radio); padding: 0.5rem 0.6rem; cursor: pointer; color: inherit; font: inherit; }
+.vf-ayuda-msg { padding: 0.45rem 0.6rem; border-radius: var(--radio); background: var(--superficie-2); }
+.vf-ayuda-msg p { margin: 0.2rem 0 0; white-space: pre-wrap; }
+.vf-ayuda-cliente { margin-left: 2rem; }
+.vf-ayuda-sistema { font-style: italic; }
+.vf-ayuda .segmentos { display: flex; flex-direction: column; gap: 0.25rem; }

@@ -4,6 +4,7 @@
  * vista «Propuestas de cambio» con la revisión visual (resumen, propiedades, eventos, Salud, antes y después en la
  * vista previa) y la fusión con elección de choques.
  */
+import { accionIncidenciasDePropuesta, accionPedirRevision } from "@/app/acciones-soporte";
 import {
   ArrowLeft,
   Check,
@@ -15,7 +16,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   declaradoDeApp,
@@ -97,6 +98,7 @@ export function FranjaPropuesta() {
         >
           <Eye size={13} /> Revisar
         </button>
+        <IncidenciasDePropuesta appId={ed.appId} propuesta={ed.propuesta.id} />
         <button
           type="button"
           className="boton-secundario boton-pequeno"
@@ -123,6 +125,46 @@ export function FranjaPropuesta() {
       </div>
     );
   return null;
+}
+
+/**
+ * Soporte (E4): las incidencias que resuelve esta propuesta y «Pedir revisión» (pasan a En revisión en el tablero).
+ * Fuera de la nube no hay ninguna y no se pinta nada.
+ */
+function IncidenciasDePropuesta(p: { appId: string; propuesta: string }) {
+  const [lista, setLista] = useState<{ numero: number; estado: string }[]>([]);
+  const [hecho, setHecho] = useState(false);
+  const cargar = useCallback(
+    () => accionIncidenciasDePropuesta(p.appId, p.propuesta).then(setLista).catch(() => setLista([])),
+    [p.appId, p.propuesta],
+  );
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+  if (!lista.length) return null;
+  const pendiente = lista.some((i) => i.estado === "nueva" || i.estado === "analisis" || i.estado === "curso");
+  return (
+    <span className="propuesta-incidencias" data-incidencias-propuesta={lista.map((i) => i.numero).join(",")}>
+      {lista.map((i) => (
+        <a key={i.numero} className="chip" href="/soporte">
+          INC-{i.numero}
+        </a>
+      ))}
+      {pendiente && !hecho && (
+        <button
+          type="button"
+          className="boton-secundario boton-pequeno"
+          onClick={async () => {
+            const r = await accionPedirRevision(p.appId, p.propuesta);
+            if (r.ok) setHecho(true);
+            void cargar();
+          }}
+        >
+          Pedir revisión
+        </button>
+      )}
+    </span>
+  );
 }
 
 // ---------------------------------------------------------------- nueva propuesta

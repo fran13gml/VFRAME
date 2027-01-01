@@ -17,6 +17,8 @@ const ACCIONES: Record<string, string> = {
   importar: "Apps importadas",
   publicar: "Versión publicada",
   activar: "Versión puesta en marcha",
+  "soporte.encendido": "Botón «Ayuda» encendido",
+  "soporte.apagado": "Botón «Ayuda» apagado",
 };
 
 /** El detalle en palabras: nombres de apps, variables y permisos; nunca valores. */

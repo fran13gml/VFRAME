@@ -62,12 +62,14 @@ describe("todo comprueba sesión y permiso", () => {
     const malas = rutas.flatMap((f) =>
       texto(f)
         .split("\n")
-        .filter((l) => /^export\s+(async\s+function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b/.test(l) && !/^export const (GET|POST|PUT|PATCH|DELETE) = \([^)]*\) => exigirRuta\("(lectura|editor|propietario)"/.test(l) && !(/^app\/api\/interna\//.test(f) && /^export const (GET|POST) = \(req: Request\) =>$/.test(l) && /exigirInterna\(req,/.test(texto(f))))
+        .filter((l) => /^export\s+(async\s+function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b/.test(l) && !/^export const (GET|POST|PUT|PATCH|DELETE) = \([^)]*\) => exigirRuta\("(lectura|editor|propietario)"/.test(l) && !(/^app\/api\/interna\//.test(f) && /^export const (GET|POST) = \(req: Request\) =>$/.test(l) && /exigirInterna\(req,/.test(texto(f))) && !(f === "app/api/soporte/route.ts" && /^export const POST = \(req: Request\) =>$/.test(l) && /^\s+exigirSoporte\(req,/m.test(texto(f))))
         .map((l) => `${f}: ${l.slice(0, 90)}`),
     );
     expect(malas).toEqual([]);
     // Las internas (las llama el runtime de la vista, no un navegador): con el secreto, y solo ellas.
     expect(rutas.filter((f) => /exigirInterna\(/.test(texto(f)) && !/^app\/api\/interna\//.test(f))).toEqual([]);
+    // La de soporte (la llaman los runtimes de producción con su token): solo una.
+    expect(rutas.filter((f) => /exigirSoporte\(/.test(texto(f)))).toEqual(["app/api/soporte/route.ts"]);
     // Las páginas sin sesión son solo las de entrar (entrar, invitación, restablecer).
     const publicas = /^app\/(entrar|invitacion|restablecer)\//;
     const paginas = todos.filter((f) => /\/page\.tsx$/.test(f) && !publicas.test(f));

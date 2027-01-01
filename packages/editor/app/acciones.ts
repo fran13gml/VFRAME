@@ -13,7 +13,7 @@ import { diarioActivo } from "@/lib/diario";
 import { guardarPrincipal, type Conflicto } from "@/lib/guardar";
 import { actualizarEsquema, clavesPresentes, guardarConexion, leerConexion, type CambioConexion, type ConexionVisible, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
-import { activarEnDestino, clavePublica, estadoDestino, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
+import { activarEnDestino, clavePublica, enviarSoporte, estadoDestino, urlSoporteDe, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
 
 export type ResultadoGuardar = { ok: true; momento: string; revisiones?: Record<string, number> } | { ok: false; mensaje: string; protegida?: boolean; conflicto?: Conflicto };
@@ -141,8 +141,33 @@ async function apuntar(accionRegistro: string, detalle: Record<string, unknown>)
 export const accionPublicar = accion("editor", async function accionPublicar(id: string, nota: string, destinos: string[]) {
   const r = await publicar(id, nota, destinos);
   if (r.version) await apuntar("publicar", { app: id, version: r.version, destinos: r.envios.map((e) => `${e.destino}${e.ok ? "" : " (falló)"}`), nota: nota.trim().slice(0, 120) });
+  if (r.version) for (const e of r.envios.filter((x) => x.ok)) await soporteTrasPublicar(id, e.destino, r.version);
   return r;
 });
+
+/**
+ * Soporte (E4), solo en la nube: tras publicar en un destino, su runtime recibe un token de soporte nuevo (el anterior
+ * deja de valer) y las incidencias con su propuesta ya fusionada pasan a Publicada con aviso al cliente. Si algo
+ * falla aquí, la publicación sigue siendo buena: el soporte se intenta otra vez en la siguiente.
+ */
+async function soporteTrasPublicar(id: string, destino: string, version: number) {
+  const ctx = contextoActual();
+  if (ctx?.modo !== "nube" || !ctx.espacio) return;
+  const espacio = ctx.espacio.id;
+  try {
+    const { alPublicar, canalesDe, nuevoTokenSoporte, ponerCanal } = await import("@/lib/soporte/almacen");
+    const url = await urlSoporteDe(id, destino);
+    if (url) {
+      const activo = (await canalesDe(espacio, id)).find((c) => c.destino === destino)?.activo ?? true;
+      const token = nuevoTokenSoporte();
+      if ((await enviarSoporte(id, destino, { url, token, activo })).ok) await ponerCanal(espacio, id, destino, token, activo);
+    }
+    const fusionadas = new Set((await almacenes().app(id).propuestas.listar()).filter((p) => p.estado === "fusionada").map((p) => p.id));
+    await alPublicar(espacio, id, destino, version, fusionadas);
+  } catch (e) {
+    console.error(`Soporte tras publicar ${id} en ${destino}:`, e instanceof Error ? e.message : e);
+  }
+}
 
 export const accionActivarVersion = accion("editor", async function accionActivarVersion(id: string, destino: string, version: number) {
   const r = await activarEnDestino(id, destino, version);
