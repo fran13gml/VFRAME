@@ -49,4 +49,26 @@ test.describe("probar conexión (editor)", () => {
     await expect(paso(d, "clave")).toHaveClass(/diag-omitido/);
     await reiniciarVelneo();
   });
+
+  test("Preparar Velneo: los pasos de esta app comprobados en vivo, y el primero dice si falla la conexión", async ({ page }) => {
+    const d = await probar(page);
+    await d.getByRole("button", { name: "Preparar Velneo" }).click();
+    const pv = page.locator(".pv");
+    const pasoV = (id: string) => pv.locator(`[data-paso-velneo='${id}']`);
+    await expect(pv.locator(".pv-resumen")).toContainText("5 de 6 listos", { timeout: 30_000 });
+    for (const id of ["conexion", "rol-admin", "inspector", "tabla-temporal", "fwk-disco"]) await expect(pasoV(id)).toHaveAttribute("data-estado", "ok");
+    // El segundo rol de la app de pruebas no está listo en el simulador: el suyo dice qué hacer.
+    await expect(pasoV("rol-otro")).not.toHaveAttribute("data-estado", "ok");
+    await expect(pasoV("rol-otro").locator("details")).toHaveAttribute("open", "");
+    // La app de pruebas no tiene login: no hay pasos de login.
+    await expect(pv.locator("[data-paso-velneo^='login-']")).toHaveCount(0);
+    await expect(pv.getByRole("region", { name: "Documentos" })).toBeVisible();
+    expect(await page.content()).not.toContain("clave-de-pruebas");
+
+    await fallarVelneo({ estado: 401 });
+    await pv.getByRole("button", { name: "Comprobar otra vez" }).click();
+    await expect(pasoV("conexion")).toHaveAttribute("data-estado", "error", { timeout: 30_000 });
+    await expect(pasoV("conexion").locator("details")).toHaveAttribute("open", "");
+    await reiniciarVelneo();
+  });
 });

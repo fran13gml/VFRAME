@@ -3,6 +3,7 @@
  * Acciones de servidor del editor. Solo escuchan en 127.0.0.1 (este ordenador).
  * Las claves llegan aquí para escribirse en el .env de la app y nunca se devuelven al navegador.
  */
+import { prepararVelneo, type Preparacion } from "@/lib/preparar-velneo";
 import { vistaDeSesion, vistaEnNube } from "@/lib/vistas";
 import { accion, contextoActual } from "@/lib/sesion";
 import { anotarRegistro } from "@/lib/auth/cuentas";
@@ -51,6 +52,15 @@ export const accionProbarConexion = accion("editor", async function accionProbar
 });
 
 /** Probar la conexión de una app con su .env (paso a paso, sus roles y su login). */
+/** «Preparar Velneo»: lo que la solución necesita para esta app, comprobado ahora mismo, con sus pasos y scripts. */
+export const accionPrepararVelneo = accion("lectura", async function accionPrepararVelneo(id: string): Promise<Preparacion | { error: string }> {
+  try {
+    return await prepararVelneo(id);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+});
+
 export const accionDiagnosticarApp = accion("lectura", async function accionDiagnosticarApp(id: string): Promise<DiagnosticoApp> {
   try {
     return await diagnosticarApp(id);

@@ -3,8 +3,9 @@
  * «Probar conexión» (AUDITORIA-PROPUESTAS §10): la conexión de la app paso a paso, con qué falla y qué hacer;
  * después, cada rol (su clave y los permisos que ha perdido) y el login. Las claves no llegan al navegador.
  */
+import { useEditor } from "./estado";
 import type { PasoDiagnostico } from "@velneo-builder/conector";
-import { AlertTriangle, CheckCircle2, CircleDashed, Database, KeyRound, Loader2, PlugZap, RotateCw, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, Database, KeyRound, Loader2, PlugZap, RotateCw, XCircle, ListChecks } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { accionActualizarEsquema, accionDiagnosticarApp, accionGuardarConexion, accionLeerConexion } from "@/app/acciones";
 import { useRouter } from "next/navigation";
@@ -49,17 +50,32 @@ export function PasosConexion({ pasos }: { pasos: PasoDiagnostico[] }) {
 
 export function BotonProbarConexion({ appId }: { appId: string }) {
   const [abierta, setAbierta] = useState(false);
+  const ed = useEditor();
   return (
     <>
-      <button type="button" className="boton-secundario boton-probar-conexion" onClick={() => setAbierta(true)} title="Comprueba la conexión de desarrollo de esta app paso a paso">
-        <PlugZap size={14} /> Probar conexión
-      </button>
-      {abierta && <ProbarConexion appId={appId} alCerrar={() => setAbierta(false)} />}
+      <div className="botones-conexion">
+        <button type="button" className="boton-secundario boton-probar-conexion" onClick={() => setAbierta(true)} title="Comprueba la conexión de desarrollo de esta app paso a paso">
+          <PlugZap size={14} /> Probar conexión
+        </button>
+        <button type="button" className="boton-secundario" onClick={() => ed.setCentro("velneo")} title="Todo lo que tu solución Velneo necesita para esta app, con los pasos y los scripts">
+          <ListChecks size={14} /> Preparar Velneo
+        </button>
+      </div>
+      {abierta && (
+        <ProbarConexion
+          appId={appId}
+          alCerrar={() => setAbierta(false)}
+          alPreparar={() => {
+            setAbierta(false);
+            ed.setCentro("velneo");
+          }}
+        />
+      )}
     </>
   );
 }
 
-function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => void }) {
+function ProbarConexion({ appId, alCerrar, alPreparar }: { appId: string; alCerrar: () => void; alPreparar?: () => void }) {
   const [r, setR] = useState<DiagnosticoApp | null>(null);
   const [cambiar, setCambiar] = useState(false);
   const [probando, iniciar] = useTransition();
@@ -94,6 +110,11 @@ function ProbarConexion({ appId, alCerrar }: { appId: string; alCerrar: () => vo
       {!cambiar && (
         <button type="button" className="boton-secundario" onClick={() => setCambiar(true)} title="Dirección del vServer, claves de cada rol y certificado">
           <KeyRound size={14} /> Cambiar la conexión
+        </button>
+      )}
+      {alPreparar && (
+        <button type="button" className="boton-secundario" onClick={alPreparar} title="Los pasos para preparar tu Velneo, con los scripts">
+          <ListChecks size={14} /> Preparar Velneo
         </button>
       )}
       <button type="button" className="boton" onClick={alCerrar}>

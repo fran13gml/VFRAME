@@ -30,7 +30,7 @@ export interface DiagnosticoApp {
   /** El .env desactiva la comprobación del certificado (solo pruebas). */
   certificadoSinComprobar: boolean;
   roles: ComprobacionRol[];
-  login: { estado: "ok" | "aviso" | "error"; mensaje: string } | null;
+  login: { estado: "ok" | "aviso" | "error"; mensaje: string; /** Procesos del login que su clave no puede ejecutar. */ faltan?: string[] } | null;
 }
 
 interface AppMinima {
@@ -127,8 +127,8 @@ export async function diagnosticarApp(id: string, f?: typeof fetch): Promise<Dia
         const p = await permisos(clave);
         const faltan = necesarios.filter((x) => !p.procesos.includes(x));
         res.login = faltan.length
-          ? { estado: "error", mensaje: `Con su clave no se pueden ejecutar: ${faltan.join(", ")}. Nadie podrá entrar hasta que el perfil los permita (o existan en la solución)` }
-          : { estado: "ok", mensaje: `Puede ejecutar ${necesarios.join(", ")}` };
+          ? { estado: "error", mensaje: `Con su clave no se pueden ejecutar: ${faltan.join(", ")}. Nadie podrá entrar hasta que el perfil los permita (o existan en la solución)`, faltan }
+          : { estado: "ok", mensaje: `Puede ejecutar ${necesarios.join(", ")}`, faltan: [] };
       } catch (e) {
         res.login = { estado: "error", mensaje: textoFallo(e) };
       }

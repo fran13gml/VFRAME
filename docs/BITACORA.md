@@ -5,6 +5,19 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-01 · «Preparar Velneo» y el login en JavaScript
+
+- **Decisiones de Frankie:** los procesos del login pasan a **JavaScript** (su regla: todo en JS); los campos `FWK_*` van **directamente en USR_M**; **pantalla propia** por app.
+- **Login en JS** (`velneo/FWK_LOGIN_INICIO.js`, `FWK_LOGIN.js`, `FWK_SESION_VALIDA.js`, `FWK_SESION_INICIO.js`), el mismo contrato que los de comandos (VELNEO-LOGIN-PROCESOS.md):
+  - bloque de configuración que Velella rellena: tabla (con el `idRef` del inspector, p. ej. `velneo_verp_2_dat/USR_M`), índices, campos y modo de la contraseña;
+  - **la contraseña se reconoce sola** («auto»): en claro (igualdad exacta) o un hash hexadecimal por su longitud (MD5, SHA-1, SHA-2, SHA-3, BLAKE2), comparando el hash de lo escrito; el hash tal cual no sirve para entrar;
+  - contador de fallos con bloqueo de 15 minutos en una transacción corta; `CLAVE` se vacía siempre; usuario inexistente = clave mala;
+  - `FWK_SESION_INICIO` con las variables de sesión de la app (EMPRESA de `FWK_EMPRESA`, EJERCICIO del año) y solo con un rol del usuario.
+  - **[VALIDAR] en tu vERP:** `theApp.calculateHash` (texto o enumeración), `fieldToDateTime` como `Date`, `setVar` numérico y la búsqueda por `NAME` en mayúsculas.
+- **Modelo:** `CAMPOS_USUARIOS`, `PROCESOS_LOGIN`, `scriptsLogin`, pasos de cada pieza.
+- **Editor:** vista «Preparar Velneo» (botón junto a «Probar conexión» y dentro de su ventana). Pasos por grupos (Conexión, Roles, Piezas, Login, Documentos) comprobados en vivo y con el esquema: procesos, **sus variables** y el permiso de la clave del login. Cada paso que falta: cómo se hace, tabla de campos y el JS para descargar. «N de M listos».
+- **Pruebas:** los 4 scripts ejecutados con un Velneo de mentira (claro, hash, mayúsculas, bloqueo, sin acceso, roles); pasos en unitarias; e2e de ficheros (todo listo; con Velneo caído, la conexión en rojo) y de la nube (app con login: campos y procesos, descarga de `FWK_LOGIN.js`).
+
 ## 2027-01-01 · Correo saliente (Brevo por SMTP)
 
 - **Decisiones de Frankie:** orden correo → asistente de Velneo → agente; proveedor Brevo; **sin correo a los usuarios de las apps** (el aviso de respuesta se ve en «Ayuda»).

@@ -428,6 +428,25 @@ test("soporte: el cliente pide ayuda desde producción, el equipo la lleva en el
   await cliente.close();
 });
 
+test("Preparar Velneo en una app con login: los campos de USR_M y los 4 procesos en JS, con la tabla ya escrita", async () => {
+  await frankie.goto(`${B}/app/art`);
+  await frankie.click("[role=tab] >> text=Velneo");
+  await frankie.getByRole("button", { name: "Preparar Velneo" }).first().click();
+  const pv = frankie.locator(".pv");
+  await expect(pv.locator(".pv-resumen")).toBeVisible({ timeout: 60_000 });
+  const login = pv.getByRole("region", { name: "Login" });
+  await expect(login.locator("[data-paso-velneo='campos-usuarios']")).toHaveAttribute("data-estado", "aviso"); // el simulador no tiene USR_M
+  await expect(login.getByRole("table", { name: /Campos de Campos FWK_\* en USR_M/ })).toContainText("FWK_BLOQ_HASTA");
+  for (const p of ["FWK_LOGIN_INICIO", "FWK_LOGIN", "FWK_SESION_VALIDA"]) await expect(login.locator(`[data-paso-velneo='login-${p}']`)).toHaveAttribute("data-estado", "pendiente");
+  const descarga = frankie.waitForEvent("download");
+  await login.locator("[data-paso-velneo='login-FWK_LOGIN']").getByRole("button", { name: "Descargar FWK_LOGIN.js" }).click();
+  const f = await descarga;
+  expect(f.suggestedFilename()).toBe("FWK_LOGIN.js");
+  const texto = readFileSync((await f.path())!, "utf8");
+  expect(texto).toContain('var TABLA_USUARIOS = "verp_dat/USR_M";');
+  expect(texto).toContain('theRoot.setVar("CLAVE", "");');
+});
+
 test("vista previa por sesión: la de Frankie funciona con su conexión, nadie más la ve y se cierra al salir", async ({ browser }) => {
   await frankie.goto(`${B}/app/art`);
   await frankie.click(".paginas-carpetas .arbol-principal[title^='/articulos']");

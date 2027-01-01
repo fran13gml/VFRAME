@@ -1,4 +1,5 @@
 "use client";
+import { PrepararVelneo } from "./preparar-velneo";
 import { SimboloVelella } from "./marca";
 import { notaSaludActual, Salud } from "./salud";
 import { BotonBuscar, Buscador, esVistaDePagina, nombreVista } from "./proyecto";
@@ -121,6 +122,7 @@ function Marco(p: { origen: string; avisos: string[]; sesion: InfoSesion | null 
           {centro === "roles" && <VistaRoles />}
           {centro === "diario" && <VistaDiario />}
           {centro === "propuestas" && <VistaPropuestas />}
+          {centro === "velneo" && <PrepararVelneo />}
           {centro === "eventos" &&
             (dividir ? (
               <div className="centro-dividido">

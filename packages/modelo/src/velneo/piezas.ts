@@ -76,3 +76,131 @@ export function pasosProcesoDisco(documentos: Documentos | undefined): string[] 
     "Perfil de la ruta de la API: permite ejecutar FWK_DISCO",
   ];
 }
+
+// ---------------------------------------------------------------- login contra la tabla de usuarios (VELNEO-LOGIN-PROCESOS.md)
+
+/** Dónde está cada cosa de los usuarios en la solución. Por defecto, vERP (USR_M). */
+export interface ConfigLogin {
+  /** idRef de la tabla de usuarios: «alias del proyecto de datos/USR_M». */
+  tabla: string;
+  indiceUsuario: string;
+  indiceId: string;
+  campoId: string;
+  campoNombre: string;
+  campoClave: string;
+  /** auto · claro · un algoritmo de theApp.calculateHash (Sha2_256…). */
+  modoClave: string;
+}
+
+export const LOGIN_VERP: ConfigLogin = { tabla: "verp_dat/USR_M", indiceUsuario: "NAME", indiceId: "ID", campoId: "ID", campoNombre: "NAME", campoClave: "PWD", modoClave: "auto" };
+
+/** Los 7 campos FWK_* que se añaden a la tabla de usuarios (decisión de Frankie: directamente en USR_M). */
+export const CAMPOS_USUARIOS: CampoTablaVelneo[] = [
+  { id: "FWK_ACTIVO", nombre: "Acceso web", tipo: "Booleano", notas: "Contenido inicial: No. Sin él, el usuario no entra en las apps web" },
+  { id: "FWK_METODO", nombre: "Método de acceso", tipo: "Alfa 40, longitud 16", notas: "Vacío o «velneo»: usuario y contraseña de vERP" },
+  { id: "FWK_ROLES", nombre: "Roles web", tipo: "Alfa 40, longitud 128", notas: "Roles de la app separados por comas (admin,almacen); los mismos id que en la app" },
+  { id: "FWK_EMPRESA", nombre: "Empresa web", tipo: "Alfa 40, longitud 16", notas: "Empresa con la que entra (variable de sesión EMPRESA). Mismo tipo que el código de empresa de vERP" },
+  { id: "FWK_SUJETO", nombre: "Identidad externa", tipo: "Alfa 256, longitud 128", notas: "Para Microsoft o Google más adelante; ahora vacío" },
+  { id: "FWK_INTENTOS", nombre: "Intentos fallidos", tipo: "Numérico entero", notas: "Contenido inicial: 0" },
+  { id: "FWK_BLOQ_HASTA", nombre: "Bloqueado hasta", tipo: "Fecha/hora", notas: "Vacío: no bloqueado" },
+];
+
+export interface VariableProceso {
+  id: string;
+  tipo: "Alfa" | "Booleana" | "Numérica";
+  uso: string;
+}
+
+/** Los procesos del login y sus variables locales (todas NO privadas: la API las recibe y las devuelve). */
+export const PROCESOS_LOGIN: Record<"FWK_LOGIN_INICIO" | "FWK_LOGIN" | "FWK_SESION_VALIDA" | "FWK_SESION_INICIO", { que: string; variables: VariableProceso[] }> = {
+  FWK_LOGIN_INICIO: { que: "qué método de acceso tiene el usuario", variables: [{ id: "USUARIO", tipo: "Alfa", uso: "entrada" }, { id: "METODO", tipo: "Alfa", uso: "salida" }] },
+  FWK_LOGIN: {
+    que: "comprueba usuario y contraseña",
+    variables: [
+      { id: "USUARIO", tipo: "Alfa", uso: "entrada" },
+      { id: "CLAVE", tipo: "Alfa", uso: "entrada (el script la vacía al terminar)" },
+      { id: "OK", tipo: "Booleana", uso: "salida" },
+      { id: "ID_USUARIO", tipo: "Alfa", uso: "salida" },
+      { id: "NOMBRE", tipo: "Alfa", uso: "salida" },
+      { id: "ROLES", tipo: "Alfa", uso: "salida" },
+      { id: "MENSAJE", tipo: "Alfa", uso: "salida" },
+    ],
+  },
+  FWK_SESION_VALIDA: { que: "si el usuario de una sesión abierta sigue pudiendo entrar", variables: [{ id: "ID_USUARIO", tipo: "Alfa", uso: "entrada" }, { id: "OK", tipo: "Booleana", uso: "salida" }] },
+  FWK_SESION_INICIO: { que: "los valores iniciales de las variables de sesión", variables: [{ id: "ID_USUARIO", tipo: "Alfa", uso: "entrada" }, { id: "ROL", tipo: "Alfa", uso: "entrada" }] },
+};
+export type ProcesoLogin = keyof typeof PROCESOS_LOGIN;
+
+/** Los procesos que necesita una app con login (FWK_SESION_INICIO solo si declara variables de sesión). */
+export function procesosLoginDe(app: { login?: unknown; sesion?: { variables?: Record<string, unknown>; inicio?: string } }): string[] {
+  if (!app.login) return [];
+  const hayVariables = Object.keys(app.sesion?.variables ?? {}).length > 0;
+  return ["FWK_LOGIN_INICIO", "FWK_LOGIN", "FWK_SESION_VALIDA", ...(hayVariables ? [app.sesion?.inicio ?? "FWK_SESION_INICIO"] : [])];
+}
+
+/** Variables locales de un proceso del login, con las de sesión de la app en FWK_SESION_INICIO. */
+export function variablesProcesoLogin(id: ProcesoLogin, variablesSesion: Record<string, { tipo?: string }> = {}): VariableProceso[] {
+  const base = PROCESOS_LOGIN[id].variables;
+  if (id !== "FWK_SESION_INICIO") return base;
+  return [...base, ...Object.entries(variablesSesion).map(([v, d]) => ({ id: v, tipo: (d.tipo === "numero" ? "Numérica" : d.tipo === "booleano" ? "Booleana" : "Alfa") as VariableProceso["tipo"], uso: "salida (variable de sesión)" }))];
+}
+
+const cadena = (s: string) => JSON.stringify(s);
+
+function conConfig(base: string, c: ConfigLogin): string {
+  const bloque = [
+    "// <<< configuración (Velella la rellena con los datos de tu app; revísala)",
+    `var TABLA_USUARIOS = ${cadena(c.tabla)};   // idRef de la tabla de usuarios: «alias del proyecto de datos/USR_M»`,
+    `var INDICE_USUARIO = ${cadena(c.indiceUsuario)};            // índice (clave única) por el que se busca el usuario que escribe en la web`,
+    `var INDICE_ID = ${cadena(c.indiceId)};                   // índice por el código del usuario`,
+    `var CAMPO_ID = ${cadena(c.campoId)};                    // código estable del usuario (lo que la web guarda en la sesión)`,
+    `var CAMPO_NOMBRE = ${cadena(c.campoNombre)};              // lo que la web enseña como nombre del usuario`,
+    `var CAMPO_CLAVE = ${cadena(c.campoClave)};                // contraseña de vERP`,
+    `var MODO_CLAVE = ${cadena(c.modoClave)};                // auto · claro · Sha2_256 · Sha2_512 · Sha1 · Md5 … (ver claveCorrecta)`,
+    "var MAX_INTENTOS = 5;                   // fallos seguidos antes de bloquear",
+    "var MINUTOS_BLOQUEO = 15;",
+    "// >>> fin de la configuración",
+  ].join("\n");
+  return base.replace(/\/\/ <<< configuración[\s\S]*?\/\/ >>> fin de la configuración/, bloque);
+}
+
+/** De dónde sale cada variable de sesión en FWK_SESION_INICIO: EMPRESA de FWK_EMPRESA, EJERCICIO del año; el resto, a rellenar. */
+function bloqueVariables(variables: string[]): string {
+  const filas = variables.map((v) =>
+    v === "EMPRESA" ? `  EMPRESA: "FWK_EMPRESA"` : v === "EJERCICIO" ? `  EJERCICIO: function () { return new Date().getFullYear(); }` : `  ${v}: "" // ← id del campo de la tabla de usuarios de donde sale`,
+  );
+  return ["// <<< variables (Velella las escribe con las variables de sesión de tu app)", "// Cada variable de sesión y de dónde sale: el id de un campo de la tabla de usuarios, o una función.", "var VARIABLES = {", filas.join(",\n"), "};", "// >>> fin de las variables"].join("\n");
+}
+
+/** Los scripts del login con la configuración de la app ya escrita (solo los que necesita). */
+export function scriptsLogin(app: { login?: unknown; sesion?: { variables?: Record<string, unknown>; inicio?: string } }, c: Partial<ConfigLogin> = {}): PiezaVelneo[] {
+  const conf = { ...LOGIN_VERP, ...c };
+  return procesosLoginDe(app).map((id) => {
+    const fichero = id === (app.sesion?.inicio ?? "FWK_SESION_INICIO") && !PIEZAS_VELNEO[`${id}.js`] ? "FWK_SESION_INICIO.js" : `${id}.js`;
+    let contenido = conConfig(PIEZAS_VELNEO[fichero]!, conf);
+    if (fichero === "FWK_SESION_INICIO.js") contenido = contenido.replace(/\/\/ <<< variables[\s\S]*?\/\/ >>> fin de las variables/, bloqueVariables(Object.keys(app.sesion?.variables ?? {})));
+    return { nombre: `${id}.js`, contenido };
+  });
+}
+
+/** Pasos para los campos FWK_* en la tabla de usuarios. */
+export function pasosCamposUsuarios(tabla = "USR_M"): string[] {
+  return [
+    `En vDevelop, proyecto de datos de vERP: abre la tabla ${tabla} y añade estos campos. Son los de Velella: no toques los de vERP`,
+    ...CAMPOS_USUARIOS.map((c) => `Campo ${c.id} («${c.nombre}»): ${c.tipo}${c.notas ? `. ${c.notas}` : ""}`),
+    "Al actualizar vERP a una versión nueva, comprueba que los campos FWK_* siguen ahí",
+    "Tu usuario, para probar: Acceso web = Sí y Roles web = el id de un rol de la app (p. ej. admin)",
+  ];
+}
+
+/** Pasos para un proceso del login. */
+export function pasosProcesoLogin(id: ProcesoLogin, variablesSesion: Record<string, { tipo?: string }> = {}): string[] {
+  const vars = variablesProcesoLogin(id, variablesSesion);
+  return [
+    `En vDevelop, proyecto de datos: fichero de script ${id}.js. Pega el que da Velella (botón «Descargar ${id}.js»)`,
+    `Proceso ${id} de tipo JavaScript apuntando a ese fichero: sin origen, sin salida, «Acceso web» marcado y sin estilo privado`,
+    `Variables locales, todas NO privadas: ${vars.map((v) => `${v.id} (${v.tipo.toLowerCase()}, ${v.uso})`).join(" · ")}`,
+    "En vAdmin, ruta de la API: el perfil que usa el login (el del rol principal, o el de login propio) permite ejecutarlo",
+    "Después: «Actualizar esquema» en Velella",
+  ];
+}
