@@ -1208,3 +1208,5 @@ button.vf-fichero-nombre:hover:not(:disabled) { text-decoration: underline; }
 .vf-ayuda-pasos { margin: 0.3rem 0 0.4rem; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .vf-ayuda-cabeza .segmentos button { border: 0; background: none; padding: 0.15rem 0.5rem; border-radius: 4px; cursor: pointer; font: inherit; }
 .vf-ayuda-cabeza .segmentos button.activo { background: var(--color-principal, #2563eb); color: #fff; }
+.vf-ayuda-captura { display: block; max-width: 100%; margin: 0.35rem 0; border: 1px solid var(--borde, #d6dbe1); border-radius: 6px; }
+.vf-ayuda-completa { margin: 0.4rem 0 0; font-size: 0.85rem; }

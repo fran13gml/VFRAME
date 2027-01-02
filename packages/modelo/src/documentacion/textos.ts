@@ -9,6 +9,8 @@ import { z } from "zod";
 import type { BloqueDoc } from "./tecnica.js";
 
 const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/);
+/** Captura de pantalla (D3): una imagen de la app en recursos/capturas/ (datos de muestra, nunca de Velneo). */
+export const RutaCaptura = z.string().regex(/^capturas\/[A-Za-z0-9_-]+\.(webp|png)$/, "Tiene que ser una captura de recursos/capturas/ (.webp o .png)");
 
 /** Quién escribió el texto y si el desarrollador lo ha revisado (sin origen: lo escribió una persona). */
 export const OrigenTexto = z.object({ tipo: z.enum(["persona", "ia"]), revisado: z.boolean().default(false) }).strict();
@@ -20,6 +22,8 @@ export const AyudaPagina = z
     texto: z.string().max(20000).default(""),
     /** Notas por componente (por su id): «Facturar: genera la factura y cierra el pedido». */
     componentes: z.record(idNodo, z.string().max(2000)).optional(),
+    /** Captura de la pantalla con datos de muestra. */
+    captura: RutaCaptura.optional(),
     origen: OrigenTexto.optional(),
   })
   .strict();
@@ -31,6 +35,7 @@ export const PasoGuia = z
     /** Página en la que se hace (la app la enlaza) y, si se quiere, el componente. */
     pagina: idNodo.optional(),
     componente: idNodo.optional(),
+    captura: RutaCaptura.optional(),
   })
   .strict();
 

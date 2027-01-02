@@ -13,6 +13,7 @@ import { autorEditor } from "@/lib/autor";
 import { diarioActivo } from "@/lib/diario";
 import { guardarPrincipal, type Conflicto } from "@/lib/guardar";
 import { actualizarEsquema, clavesPresentes, guardarConexion, leerConexion, type CambioConexion, type ConexionVisible, comprobarEsquema, diagnosticarApp, medirContexto, medirLista, valoresMaestro, type DiagnosticoApp, type MedidaLista } from "@/lib/conexion";
+import { guardarCaptura, listarCapturas } from "@/lib/capturas";
 import { guardarSistema, imagenComoDatos, imagenesDe, sistemasDisponibles } from "@/lib/temas";
 import { activarEnDestino, clavePublica, enviarSoporte, estadoDestino, urlSoporteDe, guardarDestino, leerDestinos, publicar, quitarDestino, versionesLocales, type Destino, type EstadoDestino, type ResumenLocal } from "@/lib/publicar";
 import { copiarApp, crearApp, probarConexion, type DatosConexion, type DatosNuevaApp, type ResultadoConexion } from "@/lib/apps";
@@ -270,6 +271,15 @@ export const accionGuardarSistema = accion("editor", async function accionGuarda
 
 export const accionImagenRecurso = accion("lectura", async function accionImagenRecurso(appId: string, ruta: string) {
   return imagenComoDatos(appId, ruta);
+});
+
+/** Captura de pantalla del lienzo (D3): se comprueba y se guarda en recursos/capturas/. */
+export const accionGuardarCaptura = accion("editor", async function accionGuardarCaptura(appId: string, pagina: string, nodo: string | null, datos: string) {
+  return guardarCaptura(appId, pagina, nodo, datos);
+});
+
+export const accionCapturas = accion("lectura", async function accionCapturas(appId: string) {
+  return listarCapturas(appId);
 });
 
 export const accionMedirLista = accion("lectura", async function accionMedirLista(id: string, lista: unknown, vista: string | null): Promise<MedidaLista> {

@@ -44,7 +44,7 @@ export function bloquesAyudaPagina(p: Pagina, soloRevisado = false): BloqueDoc[]
   const a = p.ayuda;
   if (!a || (soloRevisado && !estaRevisado(a.origen))) return null;
   const nodos = nodosDePagina(p);
-  const bloques = [...bloquesDeTexto(a.texto)];
+  const bloques: BloqueDoc[] = [...(a.captura ? [{ tipo: "imagen" as const, recurso: a.captura, alt: `Pantalla «${p.titulo ?? p.id}»` }] : []), ...bloquesDeTexto(a.texto)];
   const notas = Object.entries(a.componentes ?? {}).filter(([id, t]) => t.trim() && nodos.has(id));
   if (notas.length) bloques.push({ tipo: "lista", items: notas.map(([id, t]) => `**${nombreComponente(nodos.get(id)!)}**: ${t}`) });
   return bloques.length ? bloques : null;
@@ -66,7 +66,14 @@ export function documentacionUsuario(c: AppCargada, rol: string, o: { soloRevisa
       bloques.push({ tipo: "subtitulo", texto: g.titulo, id: `guia-${id}` });
       if (!estaRevisado(g.origen)) bloques.push(BORRADOR);
       if (g.resumen) bloques.push({ tipo: "parrafo", texto: g.resumen });
-      bloques.push({ tipo: "lista", items: g.pasos.map((x, i) => `${i + 1}. ${x.texto}${x.pagina ? ` (en «${titulo(x.pagina)}»)` : ""}`) });
+      const paso = (x: GuiaApp["pasos"][number], i: number) => `${i + 1}. ${x.texto}${x.pagina ? ` (en «${titulo(x.pagina)}»)` : ""}`;
+      // Con capturas, cada paso con la suya debajo; sin ellas, una lista.
+      if (g.pasos.some((x) => x.captura))
+        g.pasos.forEach((x, i) => {
+          bloques.push({ tipo: "parrafo", texto: paso(x, i) });
+          if (x.captura) bloques.push({ tipo: "imagen", recurso: x.captura, alt: `Paso ${i + 1}: ${x.texto.replace(/\*\*/g, "")}` });
+        });
+      else bloques.push({ tipo: "lista", items: g.pasos.map(paso) });
     }
     secciones.push({ id: "guias", titulo: "Cómo hacer las tareas", bloques });
   }

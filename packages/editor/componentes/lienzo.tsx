@@ -258,6 +258,8 @@ export function Lienzo() {
     const alMensaje = (e: MessageEvent) => {
       if (e.source !== marco.current?.contentWindow || !e.data || typeof e.data !== "object") return;
       if (e.data.vf === "medidas") setMedidas(e.data as Medidas);
+      // Captura de la documentación (D3): se la devuelve a quien la pidió (la ayuda de la página).
+      if (e.data.vf === "captura") dispatchEvent(new CustomEvent("vf-captura", { detail: { id: e.data.id, empezada: e.data.empezada === true, datos: e.data.datos, error: e.data.error } }));
       // Lienzo recién cargado: vuelve a abrir las pestañas que estaban abiertas.
       if (e.data.vf === "listo") {
         marco.current?.contentWindow?.postMessage({ vf: "pestanas", activas: abiertasRef.current }, "*");
@@ -266,8 +268,17 @@ export function Lienzo() {
         refrescosSinListo.current = 0;
       }
     };
+    // Pedir una captura al lienzo (la ayuda de la página, D3): se pasa al marco tal cual.
+    const alPedirCaptura = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; nodo?: string | null }>).detail;
+      marco.current?.contentWindow?.postMessage({ vf: "capturar", id: d.id, nodo: d.nodo ?? null }, "*");
+    };
     addEventListener("message", alMensaje);
-    return () => removeEventListener("message", alMensaje);
+    addEventListener("vf-capturar", alPedirCaptura);
+    return () => {
+      removeEventListener("message", alMensaje);
+      removeEventListener("vf-capturar", alPedirCaptura);
+    };
   }, []);
 
   // ---- vista: pantalla, zoom, estados

@@ -20,7 +20,9 @@ export type BloqueDoc =
   | { tipo: "lista"; items: string[] }
   | { tipo: "tabla"; columnas: string[]; filas: string[][] }
   | { tipo: "codigo"; texto: string }
-  | { tipo: "aviso"; texto: string };
+  | { tipo: "aviso"; texto: string }
+  /** Imagen de la app (una captura de recursos/): quien pinta decide de dónde sale (runtime, editor, data:). */
+  | { tipo: "imagen"; recurso: string; alt: string };
 
 export interface SeccionDoc {
   id: string;

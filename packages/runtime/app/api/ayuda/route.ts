@@ -8,6 +8,7 @@ import { appDeLaPeticion } from "@/lib/app-peticion";
 import { basePublicadas, versionActual } from "@/lib/publicadas-carpeta";
 import { sesionActual } from "@/lib/sesion";
 import { buscarPagina } from "@/lib/app";
+import { impresorConfigurado } from "@/lib/impresor";
 import { bloquesAyudaPagina, guiasDeRol, rolPermitido } from "@velneo-builder/modelo";
 import { leerSoporte, llamarNube, sinDatos } from "@/lib/soporte";
 
@@ -58,11 +59,11 @@ async function guiaPara(ruta: string) {
       const pg = x.pagina ? tituloDe(x.pagina) : undefined;
       // Solo se enlaza una página que el rol ve y que no pide parámetros obligatorios.
       const enlace = pg && pg.tipo !== "formulario" && rolPermitido(pg.roles, rol) && !/:[a-zA-Z_]+(?!\?)(\/|$)/.test(pg.ruta ?? "") ? pg.ruta : null;
-      return { texto: x.texto, pagina: pg ? { titulo: pg.titulo ?? pg.id, ruta: enlace } : null };
+      return { texto: x.texto, pagina: pg ? { titulo: pg.titulo ?? pg.id, ruta: enlace } : null, captura: x.captura ?? null };
     }),
   }));
   if (!bloques && !guias.length) return null;
-  return { pagina: bloques ? { titulo: p!.titulo ?? p!.id, bloques } : null, guias };
+  return { pagina: bloques ? { titulo: p!.titulo ?? p!.id, bloques } : null, guias, pdf: impresorConfigurado() };
 }
 
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");

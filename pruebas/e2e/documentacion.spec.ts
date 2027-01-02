@@ -1,4 +1,4 @@
-import { EDITOR, RUNTIME, expect, test } from "./apoyo";
+import { EDITOR, IMPRESOR, RUNTIME, expect, test } from "./apoyo";
 
 /** D1: documentación técnica generada de la definición y del esquema, en el editor. */
 test.describe("documentación de la app", () => {
@@ -91,5 +91,69 @@ test.describe("documentación de la app", () => {
     await mano.locator("summary").click();
     await mano.getByRole("button", { name: "Paso", exact: true }).click();
     await expect(mano.locator(".guia-pasos li")).toHaveCount(2);
+  });
+});
+
+/** D3: capturas del lienzo (datos de muestra) en la ayuda y en las guías; la guía completa y su PDF. */
+test.describe("capturas y guía completa", () => {
+  test.use({ ignorarErrores: [/Blocked script execution in 'about:srcdoc'/] });
+  test("app: la ayuda enseña la captura de la página y la del paso; /vf-guia con sus capturas; PDF por el impresor", async ({ page }) => {
+    await page.goto(`${RUNTIME}/articulos`);
+    await page.getByRole("button", { name: /Ayuda/ }).click();
+    const ayuda = page.getByRole("dialog", { name: "Ayuda" });
+    const captura = ayuda.getByRole("region", { name: "Ayuda de esta página" }).locator("img.vf-ayuda-captura");
+    await expect(captura).toHaveAttribute("src", "/api/recurso/capturas/articulos.webp");
+    await expect.poll(() => captura.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(480);
+    const tareas = ayuda.getByRole("region", { name: "Cómo hacer las tareas" });
+    await tareas.getByRole("button", { name: /Buscar un artículo/ }).click();
+    await expect(tareas.locator(".vf-ayuda-pasos li").first().locator("img")).toHaveAttribute("alt", "Paso 1");
+    await expect(ayuda.getByRole("link", { name: "Descargar la guía en PDF" })).toBeVisible();
+
+    // La guía completa: solo lo revisado, con las capturas, y lista para el impresor cuando han cargado.
+    const [guia] = await Promise.all([page.waitForEvent("popup"), ayuda.getByRole("link", { name: "Ver la guía completa" }).click()]);
+    await expect(guia.locator("h1")).toContainText("Guía de usuario");
+    await expect(guia.locator("figure.captura img").first()).toHaveAttribute("src", "/api/recurso/capturas/articulos.webp");
+    await expect(guia.locator("body")).not.toContainText("Guía sin revisar");
+    await expect.poll(() => guia.evaluate(() => (window as unknown as { vfInformeListo?: boolean }).vfInformeListo)).toBe(true);
+    await guia.close();
+
+    const r = await page.request.get(`${RUNTIME}/api/vf-guia?formato=pdf&descargar=1`);
+    expect(r.status()).toBe(200);
+    expect(r.headers()["content-disposition"]).toContain("attachment");
+    expect((await r.body()).subarray(0, 5).toString()).toBe("%PDF-");
+    // El impresor entró con un pase de un solo uso a /vf-guia y esperó a que cargaran las capturas.
+    const pedido = ((await (await fetch(`${IMPRESOR}/__impresor`)).json()) as { url: string; espera: string }[]).at(-1)!;
+    expect(pedido.url).toMatch(/\/vf-guia\?_vf_impresion=[A-Za-z0-9_-]{40,}$/);
+    expect(pedido.espera).toBe("window.vfInformeListo === true");
+    // Gastado: el mismo pase ya no vale.
+    expect((await page.request.get(`${RUNTIME}/vf-guia?_vf_impresion=${pedido.url.split("=").pop()}`)).status()).toBe(403);
+  });
+
+  test("editor: capturar la pantalla del lienzo (y resaltando un componente), usarla en un paso y verla en la guía", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.click(".paginas-carpetas .arbol-principal[title^='/articulos']");
+    await page.locator(".arbol-fila.nivel-0[title^='Propiedades de la página']").click();
+    const grupo = page.getByRole("group", { name: "Captura de la pantalla" });
+    await expect(grupo.getByRole("img", { name: "Captura de la pantalla" })).toBeVisible(); // la del ejemplo
+    await grupo.getByRole("button", { name: "Capturar la pantalla" }).click();
+    await expect(grupo.getByRole("status")).toContainText("Captura guardada en capturas/articulos.webp", { timeout: 30_000 });
+    await grupo.getByLabel("Componente que resaltar").selectOption("rejilla");
+    await grupo.getByRole("button", { name: "Capturar resaltando" }).click();
+    await expect(grupo.getByRole("status")).toContainText("capturas/articulos-rejilla.webp", { timeout: 30_000 });
+    // La nueva es de verdad una imagen WebP del lienzo, más grande que la del ejemplo.
+    const ancho = await grupo.getByRole("img", { name: "Captura de la pantalla" }).evaluate(async (i: HTMLImageElement) => (await i.decode(), i.naturalWidth));
+    expect(ancho).toBeGreaterThan(480);
+
+    // En un paso de una guía y en la guía de usuario (dentro del HTML, como data:).
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Documentación/ }).click();
+    const vista = page.getByRole("region", { name: "Documentación" });
+    const buscar = vista.locator("details.guia", { hasText: "Buscar un artículo" });
+    await buscar.locator("summary").click();
+    await buscar.getByLabel("Captura del paso 2 de buscar").selectOption("capturas/articulos-rejilla.webp");
+    await vista.getByLabel("Documento").selectOption({ label: "Guía de usuario · Administración" });
+    const doc = page.frameLocator('iframe[title="Documento de la app"]');
+    await expect(doc.locator("#guias figure.captura img")).toHaveCount(2);
+    await expect(doc.locator("#guias figure.captura img").nth(1)).toHaveAttribute("src", /^data:image\/webp;base64,/);
+    await expect(doc.locator("#paginas figure.captura img").first()).toHaveAttribute("src", /^data:image\/webp;base64,/);
   });
 });

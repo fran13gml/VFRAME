@@ -666,6 +666,7 @@
     }
   },
   "ayuda": {
+    "captura": "capturas/articulos.webp",
     "texto": "Aquí tienes **todos los artículos** de la tienda.\n\n- Busca por nombre con el buscador\n- Pulsa una fila para abrir su ficha",
     "componentes": {
       "rejilla": "La lista: se puede ordenar por cualquier columna."

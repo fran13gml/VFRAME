@@ -99,3 +99,21 @@ describe("IA de la documentación", () => {
     expect(mal.ok ? [] : mal.errores).toEqual(['La página "inventada" no existe']);
   });
 });
+
+describe("capturas (D3)", () => {
+  const c = cargar((app, ps) => {
+    ps.find((p) => p.datos.id === "articulos")!.datos.ayuda = { texto: "Lista", captura: "capturas/articulos.webp" };
+    app.guias = { g: { titulo: "Con fotos", roles: [], pasos: [{ texto: "Abre **la lista**", pagina: "articulos", captura: "capturas/articulos-rejilla.webp" }, { texto: "Sin foto" }] } };
+  });
+  it("la ayuda lleva su captura primero y cada paso con captura la suya debajo; el HTML la pide a quien se diga", () => {
+    const d = documentacionUsuario(c, "admin");
+    const html = documentoHtmlApp(d);
+    expect(html).toContain('<figure class="captura"><img src="/api/recurso/capturas/articulos.webp" alt="Pantalla «Artículos»"></figure>');
+    expect(html).toContain('<img src="/api/recurso/capturas/articulos-rejilla.webp" alt="Paso 1: Abre la lista">');
+    expect(html).toContain("<p>2. Sin foto</p>");
+    expect(documentoHtmlApp(d, { src: (r) => `data:image/webp;base64,${r.length}` })).toContain('src="data:image/webp;base64,23"');
+  });
+  it("solo capturas de recursos/capturas/", () => {
+    expect(() => cargar((_a, ps) => void (ps.find((p) => p.datos.id === "articulos")!.datos.ayuda = { texto: "x", captura: "../secreto.png" }))).toThrow(/capturas/);
+  });
+});

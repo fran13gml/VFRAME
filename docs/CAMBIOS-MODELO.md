@@ -452,3 +452,10 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - `Pagina.ayuda` (AyudaPagina: texto, componentes, origen) y `App.guias` (GuiaApp: titulo, roles, resumen, pasos[{texto, pagina?, componente?}], origen).
 - Documentación: `documentacionTecnica`, `documentoHtmlApp`, `documentacionUsuario`, `bloquesDeTexto`, `trozosNegrita`, `estaRevisado`, `validarTextosDocumentacion`; IA: `estructuraPaginaIA`, `estructuraRolIA`, `juzgarAyuda`, `juzgarGuia`, `HERRAMIENTA_AYUDA`, `HERRAMIENTA_GUIA`.
 - **Migración:** ninguna.
+
+## 0.5 — 2027-01-02 (menor) — Capturas de la documentación
+
+**Añadido**
+- `AyudaPagina.captura` y `PasoGuia.captura` (`RutaCaptura`: solo `capturas/<nombre>.webp|png` de los recursos de la app).
+- `BloqueDoc` de tipo `imagen` (recurso, alt); `documentoHtmlApp(doc, { src })` con `FuenteRecurso` (por defecto `/api/recurso/…`).
+- **Migración:** ninguna.

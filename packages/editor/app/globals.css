@@ -1980,6 +1980,7 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .ayuda-campo textarea{font-family:inherit;resize:vertical}
 .ayuda-nota{display:flex;gap:.3rem;align-items:flex-start}.ayuda-nota .ayuda-campo{flex:1}
 .ayuda-fila{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.ayuda-captura{display:flex;flex-direction:column;gap:.35rem;border-top:1px dashed var(--borde);padding-top:.4rem}.captura-mini{max-width:180px;max-height:120px;border:1px solid var(--borde);border-radius:4px;object-fit:cover;object-position:top}.captura-falta{display:inline-block;padding:.3rem;font-size:.75rem;color:var(--texto-suave)}
 .ayuda-borrador{background:#fff7e6;border-left:3px solid #f59e0b;padding:.35rem .5rem;font-size:.82rem;margin:0}
 .guias-usuario{padding:.4rem .75rem;border-bottom:1px solid var(--borde,#e2e8f0);max-height:45vh;overflow:auto}
 .guias-usuario>summary{cursor:pointer;font-weight:600}

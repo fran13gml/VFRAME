@@ -809,7 +809,8 @@
       "pasos": [
         {
           "texto": "Abre **Artículos**",
-          "pagina": "articulos"
+          "pagina": "articulos",
+          "captura": "capturas/articulos.webp"
         },
         {
           "texto": "Escribe el nombre en el buscador"

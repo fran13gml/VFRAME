@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Check, Download, Loader2, Plus, Printer, Sparkles, Trash2 } from "lucide-react";
 import { documentacionTecnica, documentacionUsuario, documentoHtmlApp, estaRevisado, ficheroDe, validarEstructura, type GuiaApp, type VersionDoc } from "@velneo-builder/modelo";
-import { accionVersionesApp } from "@/app/acciones";
+import { accionImagenRecurso, accionVersionesApp } from "@/app/acciones";
+import { useCapturas } from "./capturas";
 import { useEditor } from "./estado";
 import { useIADisponible } from "./pedir-ia";
 
@@ -27,11 +28,29 @@ export function VistaDocumentacion() {
   }, [ed.appId]);
   // Como la revisión y los roles: con la app cargada (valores por defecto incluidos), no con la definición tal cual.
   const cargada = useMemo(() => validarEstructura(ed.app.app, ed.app.paginas.map((p) => ({ fichero: ficheroDe(p), datos: p }))).cargada, [ed.app]);
+  // Capturas que usa la guía elegida (D3), leídas del almacén de recursos.
+  const [imagenes, setImagenes] = useState<Record<string, string>>({});
+  const rutasCapturas = useMemo(() => {
+    if (!cargada || !doc.startsWith("rol:")) return [];
+    const r = new Set<string>();
+    for (const s of documentacionUsuario(cargada, doc.slice(4)).secciones) for (const b of s.bloques) if (b.tipo === "imagen") r.add(b.recurso);
+    return [...r].sort();
+  }, [cargada, doc]);
+  const claveCapturas = rutasCapturas.join("|");
+  useEffect(() => {
+    let vivo = true;
+    Promise.all(rutasCapturas.map(async (r) => [r, (await accionImagenRecurso(ed.appId, r).catch(() => null)) ?? ""] as const)).then((l) => vivo && setImagenes(Object.fromEntries(l)));
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ed.appId, claveCapturas]);
   const html = useMemo(() => {
     if (!cargada) return documentoHtmlApp({ titulo: `${ed.app.app.nombre} — Documentación`, subtitulo: "La definición tiene errores de estructura", generado: new Date().toISOString(), secciones: [{ id: "errores", titulo: "No se puede generar", bloques: [{ tipo: "aviso", texto: "Corrige los errores del panel de problemas y vuelve aquí." }] }] });
-    if (doc.startsWith("rol:")) return documentoHtmlApp(documentacionUsuario(cargada, doc.slice(4)));
+    // Las capturas van dentro (data:): se ven en el marco aislado y el HTML descargado las lleva consigo.
+    if (doc.startsWith("rol:")) return documentoHtmlApp(documentacionUsuario(cargada, doc.slice(4)), { src: (r) => imagenes[r] ?? "" });
     return documentoHtmlApp(documentacionTecnica(cargada, ed.esquema, { versiones: versiones ?? [] }));
-  }, [cargada, ed.app, ed.esquema, versiones, doc]);
+  }, [cargada, ed.app, ed.esquema, versiones, doc, imagenes]);
   const descargar = () => {
     const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
     const a = document.createElement("a");
@@ -72,6 +91,7 @@ function GuiasDeUsuario() {
   const ed = useEditor();
   const ia = useIADisponible();
   const guias = Object.entries((ed.app.app.guias ?? {}) as Record<string, GuiaApp>);
+  const [capturas] = useCapturas(ed.appId);
   const [rolIA, setRolIA] = useState(ed.app.app.roles[0]?.id ?? "");
   const [tarea, setTarea] = useState("");
   const [pidiendo, setPidiendo] = useState(false);
@@ -106,7 +126,7 @@ function GuiasDeUsuario() {
         Guías de usuario <span className="proyecto-cuenta">{guias.length}</span>
       </summary>
       {guias.map(([id, g]) => (
-        <EditorGuia key={id} id={id} g={g} paginas={paginas} roles={ed.app.app.roles} alCambiar={(x, que) => poner(id, x, que)} />
+        <EditorGuia key={id} id={id} g={g} paginas={paginas} roles={ed.app.app.roles} capturas={capturas} alCambiar={(x, que) => poner(id, x, que)} />
       ))}
       <div className="ayuda-fila">
         <button type="button" className="boton" onClick={() => { const id = idNuevo(); poner(id, { titulo: "Nueva guía", roles: [], pasos: [{ texto: "Primer paso" }] }, `Guía nueva (${id})`); }}>
@@ -137,7 +157,7 @@ function GuiasDeUsuario() {
   );
 }
 
-function EditorGuia(p: { id: string; g: GuiaApp; paginas: { id: string; titulo?: string }[]; roles: { id: string; nombre: string }[]; alCambiar: (g: GuiaApp | undefined, que: string) => void }) {
+function EditorGuia(p: { id: string; g: GuiaApp; paginas: { id: string; titulo?: string }[]; roles: { id: string; nombre: string }[]; capturas: string[]; alCambiar: (g: GuiaApp | undefined, que: string) => void }) {
   const { g, id } = p;
   const poner = (c: Partial<GuiaApp>, que: string) => p.alCambiar({ ...g, ...c } as GuiaApp, `${que} (${id})`);
   const paso = (i: number, c: Partial<GuiaApp["pasos"][number]>, que: string) =>
@@ -185,6 +205,14 @@ function EditorGuia(p: { id: string; g: GuiaApp; paginas: { id: string; titulo?:
               {p.paginas.map((pg) => (
                 <option key={pg.id} value={pg.id}>
                   {pg.titulo ?? pg.id}
+                </option>
+              ))}
+            </select>
+            <select className="entrada" aria-label={`Captura del paso ${i + 1} de ${id}`} value={x.captura ?? ""} onChange={(e) => paso(i, { captura: e.target.value || undefined }, `Captura del paso ${i + 1}`)} title="Las capturas se hacen desde la ayuda de cada página (panel de la página)">
+              <option value="">(sin captura)</option>
+              {[...new Set([...p.capturas, ...(x.captura ? [x.captura] : [])])].map((c) => (
+                <option key={c} value={c}>
+                  {c.slice("capturas/".length)}
                 </option>
               ))}
             </select>

@@ -14,8 +14,13 @@ import { erroresNavegador, escucharErroresNavegador } from "@/lib/errores-navega
 
 interface Guia {
   pagina: { titulo: string; bloques: BloqueDoc[] } | null;
-  guias: { id: string; titulo: string; resumen: string | null; pasos: { texto: string; pagina: { titulo: string; ruta: string | null } | null }[] }[];
+  guias: { id: string; titulo: string; resumen: string | null; pasos: { texto: string; pagina: { titulo: string; ruta: string | null } | null; captura: string | null }[] }[];
+  /** ¿Hay impresor (PDF en el servidor)? Sin él, la guía completa se imprime desde el navegador. */
+  pdf?: boolean;
 }
+
+/** Captura de la app (recursos/capturas/, con datos de muestra). */
+const urlCaptura = (r: string) => `/api/recurso/${r.split("/").map(encodeURIComponent).join("/")}`;
 
 /** Una línea con sus **negritas** (sin HTML). */
 function Linea(p: { texto: string }) {
@@ -36,6 +41,8 @@ function Bloques(p: { bloques: BloqueDoc[] }) {
           </p>
         ) : b.tipo === "subtitulo" ? (
           <h4 key={i}>{b.texto}</h4>
+        ) : b.tipo === "imagen" ? (
+          <img key={i} className="vf-ayuda-captura" src={urlCaptura(b.recurso)} alt={b.alt} loading="lazy" />
         ) : b.tipo === "lista" ? (
           <ul key={i}>
             {b.items.map((x, j) => (
@@ -86,6 +93,7 @@ function VerGuia(p: { guia: Guia; cerrar: () => void }) {
                           ) : (
                             <small> (en {x.pagina.titulo})</small>
                           ))}
+                        {x.captura && <img className="vf-ayuda-captura" src={urlCaptura(x.captura)} alt={`Paso ${i + 1}`} loading="lazy" />}
                       </li>
                     ))}
                   </ol>
@@ -95,6 +103,17 @@ function VerGuia(p: { guia: Guia; cerrar: () => void }) {
           </ul>
         </section>
       )}
+      <p className="vf-ayuda-completa">
+        <a href="/vf-guia" target="_blank" rel="noopener">
+          Ver la guía completa
+        </a>
+        {p.guia.pdf && (
+          <>
+            {" · "}
+            <a href="/api/vf-guia?formato=pdf&descargar=1">Descargar la guía en PDF</a>
+          </>
+        )}
+      </p>
     </div>
   );
 }

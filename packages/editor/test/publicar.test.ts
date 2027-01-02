@@ -69,7 +69,7 @@ describe("publicar desde el editor", () => {
     expect(paq).toMatchObject({ app: "art", version: 7, nota: "Primera", por: "frankie" });
     expect(verificarPaquete(paq, (await p.clavePublica()).publica)).toBe(true);
     expect(JSON.stringify(paq)).not.toContain("desarrollo");
-    expect(Object.keys(paq.definicion.recursos)).toEqual(["logo.svg"]);
+    expect(Object.keys(paq.definicion.recursos)).toEqual(["capturas/articulos.webp", "logo.svg"]);
     expect(paq.definicion.formularios.every((f) => !("ruta" in f) && !("tipo" in f))).toBe(true);
     expect(paq.componentes).toContain("rejilla");
     // La clave privada, solo para el dueño.

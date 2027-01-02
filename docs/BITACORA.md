@@ -5,6 +5,21 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Documentación D3: capturas reales con datos de muestra y guía en PDF
+
+**Hecho**
+- El lienzo se captura a sí mismo (modern-screenshot, cargado solo en modo diseño): la página con los datos de muestra, en WebP, con un marco naranja sobre un componente si se pide. Sin el botón flotante de «Ayuda».
+- Editor: en «Ayuda para el usuario», «Capturar la pantalla» y «Capturar resaltando» (abre el lienzo si no está). El servidor comprueba tipo, firma del fichero (RIFF/WEBP o PNG) y tamaño (≤ 2 MB) y guarda en `recursos/capturas/<página>[-<componente>].webp`. Cada paso de una guía puede elegir una captura.
+- La guía de usuario del editor lleva las capturas dentro (data:), también en «Descargar HTML».
+- App: la «Ayuda» enseña la captura de la página y las de los pasos; «Ver la guía completa» (`/vf-guia`, solo lo revisado, del rol de la sesión) y «Descargar la guía en PDF» (`/api/vf-guia?formato=pdf`, el impresor con un pase de un solo uso, como los informes; sin impresor, se imprime desde el navegador).
+- Server actions del editor: límite de cuerpo 3 MB (las capturas).
+
+**Pruebas**
+- modelo (imagen en la ayuda y en los pasos, ruta solo en capturas/), editor (guardar, firma, tamaño, nombres), e2e (captura real del lienzo, la guía con data:, la «Ayuda» con imágenes, /vf-guia lista para el impresor, PDF y pase gastado).
+
+**Decisiones**
+- Las capturas salen siempre del lienzo (datos inventados del esquema): nunca de la app en producción ni con datos reales.
+
 ## 2027-01-02 · Documentación D2: ayuda de las páginas, guías de usuario y «Ayuda» en la app
 
 - **Modelo:**

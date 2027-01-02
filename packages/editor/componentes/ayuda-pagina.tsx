@@ -9,6 +9,7 @@ import { Check, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { estaRevisado, nodosDePagina, nombreComponente, type AyudaPagina, type Pagina } from "@velneo-builder/modelo";
 import { useEditor } from "./estado";
 import { useIADisponible } from "./pedir-ia";
+import { CapturaDePagina } from "./capturas";
 
 /** Área de texto que guarda al salir (un cambio entero para Ctrl+Z). */
 function TextoLargo(p: { etiqueta: string; valor: string; filas?: number; placeholder?: string; alCambiar: (t: string) => void }) {
@@ -34,7 +35,7 @@ export function AyudaDePagina(p: { pagina: Pagina }) {
   const poner = (c: Partial<AyudaPagina> | undefined, que: string) => {
     const n = c === undefined ? undefined : ({ ...a, ...c } as Record<string, unknown>);
     if (n) for (const k of Object.keys(n)) if (n[k] === undefined) delete n[k];
-    hacer({ op: "cambiarPagina", pagina: pagina.id, ruta: ["ayuda"], valor: n && (String(n.texto ?? "").trim() || Object.keys((n.componentes as object) ?? {}).length) ? n : undefined }, `${que} (${pagina.id})`);
+    hacer({ op: "cambiarPagina", pagina: pagina.id, ruta: ["ayuda"], valor: n && (String(n.texto ?? "").trim() || Object.keys((n.componentes as object) ?? {}).length || n.captura) ? n : undefined }, `${que} (${pagina.id})`);
   };
   // Retocar un borrador de la IA no lo da por revisado: hay que marcarlo (así nunca sale por descuido).
   const editado = poner;
@@ -90,6 +91,13 @@ export function AyudaDePagina(p: { pagina: Pagina }) {
           Añadir nota
         </button>
       </div>
+      <CapturaDePagina
+        appId={appId}
+        pagina={pagina.id}
+        nodos={nodos.map((n) => ({ id: n.id, nombre: nombreComponente(n) }))}
+        captura={a.captura}
+        alPoner={(r) => poner({ captura: r }, r ? "Captura de la pantalla" : "Quitar la captura")}
+      />
       {ia && (
         <button type="button" className="boton" disabled={pidiendo} onClick={borrador} title="La IA solo ve la estructura de la página (componentes, etiquetas, acciones), nunca datos">
           {pidiendo ? <Loader2 size={13} className="gira" /> : <Sparkles size={13} />} Borrador de la IA
