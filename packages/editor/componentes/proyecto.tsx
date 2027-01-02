@@ -26,6 +26,7 @@ import {
   Users,
   Zap,
   Printer,
+  BookOpen,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { declaracion, type Nodo } from "@velneo-builder/modelo";
@@ -51,6 +52,12 @@ export const VISTAS: {
     icono: <Printer size={14} />,
     ayuda:
       "Informes por bandas: listados, albaranes, etiquetas… con grupos, totales y «Página X de Y»",
+  },
+  {
+    centro: "documentacion",
+    nombre: "Documentación",
+    icono: <BookOpen size={14} />,
+    ayuda: "Documentación técnica de la app, siempre al día: páginas, roles, datos de Velneo, eventos, informes y versiones",
   },
   {
     centro: "contextos",
@@ -152,6 +159,7 @@ function useCuentas() {
       datos: { n: 0, sinCuenta: true },
       diario: { n: 0, sinCuenta: true },
       propuestas: { n: 0, sinCuenta: true },
+      documentacion: { n: 0, sinCuenta: true },
     } as Record<string, { n: number; punto?: boolean; sinCuenta?: boolean }>;
   }, [app, problemas]);
 }

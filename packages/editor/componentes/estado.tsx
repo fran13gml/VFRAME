@@ -142,7 +142,7 @@ export interface InfoPropuesta {
   autor: string;
 }
 
-export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas" | "informes" | "contextos" | "logica" | "diario" | "propuestas" | "velneo";
+export type Centro = "vista" | "diseno" | "mapa" | "eventos" | "datos" | "plan" | "propios" | "roles" | "menu" | "listas" | "informes" | "contextos" | "logica" | "diario" | "propuestas" | "velneo" | "documentacion";
 
 export interface LineaConsola {
   n: number;

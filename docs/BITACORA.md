@@ -5,6 +5,25 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Documentación D1: documentación técnica automática
+
+- **Modelo** (`modelo/src/documentacion/`):
+  - `documentacionTecnica(app cargada, esquema, {versiones})` devuelve un documento con secciones y bloques (párrafo, subtítulo, lista, tabla, código, aviso);
+  - `documentoHtmlApp` lo pinta en HTML para A4, con índice, todo escapado y sin scripts.
+- **Secciones:**
+  1. resumen;
+  2. páginas y navegación: ruta, roles, tablas, menú e inicio, saltos y sus problemas;
+  3. roles y permisos: la matriz de páginas por rol y, por rol, los verbos que necesita de cada tabla, lo que le falta en Velneo y sus procesos y búsquedas;
+  4. datos de Velneo: tablas con sus campos, y procesos y búsquedas con sus variables;
+  5. eventos: quién los dispara y sus comandos escritos como en Velneo (`textoVelneo`);
+  6. informes;
+  7. piezas de Velneo que hay que instalar (las tareas de la revisión);
+  8. historial de versiones.
+- **Reutiliza** `calcularMapa`, `alcanceRoles`, `textoVelneo` y `revisarApp`. Se genera cada vez, así que nunca se queda vieja.
+- **Seguridad:** solo estructura, sin datos de negocio; de un rol solo sale el nombre de la variable de entorno de su clave (probado).
+- **Editor:** vista «Documentación» en el proyecto, con «Imprimir o guardar en PDF» (el diálogo del navegador, desde un marco sin scripts) y «Descargar HTML». Igual que la revisión y los roles, usa la app cargada, con los valores por defecto.
+- **Pruebas:** unitarias con la app de las pruebas de punta a punta (secciones, tablas, historial, sin claves, HTML escapado, sin esquema) y e2e (vista, índice, matriz, datos, eventos, informes, sin datos de negocio, descarga).
+
 ## 2027-01-02 · Informes I5: personalización por el usuario final y estilo de la casa
 
 - **Personalización** (`Informe.personalizable`, `PreferenciasInforme`):

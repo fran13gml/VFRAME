@@ -58,3 +58,4 @@ export * from "./historial.js";
 export * from "./propuestas.js";
 export * from "./informes/index.js";
 export * from "./zip.js";
+export * from "./documentacion/index.js";

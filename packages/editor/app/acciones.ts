@@ -364,3 +364,8 @@ export const accionGuardarConexion = accion("editor", async function accionGuard
   if (r.ok && r.cambiadas.length && ctx?.modo === "nube" && ctx.espacio) await anotarRegistro(ctx.espacio.id, ctx.cuenta?.id ?? null, "conexion", { app: id, variables: r.cambiadas });
   return r;
 });
+
+/** Versiones publicadas de la app (para el historial de la documentación): solo número, fecha, autor y nota. */
+export const accionVersionesApp = accion("lectura", async function accionVersionesApp(id: string) {
+  return versionesLocales(id);
+});
