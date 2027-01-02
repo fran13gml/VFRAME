@@ -56,7 +56,12 @@ export interface InformeAgente {
   guardadas: number[];
   sinEnv: boolean;
   error: string | null;
+  /** Correos de la app (solo cifras y el tipo del último error: nunca contenido ni direcciones). */
+  correos?: { enviados: number; errores: number; reintentos: number; ultimoError: string | null; sinServidor: boolean };
 }
+
+const TIPOS_ERROR_CORREO = ["plantilla", "direcciones", "formula", "datos", "registro", "informe", "servidor", "velneo"];
+const cifra = (n: unknown) => (typeof n === "number" && Number.isInteger(n) && n >= 0 ? Math.min(n, 1e9) : 0);
 
 export interface Agente {
   id: string;
@@ -123,6 +128,17 @@ export async function guardarInforme(espacio: string, agente: string, runtime: s
     guardadas: Array.isArray(i.guardadas) ? i.guardadas.filter((n) => Number.isInteger(n)).slice(-20) : [],
     sinEnv: !!i.sinEnv,
     error: i.error ? String(i.error).slice(0, 300) : null,
+    ...(i.correos && typeof i.correos === "object"
+      ? {
+          correos: {
+            enviados: cifra(i.correos.enviados),
+            errores: cifra(i.correos.errores),
+            reintentos: cifra(i.correos.reintentos),
+            ultimoError: TIPOS_ERROR_CORREO.includes(String(i.correos.ultimoError)) ? String(i.correos.ultimoError) : null,
+            sinServidor: !!i.correos.sinServidor,
+          },
+        }
+      : {}),
   }));
   await enEspacio(espacio, (c) => c.query("UPDATE agentes SET visto = now(), runtime = $3, informe = $4 WHERE espacio = $1 AND id = $2", [espacio, agente, runtime.slice(0, 40) || null, JSON.stringify(limpio)]));
 }

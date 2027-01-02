@@ -27,6 +27,7 @@ import {
   Zap,
   Printer,
   BookOpen,
+  Mail,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { declaracion, type Nodo } from "@velneo-builder/modelo";
@@ -58,6 +59,12 @@ export const VISTAS: {
     nombre: "Documentación",
     icono: <BookOpen size={14} />,
     ayuda: "Documentación técnica de la app, siempre al día: páginas, roles, datos de Velneo, eventos, informes y versiones",
+  },
+  {
+    centro: "correos",
+    nombre: "Correos",
+    icono: <Mail size={14} />,
+    ayuda: "Plantillas de los correos que envía la app (por el servidor de correo del cliente), con vista previa",
   },
   {
     centro: "contextos",
@@ -160,6 +167,7 @@ function useCuentas() {
       diario: { n: 0, sinCuenta: true },
       propuestas: { n: 0, sinCuenta: true },
       documentacion: { n: 0, sinCuenta: true },
+      correos: { n: Object.keys((a.correos as { plantillas?: object } | undefined)?.plantillas ?? {}).length },
     } as Record<string, { n: number; punto?: boolean; sinCuenta?: boolean }>;
   }, [app, problemas]);
 }

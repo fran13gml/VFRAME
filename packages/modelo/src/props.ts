@@ -72,6 +72,8 @@ export type Control =
   | { control: "entradasLista"; propLista: string }
   | { control: "informe" }
   | { control: "parametrosInforme"; propInforme: string }
+  | { control: "plantillaCorreo" }
+  | { control: "datosCorreo"; propPlantilla: string }
   /** Valores de las propiedades del componente propio de la prop hermana. */
   | { control: "valoresPropio"; propComponente: string }
   /** Un comando propio de la app (app.json › comandos). */
@@ -352,6 +354,13 @@ export const prop = {
   },
   parametrosInforme(o: Base & { propInforme: string }) {
     return cerrar(z.record(z.string(), ValorExpresion), { ...o, defecto: {} }, { control: "parametrosInforme", propInforme: o.propInforme });
+  },
+  plantillaCorreo(o: Base & { requerida?: boolean }) {
+    return cerrar(z.string().regex(/^([a-z][a-zA-Z0-9_]*)?$/), o, { control: "plantillaCorreo" });
+  },
+  /** Los datos.X que usa la plantilla elegida, cada uno con su fórmula. */
+  datosCorreo(o: Base & { propPlantilla: string }) {
+    return cerrar(z.record(z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/), ValorExpresion), { ...o, defecto: {} }, { control: "datosCorreo", propPlantilla: o.propPlantilla });
   },
   entradasLista(o: Base & { propLista: string }) {
     return cerrar(z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])), { ...o, defecto: {} }, { control: "entradasLista", propLista: o.propLista });

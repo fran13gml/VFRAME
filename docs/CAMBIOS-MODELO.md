@@ -459,3 +459,12 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - `AyudaPagina.captura` y `PasoGuia.captura` (`RutaCaptura`: solo `capturas/<nombre>.webp|png` de los recursos de la app).
 - `BloqueDoc` de tipo `imagen` (recurso, alt); `documentoHtmlApp(doc, { src })` con `FuenteRecurso` (por defecto `/api/recurso/…`).
 - **Migración:** ninguna.
+
+## 0.5 — 2027-01-02 (menor) — Correos de las apps
+
+**Añadido**
+- `App.correos` (CorreosApp: rol, remitente, porMinuto, tabla, plantillas). `PlantillaCorreo`: nombre, tabla, asunto, cuerpo, responderA, adjunto (informe, parámetros, nombre, siFalla). Textos con `{{ fórmula }}` y formato opcional (`| moneda`, `| fecha`, `| numero:2`…).
+- `componerCorreo`, `trozosPlantilla`, `rellenarTexto`, `direcciones`, `usosDePlantilla`, `datosDePlantilla`, `muestraCorreo`, `validarCorreos`, `ErrorCorreo`; constantes `TABLA_COLA_CORREO`, `REINTENTOS_CORREO`, `CERROJO_CORREO_MIN`, `CAMPOS_COLA_CORREO`.
+- Comando `enviarCorreo` (carpeta «Comunicación», corre en el servidor) y controles `plantillaCorreo` y `datosCorreo`.
+- Piezas de Velneo: `FWK_CORREO.js`, `TABLA_FWK_CORREO_COLA`, `scriptCorreo`, `pasosProcesoCorreo`, `VARIABLES_FWK_CORREO`.
+- **Migración:** ninguna.

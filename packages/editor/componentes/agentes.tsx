@@ -11,6 +11,18 @@ const hace = (iso: string | null) => {
   return s < 90 ? "ahora mismo" : s < 3600 ? `hace ${Math.round(s / 60)} min` : s < 86400 ? `hace ${Math.round(s / 3600)} h` : `hace ${Math.round(s / 86400)} días`;
 };
 /** Conectado si ha dado señales en los últimos 2 minutos (vuelve cada 30 s). */
+/** El tipo del último error de los correos, en palabras (el agente no manda más: ni textos ni direcciones). */
+const TEXTO_ERROR_CORREO: Record<string, string> = {
+  plantilla: "la plantilla no existe en la versión en marcha",
+  direcciones: "direcciones mal escritas",
+  formula: "una fórmula de la plantilla",
+  datos: "DATOS no es JSON",
+  registro: "el registro no existe",
+  informe: "el informe adjunto",
+  servidor: "el servidor de correo",
+  velneo: "Velneo no responde",
+};
+
 const conectado = (iso: string | null) => !!iso && Date.now() - new Date(iso).getTime() < 120_000;
 
 function Comando({ texto }: { texto: string }) {
@@ -149,6 +161,12 @@ export function ListaAgentes() {
                               {x.version ? (inf?.actual === x.version ? `versión ${x.version} en marcha` : `debe tener la ${x.version}${inf?.actual ? ` (tiene la ${inf.actual})` : ""}`) : "sin publicar"}
                               {inf?.sinEnv ? " · falta su .env de producción" : ""}
                               {inf?.error ? ` · ${inf.error}` : ""}
+                              {inf?.correos && (
+                                <span className="agente-correos" data-correos>
+                                  {" · correos: "}
+                                  {inf.correos.sinServidor ? "sin servidor de correo en su .env" : `${inf.correos.enviados} enviados${inf.correos.reintentos ? `, ${inf.correos.reintentos} reintentos` : ""}${inf.correos.errores ? `, ${inf.correos.errores} en error (el último: ${TEXTO_ERROR_CORREO[inf.correos.ultimoError ?? ""] ?? "otro"})` : ""}`}
+                                </span>
+                              )}
                             </td>
                           </tr>
                         );

@@ -287,6 +287,10 @@ export function AnfitrionEventos(p: Props) {
           const r = await servidor(q.cadena, q.ruta, { argumentos });
           return { valor: r.valor, variables: r.variables };
         },
+        enviarCorreo: async (q, argumentos) => {
+          const r = await servidor(q.cadena, q.ruta, { argumentos });
+          return { valor: r.valor, variables: r.variables };
+        },
         setSesion: async (q, valor) => {
           await servidor(q.cadena, q.ruta, { valor });
         },

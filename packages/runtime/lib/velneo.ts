@@ -111,6 +111,16 @@ export function reglasDe(app: AppEnEjecucion, rolId: string, ctx: ContextoValore
   return app.diseno && app.diseno.datos !== "reales" ? new Map() : reglasActivas(app.app, rolId, ctx, app.esquema?.tablas);
 }
 
+/**
+ * Cliente «de sistema» con la clave de un rol, SIN reglas de datos de usuario ni auditoría por usuario: para el
+ * cartero de los correos, que no tiene sesión (lee la bandeja de salida y el registro que eligió Velneo o la web).
+ */
+export function clienteSistema(app: AppEnEjecucion, rolId: string): ClienteVelneo {
+  const rol = app.app.roles.find((r) => r.id === rolId);
+  if (!rol) throw new Error(`El rol "${rolId}" no existe en app.json`);
+  return cliente(app, rol.apiKeyEnv, `del rol "${rol.id}" (correos)`);
+}
+
 /** Ejecuta procesos de login con la clave del perfil de login (solo puede ejecutar FWK_LOGIN*). */
 export function llamarLogin(app: AppEnEjecucion): LlamarProceso {
   if (!app.app.login) throw new Error("La app no tiene login (app.json › login)");

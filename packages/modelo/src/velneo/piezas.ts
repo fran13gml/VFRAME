@@ -204,3 +204,59 @@ export function pasosProcesoLogin(id: ProcesoLogin, variablesSesion: Record<stri
     "Después: «Actualizar esquema» en Velella",
   ];
 }
+
+// ---------------------------------------------------------------- correos (COMUNICACIONES-APPS.md §3.1 y §3.2)
+
+/** FWK_CORREO_COLA: la bandeja de salida. Tipos como los de FWK_DISCO_TMP (sondeo 9: Alfa 40 pasa a mayúsculas). */
+export const TABLA_FWK_CORREO_COLA: typeof TABLA_FWK_DISCO_TMP = {
+  id: "FWK_CORREO_COLA",
+  nombre: "Correos de Velella (bandeja de salida)",
+  campos: [
+    { id: "ID", nombre: "Código", tipo: "Numérico, autonumérico (clave primaria)" },
+    { id: "APP", nombre: "App", tipo: "Alfa 256, longitud 64", notas: "Id de la app de Velella (en minúsculas: no uses Alfa 40, que las pasa a mayúsculas)" },
+    { id: "PLANTILLA", nombre: "Plantilla", tipo: "Alfa 256, longitud 64", notas: "Id de la plantilla en la app (mayúsculas y minúsculas importan)" },
+    { id: "PARA", nombre: "Para", tipo: "Alfa UTF-8, longitud 1024", notas: "Direcciones separadas por comas" },
+    { id: "CC", nombre: "CC", tipo: "Alfa UTF-8, longitud 1024" },
+    { id: "CCO", nombre: "CCO", tipo: "Alfa UTF-8, longitud 1024" },
+    { id: "TABLA", nombre: "Tabla del registro", tipo: "Alfa 40, longitud 64", notas: "Opcional: el registro del que sale la plantilla (PED_M)" },
+    { id: "CLAVE", nombre: "Clave del registro", tipo: "Alfa UTF-8, longitud 128" },
+    { id: "DATOS", nombre: "Datos", tipo: "Texto", notas: "Opcional: objeto JSON con valores sueltos (datos.X en la plantilla)" },
+    { id: "ESTADO", nombre: "Estado", tipo: "Alfa 40, longitud 16", notas: "PENDIENTE · ENVIANDO · ENVIADO · ERROR · DESCARTADO" },
+    { id: "INTENTOS", nombre: "Intentos", tipo: "Numérico entero", notas: "Contenido inicial: 0" },
+    { id: "PROX_TIM", nombre: "Próximo intento", tipo: "Fecha/hora", notas: "Contenido inicial: ahora" },
+    { id: "ERROR", nombre: "Último error", tipo: "Alfa UTF-8, longitud 512", notas: "Sin el contenido del correo" },
+    { id: "ORIGEN", nombre: "Origen", tipo: "Alfa 40, longitud 16", notas: "VELNEO o WEB" },
+    { id: "ALT_TIM", nombre: "Alta", tipo: "Fecha/hora", notas: "Contenido inicial: ahora" },
+    { id: "ENV_TIM", nombre: "Enviado", tipo: "Fecha/hora" },
+  ],
+  indices: [
+    { id: "ESTADO", tipo: "Normal (con repetidos)", partes: ["ESTADO", "PROX_TIM"] },
+    { id: "APP", tipo: "Normal (con repetidos)", partes: ["APP", "ESTADO"] },
+  ],
+  notas: ["En el proyecto de datos, NO en memoria (es el registro de los correos)", "Perfil de la ruta de la API que usa el cartero (el rol de los correos): alta, lectura y modificación"],
+};
+
+/** FWK_CORREO.js con el idRef de la bandeja de salida (del inspector) o una marca bien visible para escribirlo. */
+export function scriptCorreo(idRefCola: string | null | undefined): PiezaVelneo {
+  const base = PIEZAS_VELNEO["FWK_CORREO.js"]!;
+  const linea = idRefCola ? `var TABLA_COLA = ${JSON.stringify(idRefCola)};   // idRef de la bandeja de salida` : `var TABLA_COLA = "mi_dat/FWK_CORREO_COLA";   // ← alias de TU proyecto de datos/FWK_CORREO_COLA`;
+  return { nombre: "FWK_CORREO.js", contenido: base.replace(/var TABLA_COLA = .*$/m, linea) };
+}
+
+/** Variables del proceso FWK_CORREO (todas NO privadas). */
+export const VARIABLES_FWK_CORREO: VariableProceso[] = [
+  ...["APP", "PLANTILLA", "PARA", "CC", "CCO", "TABLA", "CLAVE", "DATOS"].map((id) => ({ id, tipo: "Alfa" as const, uso: "entrada" })),
+  { id: "ID", tipo: "Alfa", uso: "salida (la fila)" },
+  { id: "ERROR", tipo: "Alfa", uso: "salida" },
+];
+
+export function pasosProcesoCorreo(app: string): string[] {
+  return [
+    "En vDevelop, en el proyecto de datos de FWK_CORREO_COLA: fichero de script FWK_CORREO.js. Pega el que da Velella (botón «Descargar FWK_CORREO.js»)",
+    "En el script, revisa TABLA_COLA: «alias del proyecto de datos/FWK_CORREO_COLA»",
+    "Proceso FWK_CORREO de tipo JavaScript apuntando a ese fichero: sin origen, sin salida y sin estilo privado",
+    `Variables locales, todas NO privadas: ${VARIABLES_FWK_CORREO.map((v) => `${v.id} (${v.tipo.toLowerCase()}, ${v.uso})`).join(" · ")}`,
+    `Llámalo desde un trigger o un proceso con APP = "${app}", PLANTILLA = el id de la plantilla, PARA, y TABLA y CLAVE del registro`,
+    "Después: «Actualizar esquema» en Velella",
+  ];
+}

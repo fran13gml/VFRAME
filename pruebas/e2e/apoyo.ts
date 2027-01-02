@@ -10,7 +10,7 @@ import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA_AUDITORIA, CARPETA_PREFERENCIAS, CLAVE_SIMULADOR, URL_EDITOR, URL_IMPRESOR, URL_RUNTIME, URL_SIMULADOR } from "./rutas.mjs";
+import { CARPETA_AUDITORIA, CARPETA_CORREOS, CARPETA_PREFERENCIAS, CLAVE_SIMULADOR, URL_EDITOR, URL_IMPRESOR, URL_RUNTIME, URL_SIMULADOR } from "./rutas.mjs";
 
 export { expect };
 export const RUNTIME = URL_RUNTIME as string;
@@ -19,6 +19,10 @@ export const EDITOR = URL_EDITOR as string;
 export const IMPRESOR = URL_IMPRESOR as string;
 /** Carpeta del registro de auditoría del runtime de pruebas. */
 export const AUDITORIA = CARPETA_AUDITORIA as string;
+/** Donde el cartero de la app de pruebas deja los correos (.eml). */
+export const CORREOS = CARPETA_CORREOS as string;
+export const SIMULADOR = URL_SIMULADOR as string;
+export const CLAVE_VELNEO = CLAVE_SIMULADOR as string;
 
 /** Mensajes de consola que no son fallos (recursos que faltan a propósito, avisos de desarrollo de Next). */
 const IGNORAR = [/Failed to load resource/, /WebSocket/, /favicon/, /hydrat/i, /Download the React DevTools/];
@@ -59,7 +63,8 @@ export async function reiniciarVelneo(): Promise<void> {
 }
 
 export async function peticionesVelneo(): Promise<{ metodo: string; ruta: string }[]> {
-  return (await (await fetch(`${URL_SIMULADOR}/__simulador/peticiones`)).json()) as { metodo: string; ruta: string }[];
+  // Sin las vueltas del cartero de los correos (lee la bandeja cada segundo en las pruebas): no son de la página.
+  return ((await (await fetch(`${URL_SIMULADOR}/__simulador/peticiones`)).json()) as { metodo: string; ruta: string }[]).filter((p) => !p.ruta.includes("/FWK_CORREO_COLA/"));
 }
 
 export const test = base.extend<{ errores: string[]; ignorarErrores: RegExp[]; limpio: void }>({

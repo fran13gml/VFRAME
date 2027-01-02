@@ -5,7 +5,7 @@
  */
 import { SelectorIcono } from "./selector-icono";
 import type { CampoEsquema, EsquemaLock, TablaEsquema } from "@velneo-builder/conector";
-import { columnasMaestro, buscarNodo, controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type FiltroPanel, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable } from "@velneo-builder/modelo";
+import { columnasMaestro, buscarNodo, controlPorTipo, describirTipo, ETIQUETAS_TIPO, metaDe, parametrosRuta, TIPOS_VARIABLE, VARIABLE_USUARIO, type ColumnaLinea, type FiltroPanel, type SerieGrafico, type MetaProp, type Nodo, type Pagina, type TipoVariable, datosDePlantilla, type PlantillaCorreo } from "@velneo-builder/modelo";
 import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -192,6 +192,48 @@ export function EditorPropiedad(props: { nombre: string; meta: MetaProp; valor: 
         <Fila {...comun}>
           <Selector opciones={Object.entries(informes).map(([k, x]) => ({ valor: k, etiqueta: x.nombre ?? k }))} valor={(valor as string | undefined) || undefined} vacio="(elige un informe)" alCambiar={(v) => alCambiar(v ?? "")} />
           {elegido?.descripcion && <div className="prop-ayuda">{elegido.descripcion}</div>}
+        </Fila>
+      );
+    }
+    case "plantillaCorreo": {
+      // Plantillas de correo de la app (vista «Correos»).
+      const pls = ((app.app.correos as { plantillas?: Record<string, { nombre?: string; tabla?: string }> } | undefined)?.plantillas ?? {}) as Record<string, { nombre?: string; tabla?: string }>;
+      const elegida = typeof valor === "string" ? pls[valor] : undefined;
+      return (
+        <Fila {...comun}>
+          <Selector opciones={Object.entries(pls).map(([k, x]) => ({ valor: k, etiqueta: x.nombre ?? k }))} valor={(valor as string | undefined) || undefined} vacio="(elige una plantilla)" alCambiar={(v) => alCambiar(v ?? "")} />
+          {elegida?.tabla && <div className="prop-ayuda">Registro de {elegida.tabla}: pon su clave en «Registro (clave)».</div>}
+          {!Object.keys(pls).length && <div className="prop-ayuda">La app aún no tiene plantillas: créalas en «Correos».</div>}
+        </Fila>
+      );
+    }
+    case "datosCorreo": {
+      const pl = ((app.app.correos as { plantillas?: Record<string, unknown> } | undefined)?.plantillas ?? {})[entorno.hermanas[ed.propPlantilla] as string] as PlantillaCorreo | undefined;
+      const lista = pl ? datosDePlantilla(pl) : [];
+      const actual = (valor as Record<string, unknown> | undefined) ?? {};
+      if (!lista.length) return null;
+      return (
+        <Fila {...comun} ancho>
+          {lista.map((k) => (
+            <div key={k} className="argumento">
+              <span className="argumento-nombre" title={`datos.${k} en la plantilla`}>
+                {k}
+              </span>
+              <EntradaFormula
+                titulo={`Dato ${k}`}
+                valor={typeof actual[k] === "string" ? (actual[k] as string) : actual[k] === undefined ? "" : String(actual[k])}
+                tabla={entorno.tabla}
+                pagina={entorno.pagina}
+                {...(entorno.extra ? { extra: entorno.extra } : {})}
+                alCambiar={(t) => {
+                  const n = { ...actual };
+                  if (t === "") delete n[k];
+                  else n[k] = t;
+                  alCambiar(n);
+                }}
+              />
+            </div>
+          ))}
         </Fila>
       );
     }

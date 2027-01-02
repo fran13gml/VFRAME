@@ -33,6 +33,8 @@ import { atajoValido, normalizarAtajo } from "./atajos.js";
 import { validarListas } from "./listas.js";
 import { validarInformes } from "./informes/validar.js";
 import { validarTextosDocumentacion } from "./documentacion/validar-textos.js";
+import { validarCorreos } from "./correos/validar.js";
+import { datosDePlantilla } from "./correos/plantilla.js";
 import { EstiloCasaInformes } from "./informes/casa.js";
 import { validarContextos, validarLogica } from "./validar-contextos.js";
 import { problemasDeCoherencia } from "./coherencia.js";
@@ -349,6 +351,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
     if (!r.success) for (const i of r.error.issues.slice(0, 5)) err(`app.json › tema › informes › ${i.path.join(" › ")}`, i.message);
   }
   for (const pr of validarTextosDocumentacion(c)) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
+  for (const pr of validarCorreos(c.app.correos, esquema, c.app.roles.map((r) => r.id), c.app.informes as Record<string, unknown> | undefined)) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of validarInformes(c.app.informes as Record<string, unknown> | undefined, esquema, c.app.roles.map((r) => r.id), Object.keys(c.app.contextos ?? {}))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of [...validarContextos(c.app, esquema, c.paginas), ...validarLogica(c.app, esquema), ...problemasDeCoherencia(c, esquema)]) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pSinExpandir of c.paginas) {
@@ -1673,6 +1676,19 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
           const pr = esquema.procesos.find((x) => x.id === i.proceso);
           if (pr && !pr.variables.some((v) => v.id === i.variablePdf)) err(`${d} › variablePdf`, `El proceso ${i.proceso} no tiene la variable ${i.variablePdf} (local y no privada)`);
         }
+      } else if (i.cmd === "enviarCorreo") {
+        const id = typeof i.plantilla === "string" ? i.plantilla : "";
+        const pl = id ? c.app.correos?.plantillas[id] : undefined;
+        if (id && !pl) err(`${d} › plantilla`, `La plantilla de correo ${id} no existe (app.json › correos)`);
+        const dados = (i.datos as Record<string, unknown> | undefined) ?? {};
+        if (pl) {
+          const usa = datosDePlantilla(pl);
+          for (const k of Object.keys(dados)) if (!usa.includes(k)) aviso(`${d} › datos › ${k}`, `La plantilla ${id} no usa datos.${k}`);
+          const faltan = usa.filter((k) => !(k in dados));
+          if (faltan.length) aviso(`${d} › datos`, `La plantilla usa ${faltan.map((k) => `datos.${k}`).join(", ")} y no se le da: saldrá vacío`);
+          if (pl.tabla && !i.clave) aviso(`${d} › clave`, `La plantilla es de ${pl.tabla}: sin registro, sus #CAMPO saldrán vacíos`);
+        }
+        for (const [k, x] of Object.entries(dados)) validarValor(x, `${d} › datos › ${k}`, e.tabla, e.resultados, e.locales);
       } else if (i.cmd === "informeApp") {
         const id = typeof i.informe === "string" ? i.informe : "";
         const inf = id ? (c.app.informes as Record<string, { parametros?: Record<string, { obligatorio?: boolean; inicial?: string }> }> | undefined)?.[id] : undefined;
@@ -1878,7 +1894,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
         comprobarDisco(i, d, e);
         // Subramas
         const despues = new Set(e.resultados);
-        if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) {
+        if ((i.cmd === "ejecutarProceso" || i.cmd === "enviarCorreo") && typeof i.resultado === "string" && i.resultado) {
           if (!/^[a-z][a-zA-Z0-9_]*$/.test(i.resultado)) err(`${d} › resultado`, "El nombre del resultado va en minúsculas (p. ej. alta)");
           despues.add(i.resultado);
         }
@@ -1899,11 +1915,11 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
             errorDisponible: e.errorDisponible || enError,
           });
         }
-        if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) e.resultados.add(i.resultado);
+        if ((i.cmd === "ejecutarProceso" || i.cmd === "enviarCorreo") && typeof i.resultado === "string" && i.resultado) e.resultados.add(i.resultado);
         // Tras «Si falla» el manejador sigue (como en Velneo): si lo de abajo usa lo que deja el comando, avisar.
         const siError = Array.isArray(i.siError) ? (i.siError as Instruccion[]).filter((x) => !x.desactivada) : [];
         const terminales = ["finalizar", "cancelar", "lanzarError", "cerrarSesion", "recargarPagina"];
-        const deja = [...(decl.creaVariables ?? []).map((k) => i[k]), i.cmd === "ejecutarProceso" ? i.resultado : undefined].filter((x): x is string => typeof x === "string" && !!x);
+        const deja = [...(decl.creaVariables ?? []).map((k) => i[k]), i.cmd === "ejecutarProceso" || i.cmd === "enviarCorreo" ? i.resultado : undefined].filter((x): x is string => typeof x === "string" && !!x);
         if (siError.length && deja.length && !terminales.includes(siError.at(-1)!.cmd)) {
           const siguientes = JSON.stringify(lista.slice(n + 1).filter((x) => !x.desactivada));
           const usadas = deja.filter((v) => new RegExp(`\\b${v}\\b`).test(siguientes));

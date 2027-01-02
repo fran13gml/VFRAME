@@ -40,7 +40,7 @@ export function extraDeManejador(pagina: Pagina, id: string): { texto: string; d
   const resultados = new Set<string>();
   const ver = (l: readonly Instruccion[]) =>
     l.forEach((i) => {
-      if (i.cmd === "ejecutarProceso" && typeof i.resultado === "string" && i.resultado) resultados.add(i.resultado);
+      if ((i.cmd === "ejecutarProceso" || i.cmd === "enviarCorreo") && typeof i.resultado === "string" && i.resultado) resultados.add(i.resultado);
       subramasDe(i).forEach((s) => ver(s.lista));
     });
   ver(m.instrucciones);

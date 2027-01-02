@@ -1366,6 +1366,250 @@
         }
       ],
       "plurales": []
+    },
+    {
+      "id": "FWK_CORREO_COLA",
+      "nombre": "Correos de Velella",
+      "indiceLista": "ID",
+      "tieneIndiceId": true,
+      "tipoTabla": "maestra",
+      "idRef": "art_dat/FWK_CORREO_COLA",
+      "campos": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "APP",
+          "nombre": "App",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 2,
+            "longitud": 64,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PLANTILLA",
+          "nombre": "Plantilla",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 2,
+            "longitud": 64,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PARA",
+          "nombre": "Para",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 1024,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "CC",
+          "nombre": "CC",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 1024,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "CCO",
+          "nombre": "CCO",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 1024,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "TABLA",
+          "nombre": "Tabla",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 64,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "CLAVE",
+          "nombre": "Clave",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 128,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "DATOS",
+          "nombre": "Datos",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ESTADO",
+          "nombre": "Estado",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 16,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "INTENTOS",
+          "nombre": "Intentos",
+          "tipo": "numero",
+          "velneo": {
+            "tipo": 6,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "PROX_TIM",
+          "nombre": "Próximo intento",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 9,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ERROR",
+          "nombre": "Último error",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 3,
+            "longitud": 512,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ORIGEN",
+          "nombre": "Origen",
+          "tipo": "texto",
+          "velneo": {
+            "tipo": 0,
+            "longitud": 16,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ALT_TIM",
+          "nombre": "Alta",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 9,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        },
+        {
+          "id": "ENV_TIM",
+          "nombre": "Enviado",
+          "tipo": "fechaHora",
+          "velneo": {
+            "tipo": 9,
+            "longitud": 0,
+            "decimales": 0
+          },
+          "calculado": false,
+          "punteroCompuesto": null,
+          "enlace": null
+        }
+      ],
+      "indices": [
+        {
+          "id": "ID",
+          "nombre": "Código",
+          "tipo": "clave_unica",
+          "velneo": {
+            "tipo": 0
+          },
+          "partes": [
+            "ID"
+          ]
+        },
+        {
+          "id": "ESTADO",
+          "nombre": "Estado",
+          "tipo": "acepta_repetidas",
+          "velneo": {
+            "tipo": 1
+          },
+          "partes": [
+            "ESTADO",
+            "PROX_TIM"
+          ]
+        }
+      ],
+      "plurales": []
     }
   ],
   "tablasEstaticas": [
@@ -1449,6 +1693,51 @@
         {
           "id": "MAXIMO",
           "tipo": "number"
+        }
+      ]
+    },
+    {
+      "id": "FWK_CORREO",
+      "variables": [
+        {
+          "id": "APP",
+          "tipo": "string"
+        },
+        {
+          "id": "PLANTILLA",
+          "tipo": "string"
+        },
+        {
+          "id": "PARA",
+          "tipo": "string"
+        },
+        {
+          "id": "CC",
+          "tipo": "string"
+        },
+        {
+          "id": "CCO",
+          "tipo": "string"
+        },
+        {
+          "id": "TABLA",
+          "tipo": "string"
+        },
+        {
+          "id": "CLAVE",
+          "tipo": "string"
+        },
+        {
+          "id": "DATOS",
+          "tipo": "string"
+        },
+        {
+          "id": "ID",
+          "tipo": "string"
+        },
+        {
+          "id": "ERROR",
+          "tipo": "string"
         }
       ]
     }
@@ -1556,12 +1845,21 @@
           "PUT",
           "PATCH",
           "DELETE"
+        ],
+        "FWK_CORREO_COLA": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
         ]
       },
       "procesos": [
         "FWK_PRUEBA",
         "FWK_INFORME",
-        "FWK_DISCO"
+        "FWK_DISCO",
+        "FWK_CORREO"
       ],
       "busquedas": [
         "EXS_ALT",
@@ -1622,12 +1920,21 @@
           "PUT",
           "PATCH",
           "DELETE"
+        ],
+        "FWK_CORREO_COLA": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
         ]
       },
       "procesos": [
         "FWK_PRUEBA",
         "FWK_INFORME",
-        "FWK_DISCO"
+        "FWK_DISCO",
+        "FWK_CORREO"
       ],
       "busquedas": [
         "EXS_ALT",

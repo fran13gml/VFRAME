@@ -830,5 +830,28 @@
         "revisado": false
       }
     }
+  },
+  "correos": {
+    "remitente": "Tienda de pruebas",
+    "plantillas": {
+      "ficha": {
+        "nombre": "Ficha del artículo",
+        "tabla": "ART_M",
+        "asunto": "Artículo {{ #ID }}: {{ #NAME }}",
+        "cuerpo": "Hola {{ datos.quien }},\n\nTe mandamos **{{ #NAME }}**, que cuesta {{ #PVP | moneda }}.\n\n- Familia: {{ #FAM.NAME }}",
+        "adjunto": {
+          "informe": "articulos",
+          "parametros": {
+            "minimo": "#ID"
+          },
+          "nombre": "Ficha {{ #ID }}"
+        }
+      },
+      "aviso": {
+        "nombre": "Aviso",
+        "asunto": "Aviso: {{ datos.texto }}",
+        "cuerpo": "{{ datos.texto }}"
+      }
+    }
   }
 }

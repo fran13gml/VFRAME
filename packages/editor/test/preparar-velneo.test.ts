@@ -74,4 +74,24 @@ describe("Preparar Velneo: los pasos", () => {
     expect(p.find((x) => x.id === "campos-usuarios")).toMatchObject({ estado: "aviso", mensaje: expect.stringMatching(/no ve la tabla USR_M/) });
     expect(p.find((x) => x.id === "login-FWK_LOGIN")!.ficheros![0]!.contenido).toContain('var TABLA_USUARIOS = "verp_dat/USR_M";');
   });
+
+  it("correos: la bandeja de salida campo a campo y FWK_CORREO.js con el idRef de la bandeja", async () => {
+    const { pasosPreparar } = await import("../lib/preparar-velneo");
+    const conCorreos = { ...app, id: "pedidos", correos: { plantillas: { x: {} } } };
+    let p = pasosPreparar(conCorreos, esquema(), diag());
+    const cola = p.find((x) => x.id === "cola-correo")!;
+    expect(cola).toMatchObject({ estado: "pendiente", grupo: "Correos" });
+    expect(cola.campos!.map((c) => c.id)).toContain("PROX_TIM");
+    expect(cola.pasos![0]).toMatch(/nueva tabla FWK_CORREO_COLA/);
+    expect(p.find((x) => x.id === "fwk-correo")).toMatchObject({ estado: "aviso" });
+    const campos = ["ID", "APP", "PLANTILLA", "PARA", "CC", "CCO", "TABLA", "CLAVE", "DATOS", "ESTADO", "INTENTOS", "PROX_TIM", "ERROR", "ORIGEN", "ALT_TIM", "ENV_TIM"].map((id) => ({ id }));
+    p = pasosPreparar(conCorreos, esquema({ tablas: [{ id: "FWK_CORREO_COLA", idRef: "ped_dat/FWK_CORREO_COLA", campos }] as never }), diag());
+    expect(p.find((x) => x.id === "cola-correo")).toMatchObject({ estado: "ok" });
+    const js = p.find((x) => x.id === "fwk-correo")!.ficheros![0]!;
+    expect(js.nombre).toBe("FWK_CORREO.js");
+    expect(js.contenido).toContain('var TABLA_COLA = "ped_dat/FWK_CORREO_COLA";');
+    expect(p.find((x) => x.id === "fwk-correo")!.pasos!.join(" ")).toContain('APP = "pedidos"');
+    // Sin plantillas de correo, nada de esto.
+    expect(pasosPreparar(app, esquema(), diag()).some((x) => x.grupo === "Correos")).toBe(false);
+  });
 });

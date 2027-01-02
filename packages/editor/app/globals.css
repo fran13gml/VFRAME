@@ -1367,6 +1367,7 @@ select.entrada { padding-right: 26px; }
 
 /* Pestaña «Listas» */
 .vista-listas .propios-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.vista-informes .propios-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .listas-nueva { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; }
 .lista-detalle { display: flex; flex-direction: column; gap: 8px; max-width: 820px; padding-bottom: 40px; }
 .lista-detalle .lista-nombre { font-weight: 600; flex: 1; }
@@ -1989,3 +1990,20 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .guia-pasos{margin:0;padding-left:1.3rem;display:flex;flex-direction:column;gap:.35rem}
 .guia-pasos li{display:flex;gap:.3rem;align-items:flex-start}.guia-pasos textarea{flex:2}.guia-pasos select{flex:1}
 .etiqueta-aviso{background:#fef3c7;color:#92400e;border-radius:4px;padding:0 .3rem;font-size:.72rem;margin-left:.3rem}
+/* Correos de la app */
+.vista-correos{display:flex;flex-direction:column;height:100%;min-height:0}
+.vista-correos-cuerpo{overflow:auto;padding:.75rem;display:flex;flex-direction:column;gap:.6rem}
+.vista-correos h2{display:flex;gap:.4rem;align-items:center}
+.correo-ajustes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem}
+.correo-campo{display:flex;flex-direction:column;gap:.2rem;font-size:.85rem}
+.correo-campo>span{font-weight:600}
+.correo-fila{flex-direction:row;align-items:center;gap:.4rem}
+.correo-fila>span{font-weight:400}
+.correo-problemas{margin:0;padding-left:1.2rem;font-size:.82rem}
+.correo-editor{display:grid;grid-template-columns:minmax(280px,1fr) minmax(320px,1.1fr);gap:1rem;padding:.6rem 0}
+.correo-columna{display:flex;flex-direction:column;gap:.5rem}
+.correo-previa{display:flex;flex-direction:column;gap:.4rem;border:1px solid var(--borde,#e2e8f0);border-radius:8px;padding:.6rem;background:var(--fondo-suave,#f8fafc)}
+.correo-previa-cabecera{font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:var(--texto-suave,#64748b)}
+.correo-asunto{margin:0;font-size:.9rem}
+.correo-marco{width:100%;min-height:420px;border:1px solid var(--borde,#e2e8f0);border-radius:6px;background:#fff}
+@media (max-width:900px){.correo-editor{grid-template-columns:1fr}}

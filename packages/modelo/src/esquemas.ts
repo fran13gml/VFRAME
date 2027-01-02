@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import { AyudaPagina, GuiaApp } from "./documentacion/textos.js";
+import { CorreosApp } from "./correos/esquema.js";
 import { TemaApp } from "./tema.js";
 import { Posicion, Tamano } from "./maquetacion.js";
 import { Conexion, idMayusculas, Instruccion, Manejador, VariablePagina } from "./eventos/tipos.js";
@@ -289,6 +290,8 @@ export const App = z.object({
   informes: z.record(idNodo, z.unknown()).optional(),
   /** Guías de usuario por rol (D2): tareas paso a paso; salen en «Ayuda» y en la guía de usuario. */
   guias: z.record(idNodo, GuiaApp).optional(),
+  /** Correos que la app envía por el servidor de correo del cliente (COMUNICACIONES-APPS.md). */
+  correos: CorreosApp.optional(),
   /** Contextos de datos (CONTEXTOS-DATOS.md): subconjuntos de una tabla con su perfil de campos. */
   contextos: z.record(idNodo, Contexto).optional(),
   /** Ampliación del vocabulario de negocio (dominio → pistas, campos típicos y contrarios). */

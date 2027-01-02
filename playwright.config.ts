@@ -61,6 +61,9 @@ export default defineConfig({
         VFRAME_CORTACIRCUITOS_ESPERA_MS: "1500",
         VFRAME_IMPRESOR: URL_IMPRESOR,
         VFRAME_URL_IMPRESION: URL_RUNTIME,
+        // El cartero de los correos, también en desarrollo y con vueltas de un segundo.
+        VFRAME_CARTERO: "1",
+        VFRAME_CARTERO_CADA: "1",
       },
       reuseExistingServer: reutilizar,
       timeout: 180_000,

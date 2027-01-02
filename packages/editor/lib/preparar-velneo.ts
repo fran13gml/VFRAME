@@ -18,6 +18,11 @@ import {
   scriptDisco,
   scriptsLogin,
   TABLA_FWK_DISCO_TMP,
+  TABLA_FWK_CORREO_COLA,
+  CAMPOS_COLA_CORREO,
+  VARIABLES_FWK_CORREO,
+  pasosProcesoCorreo,
+  scriptCorreo,
   variablesProcesoLogin,
   type CampoTablaVelneo,
   type Documentos,
@@ -53,6 +58,8 @@ export interface Preparacion {
 }
 
 interface AppMinima {
+  id?: string;
+  correos?: { tabla?: string; plantillas?: Record<string, unknown> };
   roles: { id: string; nombre: string; apiKeyEnv: string }[];
   login?: { apiKeyEnv?: string };
   sesion?: { variables?: Record<string, { tipo?: string }>; inicio?: string };
@@ -176,6 +183,35 @@ export function pasosPreparar(app: AppMinima, esquema: EsquemaLock | null, d: Di
         ...(hay && !faltan.length ? {} : { pasos: pasosProcesoDisco(doc), ficheros: [scriptDisco(doc)] }),
       });
     }
+  }
+  // 6. Correos (solo si la app tiene plantillas): la bandeja de salida y, para Velneo, FWK_CORREO.
+  if (app.correos) {
+    const tablaCola = app.correos.tabla ?? TABLA_FWK_CORREO_COLA.id;
+    const t = esquema?.tablas.find((x) => x.id === tablaCola);
+    const faltan = t ? CAMPOS_COLA_CORREO.filter((c) => !t.campos.some((x) => x.id === c)) : [];
+    out.push({
+      id: "cola-correo",
+      grupo: "Correos",
+      titulo: `${tablaCola} · bandeja de salida de los correos`,
+      estado: !t ? "pendiente" : faltan.length ? "error" : "ok",
+      mensaje: !t ? "Hay que crearla a mano en el proyecto de datos: tabla, campos e índices" : faltan.length ? `Le faltan campos: ${faltan.join(", ")}` : "Creada, con todos sus campos",
+      ...(t && !faltan.length ? {} : { pasos: pasosTabla({ ...TABLA_FWK_CORREO_COLA, id: tablaCola }), campos: TABLA_FWK_CORREO_COLA.campos }),
+    });
+    const pr = esquema?.procesos.find((p) => p.id === "FWK_CORREO");
+    const faltanVars = pr ? VARIABLES_FWK_CORREO.map((v) => v.id).filter((v) => !pr.variables.some((x) => x.id === v)) : [];
+    out.push({
+      id: "fwk-correo",
+      grupo: "Correos",
+      titulo: "FWK_CORREO · poner un correo en la bandeja desde Velneo",
+      // Opcional: sin él, los correos que pide la web salen igual; lo necesitan los triggers y procesos de Velneo.
+      estado: !pr ? "aviso" : faltanVars.length ? "error" : "ok",
+      mensaje: !pr
+        ? "Para que un trigger o un proceso de Velneo envíe correos (p. ej. al dar de alta un pedido). Lo que pide la web no lo necesita. Si no ves el proceso, puede que no tenga «Acceso web»: es normal"
+        : faltanVars.length
+          ? `Le faltan variables locales (o son privadas): ${faltanVars.join(", ")}`
+          : "Instalado, con sus variables",
+      ...(pr && !faltanVars.length ? {} : { pasos: pasosProcesoCorreo(app.id ?? "mi_app"), ficheros: [scriptCorreo(t?.idRef)] }),
+    });
   }
   return out;
 }

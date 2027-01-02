@@ -27,7 +27,16 @@ import {
   VARIABLE_USUARIO,
   type PeticionComando,
   type RespuestaDatos,
-  type ValoresDatos, contextosDePagina } from "@velneo-builder/modelo";
+  type ValoresDatos, contextosDePagina,
+  datosDePlantilla,
+  direcciones,
+  informesDeApp,
+  MAXIMO_DESTINATARIOS_WEB,
+  type ContextoValores,
+  type Instruccion,
+} from "@velneo-builder/modelo";
+import type { AppEnEjecucion } from "@/lib/app";
+import { ponerEnCola } from "@/lib/cartero";
 import { destinoAuditoria } from "@/lib/auditoria";
 import { limites, textoEspera } from "@/lib/limites";
 import { ejecutarDatos, ejecutarFilas, eliminarClaves, grabarCambios, leerFichas } from "@/lib/comandos-datos";
@@ -85,9 +94,11 @@ export async function comandoServidor(
     cadena: Array.isArray(entrada.cadena) ? entrada.cadena.map(String) : [],
     ruta: Array.isArray(entrada.ruta) ? entrada.ruta.map((x) => (typeof x === "number" ? x : String(x))) : [],
   };
-  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto", "registrarAuditoria", "modificarFilasRejilla", "eliminarFilasRejilla", "procesarRejilla", "imprimirInforme", "localizar", ...COMANDOS_DATOS]);
+  const a = autorizarComando(pagina, rol, peticion, ["ejecutarProceso", "setSesion", "abrirObjeto", "crearManejadorObjeto", "registrarAuditoria", "modificarFilasRejilla", "eliminarFilasRejilla", "procesarRejilla", "imprimirInforme", "localizar", "enviarCorreo", ...COMANDOS_DATOS]);
   if (!a.ok) return no(a.motivo);
   const i = a.instruccion;
+
+  if (i.cmd === "enviarCorreo") return enviarCorreoWeb(app, i, entrada.argumentos ?? {}, rol, ctxReglas);
 
   if (esComandoDatos(i.cmd)) {
     // Estructura de la definición; del navegador, solo los valores (saneados y solo los de la definición).
@@ -255,6 +266,58 @@ export async function comandoServidor(
       return { ok: false, mensaje: mensajeError(e, "No se pudo ejecutar el proceso"), codigo: e.status };
     }
     return { ok: false, mensaje: e instanceof Error ? e.message : "No se pudo ejecutar el proceso", codigo: "error" };
+  }
+}
+
+/**
+ * «Enviar correo» (COMUNICACIONES-APPS.md §3.4): no envía, pone la fila en la bandeja de salida (origen WEB).
+ * La plantilla sale de la definición; del navegador, solo los valores ya calculados, que aquí se revisan:
+ * direcciones bien escritas (10 como mucho), datos que la plantilla usa, y que el usuario PUEDE leer el registro
+ * (con sus reglas de datos) y ver el informe adjunto: nadie se manda por correo lo que no puede ver.
+ */
+async function enviarCorreoWeb(app: AppEnEjecucion, i: Instruccion, a: Record<string, unknown>, rol: string, ctxReglas: ContextoValores): Promise<RespuestaComando> {
+  const no = (mensaje: string, codigo: string = "correo"): RespuestaComando => ({ ok: false, mensaje, codigo });
+  const id = String(i.plantilla ?? "");
+  const pl = app.app.correos?.plantillas[id];
+  if (!pl) return no(`La plantilla de correo ${id} no existe`);
+  const t = (k: string) => (typeof a[k] === "string" ? (a[k] as string) : a[k] === null || a[k] === undefined ? "" : String(a[k])).slice(0, 2000);
+  let total = 0;
+  try {
+    for (const k of ["PARA", "CC", "CCO"]) total += direcciones(t(k), k, MAXIMO_DESTINATARIOS_WEB).length;
+  } catch (e) {
+    return no(e instanceof Error ? e.message : String(e), "valor");
+  }
+  if (!direcciones(t("PARA")).length) return no("Falta a quién se envía (Para)", "valor");
+  if (total > MAXIMO_DESTINATARIOS_WEB) return no(`Como mucho ${MAXIMO_DESTINATARIOS_WEB} destinatarios en total`, "valor");
+  // Datos: un objeto con valores simples, solo lo que usa la plantilla.
+  let datos: Record<string, unknown> = {};
+  try {
+    const x = t("DATOS") ? JSON.parse(t("DATOS")) : {};
+    if (!x || typeof x !== "object" || Array.isArray(x)) throw new Error();
+    const usa = new Set(datosDePlantilla(pl));
+    datos = Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([k, v]) => usa.has(k) && (v === null || ["string", "number", "boolean"].includes(typeof v))));
+  } catch {
+    return no("Los datos del correo no valen", "valor");
+  }
+  const clave = t("CLAVE").trim().slice(0, 128);
+  if (pl.adjunto) {
+    const inf = informesDeApp(app.app)[pl.adjunto.informe];
+    if (!inf || !rolPermitido(inf.roles, rol)) return no("No tienes permiso para ver el informe que va adjunto");
+  }
+  try {
+    // El registro: que exista y que ESTE usuario lo pueda leer (clave de su rol y sus reglas de datos).
+    if (pl.tabla && clave) {
+      const te = app.esquema?.tablas.find((x) => x.id === pl.tabla);
+      const cc = campoClaveDurable(te);
+      if (!cc) return no(`No se sabe cuál es la clave de ${pl.tabla}`);
+      const valor = te?.campos.find((x) => x.id === cc)?.tipo === "numero" && /^-?\d+$/.test(clave) ? Number(clave) : clave;
+      await clienteVelneo(app, rol, ctxReglas).tablas.leer(pl.tabla, { partes: { [cc]: valor } }, { campos: [cc] });
+    }
+    const fila = await ponerEnCola(app, { plantilla: id, para: t("PARA"), cc: t("CC"), cco: t("CCO"), tabla: pl.tabla && clave ? pl.tabla : "", clave: pl.tabla ? clave : "", datos: Object.keys(datos).length ? JSON.stringify(datos) : "" });
+    return { ok: true, valor: fila, variables: { ID: fila } };
+  } catch (e) {
+    if (e instanceof VelneoError && e.status === 404) return no("No puedes ver ese registro (o no existe)", "404");
+    return { ok: false, mensaje: mensajeError(e, "No se pudo poner el correo en la bandeja de salida"), codigo: codigoError(e) ?? "error" };
   }
 }
 

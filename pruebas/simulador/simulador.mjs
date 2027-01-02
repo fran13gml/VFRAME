@@ -54,7 +54,12 @@ const OPENAPI = (() => {
   varsDisco.push({ in: "query", name: "MAXIMO", required: false, schema: { type: "number" }, description: "Variable del proceso." });
   for (const op of Object.values(disco)) if (Array.isArray(op.parameters)) op.parameters = [...varsDisco, ...op.parameters.filter((x) => !["NUM", "TXT"].includes(x.name))];
   d.paths["/data/processes/FWK_DISCO"] = disco;
-  for (const t of ["FWK_DISCO_TMP", "DOC_W", "UBI_M", "NOT_W"])
+  // Correos: la bandeja de salida (FWK_CORREO_COLA) y el proceso FWK_CORREO que da de alta una fila.
+  const correo = JSON.parse(base.replaceAll("FWK_PRUEBA", "FWK_CORREO"));
+  const varsCorreo = ["APP", "PLANTILLA", "PARA", "CC", "CCO", "TABLA", "CLAVE", "DATOS", "ID", "ERROR"].map((name) => ({ in: "query", name, required: false, schema: { type: "string" }, description: "Variable del proceso." }));
+  for (const op of Object.values(correo)) if (Array.isArray(op.parameters)) op.parameters = [...varsCorreo, ...op.parameters.filter((x) => !["NUM", "TXT"].includes(x.name))];
+  d.paths["/data/processes/FWK_CORREO"] = correo;
+  for (const t of ["FWK_DISCO_TMP", "DOC_W", "UBI_M", "NOT_W", "FWK_CORREO_COLA"])
     for (const suf of ["/records", "/records/{code}", "/schema"]) d.paths[`/data/tables/${t}${suf}`] = JSON.parse(JSON.stringify(d.paths[`/data/tables/FAM_M${suf}`]).replaceAll("FAM_M", t));
   return Buffer.from(JSON.stringify(d));
 })();
@@ -80,7 +85,9 @@ const UBICACIONES = [
   { _dir: 6, ID: 6, NAME: "Tienda", PADRE: 0 },
 ];
 /** Tablas en memoria: ficheros (FWK_DISCO_TMP, DOC_W), ubicaciones arboladas (UBI_M) y notas de artículos (NOT_W). */
-const nuevasOtras = () => ({ FWK_DISCO_TMP: { filas: [], sig: 1 }, DOC_W: { filas: [], sig: 1 }, UBI_M: { filas: structuredClone(UBICACIONES), sig: 7 }, NOT_W: { filas: [], sig: 1 } });
+const nuevasOtras = () => ({ FWK_DISCO_TMP: { filas: [], sig: 1 }, DOC_W: { filas: [], sig: 1 }, UBI_M: { filas: structuredClone(UBICACIONES), sig: 7 }, NOT_W: { filas: [], sig: 1 }, FWK_CORREO_COLA: { filas: [], sig: 1 } });
+/** Hora local «de la instancia» sin zona, como la devuelve Velneo (el simulador usa la del equipo). */
+const ahoraVelneo = (ms = Date.now()) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 19);
 let otras = nuevasOtras();
 /** Disco en memoria: ruta completa («VFRAME/a/b.pdf») → Buffer; carpetas aparte. */
 let disco = new Map();
@@ -110,7 +117,7 @@ function proyectar(r, fields) {
   return d;
 }
 
-function filtrar(rs, q) {
+function filtrar(rs, q, comprobarCampos = true) {
   for (const [k, v] of Object.entries(q)) {
     const m = /^filter\[(\w+)\]\[(\w+)\]$/.exec(k) ?? (/^filter\[(\w+)\]$/.exec(k) ? [k, /^filter\[(\w+)\]$/.exec(k)[1], "eq"] : null);
     if (!m) continue;
@@ -132,7 +139,7 @@ function filtrar(rs, q) {
       notempty: (r) => !(vacio(r[c]) || r[c] === 0),
     }[op.toLowerCase()];
     if (!ok) throw Object.assign(new Error(`Operador de filtro no válido: ${op}`), { status: 400 });
-    if (registros.length && !(c in registros[0])) throw Object.assign(new Error(`Campo de filtro '${c}' no existe`), { status: 400 });
+    if (comprobarCampos && registros.length && !(c in registros[0])) throw Object.assign(new Error(`Campo de filtro '${c}' no existe`), { status: 400 });
     rs = rs.filter(ok);
   }
   return rs;
@@ -219,9 +226,27 @@ async function atender(req, res) {
   }
 
   // Tablas de ficheros (FWK_DISCO_TMP, DOC_W).
-  const mo = /^data\/tables\/(FWK_DISCO_TMP|DOC_W|UBI_M|NOT_W)\/records(?:\/(\w+))?(?:\/(\w+))?$/.exec(p);
+  const mo = /^data\/tables\/(FWK_DISCO_TMP|DOC_W|UBI_M|NOT_W|FWK_CORREO_COLA)\/records(?:\/(\w+))?(?:\/(\w+))?$/.exec(p);
   if (mo) return tablaFicheros(req, res, q, mo[1], mo[2], mo[3], p + url.search);
   if (p === "data/processes/FWK_DISCO" && req.method === "POST") return fwkDisco(req, res);
+  if (p === "data/processes/FWK_CORREO" && req.method === "POST") {
+    // Como velneo/FWK_CORREO.js: da de alta la fila PENDIENTE y no envía nada.
+    const a = (await cuerpoJson(req)).arguments ?? {};
+    const v = (k) => String(a[k] ?? "").trim();
+    let error = "";
+    if (!/^[a-z0-9-]{1,64}$/.test(v("APP"))) error = "APP: el id de la app de Velella";
+    else if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(v("PLANTILLA"))) error = "PLANTILLA: el id de la plantilla en la app";
+    else if (!v("PARA")) error = "PARA: falta a quién se envía";
+    let id = "";
+    if (!error) {
+      const t = otras.FWK_CORREO_COLA;
+      const rec = { _dir: t.sig, ID: t.sig, APP: v("APP"), PLANTILLA: v("PLANTILLA"), PARA: v("PARA"), CC: v("CC"), CCO: v("CCO"), TABLA: v("TABLA"), CLAVE: v("CLAVE"), DATOS: v("DATOS"), ESTADO: "PENDIENTE", INTENTOS: 0, PROX_TIM: ahoraVelneo(), ERROR: "", ORIGEN: "VELNEO", ALT_TIM: ahoraVelneo(), ENV_TIM: "" };
+      t.sig++;
+      t.filas.push(rec);
+      id = String(rec.ID);
+    }
+    return responder(res, 200, { processId: "FWK_CORREO", processName: "Correo", resolvedScope: "data", returnValue: null, status: "success", variables: { ID: id, ERROR: error } });
+  }
 
   // Maestro de familias: ficha por clave (lo que hace Velella para #FAM.NAME).
   const mf = /^data\/tables\/FAM_M\/records\/(\w+)$/.exec(p);
@@ -346,10 +371,12 @@ async function tablaFicheros(req, res, q, tabla, idDir, campo, ruta) {
       return responder(res, 200, verFila(tabla, r, q.fields));
     }
     let rs = t.filas;
-    for (const [k, v] of Object.entries(q)) {
-      const m = /^filter\[(\w+)\](?:\[eq\])?$/.exec(k);
-      if (m) rs = rs.filter((r) => String(r[m[1]]) === v);
-    }
+    if (tabla === "FWK_CORREO_COLA") rs = filtrar(rs, q, false);
+    else
+      for (const [k, v] of Object.entries(q)) {
+        const m = /^filter\[(\w+)\](?:\[eq\])?$/.exec(k);
+        if (m) rs = rs.filter((r) => String(r[m[1]]) === v);
+      }
     rs = ordenar(rs, q.sort);
     const lim = Number(q.limit ?? 50), off = Number(q.offset ?? 0);
     const pag = rs.slice(off, off + lim);

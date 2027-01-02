@@ -47,6 +47,8 @@ export interface Anfitrion {
   /** Comandos de servidor: `cadena` = manejadores desde el conectado hasta el que contiene la instrucción. */
   ejecutarProceso(p: PeticionServidor, argumentos: Record<string, Primitivo>): Promise<{ valor: unknown; variables: Record<string, unknown> }>;
   setSesion(p: PeticionServidor, valor: Primitivo): Promise<void>;
+  /** «Enviar correo»: el servidor escribe la fila en la bandeja de salida y devuelve su ID. */
+  enviarCorreo?(p: PeticionServidor, argumentos: Record<string, Primitivo>): Promise<{ valor: unknown; variables: Record<string, unknown> }>;
   cerrarSesion(): Promise<void>;
   /** Consola de la vista previa (opcional). */
   traza?(t: Traza): void;
@@ -687,11 +689,17 @@ async function uno(
       await a.setSesion({ cadena: m.cadena, ruta }, primitivo(valor(i.valor, m, e)));
       e.valores.sesion = { ...(e.valores.sesion ?? {}), [s("variable")]: valor(i.valor, m, e) };
       return;
+    case "enviarCorreo":
     case "ejecutarProceso": {
-      const args = Object.fromEntries(Object.entries((i.argumentos as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))]));
+      let args: Record<string, Primitivo>;
+      if (i.cmd === "enviarCorreo") {
+        const datos = Object.fromEntries(Object.entries((i.datos as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))]));
+        args = { PARA: texto(i.para, m, e), CC: i.cc ? texto(i.cc, m, e) : "", CCO: i.cco ? texto(i.cco, m, e) : "", CLAVE: i.clave ? texto(i.clave, m, e) : "", DATOS: JSON.stringify(datos) };
+      } else args = Object.fromEntries(Object.entries((i.argumentos as Record<string, unknown>) ?? {}).map(([k, v]) => [k, primitivo(valor(v, m, e))]));
       let r: { valor: unknown; variables: Record<string, unknown> };
       try {
-        r = await a.ejecutarProceso({ cadena: m.cadena, ruta }, args);
+        if (i.cmd === "enviarCorreo" && !a.enviarCorreo) throw new ErrorManejador("Aquí no se pueden enviar correos");
+        r = i.cmd === "enviarCorreo" ? await a.enviarCorreo!({ cadena: m.cadena, ruta }, args) : await a.ejecutarProceso({ cadena: m.cadena, ruta }, args);
       } catch (x) {
         const err = x instanceof ErrorManejador ? x : new ErrorManejador(x instanceof Error ? x.message : String(x));
         const siError = Array.isArray(i.siError) ? (i.siError as Instruccion[]) : [];

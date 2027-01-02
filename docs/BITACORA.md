@@ -5,6 +5,27 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Correos de las apps por el servidor de correo del cliente
+
+**Hecho**
+- Modelo: `app.json › correos` con plantillas (asunto y cuerpo con `{{ fórmula | formato }}`, tabla del registro, informe adjunto en PDF). El cuerpo se escribe como la ayuda y sale en HTML sencillo y en texto; los datos van siempre escapados y no pueden cambiar la estructura ni meter cabeceras. Validador: campos contra el esquema, sin `$sesión`, informe y parámetros, la bandeja de salida con sus campos.
+- Velneo: la tabla `FWK_CORREO_COLA` campo a campo y `FWK_CORREO.js` para pegar (da de alta la fila en la transacción de quien llama), en «Preparar Velneo».
+- Runtime: el cartero (agente y producción; en desarrollo con `VFRAME_CARTERO=1`) lee la bandeja cada 10 s, pone el cerrojo (ENVIANDO y PROX_TIM +10 min), compone, adjunta el informe con el impresor y un pase, y envía con nodemailer por el SMTP del `.env` (`CORREO_MODO=smtp|fichero`). Reintentos a 1, 5, 15, 60 y 360 min; lo que reintentar no arregla va a ERROR. Límite por minuto y app.
+- «Enviar correo» en la web: escribe la fila (origen WEB) después de comprobar direcciones (10 como mucho), datos que usa la plantilla, que el usuario puede leer el registro con sus reglas y que su rol ve el informe adjunto.
+- Agente: en su informe a la nube van solo cifras de correos y el tipo del último error; «Agentes» lo enseña.
+- Editor: vista «Correos» con ajustes, plantillas y vista previa con datos de muestra; controles del comando.
+- De paso: la lista de informes del editor ya no aplasta los nombres.
+
+**Decisiones**
+- `APP` y `PLANTILLA` son Alfa 256 (no Alfa 40: pasaría los id a mayúsculas). `ORIGEN` en mayúsculas (VELNEO, WEB). `APP` es el id del `app.json` (admite guiones).
+- El cerrojo reutiliza PROX_TIM: no hace falta un campo más.
+- A la nube nunca van direcciones ni textos de error: solo el tipo (plantilla, direcciones, servidor…).
+
+**[VALIDAR]**
+- Que `FWK_CORREO` lanzado desde un trigger ve su transacción, y que el autonumérico está puesto tras `addRegister`.
+- Filtro `lte` sobre fecha-hora en la v38 con PROX_TIM y el orden por PROX_TIM.
+- Un Office 365 / Gmail real (TLS en 587, contraseña de aplicación).
+
 ## 2027-01-02 · Documentación D3: capturas reales con datos de muestra y guía en PDF
 
 **Hecho**

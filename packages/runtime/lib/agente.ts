@@ -21,6 +21,7 @@ import { cargar, type ResultadoCarga } from "./app";
 import { activarEn, recibirEn, versionesGuardadasEn, type PonerEnMarcha } from "./publicadas";
 import { carpetaVersion, versionActual } from "./publicadas-carpeta";
 import { guardarSoporteEn } from "./soporte";
+import { estadoCorreos } from "./cartero";
 
 export const baseAgente = (): string | null => (process.env.VFRAME_AGENTE ? resolve(process.env.VFRAME_AGENTE) : null);
 export const modoAgente = () => !!baseAgente();
@@ -126,6 +127,8 @@ export interface InformeApp {
   /** Sin .env de producción: la app no puede hablar con Velneo. */
   sinEnv: boolean;
   error: string | null;
+  /** Correos de la app desde que arrancó el agente: solo cifras y el TIPO del último error. */
+  correos?: { enviados: number; errores: number; reintentos: number; ultimoError: string | null; sinServidor: boolean };
 }
 
 const errores = new Map<string, string | null>();
@@ -150,7 +153,15 @@ export function informeApps(): InformeApp[] {
   const apps = existsSync(dir) ? readdirSync(dir).filter((a) => APP_VALIDA.test(a)) : [];
   return apps.sort().map((app) => {
     const base = join(dir, app);
-    return { app, actual: versionActual(base), guardadas: versionesGuardadasEn(base), sinEnv: !existsSync(join(base, ".env")), error: errores.get(app) ?? null };
+    const c = estadoCorreos(app);
+    return {
+      app,
+      actual: versionActual(base),
+      guardadas: versionesGuardadasEn(base),
+      sinEnv: !existsSync(join(base, ".env")),
+      error: errores.get(app) ?? null,
+      ...(c ? { correos: { enviados: c.enviados, errores: c.errores, reintentos: c.reintentos, ultimoError: c.ultimoError, sinServidor: !!c.falta } } : {}),
+    };
   });
 }
 

@@ -31,6 +31,7 @@ import { VistaPropios } from "./propios";
 import { VistaListas } from "./listas";
 import { VistaInformes } from "./informes";
 import { VistaDocumentacion } from "./documentacion";
+import { VistaCorreos } from "./correos";
 import { VistaContextos } from "./contextos";
 import { VistaLogica } from "./logica";
 import { VistaMenu } from "./menu";
@@ -121,6 +122,7 @@ function Marco(p: { origen: string; avisos: string[]; sesion: InfoSesion | null 
           {centro === "listas" && <VistaListas />}
           {centro === "informes" && <VistaInformes />}
           {centro === "documentacion" && <VistaDocumentacion />}
+          {centro === "correos" && <VistaCorreos />}
           {centro === "contextos" && <VistaContextos />}
           {centro === "logica" && <VistaLogica />}
           {centro === "roles" && <VistaRoles />}

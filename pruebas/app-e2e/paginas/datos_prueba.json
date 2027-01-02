@@ -180,6 +180,34 @@
           ]
         }
       ]
+    },
+    "CORREO": {
+      "instrucciones": [
+        {
+          "cmd": "enviarCorreo",
+          "plantilla": "ficha",
+          "para": "'cliente@ejemplo.es'",
+          "clave": "1",
+          "datos": {
+            "quien": "'Ana'"
+          },
+          "resultado": "correo",
+          "siOk": [
+            {
+              "cmd": "notificar",
+              "texto": "'Correo en la bandeja: ' + resultado.correo.variables.ID",
+              "tipo": "exito"
+            }
+          ],
+          "siError": [
+            {
+              "cmd": "notificar",
+              "texto": "error.mensaje",
+              "tipo": "error"
+            }
+          ]
+        }
+      ]
     }
   },
   "conexiones": [
@@ -202,6 +230,11 @@
       "control": "bBorrar",
       "senal": "alPulsar",
       "manejador": "BORRAR"
+    },
+    {
+      "control": "bCorreo",
+      "senal": "alPulsar",
+      "manejador": "CORREO"
     }
   ],
   "raiz": {
@@ -237,6 +270,13 @@
         "tipo": "boton",
         "props": {
           "texto": "Borrar todo"
+        }
+      },
+      {
+        "id": "bCorreo",
+        "tipo": "boton",
+        "props": {
+          "texto": "Enviar ficha por correo"
         }
       }
     ]
