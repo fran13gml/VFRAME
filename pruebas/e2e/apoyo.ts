@@ -10,11 +10,13 @@ import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA_AUDITORIA, CARPETA_PREFERENCIAS, CLAVE_SIMULADOR, URL_EDITOR, URL_RUNTIME, URL_SIMULADOR } from "./rutas.mjs";
+import { CARPETA_AUDITORIA, CARPETA_PREFERENCIAS, CLAVE_SIMULADOR, URL_EDITOR, URL_IMPRESOR, URL_RUNTIME, URL_SIMULADOR } from "./rutas.mjs";
 
 export { expect };
 export const RUNTIME = URL_RUNTIME as string;
 export const EDITOR = URL_EDITOR as string;
+/** Impresor de pruebas (pruebas/impresor/impresor-falso.mjs). */
+export const IMPRESOR = URL_IMPRESOR as string;
 /** Carpeta del registro de auditoría del runtime de pruebas. */
 export const AUDITORIA = CARPETA_AUDITORIA as string;
 

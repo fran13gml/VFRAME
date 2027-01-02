@@ -1,5 +1,4 @@
-import { EDITOR, RUNTIME, expect, peticionesVelneo, reiniciarVelneo, test } from "./apoyo";
-import { URL_IMPRESOR } from "./rutas.mjs";
+import { EDITOR, IMPRESOR, RUNTIME, expect, peticionesVelneo, reiniciarVelneo, test } from "./apoyo";
 
 /** Informes de la app (INFORMES-DISENO.md, I1): parámetros, grupos con maestro, totales, paginador y la pestaña del editor. */
 test.describe("informes de la app", () => {
@@ -96,7 +95,7 @@ test.describe("informes de la app", () => {
     expect(Math.abs(Number(caja![4]) - 841.9)).toBeLessThan(2);
 
     // El impresor abrió la página del informe con un pase y esperó al paginador.
-    const pedido = ((await (await fetch(`${URL_IMPRESOR}/__impresor`)).json()) as { url: string; espera: string }[]).at(-1)!;
+    const pedido = ((await (await fetch(`${IMPRESOR}/__impresor`)).json()) as { url: string; espera: string }[]).at(-1)!;
     expect(pedido.url).toMatch(/\/vf-informe\/articulos\?minimo=1&_vf_impresion=[A-Za-z0-9_-]{43}$/);
     expect(pedido.espera).toBe("window.vfInformeListo === true");
     // El pase ya está gastado: no vale para nadie más.
