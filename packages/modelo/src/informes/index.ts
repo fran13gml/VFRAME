@@ -11,3 +11,4 @@ export * from "./muestra.js";
 export * from "./exportar.js";
 export * from "./ia.js";
 export * from "./completar.js";
+export * from "./grafico.js";

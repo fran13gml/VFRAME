@@ -25,3 +25,15 @@ describe("códigos en el servidor", () => {
     expect(doc.avisos.join(" ")).toMatch(/No se pudo generar el código ean13 de «HOLA»/);
   });
 });
+
+describe("gráficos en el servidor (ECharts en Node, sin DOM)", () => {
+  it("barras con etiquetas y tarta salen como SVG con sus categorías", async () => {
+    const { svgDeGrafico } = await import("@velneo-builder/modelo");
+    const echarts = (await import("echarts")) as never;
+    const espec = { grafico: "barras" as const, titulo: "Ventas por familia", leyenda: true, etiquetas: true, categorias: ["Pintura", "Jardín"], series: [{ nombre: "Importe", color: null, valores: [1234.5, 80], textos: ["1.234,50", "80,00"] }], ancho: 100, alto: 60 };
+    const svg = svgDeGrafico(echarts, espec);
+    expect(svg).toMatch(/^<svg width="378" height="227"/);
+    for (const t of ["Ventas por familia", "Pintura", "Jardín", "1.234,50"]) expect(svg).toContain(t);
+    expect(svgDeGrafico(echarts, { ...espec, grafico: "tarta" })).toContain("Pintura");
+  });
+});

@@ -18,6 +18,7 @@
     "@fontsource/space-grotesk": "^5.3.1",
     "@velneo-builder/conector": "*",
     "@velneo-builder/modelo": "*",
+    "echarts": "^6.1.0",
     "lucide-react": "^1.89.0",
     "next": "^16.5.0",
     "nodemailer": "^11.4.1",

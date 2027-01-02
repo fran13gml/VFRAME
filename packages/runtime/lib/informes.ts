@@ -4,7 +4,7 @@
  * recorre se lee entero hasta `limiteFilas`. Las fórmulas de las fuentes solo ven param, usuario y la sesión.
  */
 import "server-only";
-import { camposDeInforme, completarDocumentos, construirDocumento, type PintoresInforme, evaluarValor, expandirTabla, listasDe, type DocumentoLogico, type FuenteInforme, esLista, esObjeto, comoValor, type ContextoValores, type DatosInforme, type Informe, type ParametroInforme } from "@velneo-builder/modelo";
+import { camposDeInforme, completarDocumentos, construirDocumento, informesDeApp, rolPermitido, svgDeGrafico, type EntornoInforme, type ModuloECharts, type PintoresInforme, evaluarValor, expandirTabla, listasDe, type DocumentoLogico, type FuenteInforme, esLista, esObjeto, comoValor, type ContextoValores, type DatosInforme, type Informe, type ParametroInforme } from "@velneo-builder/modelo";
 import type { Filtro, Registro } from "@velneo-builder/conector";
 import { mensajeError } from "./errores";
 import type { SesionActual } from "./sesion";
@@ -245,9 +245,16 @@ async function leerHasta(cuerpo: ReadableStream<Uint8Array> | null, limite: numb
  * Pintores del servidor: códigos con ZXing y las imágenes de los campos objeto descargadas con la clave del rol
  * (y sus reglas de datos), como data:. Solo URLs de objetos de Velneo (data/tables/…/records/…/CAMPO).
  */
+let echartsServidor: Promise<ModuloECharts> | null = null;
+
 export function pintoresDeInforme(app: AppEnEjecucion, ctx: ContextoValores & { usuario: { rol: string } }): PintoresInforme {
   return {
     codigo: svgDeCodigo,
+    // ECharts en Node con ssr (sin DOM): solo se carga si el informe tiene gráficos.
+    async grafico(espec) {
+      echartsServidor ??= import("echarts").then((m) => m as unknown as ModuloECharts);
+      return svgDeGrafico(await echartsServidor, espec);
+    },
     async objeto(url) {
       if (!/\/data\/tables\/[A-Za-z0-9_]+\/records\/[^/]+\/[A-Za-z0-9_]+$/.test(url.split("?")[0]!)) throw new Error("no es la dirección de un campo objeto de Velneo");
       const obj = await clienteVelneo(app, ctx.usuario.rol, ctx).objetos.descargarUrl(url);
@@ -266,6 +273,45 @@ export function pintoresDeInforme(app: AppEnEjecucion, ctx: ContextoValores & { 
       return `data:${tipo};base64,${Buffer.from(bytes).toString("base64")}`;
     },
   };
+}
+
+// ---------------------------------------------------------------- subinformes
+
+/** Tope de lecturas de subinformes distintas (informe + parámetros) por petición. */
+export const MAXIMO_SUBINFORMES = 300;
+type CacheSubinformes = Map<string, { informe: Informe; datos: DatosInforme } | null>;
+const claveSub = (id: string, p: Record<string, unknown>) => `${id}\u0000${JSON.stringify(Object.entries(p).sort(([a], [b]) => a.localeCompare(b)))}`;
+
+/**
+ * Construye el documento y lee lo que sus subinformes piden (cada combinación de informe y parámetros una vez, de 4
+ * en 4, con la clave del rol y sus reglas), y vuelve a construir hasta tenerlo todo (un nivel por vuelta). Un
+ * subinforme que no existe o que el rol no puede imprimir no se pinta (y se avisa).
+ */
+async function conSubinformes(app: AppEnEjecucion, informe: Informe, datos: DatosInforme, entorno: EntornoInforme, base: ContextoValores & { usuario: { rol: string } }, cache: CacheSubinformes): Promise<DocumentoLogico> {
+  const todos = informesDeApp(app.app);
+  const resolver: EntornoInforme["subinformes"] = (id, p) => cache.get(claveSub(id, p));
+  let doc = construirDocumento(informe, datos, { ...entorno, subinformes: resolver });
+  for (let vuelta = 0; vuelta < 3 && doc.pendientes?.length; vuelta++) {
+    const faltan = new Map<string, { informe: string; parametros: Record<string, unknown> }>();
+    for (const x of doc.pendientes) if (!cache.has(claveSub(x.informe, x.parametros))) faltan.set(claveSub(x.informe, x.parametros), x);
+    const lista = [...faltan.entries()];
+    const sitio = Math.max(0, MAXIMO_SUBINFORMES - cache.size);
+    if (lista.length > sitio) doc.avisos.push(`El informe pide ${lista.length} subinformes distintos: se leen ${sitio}`);
+    for (const [k] of lista.slice(sitio)) cache.set(k, null);
+    const leer = lista.slice(0, sitio);
+    for (let i = 0; i < leer.length; i += 4)
+      await Promise.all(
+        leer.slice(i, i + 4).map(async ([k, x]) => {
+          const sub = todos[x.informe];
+          if (!sub || !rolPermitido(sub.roles, base.usuario.rol)) return cache.set(k, null);
+          cache.set(k, { informe: sub, datos: await datosDeInforme(app, { ...sub, contextos: sub.contextos ?? [] }, { ...base, param: x.parametros, contextosDatos: sub.contextos ?? [] }) });
+        }),
+      );
+    doc = construirDocumento(informe, datos, { ...entorno, subinformes: resolver });
+  }
+  // Lo que quede sin leer (más niveles de los que se recorren): no se pinta.
+  if (doc.pendientes?.length) doc = construirDocumento(informe, datos, { ...entorno, subinformes: (id, p) => cache.get(claveSub(id, p)) ?? null });
+  return doc;
 }
 
 // ---------------------------------------------------------------- documentos (uno o un lote)
@@ -297,6 +343,7 @@ export async function documentosDeInforme(app: AppEnEjecucion, informe: Informe,
       lote = { parametro: k, valores: v.slice(0, LIMITE_LOTE) };
     } else if (v !== undefined) simples[k] = Array.isArray(v) ? (v[0] ?? "") : v;
   }
+  const subs: CacheSubinformes = new Map();
   const juegos = lote ? lote.valores.map((x) => ({ ...simples, [lote!.parametro]: x })) : [simples];
   const logo = temaDe(app).logo;
   const documentos: DocumentoLogico[] = [];
@@ -305,8 +352,8 @@ export async function documentosDeInforme(app: AppEnEjecucion, informe: Informe,
     if (prm.faltan.length || Object.keys(prm.errores).length) return { ok: false, parametros: prm };
     const ctx = { ...base, param: prm.valores };
     const datos = await datosDeInforme(app, informe, ctx);
-    const doc = construirDocumento(informe, datos, { parametros: prm.valores, sesion: sesion.variables, usuario, zonaHoraria: app.app.zonaHoraria, logo: logo ? `/api/recurso/${logo}` : null });
-    documentos.push(doc);
+    const entorno: EntornoInforme = { parametros: prm.valores, sesion: sesion.variables, usuario, zonaHoraria: app.app.zonaHoraria, logo: logo ? `/api/recurso/${logo}` : null };
+    documentos.push(await conSubinformes(app, informe, datos, entorno, base, subs));
   }
   // Códigos como SVG e imágenes de campo incrustadas: el documento va entero a la página y al impresor.
   await completarDocumentos(documentos, pintoresDeInforme(app, { ...base }));

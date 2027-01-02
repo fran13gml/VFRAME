@@ -86,6 +86,8 @@ export function elementoNuevo(tipo: string, banda: BandaInforme, x: number, y: n
       const lado = Math.max(5, Math.min(20, banda.alto));
       return { tipo: "codigo", id: idNuevo(banda, "codigo"), ...pos(lado, lado), formato: "qr", valor: campo ? `#${campo.id}` : "#ID", textoLegible: false };
     }
+    case "grafico":
+      return { tipo: "grafico", id: idNuevo(banda, "grafico"), ...pos(90, Math.max(20, Math.min(60, banda.alto))), grafico: "barras", categoria: campo ? `#${campo.id}` : "#ID", series: [{ nombre: "Cuántos", calculo: "cuenta" }], orden: "categoria", leyenda: true, etiquetas: false };
     case "imagenCampo":
       return { tipo: "imagen", id: idNuevo(banda, "imagen"), ...pos(25, Math.min(20, Math.max(5, banda.alto))), origen: "campo", valor: campo ? `#${campo.id}` : "#IMG", ajuste: "encajar" };
     case "numeroPagina":

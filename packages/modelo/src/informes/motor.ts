@@ -10,7 +10,7 @@ import { comparar, aNumero, esVerdadero, type ValorFormula, evaluarFormula, como
 import { formula as compilar } from "../valores.js";
 import { anchoUtil, expandirTabla, piezasTabla } from "./expandir.js";
 import type { FormatoGenerar } from "../codigos/formatos.js";
-import { medidasPagina, type BandaInforme, type ElementoInforme, type EstiloInforme, type FormatoInforme, type Informe, type VariableInforme } from "./esquema.js";
+import { medidasPagina, type BandaInforme, type ColumnaTabla, type ElementoGrafico, type ElementoInforme, type TablaCruzada, type EstiloInforme, type FormatoInforme, type Informe, type VariableInforme } from "./esquema.js";
 import { formatearValor } from "./formato.js";
 
 type Registro = Record<string, unknown>;
@@ -28,6 +28,36 @@ export interface EntornoInforme {
   ahora?: () => Date;
   /** Imagen del logo de la app (URL o data:). */
   logo?: string | null;
+  /**
+   * Subinformes: el informe y sus datos para esos parámetros. `undefined`: aún no leídos (se apuntan en
+   * `pendientes` y quien llama los lee y vuelve a construir); `null`: no existe o el rol no puede.
+   */
+  subinformes?: (informe: string, parametros: Record<string, unknown>) => { informe: Informe; datos: DatosInforme } | null | undefined;
+  /** Nivel de subinforme (0 el principal) y los informes de la cadena (para no entrar en bucle). */
+  profundidad?: number;
+  cadena?: string[];
+}
+
+/** Lo que un subinforme pide leer: su informe y sus parámetros ya calculados. */
+export interface PeticionSubinforme {
+  informe: string;
+  parametros: Record<string, unknown>;
+}
+
+/** Niveles de subinforme como mucho (un informe dentro de otro dentro del principal). */
+export const MAXIMO_NIVELES_SUBINFORME = 2;
+
+/** Lo que hace falta para dibujar un gráfico (puro: categorías y valores ya calculados y formateados). */
+export interface EspecGrafico {
+  grafico: ElementoGrafico["grafico"];
+  titulo: string | null;
+  leyenda: boolean;
+  etiquetas: boolean;
+  categorias: string[];
+  series: { nombre: string; color: string | null; valores: (number | null)[]; textos: string[] }[];
+  /** Tamaño en mm (el pintor lo pasa a píxeles). */
+  ancho: number;
+  alto: number;
 }
 
 export type Marcador = { clase: "pagina"; plantilla: string } | { clase: "variable"; variable: string; formato?: FormatoInforme };
@@ -48,6 +78,7 @@ export type ElementoResuelto = BaseResuelto &
     | { tipo: "rectangulo"; grosor: number; color: string; relleno: string | null; radio: number }
     | { tipo: "imagen"; src: string | null; ajuste: "encajar" | "rellenar" | "estirar"; /** Campo objeto: la URL que dio Velneo; el servidor la cambia por `src` (completarDocumento). */ objeto?: string }
     | { tipo: "codigo"; formato: FormatoGenerar; texto: string; textoLegible: boolean; /** SVG ya dibujado (completarDocumento); sin él, un recuadro con el texto. */ src: string | null }
+    | { tipo: "grafico"; espec: EspecGrafico; /** SVG ya dibujado (completarDocumento); sin él, un recuadro. */ src: string | null }
   );
 
 /** La rejilla de etiquetas ya resuelta (con la etiqueta por la que se empieza). */
@@ -69,7 +100,7 @@ export interface MarcaAguaResuelta {
   angulo: number;
 }
 
-export type ClaseBanda = "titulo" | "cabeceraGrupo" | "detalle" | "pieGrupo" | "resumen" | "sinDatos" | "tituloLista" | "cabeceraLista" | "detalleLista" | "pieLista";
+export type ClaseBanda = "titulo" | "cabeceraGrupo" | "detalle" | "pieGrupo" | "resumen" | "sinDatos" | "tituloLista" | "cabeceraLista" | "detalleLista" | "pieLista" | "subinforme";
 
 export interface InstanciaBanda {
   clase: ClaseBanda;
@@ -103,6 +134,8 @@ export interface DocumentoLogico {
   /** Hoja de etiquetas: el paginador pone cada detalle en una celda. */
   etiquetas?: EtiquetasResueltas | null;
   marcaAgua?: MarcaAguaResuelta | null;
+  /** Subinformes sin datos todavía (ver EntornoInforme.subinformes). */
+  pendientes?: PeticionSubinforme[];
 }
 
 /** Tope de etiquetas de una fila (copias). */
@@ -284,7 +317,7 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
     return s;
   };
   /** Pinta una banda con su contexto ya decidido (sin sus listas). */
-  const pintar = (banda: BandaInforme, clase: ClaseBanda, registro: Registro | undefined, c: Ctx, linea: number | null, marcadores: boolean, padre?: Registro): InstanciaBanda | null => {
+  const pintar = (banda: BandaInforme, clase: ClaseBanda, registro: Registro | undefined, c: Ctx, linea: number | null, marcadores: boolean, padre?: Registro, ambito?: Registro[]): InstanciaBanda | null => {
     if (banda.visibleSi && !esVerdadero(ev(banda.visibleSi, registro, c.vars, c.grupo, linea, padre))) return null;
     const elementos: ElementoResuelto[] = [];
     for (const e of banda.elementos) {
@@ -321,6 +354,11 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
           } else elementos.push({ ...base, tipo: "imagen", src: entorno.logo ?? null, ajuste: e.ajuste });
           break;
         }
+        case "grafico": {
+          const filasG = e.fuente ? (datos[e.fuente]?.filas ?? (datos[e.fuente]?.registro ? [datos[e.fuente]!.registro!] : [])) : (ambito ?? filas);
+          elementos.push({ ...base, tipo: "grafico", espec: especGrafico(e, filasG, c, registro), src: null });
+          break;
+        }
         case "codigo": {
           const v = comoValor(ev(e.valor, registro, c.vars, c.grupo, linea, padre));
           if (vacio(v)) break;
@@ -340,10 +378,53 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
       elementos,
     };
   };
+  /** Filas del ámbito de una banda (para gráficos y tablas cruzadas): las del grupo en su cabecera y pie; la suya en el detalle; todas en lo demás. */
+  const ambitoDe = (fila: number | null, hasta: number, enFila: boolean): Registro[] => {
+    if (fila === null || hasta < 0) return filas;
+    if (enFila) return [filas[fila]!];
+    const inst = instanciasGrupo[hasta]![enInstancia[hasta]![fila]!]!;
+    return filas.slice(inst.inicio, inst.fin);
+  };
   const instanciar = (banda: BandaInforme | undefined, clase: ClaseBanda, fila: number | null, hasta: number, enFila: boolean, marcadores: boolean): InstanciaBanda | null => {
     if (!banda) return null;
     const registro = fila !== null ? filas[fila] : filas[0];
-    return pintar(banda, clase, registro, contexto(fila, hasta, enFila), enFila && fila !== null ? fila + 1 : null, marcadores);
+    return pintar(banda, clase, registro, contexto(fila, hasta, enFila), enFila && fila !== null ? fila + 1 : null, marcadores, undefined, ambitoDe(fila, hasta, enFila));
+  };
+
+  /** Categorías y series de un gráfico, acumuladas sobre sus filas. */
+  const especGrafico = (e: ElementoGrafico, filasG: Registro[], c: Ctx, padre: Registro | undefined): EspecGrafico => {
+    const cats = new Map<string, { valor: ValorFormula; etiqueta: string; series: ValorFormula[][] }>();
+    filasG.forEach((r, i) => {
+      const cat = comoValor(ev(e.categoria, r, c.vars, c.grupo, i + 1, padre));
+      const k = JSON.stringify(cat);
+      let x = cats.get(k);
+      if (!x) cats.set(k, (x = { valor: cat, etiqueta: vacio(cat) ? "(vacío)" : formatearValor(cat, undefined), series: e.series.map(() => []) }));
+      e.series.forEach((s, j) => x!.series[j]!.push(s.valor ? ev(s.valor, r, c.vars, c.grupo, i + 1, padre) : 1));
+    });
+    let lista = [...cats.values()].map((x) => ({ ...x, totales: e.series.map((s, j) => acumular(s.calculo, x.series[j]!)) }));
+    if (e.orden === "categoria") lista.sort((a, b) => comparar(a.valor, b.valor));
+    else lista.sort((a, b) => (e.orden === "valorDesc" ? -1 : 1) * (aNumero(a.totales[0] ?? null) - aNumero(b.totales[0] ?? null)));
+    if (e.maximo && lista.length > e.maximo) {
+      const resto = lista.slice(e.maximo);
+      const otros = { valor: null, etiqueta: "Otros", series: e.series.map((_, j) => resto.flatMap((x) => x.series[j]!)) };
+      lista = [...lista.slice(0, e.maximo), { ...otros, totales: e.series.map((s, j) => acumular(s.calculo, otros.series[j]!)) }];
+    }
+    return {
+      grafico: e.grafico,
+      titulo: e.titulo ?? null,
+      leyenda: e.leyenda,
+      etiquetas: e.etiquetas,
+      categorias: lista.map((x) => x.etiqueta),
+      series: e.series.map((s, j) => {
+        const valores = lista.map((x) => {
+          const v = x.totales[j] ?? null;
+          return v === null ? null : aNumero(v);
+        });
+        return { nombre: s.nombre, color: s.color ?? null, valores, textos: valores.map((v) => (v === null ? "" : formatearValor(v, e.formato ?? { tipo: "numero", decimales: s.calculo === "cuenta" ? 0 : 2 }))) };
+      }),
+      ancho: e.ancho,
+      alto: e.alto,
+    };
   };
 
   const b = informe.bandas;
@@ -403,10 +484,94 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
       if (sub.separacion > 0) poner({ clase: "pieLista", alto: sub.separacion, crecer: false, mantenerJunto: false, saltoAntes: false, saltoDespues: false, fondo: null, elementos: [], abiertos: abiertosBase });
     }
   };
-  /** Pone una banda de la fila `fila` y, debajo, sus listas. */
+  /** Tabla cruzada debajo de una banda: el pivote de sus filas (las del ámbito o las de otra fuente). */
+  const ponerCruzadas = (banda: BandaInforme, padre: Registro | undefined, c: Ctx, ambito: Registro[], abiertosBase: number[]) => {
+    for (const cz of banda.cruzadas ?? []) {
+      const d = cz.fuente ? datos[cz.fuente] : undefined;
+      if (cz.fuente && (!d || d.error)) continue;
+      const fuenteFilas = cz.fuente ? (d!.filas ?? []) : ambito;
+      const pv = pivotar(cz, fuenteFilas, (t, r, i) => ev(t, r, c.vars, c.grupo, i, padre));
+      if (pv.cortadas) avisar(`cz:${cz.id}`, `La tabla cruzada ${cz.id} tiene ${pv.cortadas + pv.columnas.length} columnas: se pintan las ${pv.columnas.length} primeras (maxColumnas)`);
+      const disponible = Math.max(20, util - cz.sangria);
+      const conTotal = cz.totalFilas ? 1 : 0;
+      const ancho = cz.anchoColumna ?? Math.max(8, Math.min(30, (disponible - cz.anchoFilas) / Math.max(1, pv.columnas.length + conTotal)));
+      if (cz.anchoFilas + ancho * (pv.columnas.length + conTotal) > disponible + 0.05) avisar(`czw:${cz.id}`, `La tabla cruzada ${cz.id} no cabe a lo ancho: baja anchoColumna o maxColumnas, o pon la página en horizontal`);
+      const formato = cz.formato ?? { tipo: "numero" as const, decimales: cz.calculo === "cuenta" ? 0 : 2 };
+      const columnas: ColumnaTabla[] = [
+        { titulo: cz.tituloFilas, valor: "#F", ancho: cz.anchoFilas },
+        ...pv.columnas.map((k, j) => ({ titulo: k.etiqueta, valor: `#C${j}`, ancho, formato, alineacion: "derecha" as const })),
+        ...(conTotal ? [{ titulo: "Total", valor: "#T", ancho, formato, alineacion: "derecha" as const }] : []),
+      ];
+      const pz = piezasTabla({ columnas, alto: 6, cebra: true }, disponible, `x_${cz.id}`, cz.sangria);
+      if (cz.titulo) poner({ clase: "tituloLista", alto: 6, crecer: false, mantenerJunto: true, saltoAntes: false, saltoDespues: false, fondo: null, abiertos: abiertosBase, elementos: [{ id: `x_${cz.id}_t`, tipo: "texto", texto: cz.titulo, crecer: false, x: cz.sangria, y: 0, ancho: pz.total, alto: 6, estilo: { ...ESTILO_BASE, vertical: "centro", negrita: true } }] });
+      if (!pv.filas.length) continue;
+      const cab = pintar(pz.cabecera, "cabeceraLista", padre, c, null, false, padre)!;
+      cab.mantenerJunto = true;
+      cab.repetible = true;
+      cab.abiertos = abiertosBase;
+      const k = poner(cab);
+      const fila = (f: { etiqueta: string; celdas: ValorFormula[]; total: ValorFormula }): Registro => ({ F: f.etiqueta, T: f.total, ...Object.fromEntries(f.celdas.map((v, j) => [`C${j}`, v])) });
+      pv.filas.forEach((f, i) => {
+        const x = pintar(pz.detalle, "detalleLista", fila(f), { vars: {}, grupo: c.grupo }, i + 1, false, padre);
+        if (x) poner({ ...x, abiertos: [...abiertosBase, k] });
+      });
+      if (cz.totalColumnas) {
+        const x = pintar(pz.detalle, "pieLista", fila({ etiqueta: "Total", celdas: pv.totalesColumna, total: pv.total }), { vars: {}, grupo: c.grupo }, 1, false, padre);
+        if (x) poner({ ...x, fondo: "#eef1f5", abiertos: abiertosBase, elementos: x.elementos.map((e) => (e.tipo === "texto" ? { ...e, estilo: { ...e.estilo, negrita: true } } : e)).filter((e) => e.tipo !== "rectangulo") });
+      }
+      if (cz.separacion > 0) poner({ clase: "pieLista", alto: cz.separacion, crecer: false, mantenerJunto: false, saltoAntes: false, saltoDespues: false, fondo: null, elementos: [], abiertos: abiertosBase });
+    }
+  };
+
+  /** Subinformes debajo de una banda: sus bandas (no su página), con la sangría, como si fueran de aquí. */
+  const pendientes: PeticionSubinforme[] = [];
+  const ponerSubinformes = (banda: BandaInforme, padre: Registro | undefined, c: Ctx, abiertosBase: number[]) => {
+    for (const si of banda.subinformes ?? []) {
+      const parametros: Record<string, unknown> = {};
+      for (const [k, f] of Object.entries(si.parametros)) parametros[k] = comoValor(ev(f, padre, c.vars, c.grupo, null));
+      if (!entorno.subinformes) continue; // sin quien los lea (p. ej. una prueba): no se pintan
+      const nivel = (entorno.profundidad ?? 0) + 1;
+      if (nivel > MAXIMO_NIVELES_SUBINFORME) {
+        avisar(`sn:${si.id}`, `El subinforme ${si.informe} pasa de ${MAXIMO_NIVELES_SUBINFORME} niveles: no se pinta`);
+        continue;
+      }
+      if (entorno.cadena?.includes(si.informe)) {
+        avisar(`sc:${si.id}`, `El subinforme ${si.informe} se contiene a sí mismo: no se pinta`);
+        continue;
+      }
+      const r = entorno.subinformes(si.informe, parametros);
+      if (r === undefined) {
+        pendientes.push({ informe: si.informe, parametros });
+        continue;
+      }
+      if (r === null) {
+        avisar(`sx:${si.informe}`, `El subinforme ${si.informe} no existe o no se puede imprimir con este rol`);
+        continue;
+      }
+      const sub = construirDocumento(r.informe, r.datos, { ...entorno, parametros, profundidad: nivel, cadena: [...(entorno.cadena ?? []), si.informe] });
+      pendientes.push(...(sub.pendientes ?? []));
+      for (const a of sub.avisos) avisar(`s:${si.informe}:${a}`, `Subinforme ${si.informe}: ${a}`);
+      const mover = (x: InstanciaBanda): InstanciaBanda => ({ ...x, elementos: x.elementos.map((e) => ({ ...e, x: e.x + si.sangria })) });
+      let cab = -1;
+      if (sub.cabeceraColumnas) cab = poner({ ...mover(sub.cabeceraColumnas), clase: "cabeceraLista", repetible: true, mantenerJunto: true, abiertos: abiertosBase });
+      const base = instancias.length;
+      const propios = [...abiertosBase, ...(cab >= 0 ? [cab] : [])];
+      for (const x of sub.instancias) {
+        const { aportes: _aportes, ...resto } = mover(x);
+        poner({ ...resto, abiertos: [...propios, ...(x.abiertos ?? []).map((k) => k + base)] });
+      }
+      if (si.separacion > 0) poner({ clase: "subinforme", alto: si.separacion, crecer: false, mantenerJunto: false, saltoAntes: false, saltoDespues: false, fondo: null, elementos: [], abiertos: abiertosBase });
+    }
+  };
+
+  /** Pone, debajo de una banda ya puesta, sus listas, sus tablas cruzadas y sus subinformes. */
   const conListas = (banda: BandaInforme | undefined, x: InstanciaBanda | null, fila: number | null, hasta: number, enFila: boolean, abiertosBase: number[]) => {
-    if (!banda?.listas?.length || (banda.visibleSi && !x)) return;
-    ponerListas(banda, fila !== null ? filas[fila] : undefined, contexto(fila, hasta, enFila), abiertosBase);
+    if (!banda || (!banda.listas?.length && !banda.cruzadas?.length && !banda.subinformes?.length) || (banda.visibleSi && !x)) return;
+    const padre = fila !== null ? filas[fila] : undefined;
+    const c = contexto(fila, hasta, enFila);
+    if (banda.listas?.length) ponerListas(banda, padre, c, abiertosBase);
+    if (banda.cruzadas?.length) ponerCruzadas(banda, padre, c, ambitoDe(fila, hasta, enFila), abiertosBase);
+    if (banda.subinformes?.length) ponerSubinformes(banda, padre, c, abiertosBase);
   };
 
   const titulo = instanciar(b.titulo, "titulo", null, -1, false, false);
@@ -496,6 +661,7 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
   return {
     etiquetas,
     marcaAgua,
+    ...(pendientes.length ? { pendientes } : {}),
     pagina: { ancho, alto, margenes: informe.pagina.margenes },
     cabeceraPagina: instanciar(b.cabeceraPagina, "titulo", null, -1, false, true),
     piePagina: instanciar(b.piePagina, "titulo", null, -1, false, true),
@@ -504,5 +670,52 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
     variablesPagina,
     filas: n,
     avisos,
+  };
+}
+
+/**
+ * Pivote de una tabla cruzada: claves de fila y de columna (ordenadas; las columnas, hasta `maxColumnas`), el valor
+ * acumulado de cada celda y los totales por fila, por columna y general (acumulados sobre las filas, no sobre las
+ * celdas: una media total es la media de todo).
+ */
+export function pivotar(cz: TablaCruzada, filasFuente: readonly Registro[], ev: (texto: string, fila: Registro, linea: number) => ValorFormula) {
+  const claveDe = (v: ValorFormula) => JSON.stringify(v);
+  const fs = new Map<string, { valor: ValorFormula; etiqueta: string }>();
+  const cs = new Map<string, { valor: ValorFormula; etiqueta: string }>();
+  const celdas = new Map<string, ValorFormula[]>();
+  const porFila = new Map<string, ValorFormula[]>();
+  const porColumna = new Map<string, ValorFormula[]>();
+  const todos: ValorFormula[] = [];
+  filasFuente.forEach((r, i) => {
+    const f = comoValor(ev(cz.filas, r, i + 1));
+    const c = comoValor(ev(cz.columnas, r, i + 1));
+    const v = cz.valor ? ev(cz.valor, r, i + 1) : 1;
+    const kf = claveDe(f);
+    const kc = claveDe(c);
+    if (!fs.has(kf)) fs.set(kf, { valor: f, etiqueta: vacio(f) ? "(vacío)" : formatearValor(f, undefined) });
+    if (!cs.has(kc)) cs.set(kc, { valor: c, etiqueta: vacio(c) ? "(vacío)" : formatearValor(c, undefined) });
+    const k = `${kf}\u0000${kc}`;
+    (celdas.get(k) ?? celdas.set(k, []).get(k)!).push(v);
+    (porFila.get(kf) ?? porFila.set(kf, []).get(kf)!).push(v);
+    (porColumna.get(kc) ?? porColumna.set(kc, []).get(kc)!).push(v);
+    todos.push(v);
+  });
+  const ordenar = (m: Map<string, { valor: ValorFormula; etiqueta: string }>, desc = false) => [...m.entries()].sort((a, b) => (desc ? -1 : 1) * comparar(a[1].valor, b[1].valor));
+  const columnasTodas = ordenar(cs, cz.ordenColumnas === "desc");
+  const columnas = columnasTodas.slice(0, cz.maxColumnas);
+  const filasP = ordenar(fs).map(([kf, x]) => ({
+    etiqueta: x.etiqueta,
+    celdas: columnas.map(([kc]) => {
+      const vs = celdas.get(`${kf}\u0000${kc}`);
+      return vs ? acumular(cz.calculo, vs) : null;
+    }),
+    total: acumular(cz.calculo, porFila.get(kf) ?? []),
+  }));
+  return {
+    columnas: columnas.map(([, x]) => x),
+    cortadas: columnasTodas.length - columnas.length,
+    filas: filasP,
+    totalesColumna: columnas.map(([kc]) => acumular(cz.calculo, porColumna.get(kc) ?? [])),
+    total: acumular(cz.calculo, todos),
   };
 }

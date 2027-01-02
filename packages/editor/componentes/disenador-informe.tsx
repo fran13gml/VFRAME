@@ -10,9 +10,9 @@
  *   · la tabla rápida se ve (gris) tal como se desplegará; «Convertir en bandas» la vuelve editable.
  * Cada cambio se guarda al soltar (una entrada de Ctrl+Z por gesto). Todo es app.json › informes.
  */
-import { AlignCenterHorizontal, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Copy, Image as Imagen, Minus, Plus, Square, Trash2, Type, Hash, Columns3, QrCode, ImagePlus } from "lucide-react";
+import { AlignCenterHorizontal, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Copy, Image as Imagen, Minus, Plus, Square, Trash2, Type, Hash, Columns3, QrCode, ImagePlus, ChartColumn, Table2, FileStack } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as EventoPuntero } from "react";
-import { anchoUtil, ETIQUETAS_GENERAR, FORMATOS_GENERAR, expandirTabla, formatoDeCampo, type BandaInforme, type ElementoInforme, type EstiloInforme, type Informe, type SubLista, type ColumnaTabla } from "@velneo-builder/modelo";
+import { anchoUtil, ETIQUETAS_GENERAR, FORMATOS_GENERAR, expandirTabla, formatoDeCampo, informesDeApp, type TablaCruzada as TablaCruzadaInforme, type SubInforme as SubInformeBanda, type BandaInforme, type ElementoInforme, type EstiloInforme, type Informe, type SubLista, type ColumnaTabla } from "@velneo-builder/modelo";
 import { caja, elementoNuevo, enRuta, idNuevo, ranurasDe, vacia, type Caja, type Ranura, type Ruta } from "@/lib/disenador-informe";
 import type { CampoEsquema } from "@velneo-builder/conector";
 import { useEditor } from "./estado";
@@ -32,6 +32,23 @@ const PALETA = [
   { tipo: "numeroPagina", nombre: "Nº de página", icono: <Hash size={14} /> },
   { tipo: "codigo", nombre: "Código de barras o QR", icono: <QrCode size={14} /> },
   { tipo: "imagenCampo", nombre: "Imagen de un campo", icono: <ImagePlus size={14} /> },
+  { tipo: "grafico", nombre: "Gráfico", icono: <ChartColumn size={14} /> },
+] as const;
+
+const TIPOS_GRAFICO = [
+  ["barras", "Barras"],
+  ["barrasHorizontales", "Barras horizontales"],
+  ["lineas", "Líneas"],
+  ["area", "Área"],
+  ["tarta", "Tarta"],
+  ["anillo", "Anillo"],
+] as const;
+const CALCULOS = [
+  ["suma", "Suma"],
+  ["cuenta", "Cuántos"],
+  ["media", "Media"],
+  ["minimo", "Mínimo"],
+  ["maximo", "Máximo"],
 ] as const;
 
 const ZOOM = [0.5, 0.75, 1, 1.25, 1.5] as const;
@@ -56,7 +73,7 @@ interface Vivo {
   guiasY: number[];
 }
 
-export function DisenadorInforme(p: { inf: Informe; base: Record<string, unknown>; cambiar: Cambiar }) {
+export function DisenadorInforme(p: { id?: string; inf: Informe; base: Record<string, unknown>; cambiar: Cambiar }) {
   const { esquema } = useEditor();
   const { inf, base, cambiar } = p;
   const ranuras = useMemo(() => ranurasDe(inf), [inf]);
@@ -199,7 +216,7 @@ export function DisenadorInforme(p: { inf: Informe; base: Record<string, unknown
   const anadir = (tipo: string) => {
     const r = ranura && !ranura.deLaTabla ? ranura : ranuras.find((x) => !x.deLaTabla);
     if (!r) return;
-    const nuevo = elementoNuevo(tipo, r.banda, 2, 1, tipo === "imagenCampo" ? camposFila.find((c) => c.tipo === "objeto") : undefined);
+    const nuevo = elementoNuevo(tipo, r.banda, 2, 1, tipo === "imagenCampo" ? camposFila.find((c) => c.tipo === "objeto") : tipo === "grafico" ? (camposFila.find((c) => c.enlace) ?? camposFila.find((c) => c.tipo === "texto" && c.id !== "ID")) : undefined);
     cambiarElementos(r, (es) => [...es, nuevo], `añadir ${tipo}`, Math.max(r.banda.alto, nuevo.y + nuevo.alto));
     setSel({ ranura: r.clave, ids: [nuevo.id] });
   };
@@ -427,6 +444,17 @@ export function DisenadorInforme(p: { inf: Informe; base: Record<string, unknown
                       {l.vinculo ? ` · ${l.vinculo.campo} = ${l.vinculo.valor}` : " · todas las filas"} · {l.tabla.columnas.map((c) => c.titulo).join(", ")}
                     </button>
                   ))}
+                  {(r.banda.cruzadas ?? []).map((cz) => (
+                    <button key={cz.id} type="button" className="disenador-lista disenador-cruzada" onClick={() => setSel({ ranura: r.clave, ids: [] })} style={{ marginLeft: cz.sangria * z, width: Math.max(40, (util - cz.sangria) * z) }}>
+                      Tabla cruzada <strong>{cz.id}</strong> · {cz.filas} × {cz.columnas}
+                    </button>
+                  ))}
+                  {(r.banda.subinformes ?? []).map((si) => (
+                    <button key={si.id} type="button" className="disenador-lista disenador-subinforme" onClick={() => setSel({ ranura: r.clave, ids: [] })} style={{ marginLeft: si.sangria * z, width: Math.max(40, (util - si.sangria) * z) }}>
+                      Subinforme <strong>{si.informe}</strong>
+                      {Object.keys(si.parametros).length ? ` · ${Object.entries(si.parametros).map(([k, v]) => `${k} = ${v}`).join(", ")}` : ""}
+                    </button>
+                  ))}
                 </div>
               );
             })}
@@ -439,7 +467,7 @@ export function DisenadorInforme(p: { inf: Informe; base: Record<string, unknown
           )}
           {ranura && !ranura.deLaTabla && elegidos.length > 1 && <p className="prop-ayuda">{elegidos.length} elementos elegidos: alinéalos o repártelos con la barra; Supr los quita.</p>}
           {ranura && !ranura.deLaTabla && elegidos.length === 0 && (
-            <PropiedadesBanda key={ranura.clave} r={ranura} inf={inf} listaAbierta={sel.lista} alCambiar={(b, que) => guardarBanda(ranura, b, que)} />
+            <PropiedadesBanda key={ranura.clave} r={ranura} inf={inf} idInforme={p.id} listaAbierta={sel.lista} alCambiar={(b, que) => guardarBanda(ranura, b, que)} />
           )}
           {ranura?.deLaTabla && <p className="prop-ayuda">Esta banda la crea la tabla rápida. Sus columnas se cambian en «General y columnas».</p>}
           {!ranura && <p className="prop-ayuda">Elige una banda o un elemento.</p>}
@@ -478,6 +506,13 @@ function contenido(e: ElementoInforme) {
       return <span className="disenador-formula">{e.plantilla}</span>;
     case "imagen":
       return <span className="disenador-imagen">{e.origen === "campo" ? `Imagen · ${e.valor ?? ""}` : "Logo"}</span>;
+    case "grafico":
+      return (
+        <span className="disenador-grafico">
+          <ChartColumn size={14} aria-hidden /> {TIPOS_GRAFICO.find((x) => x[0] === e.grafico)?.[1]} · por {e.categoria}
+          {e.fuente ? ` · de ${e.fuente}` : ""}
+        </span>
+      );
     case "codigo":
       return (
         <span className="disenador-codigo">
@@ -504,7 +539,7 @@ function PropiedadesElemento(p: { el: ElementoInforme; inf: Informe; alCambiar: 
     poner({ estiloPropio: Object.keys(n).length ? (n as EstiloInforme) : undefined }, "estilo");
   };
   const s = el.estiloPropio ?? {};
-  const nombres = { texto: "Texto", linea: "Línea", rectangulo: "Rectángulo", imagen: el.tipo === "imagen" && el.origen === "campo" ? "Imagen de un campo" : "Logo", numeroPagina: "Número de página", codigo: "Código" } as const;
+  const nombres = { texto: "Texto", linea: "Línea", rectangulo: "Rectángulo", imagen: el.tipo === "imagen" && el.origen === "campo" ? "Imagen de un campo" : "Logo", numeroPagina: "Número de página", codigo: "Código", grafico: "Gráfico" } as const;
   return (
     <div className="inf-propiedades" data-elemento={el.id}>
       <h3>
@@ -574,6 +609,7 @@ function PropiedadesElemento(p: { el: ElementoInforme; inf: Informe; alCambiar: 
           <p className="prop-ayuda">Se dibuja en el servidor al imprimir. Un valor que no vale para el tipo (un EAN-13 con letras) sale como recuadro y se avisa.</p>
         </>
       )}
+      {el.tipo === "grafico" && <PropiedadesGrafico el={el} inf={p.inf} poner={poner} />}
       {el.tipo === "imagen" && (
         <Seleccion
           etiqueta="Imagen"
@@ -647,6 +683,165 @@ function PropiedadesElemento(p: { el: ElementoInforme; inf: Informe; alCambiar: 
   );
 }
 
+type ElGrafico = Extract<ElementoInforme, { tipo: "grafico" }>;
+
+/** Gráfico: tipo, de qué filas (su ámbito u otra fuente), categoría, series, orden, «Otros», título y rótulos. */
+function PropiedadesGrafico(p: { el: ElGrafico; inf: Informe; poner: (c: Partial<ElGrafico>, que: string) => void }) {
+  const { el, poner } = p;
+  const otras = Object.keys(p.inf.datos);
+  return (
+    <fieldset className="inf-grupo inf-grafico">
+      <legend>Gráfico</legend>
+      <div className="inf-rejilla">
+        <Seleccion etiqueta="Tipo de gráfico" valor={el.grafico} opciones={TIPOS_GRAFICO} alCambiar={(v) => poner({ grafico: v }, "tipo de gráfico")} />
+        <Seleccion etiqueta="Filas del gráfico" valor={el.fuente ?? ""} opciones={[["", "Las de la banda (el grupo, o todas)"], ...otras.map((k) => [k, `Todas las de ${k}`] as const)]} alCambiar={(v) => poner({ fuente: v || undefined }, "filas del gráfico")} />
+      </div>
+      <CampoFormula etiqueta="Categoría (eje o porciones)" valor={el.categoria} obligatoria alCambiar={(t) => t && poner({ categoria: t }, "categoría del gráfico")} placeholder="#FAM.NAME, month(#FECHA)" />
+      {el.series.map((x, i) => {
+        const n = i + 1;
+        const cambiar = (c: Partial<ElGrafico["series"][number]>, que: string) => poner({ series: el.series.map((y, j) => (j === i ? ({ ...y, ...c } as typeof y) : y)) }, que);
+        return (
+          <div key={i} className="inf-regla" data-serie={n}>
+            <div className="inf-rejilla">
+              <CampoTexto etiqueta={`Serie ${n}`} valor={x.nombre} alCambiar={(t) => t && cambiar({ nombre: t }, `nombre de la serie ${n}`)} />
+              <Seleccion etiqueta={`Cálculo de la serie ${n}`} valor={x.calculo} opciones={CALCULOS} alCambiar={(v) => cambiar({ calculo: v, ...(v !== "cuenta" && !x.valor ? { valor: "#ID" } : {}) }, `cálculo de la serie ${n}`)} />
+              <CampoColor etiqueta={`Color de la serie ${n}`} valor={x.color} quitable alCambiar={(c) => cambiar({ color: c }, `color de la serie ${n}`)} />
+            </div>
+            {x.calculo !== "cuenta" && <CampoFormula etiqueta={`Valor de la serie ${n}`} valor={x.valor} obligatoria alCambiar={(t) => t && cambiar({ valor: t }, `valor de la serie ${n}`)} placeholder="#IMPORTE" />}
+            {el.series.length > 1 && (
+              <button type="button" className="boton-texto" onClick={() => poner({ series: el.series.filter((_, j) => j !== i) }, `quitar la serie ${n}`)}>
+                <Trash2 size={12} /> Quitar la serie {n}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {el.series.length < 6 && (
+        <button type="button" className="boton" onClick={() => poner({ series: [...el.series, { nombre: `Serie ${el.series.length + 1}`, calculo: "cuenta" }] }, "añadir una serie")}>
+          <Plus size={13} /> Serie
+        </button>
+      )}
+      <div className="inf-rejilla">
+        <Seleccion
+          etiqueta="Orden de las categorías"
+          valor={el.orden}
+          opciones={[
+            ["categoria", "Por categoría"],
+            ["valorDesc", "De más a menos"],
+            ["valorAsc", "De menos a más"],
+          ]}
+          alCambiar={(v) => poner({ orden: v }, "orden del gráfico")}
+        />
+        <CampoNumero etiqueta="Solo las primeras (resto en «Otros»)" valor={el.maximo} min={1} max={100} vacio alCambiar={(n) => poner({ maximo: n }, "primeras del gráfico")} />
+        <CampoTexto etiqueta="Título del gráfico" valor={el.titulo} alCambiar={(t) => poner({ titulo: t || undefined }, "título del gráfico")} />
+      </div>
+      <div className="inf-casillas">
+        <Casilla etiqueta="Leyenda" valor={el.leyenda} alCambiar={(v) => poner({ leyenda: v }, "leyenda")} />
+        <Casilla etiqueta="Valores encima" valor={el.etiquetas} alCambiar={(v) => poner({ etiquetas: v }, "valores encima")} />
+      </div>
+      <p className="prop-ayuda">En la cabecera o el pie de un grupo usa las filas del grupo; en el título o el resumen, todas. Se dibuja en el servidor al imprimir.</p>
+    </fieldset>
+  );
+}
+
+/** Tablas cruzadas de una banda (pivote). */
+function CruzadasDeBanda(p: { b: BandaInforme; inf: Informe; poner: (c: Partial<BandaInforme>, que: string) => void }) {
+  const cruzadas = p.b.cruzadas ?? [];
+  const otras = Object.keys(p.inf.datos);
+  const cambiar = (i: number, c: Partial<TablaCruzadaInforme>, que: string) => p.poner({ cruzadas: cruzadas.map((x, j) => (j === i ? ({ ...x, ...c } as TablaCruzadaInforme) : x)) }, que);
+  return (
+    <fieldset className="inf-grupo">
+      <legend>Tablas cruzadas</legend>
+      {cruzadas.map((cz, i) => (
+        <details key={cz.id} className="inf-lista" open>
+          <summary>
+            Tabla cruzada <strong>{cz.id}</strong>
+          </summary>
+          <Seleccion etiqueta={`Filas de origen de ${cz.id}`} valor={cz.fuente ?? ""} opciones={[["", "Las de la banda (el grupo, o todas)"], ...otras.map((k) => [k, `Todas las de ${k}`] as const)]} alCambiar={(v) => cambiar(i, { fuente: v || undefined }, `origen de ${cz.id}`)} />
+          <CampoFormula etiqueta={`En las filas (${cz.id})`} valor={cz.filas} obligatoria alCambiar={(t) => t && cambiar(i, { filas: t }, `filas de ${cz.id}`)} placeholder="#FAM.NAME" />
+          <CampoFormula etiqueta={`En las columnas (${cz.id})`} valor={cz.columnas} obligatoria alCambiar={(t) => t && cambiar(i, { columnas: t }, `columnas de ${cz.id}`)} placeholder="month(#FECHA)" />
+          <div className="inf-rejilla">
+            <Seleccion etiqueta={`Cálculo de ${cz.id}`} valor={cz.calculo} opciones={CALCULOS} alCambiar={(v) => cambiar(i, { calculo: v, ...(v !== "cuenta" && !cz.valor ? { valor: "#ID" } : {}) }, `cálculo de ${cz.id}`)} />
+            <CampoTexto etiqueta={`Título de ${cz.id}`} valor={cz.titulo} alCambiar={(t) => cambiar(i, { titulo: t || undefined }, `título de ${cz.id}`)} />
+            <CampoTexto etiqueta={`Cabecera de las filas (${cz.id})`} valor={cz.tituloFilas} alCambiar={(t) => cambiar(i, { tituloFilas: t ?? "" }, `cabecera de filas de ${cz.id}`)} />
+            <CampoNumero etiqueta={`Columnas como mucho (${cz.id})`} valor={cz.maxColumnas} min={1} max={60} alCambiar={(n) => n && cambiar(i, { maxColumnas: n }, `tope de columnas de ${cz.id}`)} />
+          </div>
+          {cz.calculo !== "cuenta" && <CampoFormula etiqueta={`Valor de las celdas (${cz.id})`} valor={cz.valor} obligatoria alCambiar={(t) => t && cambiar(i, { valor: t }, `valor de ${cz.id}`)} placeholder="#IMPORTE" />}
+          <div className="inf-casillas">
+            <Casilla etiqueta={`Columna de totales (${cz.id})`} valor={cz.totalFilas} alCambiar={(v) => cambiar(i, { totalFilas: v }, `columna de totales de ${cz.id}`)} />
+            <Casilla etiqueta={`Fila de totales (${cz.id})`} valor={cz.totalColumnas} alCambiar={(v) => cambiar(i, { totalColumnas: v }, `fila de totales de ${cz.id}`)} />
+          </div>
+          <button type="button" className="boton-texto" onClick={() => p.poner({ cruzadas: cruzadas.filter((_, j) => j !== i).length ? cruzadas.filter((_, j) => j !== i) : undefined }, `quitar ${cz.id}`)}>
+            <Trash2 size={12} /> Quitar la tabla cruzada
+          </button>
+        </details>
+      ))}
+      {cruzadas.length < 4 && (
+        <button
+          type="button"
+          className="boton"
+          onClick={() => {
+            const usados = new Set(cruzadas.map((x) => x.id));
+            let id = "cruzada1";
+            for (let n = 1; usados.has(id); n++) id = `cruzada${n}`;
+            p.poner({ cruzadas: [...cruzadas, { id, filas: "#ID", columnas: "#ID", calculo: "cuenta", tituloFilas: "", anchoFilas: 40, totalFilas: true, totalColumnas: true, maxColumnas: 20, ordenColumnas: "asc", sangria: 0, separacion: 2 }] }, "tabla cruzada");
+          }}
+        >
+          <Table2 size={13} /> Tabla cruzada
+        </button>
+      )}
+    </fieldset>
+  );
+}
+
+/** Subinformes de una banda: otro informe de la app con sus parámetros por fórmula. */
+function SubinformesDeBanda(p: { b: BandaInforme; inf: Informe; id: string | undefined; poner: (c: Partial<BandaInforme>, que: string) => void }) {
+  const { app } = useEditor();
+  const todos = informesDeApp({ informes: app.app.informes as Record<string, unknown> | undefined });
+  const otros = Object.keys(todos).filter((k) => k !== p.id);
+  const subs = p.b.subinformes ?? [];
+  const cambiar = (i: number, c: Partial<SubInformeBanda>, que: string) => p.poner({ subinformes: subs.map((x, j) => (j === i ? ({ ...x, ...c } as SubInformeBanda) : x)) }, que);
+  return (
+    <fieldset className="inf-grupo">
+      <legend>Subinformes</legend>
+      {!otros.length && <p className="prop-ayuda">Crea otro informe para ponerlo aquí dentro (las ventas de cada cliente, las líneas de cada pedido con su diseño…).</p>}
+      {subs.map((si, i) => {
+        const prm = todos[si.informe]?.parametros ?? {};
+        return (
+          <details key={si.id} className="inf-lista" open>
+            <summary>
+              Subinforme <strong>{todos[si.informe]?.nombre ?? si.informe}</strong>
+            </summary>
+            <Seleccion etiqueta={`Informe de ${si.id}`} valor={si.informe} opciones={otros.map((k) => [k, todos[k]!.nombre] as const)} alCambiar={(v) => cambiar(i, { informe: v, parametros: {} }, `informe de ${si.id}`)} />
+            {Object.entries(prm).map(([k, x]) => (
+              <CampoFormula key={k} etiqueta={`${x.etiqueta ?? k}${x.obligatorio ? " *" : ""} (${si.id})`} valor={si.parametros[k]} obligatoria={x.obligatorio} alCambiar={(t) => { const n = { ...si.parametros }; if (t) n[k] = t; else delete n[k]; cambiar(i, { parametros: n }, `parámetro ${k} de ${si.id}`); }} placeholder="#ID" />
+            ))}
+            <CampoNumero etiqueta={`Sangría de ${si.id} (mm)`} valor={si.sangria} min={0} max={200} alCambiar={(n) => cambiar(i, { sangria: n ?? 0 }, `sangría de ${si.id}`)} />
+            <button type="button" className="boton-texto" onClick={() => p.poner({ subinformes: subs.filter((_, j) => j !== i).length ? subs.filter((_, j) => j !== i) : undefined }, `quitar ${si.id}`)}>
+              <Trash2 size={12} /> Quitar el subinforme
+            </button>
+          </details>
+        );
+      })}
+      {otros.length > 0 && subs.length < 4 && (
+        <button
+          type="button"
+          className="boton"
+          onClick={() => {
+            const usados = new Set(subs.map((x) => x.id));
+            let id = "sub1";
+            for (let n = 1; usados.has(id); n++) id = `sub${n}`;
+            p.poner({ subinformes: [...subs, { id, informe: otros[0]!, parametros: {}, sangria: 0, separacion: 2 }] }, "subinforme");
+          }}
+        >
+          <FileStack size={13} /> Subinforme
+        </button>
+      )}
+      <p className="prop-ayuda">Se pintan sus bandas (no su página) debajo de esta, con los parámetros calculados en cada fila.</p>
+    </fieldset>
+  );
+}
+
 type ReglaEstilo = NonNullable<ElementoInforme["estiloSi"]>[number];
 
 /** Formato condicional: la primera condición que se cumple suma su estilo (negrita, cursiva, color, fondo). */
@@ -694,7 +889,7 @@ function FormatoCondicional(p: { el: ElementoInforme; alCambiar: (r: ReglaEstilo
   );
 }
 
-function PropiedadesBanda(p: { r: Ranura; inf: Informe; listaAbierta?: number; alCambiar: (b: BandaInforme | undefined, que: string) => void }) {
+function PropiedadesBanda(p: { r: Ranura; inf: Informe; idInforme?: string; listaAbierta?: number; alCambiar: (b: BandaInforme | undefined, que: string) => void }) {
   const { esquema } = useEditor();
   const { r, inf } = p;
   const b = r.banda;
@@ -787,6 +982,8 @@ function PropiedadesBanda(p: { r: Ranura; inf: Informe; listaAbierta?: number; a
           </button>
         )}
       </fieldset>
+      <CruzadasDeBanda b={b} inf={inf} poner={poner} />
+      <SubinformesDeBanda b={b} inf={inf} id={p.idInforme} poner={poner} />
       <button type="button" className="boton-texto peligro" onClick={() => p.alCambiar(undefined, `quitar ${r.nombre.toLowerCase()}`)}>
         <Trash2 size={12} /> Quitar la banda
       </button>

@@ -1,15 +1,23 @@
 "use client";
 /** Vista previa de un informe con datos de muestra: el mismo motor y el mismo paginador que la app. */
 import { useEffect, useState } from "react";
-import { completarDocumentos, construirDocumento, cssInforme, cssTexto, datosDeMuestra, evaluarFormula, htmlPaginas, paginar, type Informe, type MedirTexto } from "@velneo-builder/modelo";
+import { completarDocumentos, construirDocumento, informesDeApp, svgDeGrafico, type ModuloECharts, cssInforme, cssTexto, datosDeMuestra, evaluarFormula, htmlPaginas, paginar, type Informe, type MedirTexto } from "@velneo-builder/modelo";
 import { svgDeCodigoNavegador } from "@/lib/codigos-navegador";
 import { useEditor } from "./estado";
+
+let echartsNavegador: Promise<ModuloECharts> | null = null;
+/** Gráficos en el navegador del editor: el mismo ECharts y la misma opción que en el servidor. */
+async function svgDeGraficoNavegador(espec: Parameters<typeof svgDeGrafico>[1]) {
+  echartsNavegador ??= import("echarts").then((m) => m as unknown as ModuloECharts);
+  return svgDeGrafico(await echartsNavegador, espec);
+}
 
 const PX_A_MM = 25.4 / 96;
 
 /** Vista previa con datos de muestra: el mismo motor y paginador que la app. */
 export function VistaPreviaInforme(p: { inf: Informe }) {
-  const { esquema } = useEditor();
+  const { esquema, app } = useEditor();
+  const informesApp = app.app.informes;
   const [res, setRes] = useState<{ html: string; paginas: number; avisos: string[]; medidas: { ancho: number; alto: number } } | null>(null);
   useEffect(() => {
     let vigente = true;
@@ -36,9 +44,12 @@ export function VistaPreviaInforme(p: { inf: Informe }) {
             parametros[k] = null;
           }
         }
-        const doc = construirDocumento(p.inf, datosDeMuestra(p.inf, esquema), { parametros, usuario: { rol: "muestra", nombre: "Usuario de muestra" }, logo: null });
-        // Los códigos se dibujan de verdad (con los datos de muestra); las imágenes de campo quedan como recuadro.
-        await completarDocumentos([doc], { codigo: svgDeCodigoNavegador }).catch(() => undefined);
+        // Subinformes con sus propios datos de muestra (pocas filas).
+        const todos = informesDeApp({ informes: informesApp as Record<string, unknown> | undefined });
+        const subinformes = (id: string) => (todos[id] ? { informe: todos[id]!, datos: datosDeMuestra(todos[id]!, esquema, 3) } : null);
+        const doc = construirDocumento(p.inf, datosDeMuestra(p.inf, esquema), { parametros, usuario: { rol: "muestra", nombre: "Usuario de muestra" }, logo: null, subinformes });
+        // Códigos y gráficos se dibujan de verdad (con los datos de muestra); las imágenes de campo quedan como recuadro.
+        await completarDocumentos([doc], { codigo: svgDeCodigoNavegador, grafico: svgDeGraficoNavegador }).catch(() => undefined);
         if (!vigente) return;
         const r = paginar(doc, medir);
         setRes({ html: htmlPaginas(r.paginas, doc.pagina), paginas: r.paginas.length, avisos: [...doc.avisos, ...r.avisos], medidas: doc.pagina });
@@ -49,7 +60,7 @@ export function VistaPreviaInforme(p: { inf: Informe }) {
     return () => {
       vigente = false;
     };
-  }, [p.inf, esquema]);
+  }, [p.inf, esquema, informesApp]);
   if (!res) return <p className="prop-ayuda">Preparando la vista previa…</p>;
   return (
     <div className="informe-vista" data-paginas={res.paginas}>

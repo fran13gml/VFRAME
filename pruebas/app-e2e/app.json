@@ -640,6 +640,82 @@
           }
         ]
       }
+    },
+    "analisis": {
+      "nombre": "Análisis de artículos",
+      "datos": {
+        "filas": {
+          "tipo": "lista",
+          "tabla": "ART_M",
+          "orden": [
+            "ID"
+          ]
+        }
+      },
+      "recorre": "filas",
+      "bandas": {
+        "titulo": {
+          "alto": 8,
+          "elementos": [
+            {
+              "tipo": "texto",
+              "id": "t",
+              "x": 0,
+              "y": 0,
+              "ancho": 150,
+              "alto": 7,
+              "texto": "Análisis de artículos",
+              "estiloPropio": {
+                "negrita": true,
+                "tamano": 14
+              }
+            }
+          ],
+          "subinformes": [
+            {
+              "id": "desde3",
+              "informe": "articulos",
+              "parametros": {
+                "minimo": "3"
+              },
+              "sangria": 5
+            }
+          ]
+        },
+        "resumen": {
+          "alto": 62,
+          "elementos": [
+            {
+              "tipo": "grafico",
+              "id": "g",
+              "x": 0,
+              "y": 2,
+              "ancho": 120,
+              "alto": 58,
+              "grafico": "barras",
+              "categoria": "#FAM.NAME",
+              "series": [
+                {
+                  "nombre": "PVP",
+                  "valor": "#PVP"
+                }
+              ],
+              "titulo": "PVP por familia",
+              "etiquetas": true
+            }
+          ],
+          "cruzadas": [
+            {
+              "id": "precios",
+              "titulo": "PVP por familia y gama",
+              "tituloFilas": "Familia",
+              "filas": "#FAM.NAME",
+              "columnas": "choose(#PVP >= 50, 'Caros', 'Baratos')",
+              "valor": "#PVP"
+            }
+          ]
+        }
+      }
     }
   }
 }

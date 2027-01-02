@@ -386,4 +386,68 @@ test.describe("informes de la app", () => {
     await expect(previa.locator('img[src^="data:image/svg+xml;base64,"]').first()).toBeVisible();
     await expect(previa.locator(".vf-inf-pagina").first().locator('img[src^="data:image/svg+xml"]')).toHaveCount(14);
   });
+  test("análisis: gráfico dibujado en el servidor, tabla cruzada con totales y otro informe dentro", async ({ page, request }) => {
+    await reiniciarVelneo();
+    await page.goto(`${RUNTIME}/vf-informe/analisis`);
+    const informe = page.locator(".vf-informe");
+    await expect(informe).toHaveAttribute("data-paginas", /\d+/);
+    // El gráfico llega como SVG (ECharts en el servidor) con sus categorías del maestro.
+    const img = informe.locator('img[alt="PVP por familia"]');
+    await expect(img).toHaveCount(1);
+    const svg = await img.evaluate((e) => decodeURIComponent(escape(atob((e as HTMLImageElement).src.split(",")[1]!))));
+    for (const t of ["<svg", "General", "Suministros", "Venta", "100,00"]) expect(svg).toContain(t);
+    // Tabla cruzada: familias × gama, con la columna y la fila de totales.
+    const textos = await informe.locator(".vf-inf-t").allInnerTexts();
+    expect(textos).toEqual(expect.arrayContaining(["PVP por familia y gama", "Familia", "Baratos", "Caros", "Total"]));
+    const desde = textos.indexOf("PVP por familia y gama");
+    expect(textos.slice(desde, desde + 6)).toEqual(["PVP por familia y gama", "Familia", "Baratos", "Caros", "Total", "General"]);
+    expect(textos.at(-1)).toBe("170,00"); // total general
+    // El subinforme «Artículos por familia» desde el 3, dentro del título, con su sangría y sus totales.
+    const i = textos.indexOf("Análisis de artículos");
+    expect(textos.slice(i + 1, i + 4)).toEqual(["Código", "Artículo", "PVP"]);
+    expect(textos.indexOf("Total")).toBeGreaterThan(i);
+    const codigo = informe.locator(".vf-inf-t", { hasText: /^Código$/ }).first();
+    await expect(codigo).toHaveAttribute("style", /left:17mm/); // margen 12 + sangría 5
+    // El subinforme leyó ART_M con su filtro (ID ≥ 3).
+    expect((await peticionesVelneo()).some((x) => x.metodo === "GET" && /ART_M\/records\?.*filter%5BID%5D%5Bgte%5D=3/.test(x.ruta))).toBe(true);
+    const csv = await (await request.get(`${RUNTIME}/api/vf-informe/analisis?formato=csv`)).text();
+    expect(csv).toContain("Baratos");
+  });
+
+  test("editor: gráfico, tabla cruzada y subinforme en el diseñador, y la vista previa los dibuja", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Informes/ }).click();
+    const vista = page.getByRole("region", { name: "Informes" });
+    await vista.locator(".propios-item", { hasText: "Análisis de artículos" }).click();
+    const dis = vista.locator(".disenador");
+    await expect(dis.locator('.disenador-elemento[data-id="g"]')).toContainText("Barras · por #FAM.NAME");
+    await expect(dis.locator(".disenador-cruzada")).toContainText("Tabla cruzada precios");
+    await expect(dis.locator(".disenador-subinforme")).toContainText("Subinforme articulos · minimo = 3");
+
+    // Cambiar el gráfico a tarta y añadir una serie.
+    await dis.locator('.disenador-elemento[data-id="g"]').click();
+    await dis.getByLabel("Tipo de gráfico").selectOption("tarta");
+    await dis.getByRole("button", { name: "Serie", exact: true }).click();
+    await expect(dis.getByLabel("Serie 2", { exact: true })).toHaveValue("Serie 2");
+    await dis.getByRole("button", { name: "Quitar la serie 2" }).click();
+
+    // En el título, otra tabla cruzada; y el subinforme con otro parámetro.
+    await dis.getByRole("button", { name: /^Título/ }).click();
+    await dis.getByRole("button", { name: "Tabla cruzada", exact: true }).click();
+    const filas = dis.getByLabel("En las filas (cruzada1)");
+    await filas.fill("#FAM");
+    await filas.press("Enter");
+    const param = dis.getByLabel("Desde el artículo * (desde3)");
+    await param.fill("2");
+    await param.press("Enter");
+    await expect(dis.locator(".disenador-subinforme")).toContainText("minimo = 2");
+
+    // Vista previa: el gráfico dibujado en el navegador (mismo ECharts), la tabla cruzada y el subinforme con datos de muestra.
+    await vista.getByRole("tab", { name: "Vista previa" }).click();
+    const previa = vista.locator(".informe-vista");
+    await expect(previa.locator('img[alt="PVP por familia"]')).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
+    await expect(previa).toContainText("PVP por familia y gama");
+    await expect(previa).toContainText("Código"); // cabecera de columnas del subinforme
+    await page.keyboard.press("Control+z");
+  });
 });

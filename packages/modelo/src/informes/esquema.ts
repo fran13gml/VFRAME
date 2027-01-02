@@ -155,7 +155,46 @@ export const ElementoCodigo = z
   })
   .strict();
 
-export const ElementoInforme = z.discriminatedUnion("tipo", [ElementoTexto, ElementoImagen, ElementoLinea, ElementoRectangulo, ElementoNumeroPagina, ElementoCodigo]);
+/** Una serie de un gráfico: qué se acumula por categoría. */
+export const SerieGraficoInforme = z
+  .object({
+    nombre: z.string().min(1).max(80),
+    /** Fórmula por fila (#IMPORTE). En «cuenta» puede faltar. */
+    valor: formula.optional(),
+    calculo: z.enum(["suma", "media", "cuenta", "minimo", "maximo"]).default("suma"),
+    color: color.optional(),
+  })
+  .strict();
+export type SerieGraficoInforme = z.infer<typeof SerieGraficoInforme>;
+
+/**
+ * Gráfico (ECharts, como en la app) sobre las filas de su ÁMBITO: en la cabecera o el pie de un grupo, las del
+ * grupo; en el título, el resumen o la cabecera y el pie de página, todas las que se recorren. Con `fuente`, todas
+ * las filas de otra fuente. Se dibuja como SVG en el servidor.
+ */
+export const ElementoGrafico = z
+  .object({
+    tipo: z.literal("grafico"),
+    ...comunElemento,
+    grafico: z.enum(["barras", "barrasHorizontales", "lineas", "area", "tarta", "anillo"]).default("barras"),
+    fuente: idNodo.optional(),
+    /** Fórmula de la categoría (#FAM.NAME, month(#FECHA)). */
+    categoria: formula,
+    series: z.array(SerieGraficoInforme).min(1).max(6),
+    /** Orden de las categorías: por su valor (la primera serie) o por la categoría. */
+    orden: z.enum(["categoria", "valorDesc", "valorAsc"]).default("categoria"),
+    /** Solo las N primeras (tras ordenar); el resto se suma en «Otros». */
+    maximo: z.number().int().min(1).max(100).optional(),
+    titulo: z.string().max(120).optional(),
+    leyenda: z.boolean().default(true),
+    /** Valor encima de cada barra o porción. */
+    etiquetas: z.boolean().default(false),
+    formato: FormatoInforme.optional(),
+  })
+  .strict();
+export type ElementoGrafico = z.infer<typeof ElementoGrafico>;
+
+export const ElementoInforme = z.discriminatedUnion("tipo", [ElementoTexto, ElementoImagen, ElementoLinea, ElementoRectangulo, ElementoNumeroPagina, ElementoCodigo, ElementoGrafico]);
 export type ElementoInforme = z.infer<typeof ElementoInforme>;
 
 // ---------------------------------------------------------------- tabla (atajo)
@@ -215,6 +254,53 @@ export const SubLista = z
   .strict();
 export type SubLista = z.infer<typeof SubLista>;
 
+/**
+ * Tabla cruzada (pivote) debajo de una banda: filas × columnas × valor acumulado, con totales. Sobre las filas del
+ * ámbito de la banda (las del grupo en su pie…) o de otra `fuente`. Si pasa de página, su cabecera se repite.
+ */
+export const TablaCruzada = z
+  .object({
+    id: idNodo,
+    fuente: idNodo.optional(),
+    /** Fórmulas por fila: qué va en las filas y qué en las columnas (#FAM.NAME, month(#FECHA)). */
+    filas: formula,
+    columnas: formula,
+    /** Lo que se acumula en cada celda (sin él, en «cuenta», el número de filas). */
+    valor: formula.optional(),
+    calculo: z.enum(["suma", "media", "cuenta", "minimo", "maximo"]).default("suma"),
+    formato: FormatoInforme.optional(),
+    titulo: z.string().max(200).optional(),
+    /** Cabecera de la primera columna («Familia»). */
+    tituloFilas: z.string().max(80).default(""),
+    anchoFilas: z.number().min(10).max(200).default(40),
+    /** Ancho de cada columna de valores; sin él, se reparte el sitio. */
+    anchoColumna: z.number().min(8).max(200).optional(),
+    totalFilas: z.boolean().default(true),
+    totalColumnas: z.boolean().default(true),
+    /** Tope de columnas (el resto no se pinta y se avisa). */
+    maxColumnas: z.number().int().min(1).max(60).default(20),
+    ordenColumnas: z.enum(["asc", "desc"]).default("asc"),
+    sangria: z.number().min(0).max(200).default(0),
+    separacion: z.number().min(0).max(50).default(2),
+  })
+  .strict();
+export type TablaCruzada = z.infer<typeof TablaCruzada>;
+
+/**
+ * Otro informe de la app dentro de una banda, con sus parámetros por fórmula (param.cliente = #ID). Se pintan sus
+ * bandas (título, cabecera de columnas, grupos, detalle, resumen, «sin datos»), no su página. Hasta dos niveles.
+ */
+export const SubInforme = z
+  .object({
+    id: idNodo,
+    informe: idNodo,
+    parametros: z.record(idNodo, formula).default({}),
+    sangria: z.number().min(0).max(200).default(0),
+    separacion: z.number().min(0).max(50).default(2),
+  })
+  .strict();
+export type SubInforme = z.infer<typeof SubInforme>;
+
 // ---------------------------------------------------------------- bandas y grupos
 
 export const BandaInforme = z
@@ -231,6 +317,10 @@ export const BandaInforme = z
     elementos: z.array(ElementoInforme).max(300).default([]),
     /** Listas de otras fuentes que se pintan debajo de los elementos (ver SubLista). */
     listas: z.array(SubLista).max(6).optional(),
+    /** Tablas cruzadas debajo (después de las listas). */
+    cruzadas: z.array(TablaCruzada).max(4).optional(),
+    /** Otros informes debajo (después de las tablas cruzadas). */
+    subinformes: z.array(SubInforme).max(4).optional(),
   })
   .strict();
 export type BandaInforme = z.infer<typeof BandaInforme>;

@@ -242,7 +242,7 @@ function EditorInforme(p: { id: string; crudo: unknown; alCambiar: (x: unknown, 
           ))}
         </ul>
       )}
-      {pestana === "diseno" && (r.success ? <DisenadorInforme inf={r.data} base={base} cambiar={cambiar} /> : <p className="prop-ayuda">La definición no es válida: corrígela en «Definición».</p>)}
+      {pestana === "diseno" && (r.success ? <DisenadorInforme id={p.id} inf={r.data} base={base} cambiar={cambiar} /> : <p className="prop-ayuda">La definición no es válida: corrígela en «Definición».</p>)}
       {pestana === "datos" && (r.success ? <DatosDelInforme inf={r.data} base={base} cambiar={cambiar} /> : <p className="prop-ayuda">La definición no es válida: corrígela en «Definición».</p>)}
       {pestana === "definicion" && <EditorJson id={p.id} crudo={p.crudo} alCambiar={(x) => p.alCambiar(x, "definición")} />}
       {pestana === "general" && (r.success ? <General inf={r.data} base={base} cambiar={cambiar} /> : <p className="prop-ayuda">La definición no es válida: corrígela en «Definición».</p>)}

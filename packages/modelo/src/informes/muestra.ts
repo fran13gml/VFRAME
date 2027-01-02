@@ -18,7 +18,10 @@ function formulasDe(inf: Informe): string[] {
       if (e.visibleSi) out.push(e.visibleSi);
       for (const s of e.estiloSi ?? []) out.push(s.si);
       if ((e.tipo === "texto" || e.tipo === "codigo" || e.tipo === "imagen") && e.valor) out.push(e.valor);
+      if (e.tipo === "grafico" && !e.fuente) out.push(e.categoria, ...e.series.map((x) => x.valor ?? ""));
     }
+    for (const cz of banda.cruzadas ?? []) if (!cz.fuente) out.push(cz.filas, cz.columnas, cz.valor ?? "");
+    for (const si of banda.subinformes ?? []) out.push(...Object.values(si.parametros));
   }
   if (inf.pagina.etiquetas?.copias) out.push(inf.pagina.etiquetas.copias);
   return out.filter(Boolean);
@@ -54,6 +57,19 @@ export function camposDeInforme(entrada: Informe): { fila: string[]; fuentes: Re
       for (const c of d.campos) propia.add(c);
       for (const c of d.contexto) if (c.startsWith("padre.") && c.length > 6) fila.add(c.slice(6));
     }
+  }
+  // Gráficos y tablas cruzadas de otra fuente: sus campos son de esa fuente.
+  const deFuente = (fuente: string, textos: (string | undefined)[]) => {
+    const propia = (fuentes[fuente] ??= new Set());
+    for (const t of textos) {
+      if (!t) continue;
+      const f = compilarFormula(t);
+      if (f.ok) for (const c of dependencias(f.arbol).campos) propia.add(c);
+    }
+  };
+  for (const { banda } of bandasDe(inf)) {
+    for (const e of banda.elementos) if (e.tipo === "grafico" && e.fuente) deFuente(e.fuente, [e.categoria, ...e.series.map((x) => x.valor)]);
+    for (const cz of banda.cruzadas ?? []) if (cz.fuente) deFuente(cz.fuente, [cz.filas, cz.columnas, cz.valor]);
   }
   return { fila: [...fila], fuentes: Object.fromEntries(Object.entries(fuentes).map(([k, v]) => [k, [...v]])) };
 }

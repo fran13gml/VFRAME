@@ -5,6 +5,30 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Informes I4b: gráficos, tablas cruzadas y subinformes
+
+- **Gráficos** (elemento `grafico`):
+  - barras, barras horizontales, líneas, área, tarta y anillo, con hasta 6 series (suma, cuántos, media, mínimo, máximo);
+  - se ordenan por categoría o por valor, y se pueden limitar a las N primeras (el resto, en «Otros»); llevan título, leyenda y valores encima;
+  - **filas del ámbito**: en la cabecera o el pie de un grupo, las del grupo; en el título y el resumen, todas; o todas las de otra `fuente`;
+  - el motor calcula la especificación (puro) y `opcionGrafico` la convierte en la opción de ECharts, con los números en español;
+  - `svgDeGrafico` la dibuja con el ECharts que se le pase: en el servidor, el de Node con ssr, sin DOM (**validado aquí**); en la vista previa del editor, el del navegador.
+- **Tablas cruzadas** (`banda.cruzadas`):
+  - filas × columnas × valor acumulado, con la columna y la fila de totales; los totales se acumulan sobre las filas, no sobre las celdas (una media total es la de todo);
+  - columnas ordenadas y con tope, y se avisa si no caben;
+  - van debajo de la banda, sobre su ámbito o sobre otra fuente; si pasan de página, la cabecera se repite.
+- **Subinformes** (`banda.subinformes`): otro informe de la app, con sus parámetros por fórmula.
+  - Se pintan sus bandas, no su página, con sangría, y su cabecera de columnas se repite; hasta dos niveles.
+  - El motor apunta lo que falta (`pendientes`); el runtime lo lee, cada combinación de informe y parámetros una vez, de 4 en 4 y hasta 300 por petición, con la clave del rol, sus reglas y los contextos del subinforme, y vuelve a construir.
+  - Un subinforme que el rol no puede imprimir no se pinta.
+  - El validador vigila que el informe exista, los parámetros y los bucles, también los indirectos.
+- **Editor:**
+  - «Gráfico» en la paleta, con sus propiedades (tipo, filas, categoría, series, orden, «Otros», título);
+  - en cada banda, «Tablas cruzadas» y «Subinformes», que se ven debajo de la banda en el lienzo;
+  - la vista previa dibuja los gráficos y pone los subinformes con sus datos de muestra.
+- **IA de informes:** conoce los gráficos, las tablas cruzadas y los subinformes.
+- **Pruebas:** unitarias (ámbito del grupo, «Otros», pivote y sus totales, subinformes con pendientes, sangría, niveles y bucles; ECharts de verdad en Node) y e2e (en la app: SVG del gráfico, tabla cruzada, subinforme filtrado, CSV; en el editor: diseñador y vista previa).
+
 ## 2027-01-02 · Informes I4a: etiquetas, códigos de barras y QR, imagen de un campo, marca de agua y formato condicional
 
 - **Hoja de etiquetas** (`pagina.etiquetas`):

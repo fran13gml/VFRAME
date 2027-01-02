@@ -77,6 +77,11 @@ function elementoHtml(e: ElementoColocado, fuentes: FuentesInforme): string {
       if (e.src && /^data:image\/svg\+xml;base64,/.test(e.src)) return `<img class="vf-inf-e" alt="${escaparHtml(e.texto)}" src="${e.src}" style="${pos(e)};object-fit:contain">`;
       return `<div class="vf-inf-e vf-inf-hueco" style="${pos(e)}">${escaparHtml(e.texto)}</div>`;
     }
+    case "grafico": {
+      const titulo = e.espec.titulo ?? "Gráfico";
+      if (e.src && /^data:image\/svg\+xml;base64,/.test(e.src)) return `<img class="vf-inf-e" alt="${escaparHtml(titulo)}" src="${e.src}" style="${pos(e)};object-fit:contain">`;
+      return `<div class="vf-inf-e vf-inf-hueco" style="${pos(e)}">${escaparHtml(titulo)}</div>`;
+    }
   }
 }
 

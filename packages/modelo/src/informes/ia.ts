@@ -7,7 +7,7 @@
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { formaDe, resumenEsquema, verTablas } from "../ia/catalogo.js";
 import { tablasDePeticion } from "../ia/dominio.js";
-import { BandaInforme, ColumnaTabla, ElementoCodigo, ElementoImagen, ElementoLinea, ElementoNumeroPagina, ElementoRectangulo, ElementoTexto, EstiloInforme, FormatoInforme, FuenteInforme, GrupoInforme, Informe, PaginaInforme, ParametroInforme, SubLista, TablaInforme, VariableInforme } from "./esquema.js";
+import { BandaInforme, ColumnaTabla, ElementoCodigo, ElementoGrafico, ElementoImagen, SubInforme, TablaCruzada, ElementoLinea, ElementoNumeroPagina, ElementoRectangulo, ElementoTexto, EstiloInforme, FormatoInforme, FuenteInforme, GrupoInforme, Informe, PaginaInforme, ParametroInforme, SubLista, TablaInforme, VariableInforme } from "./esquema.js";
 import { validarInformes } from "./validar.js";
 
 /** Forma de un esquema sin el ruido de las listas anidadas (una línea por pieza). */
@@ -49,7 +49,10 @@ ${[
   forma("elemento imagen (origen logo: el de la app; origen campo: un campo objeto, valor #FOTO)", ElementoImagen),
   forma("elemento codigo (barras o QR; GS1 con paréntesis: '(01)' + #GTIN)", ElementoCodigo),
   forma("elemento numeroPagina (solo cabecera o pie de página)", ElementoNumeroPagina),
+  forma("elemento grafico (filas del ámbito: las del grupo en su cabecera/pie; todas en título y resumen; o las de fuente)", ElementoGrafico),
   forma("banda.listas[]", SubLista.omit({ tabla: true })),
+  forma("banda.cruzadas[] (pivote filas × columnas)", TablaCruzada),
+  forma("banda.subinformes[] (otro informe de la app, param por fórmula)", SubInforme),
   forma("tabla (atajo) y lista.tabla", TablaInforme.omit({ columnas: true })),
   forma("columna de tabla", ColumnaTabla),
   forma("estiloPropio / estilos.<id>", EstiloInforme),

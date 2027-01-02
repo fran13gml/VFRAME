@@ -194,6 +194,47 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
     for (const [fuente, campo] of vinculos)
       if (listasDe(inf).some((x) => x.lista.fuente === fuente && !x.lista.vinculo)) p(`datos › ${fuente}`, `${fuente} se usa vinculada (por ${campo}) y sin vincular: usa dos fuentes`);
 
+    const idsInformes = Object.keys(informes ?? {});
+    const subParametros = (otro: string): Record<string, { obligatorio?: boolean }> | null => {
+      const r = Informe.safeParse((informes ?? {})[otro]);
+      return r.success ? r.data.parametros : null;
+    };
+    for (const { donde, banda } of bandasDe(inf)) {
+      const conFilaB = !(donde.endsWith("titulo") || donde.endsWith("cabeceraPagina") || donde.endsWith("piePagina") || donde.endsWith("sinDatos") || donde.endsWith("resumen"));
+      (banda.cruzadas ?? []).forEach((cz, j) => {
+        const dc = `${donde} › cruzadas › ${j}`;
+        const f = cz.fuente ? inf.datos[cz.fuente] : undefined;
+        if (cz.fuente && !f) p(dc, `La fuente ${cz.fuente} no existe en «datos»`);
+        if (!cz.fuente && !inf.recorre) p(dc, "La tabla cruzada no tiene filas: el informe no recorre ninguna fuente (pon su fuente)");
+        const oc = cz.fuente ? { lista: { tabla: f ? tablaDe(f) : null, padre: conFilaB } } : {};
+        revisar(`${dc} › filas`, cz.filas, oc);
+        revisar(`${dc} › columnas`, cz.columnas, oc);
+        revisar(`${dc} › valor`, cz.valor, oc);
+        if (cz.calculo !== "cuenta" && !cz.valor) p(dc, `«${cz.calculo}» necesita el valor que se acumula`);
+        if (etq && donde.includes("detalle")) p(dc, "En una hoja de etiquetas no se pintan tablas cruzadas", "aviso");
+      });
+      (banda.subinformes ?? []).forEach((si, j) => {
+        const ds = `${donde} › subinformes › ${j}`;
+        if (si.informe === id) return p(ds, "Un informe no puede contenerse a sí mismo");
+        if (!idsInformes.includes(si.informe)) return p(ds, `El informe ${si.informe} no existe`);
+        const prm = subParametros(si.informe);
+        if (prm) {
+          for (const k of Object.keys(si.parametros)) if (!prm[k]) p(ds, `El informe ${si.informe} no tiene el parámetro ${k}`);
+          for (const [k, x] of Object.entries(prm)) if (x.obligatorio && !(k in si.parametros)) p(ds, `Falta el parámetro obligatorio ${k} del informe ${si.informe}`);
+          // Bucle: el otro informe (o uno que contiene) contiene a este.
+          const contiene = (otro: string, vistos: Set<string>): boolean => {
+            if (vistos.has(otro)) return false;
+            vistos.add(otro);
+            const r = Informe.safeParse((informes ?? {})[otro]);
+            if (!r.success) return false;
+            return bandasDe(expandirTabla(r.data)).some(({ banda: b }) => (b.subinformes ?? []).some((x) => x.informe === id || contiene(x.informe, vistos)));
+          };
+          if (contiene(si.informe, new Set())) p(ds, `El informe ${si.informe} contiene (directa o indirectamente) a este: sería un bucle`);
+        }
+        for (const [k, f] of Object.entries(si.parametros)) revisar(`${ds} › parametros › ${k}`, f, conFilaB ? {} : { campos: false });
+        if (etq && donde.includes("detalle")) p(ds, "En una hoja de etiquetas no se pintan subinformes", "aviso");
+      });
+    }
     for (const { donde, banda } of bandasDe(inf)) {
       const enPagina = donde.endsWith("cabeceraPagina") || donde.endsWith("piePagina");
       const enDetalle = donde.includes("detalle");
@@ -217,6 +258,19 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
           revisar(`${de} › valor`, e.valor, o);
         }
         if (e.tipo === "codigo") revisar(`${de} › valor`, e.valor, o);
+        if (e.tipo === "grafico") {
+          const f = e.fuente ? inf.datos[e.fuente] : undefined;
+          if (e.fuente && !f) p(de, `La fuente ${e.fuente} no existe en «datos»`);
+          const og = e.fuente ? { lista: { tabla: f ? tablaDe(f) : null, padre: !sinFila } } : {};
+          if (!e.fuente && !inf.recorre) p(de, "El gráfico no tiene filas: el informe no recorre ninguna fuente (pon la fuente del gráfico)");
+          if (!e.fuente && enDetalle) p(de, "En el detalle, el gráfico solo ve su fila: ponlo en la cabecera o el pie de un grupo, en el título o en el resumen", "aviso");
+          revisar(`${de} › categoria`, e.categoria, og);
+          e.series.forEach((x, j) => {
+            if (x.calculo !== "cuenta" && !x.valor) p(`${de} › series › ${j}`, `«${x.calculo}» necesita el valor que se acumula`);
+            revisar(`${de} › series › ${j} › valor`, x.valor, og);
+          });
+          if (e.ancho < 30 || e.alto < 20) p(de, "Un gráfico de menos de 30 × 20 mm apenas se lee", "aviso");
+        }
         if (e.tipo === "imagen") {
           if (e.origen === "campo" && !e.valor) p(de, "Una imagen de un campo necesita la fórmula del campo (valor: #FOTO)");
           if (e.origen === "logo" && e.valor) p(de, "La imagen es el logo: la fórmula no se usa (pon origen «campo» para la imagen de un campo)", "aviso");

@@ -5,13 +5,15 @@
  * autocontenido: el impresor no necesita cookie ni red.
  */
 import type { FormatoGenerar } from "../codigos/formatos.js";
-import type { DocumentoLogico, ElementoResuelto } from "./motor.js";
+import type { DocumentoLogico, ElementoResuelto, EspecGrafico } from "./motor.js";
 
 export interface PintoresInforme {
   /** SVG del código. Lanza si el valor no vale para el formato (un EAN con letras, un dígito de control mal). */
   codigo?: (texto: string, formato: FormatoGenerar, textoLegible: boolean) => Promise<string>;
   /** La imagen de un campo objeto como data:image/…;base64, o null si está vacío o no es una imagen. */
   objeto?: (url: string) => Promise<string | null>;
+  /** SVG de un gráfico (ECharts: `svgDeGrafico` con el módulo de cada sitio). */
+  grafico?: (espec: EspecGrafico) => Promise<string>;
 }
 
 /** Tope de lo que se incrusta entre todas las imágenes de campo (caracteres del data:, ≈ bytes × 1,37). */
@@ -21,6 +23,7 @@ export const MAXIMO_IMAGENES_INFORME = 2000;
 
 type Codigo = Extract<ElementoResuelto, { tipo: "codigo" }>;
 type Imagen = Extract<ElementoResuelto, { tipo: "imagen" }>;
+type Grafico = Extract<ElementoResuelto, { tipo: "grafico" }>;
 
 /** Base64 de un texto UTF-8, igual en Node y en el navegador. */
 export function base64Utf8(texto: string): string {
@@ -39,6 +42,7 @@ function elementos(doc: DocumentoLogico): ElementoResuelto[] {
 export async function completarDocumentos(docs: readonly DocumentoLogico[], p: PintoresInforme, concurrencia = 4): Promise<void> {
   const codigos = new Map<string, { docs: Set<DocumentoLogico>; els: Codigo[] }>();
   const imagenes = new Map<string, { docs: Set<DocumentoLogico>; els: Imagen[] }>();
+  const graficos = new Map<string, { docs: Set<DocumentoLogico>; els: Grafico[] }>();
   for (const doc of docs)
     for (const e of elementos(doc)) {
       if (e.tipo === "codigo" && !e.src && p.codigo) {
@@ -47,6 +51,12 @@ export async function completarDocumentos(docs: readonly DocumentoLogico[], p: P
         x.docs.add(doc);
         x.els.push(e);
         codigos.set(k, x);
+      } else if (e.tipo === "grafico" && !e.src && p.grafico) {
+        const k = JSON.stringify(e.espec);
+        const x = graficos.get(k) ?? { docs: new Set(), els: [] };
+        x.docs.add(doc);
+        x.els.push(e);
+        graficos.set(k, x);
       } else if (e.tipo === "imagen" && e.objeto && !e.src) {
         const x = imagenes.get(e.objeto) ?? { docs: new Set(), els: [] };
         x.docs.add(doc);
@@ -66,6 +76,15 @@ export async function completarDocumentos(docs: readonly DocumentoLogico[], p: P
       for (const x of els) x.src = src;
     } catch (err) {
       avisar(ds, `No se pudo generar el código ${e.formato} de «${e.texto.slice(0, 40)}»: ${(err as Error).message}`);
+    }
+  }
+
+  for (const { docs: ds, els } of graficos.values()) {
+    try {
+      const src = `data:image/svg+xml;base64,${base64Utf8(await p.grafico!(els[0]!.espec))}`;
+      for (const x of els) x.src = src;
+    } catch (err) {
+      avisar(ds, `No se pudo dibujar el gráfico «${els[0]!.espec.titulo ?? ""}»: ${(err as Error).message}`);
     }
   }
 

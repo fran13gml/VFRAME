@@ -429,3 +429,11 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - `completarDocumentos` y `PintoresInforme`; `etiquetasDeTabla` y `PLANTILLAS_ETIQUETAS`.
 - Documento lógico: `etiquetas`, `marcaAgua` y los elementos resueltos `codigo` e `imagen.objeto`.
 - **Migración:** ninguna. Todo lo que ya había valida igual.
+
+## 0.5 — 2027-01-02 (menor) — Gráficos, tablas cruzadas y subinformes
+
+**Añadido**
+- Elemento de informe `grafico` (grafico, fuente, categoria, series[], orden, maximo, titulo, leyenda, etiquetas, formato).
+- `BandaInforme.cruzadas[]` (TablaCruzada) y `BandaInforme.subinformes[]` (SubInforme: informe, parametros, sangria, separacion).
+- `EntornoInforme.subinformes`, `profundidad` y `cadena`; `DocumentoLogico.pendientes`; `pivotar`, `opcionGrafico`, `svgDeGrafico`, `PintoresInforme.grafico`.
+- **Migración:** ninguna.
