@@ -34,6 +34,25 @@ docker compose up -d
    Se leen en cada petición: no hace falta reiniciar.
 4. Abre `https://<subdominio>`: el primer acceso tarda unos segundos (Caddy pide su certificado).
 
+## 4. PDF de los informes (opcional): el impresor
+
+Sin impresor, los informes se ven e imprimen desde el navegador (también «Guardar como PDF»). Con él, el servidor
+hace el PDF: el botón «PDF» del informe, el comando «Informe de la app» con destino PDF y los lotes (un albarán por
+pedido seleccionado, todos en un PDF).
+
+1. En el `.env`, quita el `#` de estas dos líneas:
+   ```
+   COMPOSE_PROFILES=impresor
+   IMPRESOR=http://impresor:3000
+   ```
+2. `docker compose up -d` (la primera vez baja la imagen, unos 480 MB).
+
+**Qué pasa por dentro:**
+- **Perfiles de Compose (`profiles`):** un servicio con perfil solo arranca si su perfil está en `COMPOSE_PROFILES`. Así el impresor va en el mismo fichero, pero no ocupa memoria si no lo quieres.
+- **Cómo hace el PDF:** el impresor es Gotenberg, un Chromium sin pantalla con una API. El agente le pide «imprime esta página mía» con un **pase de un solo uso** que dura 2 minutos y vale solo para ese informe con esos parámetros. Chromium abre la página, espera a que el paginador termine y la imprime con el tamaño de papel del informe.
+- **Red interna (`internal: true`):** el impresor está en una red de Docker sin salida a internet, y solo llega al agente. Además, su lista de direcciones permitidas (`--chromium-allow-list`) solo deja abrir páginas del agente. Los datos del informe no salen de este servidor.
+- **Memoria:** Chromium necesita hasta 1 GB (`mem_limit`). En un servidor justo, mejor sin impresor.
+
 ## Comprobar
 
 ```bash

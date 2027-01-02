@@ -154,6 +154,15 @@ Sin correo todo funciona: las invitaciones y las contraseñas nuevas son enlaces
 
 **Qué viaja por Brevo:** emails y nombres de tu equipo, enlaces de un solo uso y números de incidencia. **Nunca** lo que escribe un cliente en «Ayuda».
 
+## 9. PDF de los informes (opcional): el impresor
+
+Lo mismo que en el agente (`despliegue/agente/README.md` §4), para el runtime «app» de este servidor:
+
+1. En el `.env`, activa `COMPOSE_PROFILES=impresor` e `IMPRESOR=http://impresor:3000`.
+2. Ejecuta `docker compose up -d`.
+
+El impresor vive en la red interna `impresion`, sin salida a internet, y solo puede abrir páginas del runtime «app».
+
 ## Actualizar
 
 ```bash

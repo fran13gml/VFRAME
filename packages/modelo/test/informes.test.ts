@@ -16,6 +16,9 @@ import {
   type DatosInforme,
   type InstanciaBanda,
   type MedirTexto,
+  tablaDeDocumento,
+  csvDeTabla,
+  xlsxDeTabla,
 } from "../src/index.js";
 import type { EsquemaLock } from "@velneo-builder/conector";
 
@@ -354,5 +357,45 @@ describe("varias fuentes: listas dentro de bandas", () => {
     mal.bandas.titulo = { alto: 5, elementos: [], listas: [{ id: "suelta", fuente: "lineas", tabla: { columnas: [{ titulo: "a", valor: "#ART" }] } }] };
     const ps = validarInformes({ mal }, null, []).map((x) => x.mensaje);
     for (const e of ["no tiene fila en curso", "padre.CAMPO solo vale", "vinculada (por PED) y sin vincular"]) expect(ps.some((m) => m.includes(e)), e).toBe(true);
+  });
+});
+
+describe("exportar a Excel y CSV", () => {
+  const inf = Informe.parse({
+    nombre: "T",
+    datos: { filas: { tipo: "lista", tabla: "ART_M" } },
+    recorre: "filas",
+    grupos: [{ id: "fam", por: "#FAM", nombre: "Familia" }],
+    tabla: { columnas: [{ titulo: "Artículo", valor: "#NAME" }, { titulo: "Cant.", valor: "#CANT", ancho: 20, formato: { tipo: "numero", decimales: 2 }, total: "suma" }] },
+  });
+
+  it("filas y columnas como se ven, con los números como números", () => {
+    const t = tablaDeDocumento(construirDocumento(inf, lineas));
+    expect(t.columnas).toEqual(["Artículo", "Cant."]);
+    expect(t.filas.map((f) => f.celdas)).toEqual([
+      ["Familia: A"],
+      ["Tornillo", 10],
+      ["Arandela", 5],
+      ["Total Familia", 15],
+      ["Familia: B"],
+      ["Tuerca", 2],
+      ["Perno", 1],
+      ["Total Familia", 3],
+      ["Total", 18],
+    ]);
+  });
+
+  it("CSV con «;», coma decimal, comillas y BOM", () => {
+    const csv = csvDeTabla({ columnas: ["A", "B"], filas: [{ clase: "detalle", celdas: ['Dice "hola"; adiós', 1.5] }] });
+    expect(csv).toBe('\ufeffA;B\r\n"Dice ""hola""; adiós";1,5\r\n');
+  });
+
+  it("un .xlsx que es un zip con la hoja, números sin comillas y textos escapados", () => {
+    const z = xlsxDeTabla({ columnas: ["A"], filas: [{ clase: "detalle", celdas: ["<b>&"] }, { clase: "resumen", celdas: [42] }] }, "Hoja: 1/2");
+    const texto = new TextDecoder().decode(z);
+    expect(z[0]).toBe(0x50); // PK
+    expect(texto).toContain('<sheet name="Hoja  1 2"');
+    expect(texto).toContain("&lt;b&gt;&amp;");
+    expect(texto).toContain('<c r="A3" s="1"><v>42</v></c>');
   });
 });

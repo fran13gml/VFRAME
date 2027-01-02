@@ -316,5 +316,7 @@ describe("migración 0.4 → 0.5: For con condición", () => {
     ]);
     expect(r.log).toContain("abrir /vf-informe/albaran?pedido=7&nota=a+b");
     expect(r.log).toContain("abrir /vf-informe/albaran?_imprimir=1");
+    const lote = await correr([{ cmd: "informeApp", informe: "albaran", parametros: { pedido: "listNew(1, 2, 3)" }, destino: "pdf" }]);
+    expect(lote.log).toContain("abrir /api/vf-informe/albaran?pedido=1&pedido=2&pedido=3&formato=pdf&descargar=1");
   });
 });

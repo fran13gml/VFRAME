@@ -4,9 +4,11 @@
  * recorre se lee entero hasta `limiteFilas`. Las fórmulas de las fuentes solo ven param, usuario y la sesión.
  */
 import "server-only";
-import { camposDeInforme, evaluarValor, expandirTabla, listasDe, type FuenteInforme, esLista, esObjeto, comoValor, type ContextoValores, type DatosInforme, type Informe, type ParametroInforme } from "@velneo-builder/modelo";
+import { camposDeInforme, construirDocumento, evaluarValor, expandirTabla, listasDe, type DocumentoLogico, type FuenteInforme, esLista, esObjeto, comoValor, type ContextoValores, type DatosInforme, type Informe, type ParametroInforme } from "@velneo-builder/modelo";
 import type { Filtro, Registro } from "@velneo-builder/conector";
 import { mensajeError } from "./errores";
+import type { SesionActual } from "./sesion";
+import { temaDe } from "./tema";
 import type { AppEnEjecucion } from "./app";
 import { filtroDe } from "./datos";
 import { nuevaCacheMaestros, resolverMaestros } from "./maestros";
@@ -209,4 +211,47 @@ export async function datosDeInforme(app: AppEnEjecucion, informe: Informe, ctx:
     primero[id] = error ? { error } : { filas, recortado: lista.length > MAXIMO_VINCULOS };
   }
   return primero;
+}
+
+// ---------------------------------------------------------------- documentos (uno o un lote)
+
+/** Tope de documentos de un lote. */
+export const LIMITE_LOTE = 200;
+
+export type ConsultaInforme = Record<string, string | string[] | undefined>;
+
+export type Documentos =
+  | { ok: true; documentos: DocumentoLogico[]; lote: { parametro: string; valores: string[] } | null }
+  | { ok: false; parametros: ParametrosInforme; error?: string };
+
+/**
+ * Los documentos lógicos de un informe para esta consulta. Un parámetro con varios valores (?pedido=1&pedido=2)
+ * es un LOTE: un documento por valor (los demás parámetros, iguales para todos). Solo un parámetro puede repetirse.
+ */
+export async function documentosDeInforme(app: AppEnEjecucion, informe: Informe, sesion: SesionActual, sp: ConsultaInforme): Promise<Documentos> {
+  const usuario = { rol: sesion.usuario.rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre };
+  const base: ContextoValores & { usuario: { rol: string } } = { usuario, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria };
+  const declarados = Object.keys(informe.parametros);
+  const simples: Record<string, string> = {};
+  let lote: { parametro: string; valores: string[] } | null = null;
+  for (const k of declarados) {
+    const v = sp[k];
+    if (Array.isArray(v) && v.length > 1) {
+      if (lote) return { ok: false, parametros: parametrosDe(informe, simples, base), error: `Solo un parámetro puede llevar varios valores (${lote.parametro} y ${k})` };
+      lote = { parametro: k, valores: v.slice(0, LIMITE_LOTE) };
+    } else if (v !== undefined) simples[k] = Array.isArray(v) ? (v[0] ?? "") : v;
+  }
+  const juegos = lote ? lote.valores.map((x) => ({ ...simples, [lote!.parametro]: x })) : [simples];
+  const logo = temaDe(app).logo;
+  const documentos: DocumentoLogico[] = [];
+  for (const q of juegos) {
+    const prm = parametrosDe(informe, q, base);
+    if (prm.faltan.length || Object.keys(prm.errores).length) return { ok: false, parametros: prm };
+    const ctx = { ...base, param: prm.valores };
+    const datos = await datosDeInforme(app, informe, ctx);
+    const doc = construirDocumento(informe, datos, { parametros: prm.valores, sesion: sesion.variables, usuario, zonaHoraria: app.app.zonaHoraria, logo: logo ? `/api/recurso/${logo}` : null });
+    documentos.push(doc);
+  }
+  if (lote && Array.isArray(sp[lote.parametro]) && (sp[lote.parametro] as string[]).length > LIMITE_LOTE) documentos[0]!.avisos.unshift(`El lote tiene más de ${LIMITE_LOTE} documentos: se sacan los ${LIMITE_LOTE} primeros`);
+  return { ok: true, documentos, lote };
 }

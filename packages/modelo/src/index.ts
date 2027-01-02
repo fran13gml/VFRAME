@@ -57,3 +57,4 @@ export * from "./diario.js";
 export * from "./historial.js";
 export * from "./propuestas.js";
 export * from "./informes/index.js";
+export * from "./zip.js";

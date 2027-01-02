@@ -5,6 +5,32 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Informes I2: PDF en el servidor, Excel y CSV, lotes
+
+- **Impresor:** Gotenberg (Chromium) al lado del runtime o del agente. Se usa su ruta de **URL**: abre la propia página `/vf-informe`, con el mismo paginador que en pantalla, espera a `window.vfInformeListo` y la imprime con el `@page` del informe.
+- **Pase de impresión** (`lib/impresion.ts`): el impresor no tiene la cookie del usuario. El servidor le da un pase:
+  - de un solo uso y con 2 minutos de vida;
+  - atado a la app, al informe y a la consulta exacta;
+  - con la sesión (rol y variables) de quien lo pidió;
+  - en memoria, guardando solo su SHA-256.
+  
+  En el agente, el impresor repite `X-Forwarded-Host` para que el agente sepa de qué app es.
+- **`/api/vf-informe/<id>?formato=pdf|xlsx|csv`**: sesión y rol como en la página. Sin impresor, el PDF da 503 y el informe se imprime desde el navegador.
+- **Excel y CSV** (`informes/exportar.ts`) salen del documento lógico: los mismos grupos, totales y listas, en las columnas de la cabecera. Los números van como números (se guarda el valor sin formatear).
+  - El .xlsx se escribe con el ZIP propio, que pasa del editor al modelo: sin dependencias.
+  - El CSV va con «;», coma decimal y BOM.
+- **Lotes:** un parámetro con varios valores (`?pedido=1&pedido=2`) saca un documento por valor, cada uno con su «Página X de Y», en una sola vista o en un solo PDF (hasta 200). En el comando, un parámetro que da una lista (la selección de una rejilla) es un lote.
+- **Comando «Informe de la app»:** destinos nuevos PDF, Excel y CSV. El visor tiene los botones PDF (si hay impresor), Excel y CSV.
+- **Despliegue:**
+  - servicio `impresor` opcional (perfil de Compose `impresor`) en el agente y en la nube;
+  - va en una red `internal` **sin salida a internet** y con `--chromium-allow-list` solo hacia el runtime;
+  - README con la explicación de los perfiles y las redes internas.
+- **Pruebas:**
+  - un impresor de mentira con el Chromium de Playwright implementa la misma ruta de Gotenberg: rechaza las URL no permitidas y no deja cargar nada de fuera;
+  - e2e: PDF A4 de 1 página, pase gastado, Excel, CSV y lote;
+  - unitarias de pases y exportación.
+- **[VALIDAR] en el servidor con el Gotenberg real:** el nombre de la opción `--chromium-allow-list` y que `waitForExpression` espera al paginador.
+
 ## 2027-01-01 · Informes con varias fuentes: listas dentro de bandas
 
 - **Lo pidió Frankie:** un informe puede tener más de un origen de datos. Ya podía leer varias fuentes, pero el detalle solo recorría una; las demás, solo como registro (`datos.X.CAMPO`).

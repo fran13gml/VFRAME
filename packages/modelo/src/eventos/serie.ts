@@ -578,22 +578,24 @@ definirComando({
   alias: ["Ver informe", "Informe de Velella"],
   velneo: null,
   carpeta: NAVEGACION,
-  descripcion: "Abre un informe de la app (pestaña «Informes») en otra pestaña con sus parámetros: para verlo o con el diálogo de imprimir ya abierto (también sirve para guardar en PDF). Para un informe de vReport hecho en Velneo, «Imprimir informe».",
+  descripcion: "Abre un informe de la app (pestaña «Informes») con sus parámetros: para verlo, con el diálogo de imprimir ya abierto, o lo descarga en PDF, Excel o CSV. Un parámetro que da una lista (la selección de una rejilla) saca un documento por valor: un lote en un solo PDF. Para un informe de vReport hecho en Velneo, «Imprimir informe».",
   parametros: z.object({
     informe: prop.informe({ etiqueta: "Informe", requerida: true }),
     parametros: prop.parametrosInforme({ etiqueta: "Parámetros", propInforme: "informe" }),
-    destino: prop.opciones({ etiqueta: "Destino", opciones: ["ver", "imprimir"] as const, etiquetas: { ver: "Verlo", imprimir: "Imprimir (o guardar en PDF)" }, defecto: "ver" }),
+    destino: prop.opciones({ etiqueta: "Destino", opciones: ["ver", "imprimir", "pdf", "excel", "csv"] as const, etiquetas: { ver: "Verlo", imprimir: "Imprimir (diálogo del navegador)", pdf: "Descargar PDF (necesita el impresor)", excel: "Descargar Excel", csv: "Descargar CSV" }, defecto: "ver" }),
   }),
   subramas: [{ clave: "siError", etiqueta: "Si falla" }],
   corre: "navegador",
   implementacion: "vf.nav.abrirUrl",
   texto: (i, e) => {
     const ps = Object.entries((i.parametros as Record<string, unknown>) ?? {}).map(([k, v]) => `${k} = ${e.f(v)}`);
-    return `Informe de la app ( ${s(i, "informe") || "…"}${ps.length ? `, ${ps.join(", ")}` : ""}${i.destino === "imprimir" ? ", imprimir" : ""} )`;
+    return `Informe de la app ( ${s(i, "informe") || "…"}${ps.length ? `, ${ps.join(", ")}` : ""}${i.destino && i.destino !== "ver" ? `, ${String(i.destino)}` : ""} )`;
   },
   ts: (i, e) => {
     const ps = Object.entries((i.parametros as Record<string, unknown>) ?? {}).map(([k, v]) => `${JSON.stringify(k)}: String(${e.f(v)})`);
-    return `vf.nav.abrirUrl("/vf-informe/${s(i, "informe")}?" + new URLSearchParams({ ${[...ps, ...(i.destino === "imprimir" ? ['"_imprimir": "1"'] : [])].join(", ")} }), true);`;
+    const formato = { pdf: "pdf", excel: "xlsx", csv: "csv" }[String(i.destino) as "pdf"];
+    const extra = i.destino === "imprimir" ? ['"_imprimir": "1"'] : formato ? [`"formato": "${formato}"`, '"descargar": "1"'] : [];
+    return `vf.nav.abrirUrl("${formato ? "/api/vf-informe/" : "/vf-informe/"}${s(i, "informe")}?" + new URLSearchParams({ ${[...ps, ...extra].join(", ")} }), true);`;
   },
 });
 

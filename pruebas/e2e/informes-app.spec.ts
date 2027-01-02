@@ -1,4 +1,5 @@
 import { EDITOR, RUNTIME, expect, peticionesVelneo, reiniciarVelneo, test } from "./apoyo";
+import { URL_IMPRESOR } from "./rutas.mjs";
 
 /** Informes de la app (INFORMES-DISENO.md, I1): parámetros, grupos con maestro, totales, paginador y la pestaña del editor. */
 test.describe("informes de la app", () => {
@@ -77,6 +78,55 @@ test.describe("informes de la app", () => {
     // La vinculada sin filtros propios se pide por familia (no la tabla entera).
     const lecturas = (await peticionesVelneo()).filter((x) => x.metodo === "GET" && x.ruta.includes("ART_M/records"));
     expect(lecturas.some((x) => decodeURIComponent(x.ruta).includes("filter[FAM]"))).toBe(true);
+  });
+
+  test("PDF en el servidor con el impresor: pase de un solo uso, tamaño de la página del informe", async ({ page, request }) => {
+    const r = await request.get(`${RUNTIME}/api/vf-informe/articulos?minimo=1&formato=pdf&descargar=1`);
+    expect(r.status()).toBe(200);
+    expect(r.headers()["content-type"]).toBe("application/pdf");
+    expect(r.headers()["content-disposition"]).toContain("attachment");
+    expect(r.headers()["content-disposition"]).toContain(encodeURIComponent("Artículos por familia.pdf"));
+    const pdf = await r.body();
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+    // A4 vertical (595 × 842 puntos): el tamaño lo pone el @page del informe.
+    const caja = /\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(pdf.toString("latin1"));
+    expect(caja).not.toBeNull();
+    expect(Math.abs(Number(caja![3]) - 595.3)).toBeLessThan(2);
+    expect(Math.abs(Number(caja![4]) - 841.9)).toBeLessThan(2);
+
+    // El impresor abrió la página del informe con un pase y esperó al paginador.
+    const pedido = ((await (await fetch(`${URL_IMPRESOR}/__impresor`)).json()) as { url: string; espera: string }[]).at(-1)!;
+    expect(pedido.url).toMatch(/\/vf-informe\/articulos\?minimo=1&_vf_impresion=[A-Za-z0-9_-]{43}$/);
+    expect(pedido.espera).toBe("window.vfInformeListo === true");
+    // El pase ya está gastado: no vale para nadie más.
+    await page.goto(pedido.url.replace(/^http:\/\/127\.0\.0\.1:\d+/, RUNTIME));
+    await expect(page.getByText("El pase de impresión no vale")).toBeVisible();
+  });
+
+  test("Excel y CSV con los mismos grupos y totales; lote de documentos", async ({ page, request }) => {
+    const csv = await request.get(`${RUNTIME}/api/vf-informe/articulos?minimo=1&formato=csv`);
+    expect(csv.headers()["content-type"]).toContain("text/csv");
+    const lineas = (await csv.text()).replace(/^\ufeff/, "").trim().split("\r\n");
+    expect(lineas[0]).toBe("Código;Artículo;PVP");
+    expect(lineas).toEqual(expect.arrayContaining(["Familia General", "1;Artículo Ejemplo;100", "Total Familia;;100", "Total;;170"]));
+    const xlsx = await request.get(`${RUNTIME}/api/vf-informe/articulos?minimo=1&formato=xlsx`);
+    const cuerpo = await xlsx.body();
+    expect(cuerpo.subarray(0, 2).toString()).toBe("PK");
+    expect(cuerpo.toString("utf8")).toContain("<v>170</v>");
+    // Parámetros que no valen: 400 con el motivo.
+    expect((await request.get(`${RUNTIME}/api/vf-informe/articulos?minimo=abc&formato=csv`)).status()).toBe(400);
+    expect((await request.get(`${RUNTIME}/api/vf-informe/articulos?minimo=1&formato=doc`)).status()).toBe(400);
+
+    // Lote: un documento por valor del parámetro, cada uno con su «Página X de Y».
+    await page.goto(`${RUNTIME}/vf-informe/articulos?minimo=1&minimo=3`);
+    const informe = page.locator(".vf-informe");
+    await expect(informe).toHaveAttribute("data-documentos", "2");
+    await expect(informe).toHaveAttribute("data-paginas", "2");
+    await expect(informe.locator(".vf-inf-pagina").nth(0)).toContainText("170,00");
+    await expect(informe.locator(".vf-inf-pagina").nth(1)).toContainText("Página 1 de 1");
+    await expect(informe.locator(".vf-inf-pagina").nth(1)).not.toContainText("Familia General");
+    await expect(page.getByRole("link", { name: "PDF" })).toBeVisible();
   });
 
   test("un informe que no existe da 404", async ({ page }) => {

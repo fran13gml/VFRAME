@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { crearZip } from "../../packages/editor/lib/zip";
+import { crearZip } from "../../packages/modelo/src/zip";
 // @ts-expect-error módulo .mjs sin tipos
 import { CARPETA_AGENTE, HOST_AGENTE, URL_AGENTE, CLAVE_SIMULADOR, CORREOS, DATOS, TOKEN_PRODUCCION, URL_EDITOR, URL_PRODUCCION, URL_VISTA } from "./rutas.mjs";
 

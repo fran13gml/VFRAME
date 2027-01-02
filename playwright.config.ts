@@ -6,7 +6,7 @@
  */
 import { defineConfig, devices } from "@playwright/test";
 // @ts-expect-error módulo .mjs sin tipos
-import { CARPETA_APPS, CARPETA_PREFERENCIAS, CARPETA_AUDITORIA, CARPETA_PUBLICADAS, CLAVE_SIMULADOR, FIRMA_PUBLICA, PUERTO_EDITOR, PUERTO_PRODUCCION, PUERTO_RUNTIME, PUERTO_SIMULADOR, TOKEN_PUBLICAR, URL_EDITOR, URL_PRODUCCION, URL_RUNTIME, URL_SIMULADOR } from "./pruebas/e2e/rutas.mjs";
+import { CARPETA_APPS, CARPETA_PREFERENCIAS, CARPETA_AUDITORIA, CARPETA_PUBLICADAS, CLAVE_SIMULADOR, FIRMA_PUBLICA, PUERTO_EDITOR, PUERTO_PRODUCCION, PUERTO_RUNTIME, PUERTO_IMPRESOR, PUERTO_SIMULADOR, TOKEN_PUBLICAR, URL_IMPRESOR, URL_EDITOR, URL_PRODUCCION, URL_RUNTIME, URL_SIMULADOR } from "./pruebas/e2e/rutas.mjs";
 
 const ci = !!process.env.CI;
 const reutilizar = !ci && process.env.VFRAME_E2E_REUTILIZAR === "1";
@@ -37,6 +37,14 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
+      // Impresor de pruebas: Gotenberg de mentira con el Chromium de Playwright (solo deja abrir el runtime).
+      command: `node pruebas/impresor/impresor-falso.mjs`,
+      url: `${URL_IMPRESOR}/health`,
+      env: { IMPRESOR_PUERTO: String(PUERTO_IMPRESOR), IMPRESOR_PERMITIDO: `^http://127\\.0\\.0\\.1:${PUERTO_RUNTIME}/`, IMPRESOR_SILENCIO: "1" },
+      reuseExistingServer: reutilizar,
+      timeout: 30_000,
+    },
+    {
       command: `npx next dev -H 127.0.0.1 -p ${PUERTO_RUNTIME}`,
       cwd: "packages/runtime",
       url: `${URL_RUNTIME}/api/salud`,
@@ -51,6 +59,8 @@ export default defineConfig({
         // Plazos cortos para que las pruebas de Velneo lento o caído no tarden.
         VFRAME_PLAZO_PAGINA_MS: "3000",
         VFRAME_CORTACIRCUITOS_ESPERA_MS: "1500",
+        VFRAME_IMPRESOR: URL_IMPRESOR,
+        VFRAME_URL_IMPRESION: URL_RUNTIME,
       },
       reuseExistingServer: reutilizar,
       timeout: 180_000,

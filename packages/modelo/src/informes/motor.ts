@@ -41,7 +41,7 @@ interface BaseResuelto {
 }
 export type ElementoResuelto = BaseResuelto &
   (
-    | { tipo: "texto"; texto: string; crecer: boolean }
+    | { tipo: "texto"; texto: string; crecer: boolean; /** Número sin formatear (para el Excel). */ crudo?: number }
     | { tipo: "marcador"; marcador: Marcador }
     | { tipo: "linea"; grosor: number; color: string; trazo: "continuo" | "discontinuo" | "punteado" }
     | { tipo: "rectangulo"; grosor: number; color: string; relleno: string | null; radio: number }
@@ -271,8 +271,10 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
             else elementos.push({ ...base, tipo: "marcador", marcador: { clase: "variable", variable: v, ...(e.formato ? { formato: e.formato } : {}) } });
             continue;
           }
-          const texto = e.valor !== undefined ? formatearValor(comoValor(ev(e.valor, registro, c.vars, c.grupo, linea, padre)), e.formato) : (e.texto ?? "");
-          elementos.push({ ...base, tipo: "texto", texto, crecer: !!e.crecer });
+          const bruto = e.valor !== undefined ? comoValor(ev(e.valor, registro, c.vars, c.grupo, linea, padre)) : null;
+          const texto = e.valor !== undefined ? formatearValor(bruto, e.formato) : (e.texto ?? "");
+          const numerico = typeof bruto === "number" && Number.isFinite(bruto) && (!e.formato || ["numero", "moneda", "porcentaje"].includes(e.formato.tipo));
+          elementos.push({ ...base, tipo: "texto", texto, crecer: !!e.crecer, ...(numerico ? { crudo: bruto } : {}) });
           break;
         }
         case "numeroPagina":

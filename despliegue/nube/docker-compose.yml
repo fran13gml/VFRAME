@@ -99,6 +99,9 @@ services:
       VFRAME_AUDITORIA: /srv/vframe/auditoria
       VFRAME_SESIONES: /srv/vframe/sesiones
       VFRAME_ORIGENES_PERMITIDOS: app.${DOMINIO}
+      # Impresor (PDF de los informes en el servidor). Vacío: los informes se imprimen desde el navegador.
+      VFRAME_IMPRESOR: ${IMPRESOR:-}
+      VFRAME_URL_IMPRESION: http://app:3000
     volumes:
       # Versiones publicadas, sesiones, preferencias y auditoría.
       - app-datos:/srv/vframe
@@ -110,6 +113,24 @@ services:
     cpus: 1.0
     expose:
       - "3000"
+    networks:
+      - default
+      - impresion
+
+  # Impresor (opcional): Gotenberg con Chromium. Se enciende con COMPOSE_PROFILES=impresor e IMPRESOR en el .env.
+  # Vive en una red SIN salida a internet (impresion, internal) y solo puede abrir páginas del runtime «app».
+  impresor:
+    image: gotenberg/gotenberg:8-chromium
+    profiles: ["impresor"]
+    restart: unless-stopped
+    command:
+      - gotenberg
+      - --api-timeout=90s
+      - --chromium-allow-list=^http://app:3000/.*
+    networks:
+      - impresion
+    mem_limit: 1g
+    cpus: 1.0
 
   caddy:
     image: caddy:2
@@ -130,6 +151,12 @@ services:
       - editor
       - vista
       - app
+
+networks:
+  default:
+  # Sin salida: el impresor solo habla con el runtime «app».
+  impresion:
+    internal: true
 
 volumes:
   pg-datos:

@@ -32,10 +32,26 @@ function medidorDom(): { medir: MedirTexto; quitar: () => void } {
   return { medir, quitar: () => caja.remove() };
 }
 
-export function VisorInforme({ titulo, documento, imprimir, volver }: { titulo: string; documento: DocumentoLogico; imprimir: boolean; volver: string | null }) {
+declare global {
+  interface Window {
+    /** El impresor (Chromium) espera a esto para imprimir. */
+    vfInformeListo?: boolean;
+  }
+}
+
+export interface DescargasInforme {
+  /** Sin impresor en el servidor, null: se imprime desde el navegador. */
+  pdf: string | null;
+  excel: string;
+  csv: string;
+}
+
+export function VisorInforme(p: { titulo: string; documentos: DocumentoLogico[]; imprimir: boolean; volver: string | null; impresion?: boolean; descargas?: DescargasInforme }) {
+  const { titulo, documentos, imprimir, volver, impresion, descargas } = p;
+  const documento = documentos[0]!;
   const [html, setHtml] = useState<string | null>(null);
   const [paginas, setPaginas] = useState(0);
-  const [avisos, setAvisos] = useState<string[]>(documento.avisos);
+  const [avisos, setAvisos] = useState<string[]>(() => [...new Set(documentos.flatMap((d) => d.avisos))]);
   const impreso = useRef(false);
 
   useEffect(() => {
@@ -44,11 +60,12 @@ export function VisorInforme({ titulo, documento, imprimir, volver }: { titulo: 
       await document.fonts?.ready;
       const m = medidorDom();
       try {
-        const r = paginar(documento, m.medir);
+        // Un lote: cada documento se pagina por su cuenta («Página 1 de 2» de cada albarán) y van seguidos.
+        const rs = documentos.map((d) => paginar(d, m.medir));
         if (!vivo) return;
-        setHtml(htmlPaginas(r.paginas, documento.pagina, FUENTES));
-        setPaginas(r.paginas.length);
-        setAvisos([...documento.avisos, ...r.avisos]);
+        setHtml(rs.map((r, i) => htmlPaginas(r.paginas, documentos[i]!.pagina, FUENTES)).join("\n"));
+        setPaginas(rs.reduce((n, r) => n + r.paginas.length, 0));
+        setAvisos([...new Set([...documentos.flatMap((d) => d.avisos), ...rs.flatMap((r) => r.avisos)])]);
       } finally {
         m.quitar();
       }
@@ -56,17 +73,21 @@ export function VisorInforme({ titulo, documento, imprimir, volver }: { titulo: 
     return () => {
       vivo = false;
     };
-  }, [documento]);
+  }, [documentos]);
 
   useEffect(() => {
-    if (html && imprimir && !impreso.current) {
+    if (html) window.vfInformeListo = true;
+  }, [html]);
+
+  useEffect(() => {
+    if (html && imprimir && !impresion && !impreso.current) {
       impreso.current = true;
       setTimeout(() => window.print(), 50);
     }
   }, [html, imprimir]);
 
   return (
-    <div className="vf-informe" data-paginas={html ? paginas : undefined}>
+    <div className={`vf-informe${impresion ? " vf-informe-impresion" : ""}`} data-paginas={html ? paginas : undefined} data-documentos={documentos.length}>
       <style>{`${cssInforme(documento.pagina.ancho, documento.pagina.alto)}
 .vf-informe{background:#e8ebef;min-height:100vh;padding-bottom:2rem}
 .vf-informe-barra{position:sticky;top:0;z-index:5;display:flex;gap:.75rem;align-items:center;padding:.6rem 1rem;background:var(--superficie,#fff);border-bottom:1px solid var(--borde,#d6dbe1);font-size:.9rem}
@@ -74,6 +95,7 @@ export function VisorInforme({ titulo, documento, imprimir, volver }: { titulo: 
 .vf-informe-paginas{display:flex;flex-direction:column;align-items:center;gap:1rem;padding-top:1rem}
 .vf-informe-paginas .vf-inf-pagina{box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .vf-informe-avisos{max-width:60rem;margin:.75rem auto 0;padding:0 1rem}
+.vf-informe-impresion{background:none;padding:0}.vf-informe-impresion .vf-informe-barra,.vf-informe-impresion .vf-informe-avisos{display:none!important}body:has(.vf-informe-impresion) .vf-ayuda-boton{display:none!important}.vf-informe-impresion .vf-informe-paginas{display:block;padding:0}.vf-informe-impresion .vf-inf-pagina{box-shadow:none}
 @media print{.vf-informe-barra,.vf-informe-avisos,.vf-ayuda,.vf-ayuda-boton{display:none!important}.vf-informe{background:none;padding:0}.vf-informe-paginas{display:block;padding:0}body{margin:0}}`}</style>
       <div className="vf-informe-barra" role="toolbar" aria-label="Informe">
         {volver && (
@@ -82,7 +104,25 @@ export function VisorInforme({ titulo, documento, imprimir, volver }: { titulo: 
           </a>
         )}
         <h1>{titulo}</h1>
-        <span aria-live="polite">{html ? (paginas === 1 ? "1 página" : `${paginas} páginas`) : "Preparando…"}</span>
+        <span aria-live="polite">
+          {html ? (paginas === 1 ? "1 página" : `${paginas} páginas`) : "Preparando…"}
+          {documentos.length > 1 ? ` · ${documentos.length} documentos` : ""}
+        </span>
+        {descargas?.pdf && (
+          <a className="boton" href={descargas.pdf} download>
+            PDF
+          </a>
+        )}
+        {descargas && (
+          <>
+            <a className="boton" href={descargas.excel} download>
+              Excel
+            </a>
+            <a className="boton" href={descargas.csv} download>
+              CSV
+            </a>
+          </>
+        )}
         <button type="button" className="boton boton-primario" disabled={!html} onClick={() => window.print()}>
           Imprimir
         </button>

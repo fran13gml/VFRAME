@@ -15,6 +15,9 @@ services:
       VFRAME_PUBLICADAS: ""
       VFRAME_NUBE: ${NUBE:?falta NUBE en .env}
       VFRAME_AGENTE_CADA: ${CADA:-30}
+      # Impresor (PDF de los informes en el servidor). Vacío: los informes se imprimen desde el navegador.
+      VFRAME_IMPRESOR: ${IMPRESOR:-}
+      VFRAME_URL_IMPRESION: http://agente:3000
     # La carpeta del agente, a la vista del administrador: apps/<app>/.env son las claves de Velneo de producción.
     volumes:
       - ./datos:/srv/vframe
@@ -25,6 +28,24 @@ services:
     cpus: 1.5
     expose:
       - "3000"
+    networks:
+      - default
+      - impresion
+
+  # Impresor (opcional): Gotenberg con Chromium. Se enciende con COMPOSE_PROFILES=impresor e IMPRESOR en el .env.
+  # Vive en una red SIN salida a internet (impresion, internal) y solo puede abrir páginas del agente.
+  impresor:
+    image: gotenberg/gotenberg:8-chromium
+    profiles: ["impresor"]
+    restart: unless-stopped
+    command:
+      - gotenberg
+      - --api-timeout=90s
+      - --chromium-allow-list=^http://agente:3000/.*
+    networks:
+      - impresion
+    mem_limit: 1g
+    cpus: 1.0
 
   caddy:
     image: caddy:2
@@ -41,6 +62,12 @@ services:
       - caddy-datos:/data
       - caddy-config:/config
     mem_limit: 256m
+
+networks:
+  default:
+  # Sin salida: el impresor solo habla con el agente.
+  impresion:
+    internal: true
 
 volumes:
   caddy-datos:

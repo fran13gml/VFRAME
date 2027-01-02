@@ -400,3 +400,11 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - Raíz de fórmula `padre` (la fila de la banda, dentro de una lista).
 - `piezasTabla`, `anchoUtil`, `listasDe`, `ESTILOS_TABLA`; `bandasDe` dice si cada banda tiene fila (`conFila`).
 - **Migración:** ninguna.
+
+## 0.5 — 2027-01-02 (menor) — Informes: exportar, lotes
+
+**Añadido**
+- `tablaDeDocumento`, `csvDeTabla`, `xlsxDeTabla` (informes/exportar.ts); `crearZip` y `crc32` pasan al modelo.
+- El elemento de texto resuelto lleva `crudo` (el número sin formatear).
+- Comando `informeApp`: destinos `pdf`, `excel` y `csv`; un parámetro que da una lista es un lote.
+- **Migración:** ninguna.

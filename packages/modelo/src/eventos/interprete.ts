@@ -760,10 +760,22 @@ async function uno(
       a.abrirUrl(texto(i.url, m, e), i.nuevaPestana !== false);
       return;
     case "informeApp": {
-      const q = new URLSearchParams(Object.entries((i.parametros as Record<string, unknown>) ?? {}).map(([k, v]): [string, string] => [k, texto(v, m, e)]));
-      if (i.destino === "imprimir") q.set("_imprimir", "1");
+      // Un parámetro que da una lista (la selección de una rejilla, p. ej.) es un LOTE: un documento por valor.
+      const q = new URLSearchParams();
+      for (const [k, v] of Object.entries((i.parametros as Record<string, unknown>) ?? {})) {
+        const x = valor(v, m, e);
+        if (Array.isArray(x)) for (const y of x) q.append(k, aTexto(y));
+        else q.append(k, aTexto(x));
+      }
+      const destino = s("destino") || "ver";
+      if (destino === "imprimir") q.set("_imprimir", "1");
+      const formato = { pdf: "pdf", excel: "xlsx", csv: "csv" }[destino as "pdf"];
+      if (formato) {
+        q.set("formato", formato);
+        q.set("descargar", "1");
+      }
       const qs = q.toString();
-      a.abrirUrl(`/vf-informe/${encodeURIComponent(s("informe"))}${qs ? `?${qs}` : ""}`, true);
+      a.abrirUrl(`${formato ? "/api/vf-informe/" : "/vf-informe/"}${encodeURIComponent(s("informe"))}${qs ? `?${qs}` : ""}`, true);
       return;
     }
     case "copiar":
