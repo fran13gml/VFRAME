@@ -259,4 +259,61 @@ test.describe("informes de la app", () => {
     await page.keyboard.press("Control+z");
     await expect(dis.locator(".disenador-lista")).toContainText("FAM = #ID");
   });
+  test("IA de informes: nuevo con IA (corrige un campo que no existe), cambio en el abierto, pregunta; asistentes de fichas y documento", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Informes/ }).click();
+    const vista = page.getByRole("region", { name: "Informes" });
+
+    // Nuevo con IA: la primera propuesta usa un campo que no existe; el juez se lo devuelve y la IA lo corrige.
+    await vista.getByLabel("Tipo del nuevo informe").selectOption("ia");
+    const nuevo = vista.getByRole("region", { name: "Describe el informe nuevo" });
+    await nuevo.getByLabel("Describe el informe nuevo").fill("listado de artículos, aunque lo pida mal");
+    await nuevo.getByRole("button", { name: "Pedir a la IA" }).click();
+    await expect(nuevo.locator(".informe-ia-explicacion")).toHaveText("Corregido: el precio es #PVP.");
+    await expect(nuevo.locator(".informe-vista .vf-inf-pagina").first()).toContainText("Listado de artículos");
+    await nuevo.getByRole("button", { name: "Aceptar la propuesta" }).click();
+    await expect(vista.getByLabel("Nombre del informe")).toHaveValue("Listado de artículos (IA)");
+
+    // Un cambio en el abierto: la IA recibe el informe y devuelve el entero con el cambio.
+    await vista.locator(".informe-ia-caja > summary").click();
+    const caja = vista.getByRole("region", { name: "IA de informes" });
+    await caja.getByLabel("Pide a la IA").fill("añade un subtítulo");
+    await caja.getByRole("button", { name: "Pedir a la IA" }).click();
+    await expect(caja.locator(".informe-ia-explicacion")).toHaveText("He añadido un subtítulo debajo del título.");
+    await caja.getByRole("button", { name: "Aceptar la propuesta" }).click();
+    await expect(vista.locator('.disenador [data-ranura="titulo"] .disenador-elemento[data-id="subtitulo_ia"]')).toHaveText("Subtítulo de la IA");
+    // Aceptar es un cambio normal: Ctrl+Z lo deshace.
+    await vista.locator(".disenador-lienzo").focus();
+    await page.keyboard.press("Control+z");
+    await expect(vista.locator('.disenador [data-elemento], .disenador .disenador-elemento[data-id="subtitulo_ia"]')).toHaveCount(0);
+
+    // Una pregunta: contesta con texto y no propone nada.
+    await caja.getByLabel("Pide a la IA").fill("¿por qué sale en blanco?");
+    await caja.getByRole("button", { name: "Pedir a la IA" }).click();
+    await expect(caja.locator(".informe-ia-respuesta")).toHaveAttribute("data-propuesta", "no");
+    await expect(caja.locator(".informe-ia-explicacion")).toContainText("el filtro deja fuera todas las filas");
+
+    // Asistente de fichas.
+    await vista.getByLabel("Tipo del nuevo informe").selectOption("fichas");
+    await vista.getByLabel("Tabla del nuevo informe").selectOption("ART_M");
+    await vista.getByRole("button", { name: "Crear con el asistente" }).click();
+    await expect(vista.getByLabel("Nombre del informe")).toHaveValue(/Fichas de/);
+    await vista.getByRole("tab", { name: "Vista previa" }).click();
+    await expect(vista.locator(".informe-vista .vf-inf-pagina").first()).toBeVisible();
+
+    // Documento: en este esquema ART_M no tiene líneas; FAM_M sí (ART_M apunta a ella).
+    await vista.getByLabel("Tipo del nuevo informe").selectOption("documento");
+    await vista.getByLabel("Tabla del nuevo informe").selectOption("FAM_M");
+    await expect(vista.getByLabel("Tabla de las líneas")).toContainText("ART_M");
+    await vista.getByRole("button", { name: "Crear con el asistente" }).click();
+    await vista.getByRole("tab", { name: "Datos" }).click();
+    await expect(vista.locator('[data-fuente="cabecera"]')).toContainText("Registro");
+    await expect(vista.locator('[data-fuente="lineas"]')).toContainText("la recorre el detalle");
+
+    // Estilos con nombre.
+    await vista.getByLabel("Nombre del estilo nuevo").fill("destacado");
+    await vista.getByRole("button", { name: "Estilo", exact: true }).click();
+    await vista.locator('[data-estilo="destacado"]').getByRole("checkbox", { name: "Negrita" }).check();
+    await expect(vista.locator('[data-estilo="destacado"] .inf-muestra-estilo')).toHaveCSS("font-weight", "700");
+  });
 });

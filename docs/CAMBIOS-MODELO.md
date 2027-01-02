@@ -408,3 +408,14 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - El elemento de texto resuelto lleva `crudo` (el número sin formatear).
 - Comando `informeApp`: destinos `pdf`, `excel` y `csv`; un parámetro que da una lista es un lote.
 - **Migración:** ninguna.
+
+## 0.5 — 2027-01-02 (menor) — IA de informes, asistentes, contextos
+
+**Añadido**
+- `Informe.contextos` (contextos de datos que se aplican al leer sus fuentes). El validador recibe los contextos de la app.
+- `sistemaInformes`, `contextoInformeIA`, `HERRAMIENTA_INFORME`, `juzgarInforme` (informes/ia.ts).
+- `fichaDeTabla`, `documentoDeTablas`, `lineasPosibles` (asistentes).
+
+**Cambiado**
+- Fórmulas: `leerRuta` encuentra una clave con puntos en cualquier nivel del contexto (`datos.cabecera.CLT.NAME` con el maestro ya resuelto). Antes solo en la raíz. Lo que ya funcionaba sigue igual.
+- **Migración:** ninguna.

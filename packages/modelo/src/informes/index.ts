@@ -9,3 +9,4 @@ export * from "./validar.js";
 export * from "./asistente.js";
 export * from "./muestra.js";
 export * from "./exportar.js";
+export * from "./ia.js";

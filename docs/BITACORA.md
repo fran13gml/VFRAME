@@ -5,6 +5,23 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Informes I3b: IA de informes, asistentes de fichas y documento, estilos y contextos
+
+- **IA de informes** (`modelo/src/informes/ia.ts`, `editor/lib/ia/informe.ts`, `POST /api/ia/informe`):
+  - **Qué recibe:** la petición, el informe abierto (estructura) y la **estructura** de las tablas que tocan: las del informe, las que nombra la petición y sus maestros. Nunca datos.
+  - **El formato en el texto del sistema** sale de los propios esquemas, pieza a pieza (`formaDe`), así no se desfasa. El formato entero, de una vez, ocupaba 18.800 caracteres y se cortaba por dentro.
+  - **Cómo responde:** propone el informe entero con `proponer_informe`. El juez (esquema + validador con el esquema de Velneo) devuelve los errores y la IA tiene dos intentos más. Los avisos se enseñan pero no impiden proponer. Si solo le preguntan algo («¿por qué sale vacía?»), contesta con texto.
+  - **Límites y registro:** los mismos que el generador (origen, por minuto, tope diario por app y por persona). El registro solo lleva cifras (agente «informe»).
+  - **Editor:** una caja «Pedir un cambio a la IA» en cada informe y «Con IA» en «Nuevo informe». La propuesta se ve con datos de muestra antes de aceptarla, y aceptar es un cambio normal (Ctrl+Z).
+- **Asistentes nuevos** (sin IA):
+  - **fichas:** cada registro con sus campos en dos columnas, etiqueta encima del valor y el maestro por su nombre; opcionalmente, una por página;
+  - **documento de cabecera y líneas** (albarán, factura): parámetro con la clave (admite lotes), cabecera como registro, líneas filtradas por su puntero, datos de la cabecera en un marco, tabla con totales y «Página X de Y». `lineasPosibles` encuentra las líneas por los plurales y por los punteros.
+- **Fórmulas:** `leerRuta` busca la clave con puntos (el maestro ya resuelto, `CLT.NAME`) en cualquier nivel, así funciona `datos.cabecera.CLT.NAME`.
+- **Contextos de datos en los informes** (`Informe.contextos`): se aplican al leer sus fuentes, como en una página (`ctx.contextosDatos`). El validador comprueba que existan.
+- **«Datos»:** casillas de contextos y editor de **estilos con nombre**, con muestra.
+- **Etiquetas:** pasan a I4, porque necesitan varias columnas por página y el motor aún no las tiene.
+- **Pruebas:** unitarias (sistema, contexto, juez, fichas, documento con lote y maestro de la cabecera, `leerRuta`, IA en el servidor con el simulado) y e2e (nuevo con IA que se corrige, cambio aceptado y deshecho, pregunta, fichas, documento, estilos).
+
 ## 2027-01-02 · Informes I3a: diseñador visual y pestaña «Datos»
 
 - **I3 se parte en dos:** I3a, el diseñador (esta entrada), e I3b, la IA de informes (la siguiente).

@@ -8,24 +8,21 @@
  *   (nunca datos reales, nunca a la IA).
  * Todo es app.json › informes (cambiarApp): se deshace con Ctrl+Z.
  */
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
-  construirDocumento,
-  cssInforme,
-  cssTexto,
-  datosDeMuestra,
-  evaluarFormula,
-  htmlPaginas,
   Informe,
   informeDeTabla,
-  paginar,
+  fichaDeTabla,
+  documentoDeTablas,
+  lineasPosibles,
   type ColumnaTabla,
-  type MedirTexto,
 } from "@velneo-builder/modelo";
 import { useEditor } from "./estado";
 import { SelectorRoles } from "./controles";
 import { EditorColumnas } from "./informe-columnas";
+import { VistaPreviaInforme } from "./informe-vista-previa";
+import { PedirIAInforme } from "./informe-ia";
 import { DisenadorInforme } from "./disenador-informe";
 import { DatosDelInforme } from "./informe-datos";
 
@@ -55,14 +52,27 @@ export function VistaInformes() {
   const [tabla, setTabla] = useState("");
   const [agrupar, setAgrupar] = useState("");
   const [nombre, setNombre] = useState("");
+  const [tipoNuevo, setTipoNuevo] = useState<"lista" | "fichas" | "documento" | "ia">("lista");
+  const [lineas, setLineas] = useState("");
   const t = esquema?.tablas.find((x) => x.id === tabla);
+  const posiblesLineas = t ? lineasPosibles(t, esquema) : [];
+  const tLineas = posiblesLineas.find((x) => x.id === lineas) ?? posiblesLineas[0];
 
   const cambiarTodos = (n: Record<string, unknown>, que: string) => hacer({ op: "cambiarApp", ruta: ["informes"], valor: n }, `Informe: ${que}`);
+  const ponerNuevo = (inf: { nombre: string }) => {
+    const id = idLibre(nombre.trim() || inf.nombre, new Set(ids));
+    cambiarTodos({ ...crudos, [id]: inf }, `nuevo ${inf.nombre}`);
+    ed.abrirInforme(id);
+    setNombre("");
+  };
   const crear = (enBlanco: boolean) => {
     let inf: unknown;
+    const conNombre = nombre.trim() ? { nombre: nombre.trim() } : {};
     if (enBlanco || !t) inf = { nombre: nombre.trim() || "Informe nuevo", origen: { tipo: "manual" } };
-    else inf = informeDeTabla(t, esquema, { ...(nombre.trim() ? { nombre: nombre.trim() } : {}), ...(agrupar ? { agruparPor: agrupar } : {}) });
-    const id = idLibre(nombre.trim() || (t?.nombre ?? t?.id ?? "informe"), new Set(ids));
+    else if (tipoNuevo === "fichas") inf = fichaDeTabla(t, esquema, conNombre);
+    else if (tipoNuevo === "documento" && tLineas) inf = documentoDeTablas(t, tLineas, esquema, conNombre);
+    else inf = informeDeTabla(t, esquema, { ...conNombre, ...(agrupar ? { agruparPor: agrupar } : {}) });
+    const id = idLibre(nombre.trim() || (tipoNuevo === "lista" ? (t?.nombre ?? t?.id) : (inf as { nombre: string }).nombre) || "informe", new Set(ids));
     cambiarTodos({ ...crudos, [id]: inf }, `nuevo ${(inf as { nombre: string }).nombre}`);
     ed.abrirInforme(id);
     setNombre("");
@@ -92,15 +102,35 @@ export function VistaInformes() {
           <strong>Nuevo informe</strong>
         </div>
         <div className="listas-nueva">
-          <select className="entrada" aria-label="Tabla del nuevo informe" value={tabla} onChange={(e) => (setTabla(e.target.value), setAgrupar(""))}>
-            <option value="">Elige la tabla…</option>
+          <select className="entrada" aria-label="Tipo del nuevo informe" value={tipoNuevo} onChange={(e) => setTipoNuevo(e.target.value as typeof tipoNuevo)}>
+            <option value="lista">Listado (columnas y totales)</option>
+            <option value="fichas">Fichas (un registro con sus campos)</option>
+            <option value="documento">Documento (cabecera y líneas: albarán, factura…)</option>
+            <option value="ia">Con IA (descríbelo)</option>
+          </select>
+          {tipoNuevo === "ia" ? (
+            <PedirIAInforme etiqueta="Describe el informe nuevo" placeholder="«Listado de artículos por familia con el total de existencias», «albarán de pedidos con el logo»…" alAceptar={(inf) => ponerNuevo({ ...inf, origen: { tipo: "ia" } } as Informe)} />
+          ) : (
+            <>
+          <select className="entrada" aria-label="Tabla del nuevo informe" value={tabla} onChange={(e) => (setTabla(e.target.value), setAgrupar(""), setLineas(""))}>
+            <option value="">{tipoNuevo === "documento" ? "Tabla de la cabecera…" : "Elige la tabla…"}</option>
             {(esquema?.tablas ?? []).map((x) => (
               <option key={x.id} value={x.id}>
                 {x.nombre ? `${x.nombre} (${x.id})` : x.id}
               </option>
             ))}
           </select>
-          {t && (
+          {t && tipoNuevo === "documento" && (
+            <select className="entrada" aria-label="Tabla de las líneas" value={tLineas?.id ?? ""} onChange={(e) => setLineas(e.target.value)}>
+              {!posiblesLineas.length && <option value="">(ninguna tabla apunta a {t.id})</option>}
+              {posiblesLineas.map((x) => (
+                <option key={x.id} value={x.id}>
+                  Líneas: {x.nombre ? `${x.nombre} (${x.id})` : x.id}
+                </option>
+              ))}
+            </select>
+          )}
+          {t && tipoNuevo === "lista" && (
             <select className="entrada" aria-label="Agrupar por" value={agrupar} onChange={(e) => setAgrupar(e.target.value)}>
               <option value="">Sin agrupar</option>
               {t.campos
@@ -113,12 +143,14 @@ export function VistaInformes() {
             </select>
           )}
           <input className="entrada" aria-label="Nombre del nuevo informe" placeholder="Nombre (opcional)" value={nombre} onChange={(e) => setNombre(e.target.value)} />
-          <button type="button" className="boton" disabled={!t} onClick={() => crear(false)} title="Listado con columnas, totales y «Página X de Y»; luego lo ajustas">
+          <button type="button" className="boton" disabled={!t || (tipoNuevo === "documento" && !tLineas)} onClick={() => crear(false)} title="Sale con el estilo de la casa y «Página X de Y»; luego lo ajustas">
             <Plus size={13} /> Crear con el asistente
           </button>
           <button type="button" className="boton-texto" onClick={() => crear(true)}>
             En blanco
           </button>
+            </>
+          )}
         </div>
       </aside>
       <div className="propios-detalle">
@@ -165,6 +197,12 @@ function EditorInforme(p: { id: string; crudo: unknown; alCambiar: (x: unknown, 
           <Trash2 size={14} />
         </button>
       </div>
+      <details className="informe-ia-caja">
+        <summary>
+          <Sparkles size={13} /> Pedir un cambio a la IA
+        </summary>
+        <PedirIAInforme actual={p.crudo} alAceptar={(inf, peticion) => p.alCambiar({ ...inf, origen: (base.origen as object | undefined) ?? { tipo: "ia" } }, `IA: ${peticion.slice(0, 60)}`)} />
+      </details>
       <div className="pestanas-editor" role="tablist">
         {(
           [
@@ -285,65 +323,6 @@ function EditorJson(p: { id: string; crudo: unknown; alCambiar: (x: unknown) => 
           Descartar
         </button>
       </div>
-    </div>
-  );
-}
-
-const PX_A_MM = 25.4 / 96;
-
-/** Vista previa con datos de muestra: el mismo motor y paginador que la app. */
-function VistaPreviaInforme(p: { inf: Informe }) {
-  const { esquema } = useEditor();
-  const [res, setRes] = useState<{ html: string; paginas: number; avisos: string[]; medidas: { ancho: number; alto: number } } | null>(null);
-  useEffect(() => {
-    const caja = document.createElement("div");
-    caja.setAttribute("aria-hidden", "true");
-    caja.style.cssText = "position:absolute;left:-10000px;top:0;visibility:hidden";
-    document.body.appendChild(caja);
-    const medir: MedirTexto = (t, ancho, estilo) => {
-      const d = document.createElement("div");
-      d.style.cssText = `${cssTexto(estilo)};width:${ancho}mm;height:auto;display:block`;
-      d.textContent = t;
-      caja.appendChild(d);
-      const mm = d.getBoundingClientRect().height * PX_A_MM;
-      caja.removeChild(d);
-      return mm;
-    };
-    try {
-      const parametros: Record<string, unknown> = {};
-      for (const [k, x] of Object.entries(p.inf.parametros)) {
-        try {
-          parametros[k] = x.inicial ? evaluarFormula(x.inicial) : x.tipo === "numero" ? 1 : x.tipo === "booleano" ? true : x.tipo === "fecha" ? "2026-01-01" : "muestra";
-        } catch {
-          parametros[k] = null;
-        }
-      }
-      const doc = construirDocumento(p.inf, datosDeMuestra(p.inf, esquema), { parametros, usuario: { rol: "muestra", nombre: "Usuario de muestra" }, logo: null });
-      const r = paginar(doc, medir);
-      setRes({ html: htmlPaginas(r.paginas, doc.pagina), paginas: r.paginas.length, avisos: [...doc.avisos, ...r.avisos], medidas: doc.pagina });
-    } finally {
-      caja.remove();
-    }
-  }, [p.inf, esquema]);
-  if (!res) return <p className="prop-ayuda">Preparando la vista previa…</p>;
-  return (
-    <div className="informe-vista" data-paginas={res.paginas}>
-      <style>{`${cssInforme(res.medidas.ancho, res.medidas.alto)}
-.informe-vista-paginas{display:flex;flex-direction:column;align-items:center;gap:12px;background:#e8ebef;padding:12px;max-height:70vh;overflow:auto}
-.informe-vista-paginas .vf-inf-pagina{box-shadow:0 1px 4px rgba(0,0,0,.18);flex:none}`}</style>
-      <p className="prop-ayuda">
-        Con datos de muestra inventados (no se leen datos de Velneo). {res.paginas === 1 ? "1 página" : `${res.paginas} páginas`}.
-      </p>
-      {res.avisos.length > 0 && (
-        <ul className="lista-problemas">
-          {res.avisos.map((a) => (
-            <li key={a} className="aviso">
-              {a}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="informe-vista-paginas" dangerouslySetInnerHTML={{ __html: res.html }} />
     </div>
   );
 }

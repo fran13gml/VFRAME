@@ -11,7 +11,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { FuenteInforme, Informe, VariableInforme } from "@velneo-builder/modelo";
 import { useEditor } from "./estado";
-import { CampoFormula, CampoNumero, CampoTexto, Casilla, Seleccion } from "./informe-controles";
+import { CampoColor, CampoFormula, CampoNumero, CampoTexto, Casilla, Seleccion } from "./informe-controles";
 
 type Cambiar = (c: Record<string, unknown>, que: string) => void;
 
@@ -35,9 +35,12 @@ function libre(base: string, usados: Iterable<string>) {
 }
 
 export function DatosDelInforme(p: { inf: Informe; base: Record<string, unknown>; cambiar: Cambiar }) {
-  const { esquema } = useEditor();
+  const { esquema, app } = useEditor();
   const { inf, base, cambiar } = p;
   const tablas = esquema?.tablas ?? [];
+  const contextosApp = Object.entries((app.app.contextos ?? {}) as Record<string, { nombre?: string; tabla?: string }>);
+  const estilos = (base.estilos ?? {}) as Record<string, Record<string, unknown>>;
+  const [estiloNuevo, setEstiloNuevo] = useState("");
   const datos = (base.datos ?? {}) as Record<string, Record<string, unknown>>;
   const ponerFuente = (id: string, f: Record<string, unknown> | undefined, que: string) => {
     const n = { ...datos };
@@ -141,6 +144,26 @@ export function DatosDelInforme(p: { inf: Informe; base: Record<string, unknown>
           </button>
         </div>
       </section>
+
+      {contextosApp.length > 0 && (
+        <section>
+          <h3 className="informe-subtitulo">Contextos de datos</h3>
+          <p className="prop-ayuda">Los subconjuntos de la app que se aplican al leer sus fuentes, como en una página (no son seguridad: eso son las reglas de datos, que van siempre).</p>
+          <div className="inf-casillas">
+            {contextosApp.map(([id, c]) => (
+              <Casilla
+                key={id}
+                etiqueta={`${c.nombre ?? id}${c.tabla ? ` (${c.tabla})` : ""}`}
+                valor={(inf.contextos ?? []).includes(id)}
+                alCambiar={(v) => {
+                  const n = v ? [...new Set([...(inf.contextos ?? []), id])] : (inf.contextos ?? []).filter((x) => x !== id);
+                  cambiar({ contextos: n.length ? n : undefined }, "contextos de datos");
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <h3 className="informe-subtitulo">Parámetros</h3>
@@ -279,6 +302,56 @@ export function DatosDelInforme(p: { inf: Informe; base: Record<string, unknown>
         </div>
         <Casilla etiqueta="Ordenar por los grupos (si Velneo no los da ya ordenados)" valor={inf.ordenarPorGrupos} alCambiar={(v) => cambiar({ ordenarPorGrupos: v }, "ordenar por grupos")} />
         <CampoNumero etiqueta="Tope de filas que se leen" valor={inf.limiteFilas} min={1} max={200000} alCambiar={(n) => cambiar({ limiteFilas: n }, "tope de filas")} />
+      </section>
+
+      <section>
+        <h3 className="informe-subtitulo">Estilos con nombre</h3>
+        <p className="prop-ayuda">Se eligen en las propiedades de cada texto («Estilo con nombre»); cambiar uno cambia todos los textos que lo usan. La tipografía y los colores base salen del sistema de diseño de la app.</p>
+        {Object.entries(inf.estilos).map(([k, e]) => {
+          const poner = (c: Record<string, unknown>, que: string) => {
+            const n = { ...estilos[k], ...c } as Record<string, unknown>;
+            for (const x of Object.keys(n)) if (n[x] === undefined || n[x] === false) delete n[x];
+            cambiar({ estilos: { ...estilos, [k]: n } }, que);
+          };
+          return (
+            <div key={k} className="inf-tarjeta" data-estilo={k}>
+              <div className="inf-tarjeta-cabecera">
+                <strong className="mono">{k}</strong>
+                <span className="inf-muestra-estilo" style={{ fontSize: `${e.tamano ?? 9}pt`, fontWeight: e.negrita ? 700 : undefined, fontStyle: e.cursiva ? "italic" : undefined, color: e.color, background: e.fondo }}>
+                  Texto de muestra
+                </span>
+                <button type="button" className="boton-icono" aria-label={`Quitar el estilo ${k}`} onClick={() => {
+                  const n = { ...estilos };
+                  delete n[k];
+                  cambiar({ estilos: n }, `quitar el estilo ${k}`);
+                }}>
+                  <Trash2 size={12} />
+                </button>
+              </div>
+              <div className="inf-rejilla">
+                <CampoNumero etiqueta={`Tamaño (${k})`} valor={e.tamano} min={4} max={72} vacio alCambiar={(n) => poner({ tamano: n }, `tamaño de ${k}`)} />
+                <Seleccion etiqueta={`Tipografía (${k})`} valor={e.fuente ?? "cuerpo"} opciones={[["cuerpo", "Cuerpo"], ["titulos", "Títulos"], ["mono", "Monoespaciada"]]} alCambiar={(v) => poner({ fuente: v === "cuerpo" ? undefined : v }, `tipografía de ${k}`)} />
+                <Seleccion etiqueta={`Alineación (${k})`} valor={e.alineacion ?? "izquierda"} opciones={[["izquierda", "Izquierda"], ["centro", "Centro"], ["derecha", "Derecha"], ["justificado", "Justificado"]]} alCambiar={(v) => poner({ alineacion: v === "izquierda" ? undefined : v }, `alineación de ${k}`)} />
+              </div>
+              <div className="inf-casillas">
+                <Casilla etiqueta="Negrita" valor={e.negrita} alCambiar={(v) => poner({ negrita: v }, `negrita de ${k}`)} />
+                <Casilla etiqueta="Cursiva" valor={e.cursiva} alCambiar={(v) => poner({ cursiva: v }, `cursiva de ${k}`)} />
+                <Casilla etiqueta="Subrayado" valor={e.subrayado} alCambiar={(v) => poner({ subrayado: v }, `subrayado de ${k}`)} />
+                <CampoColor etiqueta={`Color (${k})`} valor={e.color} quitable alCambiar={(c) => poner({ color: c }, `color de ${k}`)} />
+                <CampoColor etiqueta={`Fondo (${k})`} valor={e.fondo} quitable alCambiar={(c) => poner({ fondo: c }, `fondo de ${k}`)} />
+              </div>
+            </div>
+          );
+        })}
+        <div className="fila-controles">
+          <input className="entrada" aria-label="Nombre del estilo nuevo" placeholder="nombre (destacado, importe…)" value={estiloNuevo} onChange={(e) => setEstiloNuevo(e.target.value)} />
+          <button type="button" className="boton" disabled={!idValido(estiloNuevo) || !!inf.estilos[estiloNuevo]} onClick={() => {
+            cambiar({ estilos: { ...estilos, [estiloNuevo]: { tamano: 9 } } }, `estilo ${estiloNuevo}`);
+            setEstiloNuevo("");
+          }}>
+            <Plus size={13} /> Estilo
+          </button>
+        </div>
       </section>
     </div>
   );

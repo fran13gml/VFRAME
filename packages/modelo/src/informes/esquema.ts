@@ -311,6 +311,8 @@ export const Informe = z
     carpeta: z.string().max(200).optional(),
     /** Roles que pueden imprimirlo (sin roles, todos). */
     roles: z.array(idNodo).optional(),
+    /** Contextos de datos (CONTEXTOS-DATOS.md) que se aplican al leer sus fuentes, como en una página. */
+    contextos: z.array(idNodo).optional(),
     pagina: PaginaInforme.default({ tamano: "A4", orientacion: "vertical", margenes: [15, 12, 15, 12] }),
     parametros: z.record(idNodo, ParametroInforme).default({}),
     datos: z.record(idNodo, FuenteInforme).default({}),

@@ -21,7 +21,7 @@ const iaDisponible = () =>
   (consultaIA ??= fetch("/api/ia")
     .then((r) => r.json() as Promise<Disponible>)
     .catch(() => ({ disponible: false, motivo: "No se puede consultar la IA" })));
-function useIADisponible() {
+export function useIADisponible() {
   const [d, setD] = useState<Disponible | null>(null);
   useEffect(() => {
     let vivo = true;

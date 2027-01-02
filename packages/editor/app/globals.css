@@ -1946,3 +1946,12 @@ select.entrada { appearance: none; -webkit-appearance: none; padding-right: 28px
 .boton-texto.peligro{color:#b91c1c}
 @container (max-width:980px){.disenador-cuerpo{grid-template-columns:9rem minmax(0,1fr)}.disenador-propiedades{grid-column:1/-1;max-height:none}.disenador-propiedades .inf-propiedades{max-width:40rem}}
 @container (max-width:620px){.disenador-cuerpo{grid-template-columns:minmax(0,1fr)}.disenador-campos{flex-direction:row;flex-wrap:wrap;max-height:8rem}}
+
+/* ---- IA de informes (componentes/informe-ia.tsx) */
+.informe-ia-caja{border:1px solid var(--borde);border-radius:6px;padding:.35rem .6rem;margin:.4rem 0}
+.informe-ia-caja>summary{cursor:pointer;font-size:.85rem;display:inline-flex;gap:.35rem;align-items:center}
+.informe-ia{display:flex;flex-direction:column;gap:.4rem;margin-top:.4rem}
+.informe-ia textarea{flex:1;min-width:14rem}
+.informe-ia-respuesta{border-left:3px solid var(--acento,#2563eb);padding-left:.6rem;display:flex;flex-direction:column;gap:.4rem}
+.informe-ia-explicacion{margin:0;white-space:pre-wrap}
+.inf-muestra-estilo{padding:0 .4rem;border-radius:3px}

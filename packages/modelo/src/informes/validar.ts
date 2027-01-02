@@ -24,7 +24,7 @@ const EPS = 0.05;
 
 const tablaDe = (f: FuenteInforme): string | null => (f.tipo === "lista" || f.tipo === "registro" ? f.tabla : f.tipo === "busqueda" ? (f.tabla ?? null) : null);
 
-export function validarInformes(informes: Record<string, unknown> | undefined, esquema: EsquemaMin | null, roles: readonly string[]): ProblemaInforme[] {
+export function validarInformes(informes: Record<string, unknown> | undefined, esquema: EsquemaMin | null, roles: readonly string[], contextos?: readonly string[]): ProblemaInforme[] {
   const out: ProblemaInforme[] = [];
   for (const [id, crudo] of Object.entries(informes ?? {})) {
     const d = `app.json › informes › ${id}`;
@@ -50,6 +50,7 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
 
     // Roles
     for (const rol of inf.roles ?? []) if (!roles.includes(rol)) p("roles", `El rol ${rol} no existe`);
+    if (contextos) for (const c of inf.contextos ?? []) if (!contextos.includes(c)) p("contextos", `El contexto de datos ${c} no existe`);
 
     // Datos
     for (const [fid, f] of Object.entries(inf.datos)) {

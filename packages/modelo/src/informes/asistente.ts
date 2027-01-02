@@ -95,3 +95,141 @@ export function informeDeTabla(t: TablaEsquema, esquema: EsquemaLock | null, o: 
   };
   return EsquemaInforme.parse(entrada);
 }
+
+// ---------------------------------------------------------------- ficha y documento
+
+const ETIQUETA = { tamano: 7.5, color: "#5b6472" } as const;
+const vacioDe = (c: CampoEsquema) => c.calculado || c.tipo === "objeto" || c.tipo === "binario";
+
+/** Campos para enseñar en una ficha: los de la lista y, detrás, el resto de los que se leen bien (máx. 16). */
+function camposFicha(t: TablaEsquema, esquema: EsquemaLock | null): string[] {
+  const lista = listaDeTabla(t, esquema).columnas.map((c) => (typeof c === "string" ? c : c.campo));
+  const resto = t.campos.filter((c) => !vacioDe(c) && !lista.includes(c.id) && !(c.tipo === "texto" && c.velneo.longitud > 200)).map((c) => c.id);
+  return [...new Set([...lista, ...resto])].slice(0, 16);
+}
+
+/** Pares etiqueta / valor en dos columnas, empezando en `y0`. Devuelve los elementos y el alto que ocupan. */
+function pares(t: TablaEsquema, esquema: EsquemaLock | null, campos: string[], ancho: number, y0: number, prefijo: string, id: string) {
+  const col = ancho / 2;
+  const els: Record<string, unknown>[] = [];
+  campos.forEach((ruta, i) => {
+    const def = campoDe(t, esquema, ruta);
+    const x = (i % 2) * col;
+    const y = y0 + Math.floor(i / 2) * 9;
+    const f = formatoDeCampo(def);
+    const valorCampo = def?.enlace && def.enlace.tipo !== "estatica" ? `${ruta}.NAME` : ruta;
+    els.push({ tipo: "texto", id: `${id}_e${i}`, x, y, ancho: col - 4, alto: 3.5, texto: def?.nombre || ruta, estiloPropio: ETIQUETA });
+    els.push({ tipo: "texto", id: `${id}_v${i}`, x, y: y + 3.5, ancho: col - 4, alto: 5, valor: `${prefijo}${valorCampo}`, ...(f ? { formato: f } : {}), estiloPropio: { tamano: 9.5 } });
+  });
+  return { elementos: els, alto: y0 + Math.ceil(campos.length / 2) * 9 };
+}
+
+/** Pie de página del estilo de la casa. */
+function pieDeLaCasa(nombre: string, ancho: number) {
+  return {
+    alto: 8,
+    elementos: [
+      { tipo: "linea", id: "raya", x: 0, y: 1, ancho, alto: 0, grosor: 0.4, color: "#c3cad4", trazo: "continuo" },
+      { tipo: "texto", id: "nombre", x: 0, y: 2, ancho: ancho - 50, alto: 5, texto: nombre, estiloPropio: { tamano: 7.5, color: "#5b6472" } },
+      { tipo: "numeroPagina", id: "paginas", x: ancho - 50, y: 2, ancho: 50, alto: 5, plantilla: "Página {pagina} de {paginas}", estiloPropio: { tamano: 7.5, color: "#5b6472", alineacion: "derecha" } },
+    ],
+  };
+}
+
+/**
+ * Ficha: cada registro con sus campos en dos columnas (etiqueta gris encima del valor). Con `unaPorPagina`, cada
+ * registro en su página (fichas para archivar); sin ello, seguidas con una raya entre ellas.
+ */
+export function fichaDeTabla(t: TablaEsquema, esquema: EsquemaLock | null, o: { nombre?: string; unaPorPagina?: boolean } = {}): Informe {
+  const nombre = o.nombre ?? `Fichas de ${(t.nombre ?? t.id).toLowerCase()}`;
+  const ancho = 186;
+  const campos = camposFicha(t, esquema);
+  const titulo = campos.find((c) => /^(NAME|NOMBRE|DES|DESCRIPCION)$/i.test(c)) ?? campos[0] ?? "ID";
+  const cuerpo = pares(t, esquema, campos.filter((c) => c !== titulo), ancho, 9, "#", "f");
+  return EsquemaInforme.parse({
+    nombre,
+    datos: { filas: { tipo: "lista", tabla: t.id, campos: "auto", orden: [titulo], pagina: 500 } },
+    recorre: "filas",
+    bandas: {
+      titulo: { alto: 14, elementos: [{ tipo: "imagen", id: "logo", x: 0, y: 0, ancho: 30, alto: 10, origen: "logo", ajuste: "encajar" }, { tipo: "texto", id: "titulo", x: 34, y: 1, ancho: ancho - 34, alto: 8, texto: nombre, estiloPropio: { fuente: "titulos", tamano: 15, negrita: true } }] },
+      detalle: [
+        {
+          alto: cuerpo.alto + 4,
+          mantenerJunto: true,
+          ...(o.unaPorPagina ? { saltoDespues: true } : {}),
+          elementos: [
+            { tipo: "rectangulo", id: "fondo", x: 0, y: 0, ancho, alto: 8, grosor: 0, relleno: "#eef1f5", radio: 1 },
+            { tipo: "texto", id: "cabeza", x: 2, y: 1, ancho: ancho - 4, alto: 6, valor: `#${titulo}`, estiloPropio: { tamano: 11, negrita: true, vertical: "centro" } },
+            ...cuerpo.elementos,
+            ...(o.unaPorPagina ? [] : [{ tipo: "linea", id: "separa", x: 0, y: cuerpo.alto + 2, ancho, alto: 0, grosor: 0.3, color: "#c3cad4", trazo: "continuo" }]),
+          ],
+        },
+      ],
+      piePagina: pieDeLaCasa(nombre, ancho),
+      sinDatos: { alto: 10, elementos: [{ tipo: "texto", id: "nada", x: 0, y: 2, ancho, alto: 6, texto: "No hay registros.", estiloPropio: { cursiva: true, color: "#5b6472" } }] },
+    },
+    origen: { tipo: "asistente" },
+  });
+}
+
+/** Tablas que pueden ser las líneas de `cab`: sus plurales y las que tienen un puntero a ella. */
+export function lineasPosibles(cab: TablaEsquema, esquema: EsquemaLock | null): TablaEsquema[] {
+  if (!esquema) return [];
+  const plurales = (cab.plurales ?? []).map((p) => p.tabla);
+  const conPuntero = esquema.tablas.filter((t) => t.id !== cab.id && t.campos.some((c) => c.enlace?.tabla === cab.id && c.enlace.tipo !== "estatica")).map((t) => t.id);
+  return [...new Set([...plurales, ...conPuntero])].map((id) => esquema.tablas.find((t) => t.id === id)).filter((t): t is TablaEsquema => !!t && t.campos.some((c) => c.enlace?.tabla === cab.id));
+}
+
+/**
+ * Documento de cabecera y líneas (albarán, factura, pedido): un parámetro con la clave del documento (que admite
+ * varios valores: un lote, un documento por valor), la cabecera como registro, las líneas como lista filtrada por
+ * su puntero, los datos de la cabecera arriba, las líneas en tabla con sus totales y «Página X de Y».
+ */
+export function documentoDeTablas(cab: TablaEsquema, lin: TablaEsquema, esquema: EsquemaLock | null, o: { nombre?: string } = {}): Informe {
+  const enlace = lin.campos.find((c) => c.enlace?.tabla === cab.id);
+  if (!enlace) throw new Error(`${lin.id} no tiene un puntero a ${cab.id}`);
+  const nombre = o.nombre ?? (cab.nombre ?? cab.id).replace(/s$/i, "");
+  const ancho = 186;
+  const pz = piezasDeTabla(cab, esquema);
+  const clave = cab.campos.find((c) => c.id === "ID");
+  const datosCab = camposFicha(cab, esquema).filter((c) => c !== "ID" && c !== pz.fecha).slice(0, 6);
+  const cuerpo = pares(cab, esquema, datosCab, ancho, 24, "datos.cabecera.", "c");
+  const lista = listaDeTabla(lin, esquema);
+  const columnas: ColumnaTabla[] = lista.columnas
+    .map((c) => (typeof c === "string" ? { campo: c } : c))
+    .filter((c) => c.campo !== enlace.id)
+    .map((c) => {
+      const def = campoDe(lin, esquema, c.campo);
+      const col: ColumnaTabla = { titulo: def?.nombre || c.campo, valor: `#${c.campo}` };
+      const f = formatoDeCampo(def);
+      if (f) col.formato = f;
+      if ("total" in c && c.total) col.total = c.total;
+      return col;
+    });
+  return EsquemaInforme.parse({
+    nombre,
+    parametros: { id: { tipo: clave?.tipo === "numero" ? "numero" : "texto", etiqueta: `${nombre} nº`, obligatorio: true } },
+    datos: {
+      cabecera: { tipo: "registro", tabla: cab.id, clave: "param.id" },
+      lineas: { tipo: "lista", tabla: lin.id, campos: "auto", filtros: [{ campo: enlace.id, op: "eq", valor: "param.id" }], orden: lin.campos.some((c) => c.id === "ID") ? ["ID"] : [], pagina: 500 },
+    },
+    recorre: "lineas",
+    tabla: { columnas, alto: 6, cebra: true },
+    bandas: {
+      titulo: {
+        alto: cuerpo.alto + 4,
+        elementos: [
+          { tipo: "imagen", id: "logo", x: 0, y: 0, ancho: 40, alto: 16, origen: "logo", ajuste: "encajar" },
+          { tipo: "texto", id: "titulo", x: ancho - 90, y: 0, ancho: 90, alto: 9, texto: nombre.toUpperCase(), estiloPropio: { fuente: "titulos", tamano: 16, negrita: true, alineacion: "derecha" } },
+          { tipo: "texto", id: "numero", x: ancho - 90, y: 9, ancho: 90, alto: 6, valor: "'Nº ' + datos.cabecera.ID", estiloPropio: { tamano: 10, alineacion: "derecha" } },
+          ...(pz.fecha ? [{ tipo: "texto", id: "fecha", x: ancho - 90, y: 15, ancho: 90, alto: 5, valor: `'Fecha: ' + dateToString(datos.cabecera.${pz.fecha}, 'dd/MM/yyyy')`, estiloPropio: { tamano: 9, color: "#5b6472", alineacion: "derecha" } }] : []),
+          { tipo: "rectangulo", id: "marco", x: 0, y: 22, ancho, alto: cuerpo.alto - 20, grosor: 0.4, color: "#c3cad4", radio: 1.5 },
+          ...cuerpo.elementos.map((e) => ({ ...e, x: (e.x as number) + 3, ancho: Math.min(e.ancho as number, ancho / 2 - 6) })),
+        ],
+      },
+      piePagina: pieDeLaCasa(nombre, ancho),
+      sinDatos: { alto: 10, elementos: [{ tipo: "texto", id: "nada", x: 0, y: 2, ancho, alto: 6, texto: "Sin líneas.", estiloPropio: { cursiva: true, color: "#5b6472" } }] },
+    },
+    origen: { tipo: "asistente" },
+  });
+}

@@ -230,7 +230,8 @@ export type Documentos =
  */
 export async function documentosDeInforme(app: AppEnEjecucion, informe: Informe, sesion: SesionActual, sp: ConsultaInforme): Promise<Documentos> {
   const usuario = { rol: sesion.usuario.rol, id: sesion.usuario.id, nombre: sesion.usuario.nombre };
-  const base: ContextoValores & { usuario: { rol: string } } = { usuario, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria };
+  // Los contextos de datos del informe se aplican al leer sus fuentes (reglas.ts), como en una página.
+  const base: ContextoValores & { usuario: { rol: string } } = { usuario, sesion: sesion.variables, zonaHoraria: app.app.zonaHoraria, contextosDatos: informe.contextos ?? [] };
   const declarados = Object.keys(informe.parametros);
   const simples: Record<string, string> = {};
   let lote: { parametro: string; valores: string[] } | null = null;

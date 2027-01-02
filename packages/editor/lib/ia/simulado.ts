@@ -59,6 +59,31 @@ export class ProveedorSimulado implements ProveedorIA {
     });
     await new Promise((ok) => setTimeout(ok, 50));
     // «Tema con IA»: un primer intento con un principal ilegible (para probar la corrección) y luego uno bueno.
+    if (p.herramientas.some((h) => h.nombre === "proponer_informe")) {
+      // IA de informes: «por qué…» contesta con texto; «mal…» propone primero un campo que no existe y corrige;
+      // con un informe abierto, le añade un subtítulo; si no, un listado de artículos con total.
+      if (/por qu[eé]|pregunta/.test(peticion)) return { bloques: [{ tipo: "texto", texto: "Sale en blanco porque el filtro deja fuera todas las filas: revisa el parámetro «desde»." }], parada: "fin", uso };
+      const previo = /# INFORME QUE HAY AHORA\n(\{.*\})\n\n# PETICIÓN/s.exec(texto(p.mensajes[0]!))?.[1];
+      const campo = /\bmal\b/.test(peticion) && !resultados.length ? "#NOEXISTE" : "#PVP";
+      if (previo) {
+        const inf = JSON.parse(previo) as { bandas?: { titulo?: { alto: number; elementos: unknown[] } } };
+        inf.bandas ??= {};
+        const t = (inf.bandas.titulo ??= { alto: 14, elementos: [] });
+        t.alto = Math.max(t.alto, 20);
+        t.elementos.push({ tipo: "texto", id: "subtitulo_ia", x: 0, y: 14, ancho: 150, alto: 5, texto: "Subtítulo de la IA", estiloPropio: { tamano: 9, color: "#5b6472" } });
+        return llamar("proponer_informe", { informe: inf, explicacion: "He añadido un subtítulo debajo del título." });
+      }
+      return llamar("proponer_informe", {
+        informe: {
+          nombre: "Listado de artículos (IA)",
+          datos: { arts: { tipo: "lista", tabla: "ART_M", orden: ["NAME"], pagina: 500 } },
+          recorre: "arts",
+          tabla: { columnas: [{ titulo: "Artículo", valor: "#NAME" }, { titulo: "PVP", valor: campo, ancho: 30, formato: { tipo: "numero", decimales: 2 }, total: "suma" }] },
+          bandas: { titulo: { alto: 12, elementos: [{ tipo: "texto", id: "t", x: 0, y: 0, ancho: 150, alto: 9, texto: "Listado de artículos", estiloPropio: { tamano: 15, negrita: true } }] } },
+        },
+        explicacion: resultados.length ? "Corregido: el precio es #PVP." : "Listado de artículos por nombre con el total de precios.",
+      });
+    }
     if (p.herramientas.some((h) => h.nombre === "proponer_tema")) {
       if (!resultados.length && peticion.includes("corrige")) return llamar("proponer_tema", { colores: { claro: { principal: "#ffee88" } } });
       return llamar("proponer_tema", { colores: { claro: { principal: "#7a1f2b", acento: "#b8862e", fondo: "#f8f5f1", superficie: "#ffffff", texto: "#2a1d1a" } }, tipografia: { familia: "humanista", titulos: "serif" }, forma: { radio: 4, sombra: "suave" }, cabecera: "principal", menu: "claro" });

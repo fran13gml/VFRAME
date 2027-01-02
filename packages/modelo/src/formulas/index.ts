@@ -109,14 +109,19 @@ export function comoValor(v: unknown): ValorFormula {
   return String(v);
 }
 
+/**
+ * Lee una ruta. En cada nivel, lo que queda de ella puede ser una clave con puntos: así «CLT.NAME» (el maestro ya
+ * resuelto, como lo guarda el runtime) se encuentra en la fila (#CLT.NAME) y dentro de otra fuente
+ * (datos.cabecera.CLT.NAME).
+ */
 function leerRuta(origen: Record<string, unknown> | undefined, ruta: string[]): ValorFormula {
   if (!origen) return null;
-  const plano = ruta.join(".");
-  if (plano in origen) return comoValor(origen[plano]);
   let actual: unknown = origen;
-  for (const parte of ruta) {
+  for (let i = 0; i < ruta.length; i++) {
     if (actual === null || typeof actual !== "object") return null;
-    actual = (actual as Record<string, unknown>)[parte];
+    const resto = ruta.slice(i).join(".");
+    if (i < ruta.length - 1 && resto in (actual as Record<string, unknown>)) return comoValor((actual as Record<string, unknown>)[resto]);
+    actual = (actual as Record<string, unknown>)[ruta[i]!];
   }
   return comoValor(actual);
 }

@@ -109,6 +109,14 @@ describe("fórmulas · referencias", () => {
     expect(ev("usuario.rol = 'admin'", { contexto: { usuario: { rol: "admin" } } })).toBe(true);
   });
 
+  it("el maestro ya resuelto («CLT.NAME») se encuentra también dentro del contexto (datos.cabecera.CLT.NAME)", () => {
+    const contexto = { datos: { cabecera: { CLT: 7, "CLT.NAME": "Ana", DIR: { CP: "28001" } } } };
+    expect(ev("datos.cabecera.CLT.NAME", { contexto })).toBe("Ana");
+    expect(ev("datos.cabecera.CLT", { contexto })).toBe(7);
+    expect(ev("datos.cabecera.DIR.CP", { contexto })).toBe("28001");
+    expect(ev("datos.cabecera.NADA.X", { contexto })).toBe(null);
+  });
+
   it("lo que no existe vale vacío", () => {
     expect(ev("#NADA")).toBe(null);
     expect(ev("isEmpty(#NADA)")).toBe(true);

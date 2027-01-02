@@ -340,7 +340,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
   // Componentes y comandos propios (propios.ts): sus definiciones aquí; su contenido, expandido en cada página.
   for (const pr of validarPropios(c.app, (t) => !!declaracion(t), (id) => !!buscarComando(id))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of validarListas(c.app.listas as Record<string, unknown> | undefined, esquema, c.paginas)) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
-  for (const pr of validarInformes(c.app.informes as Record<string, unknown> | undefined, esquema, c.app.roles.map((r) => r.id))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
+  for (const pr of validarInformes(c.app.informes as Record<string, unknown> | undefined, esquema, c.app.roles.map((r) => r.id), Object.keys(c.app.contextos ?? {}))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of [...validarContextos(c.app, esquema, c.paginas), ...validarLogica(c.app, esquema), ...problemasDeCoherencia(c, esquema)]) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pSinExpandir of c.paginas) {
     paginaActual = esFormulario(pSinExpandir) ? null : pSinExpandir.id;
