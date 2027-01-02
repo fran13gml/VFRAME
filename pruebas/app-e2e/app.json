@@ -798,5 +798,36 @@
         ]
       }
     }
+  },
+  "guias": {
+    "buscar": {
+      "titulo": "Buscar un artículo",
+      "roles": [
+        "admin"
+      ],
+      "resumen": "Cuando un cliente pregunta por un producto",
+      "pasos": [
+        {
+          "texto": "Abre **Artículos**",
+          "pagina": "articulos"
+        },
+        {
+          "texto": "Escribe el nombre en el buscador"
+        }
+      ]
+    },
+    "borrador": {
+      "titulo": "Guía sin revisar",
+      "roles": [],
+      "pasos": [
+        {
+          "texto": "Esto no lo ve nadie todavía"
+        }
+      ],
+      "origen": {
+        "tipo": "ia",
+        "revisado": false
+      }
+    }
   }
 }

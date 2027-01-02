@@ -32,6 +32,7 @@ import { parametrosRuta, segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
 import { validarListas } from "./listas.js";
 import { validarInformes } from "./informes/validar.js";
+import { validarTextosDocumentacion } from "./documentacion/validar-textos.js";
 import { EstiloCasaInformes } from "./informes/casa.js";
 import { validarContextos, validarLogica } from "./validar-contextos.js";
 import { problemasDeCoherencia } from "./coherencia.js";
@@ -347,6 +348,7 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
     const r = EstiloCasaInformes.safeParse(casa);
     if (!r.success) for (const i of r.error.issues.slice(0, 5)) err(`app.json › tema › informes › ${i.path.join(" › ")}`, i.message);
   }
+  for (const pr of validarTextosDocumentacion(c)) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of validarInformes(c.app.informes as Record<string, unknown> | undefined, esquema, c.app.roles.map((r) => r.id), Object.keys(c.app.contextos ?? {}))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of [...validarContextos(c.app, esquema, c.paginas), ...validarLogica(c.app, esquema), ...problemasDeCoherencia(c, esquema)]) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pSinExpandir of c.paginas) {

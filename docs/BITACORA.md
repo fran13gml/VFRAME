@@ -5,6 +5,34 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Documentación D2: ayuda de las páginas, guías de usuario y «Ayuda» en la app
+
+- **Modelo:**
+  - `Pagina.ayuda`: texto y notas por componente;
+  - `App.guias`: título, roles, resumen y pasos con su página y, si se quiere, su componente;
+  - `origen` {persona | ia, revisado} en los dos.
+- **Formato de los textos:** párrafos, «- » listas, «## » títulos y **negrita**; nunca HTML (`bloquesDeTexto`, `trozosNegrita`).
+- **Borradores de la IA:** `estaRevisado()`: lo de la IA no llega a los usuarios finales hasta «Marcar como revisada». Retocar un borrador no lo da por revisado.
+- **Guía de usuario por rol** (`documentacionUsuario`): sus guías y sus páginas con la ayuda de cada una.
+  - En el editor sale todo, con los borradores marcados; en la app, `soloRevisado`.
+  - La técnica dice qué páginas tienen ayuda y lista las guías con su estado.
+- **Validador:**
+  - en las guías, páginas, componentes y roles que existen;
+  - avisa si los roles de la guía no ven la página de un paso;
+  - en la ayuda, las notas de componentes que no existen no se enseñan.
+- **IA** (`/api/ia/documentacion`, agente «documentacion»):
+  - borrador de la ayuda de una página, con la página tal como está en el editor, o de una guía para un rol;
+  - **solo estructura**: componentes con sus etiquetas, acciones por nombre, quién ve qué y la navegación;
+  - el juez quita las notas de componentes inventados y devuelve las páginas inventadas para que las corrija;
+  - mismos límites y registro que el resto de la IA.
+- **Editor:**
+  - «Ayuda para el usuario» en el panel de la página;
+  - en Documentación, el selector «Documento» (técnica o guía de cada rol) y «Guías de usuario» (a mano o con borrador de la IA).
+- **App:** el botón «Ayuda» enseña la guía de la página y las guías del rol, con enlaces a las páginas que el rol ve y que no piden parámetros.
+  - Aparece aunque el soporte esté apagado, si hay algo que enseñar.
+  - El servidor la calcula con la sesión (su rol) y solo con lo revisado.
+- **Pruebas:** unitarias (formato, guía por rol, borradores fuera para el usuario, validador, estructura para la IA sin datos, jueces) y e2e (Ayuda en la app con enlace; editor: borrador, revisión, guía por rol, guía de la IA corregida, guía a mano).
+
 ## 2027-01-02 · Documentación D1: documentación técnica automática
 
 - **Modelo** (`modelo/src/documentacion/`):

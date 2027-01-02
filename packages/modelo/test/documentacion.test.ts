@@ -18,8 +18,8 @@ describe("documentación técnica", () => {
   const c = cargar();
   const d = documentacionTecnica(c, esquema, { versiones: [{ version: 1, publicada: "2027-01-01T10:00:00Z", por: "frankie", nota: "Primera" }, { version: 2, publicada: "2027-01-02T09:00:00Z", por: "juanjo", nota: "Informes" }], generado: "2027-01-02T12:00:00Z" });
 
-  it("tiene las ocho secciones en orden", () => {
-    expect(d.secciones.map((s) => s.id)).toEqual(["resumen", "paginas", "roles", "datos", "eventos", "informes", "velneo", "versiones"]);
+  it("tiene las nueve secciones en orden", () => {
+    expect(d.secciones.map((s) => s.id)).toEqual(["resumen", "paginas", "roles", "datos", "eventos", "informes", "velneo", "guias", "versiones"]);
     expect(d.titulo).toBe(`${c.app.nombre} — Documentación técnica`);
   });
 

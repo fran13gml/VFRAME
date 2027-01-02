@@ -7,6 +7,8 @@ import { modoAgente } from "@/lib/agente";
 import { appDeLaPeticion } from "@/lib/app-peticion";
 import { basePublicadas, versionActual } from "@/lib/publicadas-carpeta";
 import { sesionActual } from "@/lib/sesion";
+import { buscarPagina } from "@/lib/app";
+import { bloquesAyudaPagina, guiasDeRol, rolPermitido } from "@velneo-builder/modelo";
 import { leerSoporte, llamarNube, sinDatos } from "@/lib/soporte";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +29,40 @@ async function quien() {
   return { conf, base, usuario: { id: s.usuario.id, nombre: s.usuario.nombre }, rol: s.usuario.rol };
 }
 
-export async function GET() {
-  return Response.json({ activo: !!(await quien()) }, { headers: { "cache-control": "no-store" } });
+/**
+ * GET ?ruta=/la/ruta → { activo (soporte), guia }. La guía (D2) es la ayuda de la página en la que está el usuario y
+ * las guías de su rol, y SOLO lo revisado: lo que aún es borrador de la IA no llega al usuario final. Se calcula con
+ * la sesión (su rol), nunca con lo que diga el navegador.
+ */
+export async function GET(req: Request) {
+  const activo = !!(await quien());
+  return Response.json({ activo, guia: await guiaPara(new URL(req.url).searchParams.get("ruta") ?? "/") }, { headers: { "cache-control": "no-store" } });
+}
+
+async function guiaPara(ruta: string) {
+  const carga = await appDeLaPeticion();
+  if (!carga.ok) return null;
+  const app = carga.app;
+  const s = await sesionActual(app);
+  if (!s) return null;
+  const rol = s.usuario.rol;
+  const encontrada = buscarPagina(app, ruta.slice(0, 500));
+  const p = encontrada && encontrada.pagina.tipo !== "formulario" && rolPermitido(encontrada.pagina.roles, rol) ? encontrada.pagina : null;
+  const bloques = p ? bloquesAyudaPagina(p, true) : null;
+  const tituloDe = (id: string) => app.paginas.find((x) => x.id === id);
+  const guias = guiasDeRol(app, rol, true).map(([id, g]) => ({
+    id,
+    titulo: g.titulo,
+    resumen: g.resumen ?? null,
+    pasos: g.pasos.map((x) => {
+      const pg = x.pagina ? tituloDe(x.pagina) : undefined;
+      // Solo se enlaza una página que el rol ve y que no pide parámetros obligatorios.
+      const enlace = pg && pg.tipo !== "formulario" && rolPermitido(pg.roles, rol) && !/:[a-zA-Z_]+(?!\?)(\/|$)/.test(pg.ruta ?? "") ? pg.ruta : null;
+      return { texto: x.texto, pagina: pg ? { titulo: pg.titulo ?? pg.id, ruta: enlace } : null };
+    }),
+  }));
+  if (!bloques && !guias.length) return null;
+  return { pagina: bloques ? { titulo: p!.titulo ?? p!.id, bloques } : null, guias };
 }
 
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");

@@ -352,6 +352,9 @@ test("soporte: el cliente pide ayuda desde producción, el equipo la lleva en el
   await entrarEnApp(cliente);
   await cliente.getByRole("button", { name: /Ayuda/ }).click();
   const ayuda = cliente.getByRole("dialog", { name: "Ayuda" });
+  // Con guía (D2) y soporte, se abre en «Guía» (solo lo revisado); las consultas, en su pestaña.
+  await expect(ayuda.getByRole("region", { name: "Ayuda de esta página" })).toContainText("todos los artículos");
+  await ayuda.getByRole("tab", { name: "Mis consultas" }).click();
   await ayuda.getByRole("button", { name: "Contar un problema o pedir algo" }).click();
   await ayuda.getByLabel("Qué pasa").fill("El botón de alta no se entiende\nPone «+ Nuevo artículo» y no sé qué hace");
   await expect(ayuda).toContainText("Tu mensaje llega al equipo");

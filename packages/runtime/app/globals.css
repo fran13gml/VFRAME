@@ -1200,3 +1200,11 @@ button.vf-fichero-nombre:hover:not(:disabled) { text-decoration: underline; }
 .vf-ayuda-cliente { margin-left: 2rem; }
 .vf-ayuda-sistema { font-style: italic; }
 .vf-ayuda .segmentos { display: flex; flex-direction: column; gap: 0.25rem; }
+/* D2: la guía en «Ayuda» */
+.vf-ayuda-guia h3 { font-size: 1rem; margin: 0.2rem 0; }
+.vf-ayuda-guia h4 { font-size: 0.9rem; margin: 0.4rem 0 0.1rem; }
+.vf-ayuda-guia p, .vf-ayuda-guia ul { margin: 0.2rem 0; }
+.vf-ayuda-guia ul:not(.vf-ayuda-lista) { padding-left: 1.2rem; }
+.vf-ayuda-pasos { margin: 0.3rem 0 0.4rem; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.vf-ayuda-cabeza .segmentos button { border: 0; background: none; padding: 0.15rem 0.5rem; border-radius: 4px; cursor: pointer; font: inherit; }
+.vf-ayuda-cabeza .segmentos button.activo { background: var(--color-principal, #2563eb); color: #fff; }

@@ -6,6 +6,7 @@
  * sin cambiar lo existente.
  */
 import { z } from "zod";
+import { AyudaPagina, GuiaApp } from "./documentacion/textos.js";
 import { TemaApp } from "./tema.js";
 import { Posicion, Tamano } from "./maquetacion.js";
 import { Conexion, idMayusculas, Instruccion, Manejador, VariablePagina } from "./eventos/tipos.js";
@@ -286,6 +287,8 @@ export const App = z.object({
    * esquema en el validador (informes/esquema.ts); aquí solo se guardan.
    */
   informes: z.record(idNodo, z.unknown()).optional(),
+  /** Guías de usuario por rol (D2): tareas paso a paso; salen en «Ayuda» y en la guía de usuario. */
+  guias: z.record(idNodo, GuiaApp).optional(),
   /** Contextos de datos (CONTEXTOS-DATOS.md): subconjuntos de una tabla con su perfil de campos. */
   contextos: z.record(idNodo, Contexto).optional(),
   /** Ampliación del vocabulario de negocio (dominio → pistas, campos típicos y contrarios). */
@@ -472,6 +475,8 @@ export const Pagina = z.object({
   senales: z.array(SenalFormulario).optional(),
   /** Formulario: para qué sirve (lo ve quien lo usa). */
   descripcion: z.string().optional(),
+  /** Ayuda para el usuario final (D2): texto y notas por componente; sale en «Ayuda» y en la guía de usuario. */
+  ayuda: AyudaPagina.optional(),
   ruta: z
     .string()
     .regex(/^\/[a-z0-9\-/:_]*(\?)?$/, "ruta: empieza por / (p. ej. /articulos, /articulos/:clave o /articulo/:clave? con el parámetro opcional al final)"),

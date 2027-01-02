@@ -4,6 +4,10 @@
  */
 import { escaparHtml as e } from "../informes/formato.js";
 import type { BloqueDoc, DocumentoApp } from "./tecnica.js";
+import { trozosNegrita } from "./textos.js";
+
+/** Texto escapado con las **negritas** de los textos de ayuda. */
+const conNegrita = (t: string) => trozosNegrita(t).map((x) => (x.negrita ? `<strong>${e(x.texto)}</strong>` : e(x.texto))).join("");
 
 const CSS = `
 @page{size:A4;margin:16mm 14mm 18mm}
@@ -29,11 +33,11 @@ nav.indice a{color:#1d4ed8;text-decoration:none}
 function bloque(b: BloqueDoc): string {
   switch (b.tipo) {
     case "parrafo":
-      return `<p>${e(b.texto)}</p>`;
+      return `<p>${conNegrita(b.texto)}</p>`;
     case "subtitulo":
       return `<h3${b.id ? ` id="${e(b.id)}"` : ""}>${e(b.texto)}</h3>`;
     case "lista":
-      return `<ul>${b.items.map((i) => `<li>${e(i)}</li>`).join("")}</ul>`;
+      return `<ul>${b.items.map((i) => `<li>${conNegrita(i)}</li>`).join("")}</ul>`;
     case "codigo":
       return `<pre>${e(b.texto)}</pre>`;
     case "aviso":

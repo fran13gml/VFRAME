@@ -84,6 +84,18 @@ export class ProveedorSimulado implements ProveedorIA {
         explicacion: resultados.length ? "Corregido: el precio es #PVP." : "Listado de artículos por nombre con el total de precios.",
       });
     }
+    // Documentación (D2): la ayuda de la página (con una nota de un componente que no existe, que el juez quita);
+    // una guía que, con «mal», primero apunta a una página inventada y luego corrige.
+    if (p.herramientas.some((h) => h.nombre === "proponer_ayuda")) {
+      const id = /\(id (\w+)\)/.exec(texto(p.mensajes[0]!))?.[1] ?? "pagina";
+      const componente = /^- (\w+) · Rejilla/m.exec(texto(p.mensajes[0]!))?.[1];
+      return llamar("proponer_ayuda", { texto: `Esta pantalla (${id}) reúne la información que necesitas.\n\n- Busca con el buscador\n- Pulsa **Nuevo** para añadir`, componentes: { ...(componente ? { [componente]: "La lista: pulsa una fila para abrirla." } : {}), inventado: "no existe" } });
+    }
+    if (p.herramientas.some((h) => h.nombre === "proponer_guia")) {
+      const pagina = /\(id (\w+)\)/.exec(texto(p.mensajes[0]!))?.[1];
+      if (/\bmal\b/.test(peticion) && !resultados.length) return llamar("proponer_guia", { titulo: "Guía de la IA", pasos: [{ texto: "Abre la pantalla", pagina: "inventada" }] });
+      return llamar("proponer_guia", { titulo: "Guía de la IA", resumen: "Para empezar", pasos: [{ texto: "Abre la pantalla principal", ...(pagina ? { pagina } : {}) }, { texto: "Pulsa **Nuevo** y rellena la ficha" }] });
+    }
     if (p.herramientas.some((h) => h.nombre === "proponer_tema")) {
       if (!resultados.length && peticion.includes("corrige")) return llamar("proponer_tema", { colores: { claro: { principal: "#ffee88" } } });
       return llamar("proponer_tema", { colores: { claro: { principal: "#7a1f2b", acento: "#b8862e", fondo: "#f8f5f1", superficie: "#ffffff", texto: "#2a1d1a" } }, tipografia: { familia: "humanista", titulos: "serif" }, forma: { radio: 4, sombra: "suave" }, cabecera: "principal", menu: "claro" });

@@ -27,6 +27,7 @@ import {
 import { contextosDePagina, convertirEnLista, expandirListas, nodoParaCampo, esFormulario, navegacionPropuesta, operacionesDesvincular, parametrosRuta, ponerEnMenu, quitarDelMenu, rutaFormulario, usosDeFormularios } from "@velneo-builder/modelo";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Database, ListPlus, Plus, Search, Trash2, WandSparkles } from "lucide-react";
 import { Asistente } from "./asistente";
+import { AyudaDePagina } from "./ayuda-pagina";
 import { useState, type ReactNode } from "react";
 import { datosDeNodo, operacionesAnadirCampos, tabla, tablaDeFuente, tablaFicha, type ProblemaUbicado } from "@/lib/contexto";
 import { GrupoEventos, VariablesPagina } from "./eventos";
@@ -451,6 +452,9 @@ function PanelPagina(p: { pagina: Pagina }) {
       </Grupo>
       {!formulario && <NavegacionPagina pagina={pagina} />}
       <QuienUsa pagina={pagina} />
+      <Grupo titulo="Ayuda para el usuario" plegado={!pagina.ayuda}>
+        <AyudaDePagina pagina={pagina} />
+      </Grupo>
       {app.app.inicio !== pagina.id && !enMenu && (
         <div className="panel-acciones-pie">
           <button type="button" className="boton-secundario" onClick={convertir} title={formulario ? "Pasa a ser una página con su ruta" : "Pasa a ser un formulario reutilizable: sin ruta, para ponerlo dentro de otras páginas"}>

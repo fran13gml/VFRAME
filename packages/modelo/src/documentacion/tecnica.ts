@@ -12,6 +12,7 @@ import { calcularMapa } from "../mapa.js";
 import { revisarApp } from "../revision.js";
 import { alcanceRoles } from "../roles.js";
 import type { AppCargada } from "../validar.js";
+import { estaRevisado, type AyudaPagina } from "./textos.js";
 
 export type BloqueDoc =
   | { tipo: "parrafo"; texto: string }
@@ -49,6 +50,12 @@ const fecha = (iso: string) => {
 };
 const SENALES: Record<string, string> = { alPulsar: "al pulsar", alGuardar: "al guardar", alEliminar: "al eliminar", antesDeGuardar: "antes de guardar", antesDeEliminar: "antes de eliminar", alCargar: "al cargar la página", alNuevo: "al pulsar «Nuevo»", alCambiar: "al cambiar", alCambiarFila: "al cambiar de fila", alDobleClic: "al hacer doble clic", alEscanear: "al escanear" };
 
+function estadoAyuda(a: AyudaPagina | undefined): string {
+  if (!a || (!a.texto.trim() && !Object.keys(a.componentes ?? {}).length)) return "—";
+  if (a.origen?.tipo === "ia" && !a.origen.revisado) return "borrador de la IA";
+  return "sí";
+}
+
 export function documentacionTecnica(c: AppCargada, esquema: EsquemaLock | null, o: { versiones?: readonly VersionDoc[]; generado?: string } = {}): DocumentoApp {
   const app = c.app;
   const mapa = calcularMapa(c);
@@ -73,7 +80,7 @@ export function documentacionTecnica(c: AppCargada, esquema: EsquemaLock | null,
 
   // 2. Páginas y navegación
   const bloquesPag: BloqueDoc[] = [
-    { tipo: "tabla", columnas: ["Página", "Ruta", "La ven", "Tablas", "Menú / inicio"], filas: mapa.tarjetas.map((t) => [t.pagina.titulo ?? t.pagina.id, `/${t.pagina.ruta ?? t.pagina.id}`, t.pagina.roles?.length ? t.pagina.roles.map((r) => app.roles.find((x) => x.id === r)?.nombre ?? r).join(", ") : "Todos", t.tablas.join(", ") || "—", [t.enMenu ? "menú" : "", t.esInicio ? "inicio" : "", t.huerfana ? "sin entrada" : ""].filter(Boolean).join(" · ") || "—"]) },
+    { tipo: "tabla", columnas: ["Página", "Ruta", "La ven", "Tablas", "Menú / inicio", "Ayuda"], filas: mapa.tarjetas.map((t) => [t.pagina.titulo ?? t.pagina.id, `/${t.pagina.ruta ?? t.pagina.id}`, t.pagina.roles?.length ? t.pagina.roles.map((r) => app.roles.find((x) => x.id === r)?.nombre ?? r).join(", ") : "Todos", t.tablas.join(", ") || "—", [t.enMenu ? "menú" : "", t.esInicio ? "inicio" : "", t.huerfana ? "sin entrada" : ""].filter(Boolean).join(" · ") || "—", estadoAyuda(c.paginas.find((p) => p.id === t.pagina.id)?.ayuda)]) },
   ];
   if (mapa.flechas.length) {
     bloquesPag.push({ tipo: "subtitulo", texto: "Saltos entre páginas" });
@@ -155,6 +162,16 @@ export function documentacionTecnica(c: AppCargada, esquema: EsquemaLock | null,
     if (t.fichero) bloquesVel.push({ tipo: "parrafo", texto: `Fichero para pegar: ${t.fichero.nombre}.` });
   }
   secciones.push({ id: "velneo", titulo: "Piezas de Velneo que hay que instalar", bloques: bloquesVel });
+
+  // Guías de usuario (D2): qué hay escrito y para quién.
+  const guias = Object.entries(app.guias ?? {});
+  secciones.push({
+    id: "guias",
+    titulo: "Guías de usuario",
+    bloques: guias.length
+      ? [{ tipo: "tabla", columnas: ["Guía", "Para", "Pasos", "Estado"], filas: guias.map(([id, g]) => [`${g.titulo} (${id})`, g.roles.length ? g.roles.map((r) => app.roles.find((x) => x.id === r)?.nombre ?? r).join(", ") : "Todos", String(g.pasos.length), estaRevisado(g.origen) ? (g.origen?.tipo === "ia" ? "de la IA, revisada" : "escrita") : "borrador de la IA sin revisar"]) }]
+      : [{ tipo: "parrafo", texto: "Aún no hay guías de usuario." }],
+  });
 
   // 8. Historial
   const vs = [...(o.versiones ?? [])].sort((a, b) => b.version - a.version);

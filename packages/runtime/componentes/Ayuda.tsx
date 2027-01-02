@@ -1,12 +1,103 @@
 "use client";
 /**
- * Botón «Ayuda» (E4, NUBE-MINIMA.md §10): cualquier usuario que ha entrado en una app publicada cuenta qué le pasa y
- * sigue la conversación con el equipo que mantiene la app. Solo aparece si el soporte está encendido en este
- * servidor. Todo va por /api/ayuda (este servidor); el navegador no habla con la nube.
+ * Botón «Ayuda»:
+ *  · «Guía» (D2): la ayuda de la página en la que está el usuario y las guías de su rol (solo lo revisado).
+ *  · «Mis consultas» (E4, NUBE-MINIMA.md §10): cuenta qué le pasa y sigue la conversación con el equipo que mantiene
+ *    la app; solo si el soporte está encendido en este servidor.
+ * Aparece si hay alguna de las dos. Todo va por /api/ayuda (este servidor); el navegador no habla con la nube.
  */
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { trozosNegrita, type BloqueDoc } from "@velneo-builder/modelo";
 import { erroresNavegador, escucharErroresNavegador } from "@/lib/errores-navegador";
+
+interface Guia {
+  pagina: { titulo: string; bloques: BloqueDoc[] } | null;
+  guias: { id: string; titulo: string; resumen: string | null; pasos: { texto: string; pagina: { titulo: string; ruta: string | null } | null }[] }[];
+}
+
+/** Una línea con sus **negritas** (sin HTML). */
+function Linea(p: { texto: string }) {
+  return (
+    <>
+      {trozosNegrita(p.texto).map((t, i) => (t.negrita ? <strong key={i}>{t.texto}</strong> : <span key={i}>{t.texto}</span>))}
+    </>
+  );
+}
+
+function Bloques(p: { bloques: BloqueDoc[] }) {
+  return (
+    <>
+      {p.bloques.map((b, i) =>
+        b.tipo === "parrafo" ? (
+          <p key={i}>
+            <Linea texto={b.texto} />
+          </p>
+        ) : b.tipo === "subtitulo" ? (
+          <h4 key={i}>{b.texto}</h4>
+        ) : b.tipo === "lista" ? (
+          <ul key={i}>
+            {b.items.map((x, j) => (
+              <li key={j}>
+                <Linea texto={x} />
+              </li>
+            ))}
+          </ul>
+        ) : null,
+      )}
+    </>
+  );
+}
+
+function VerGuia(p: { guia: Guia; cerrar: () => void }) {
+  const [abierta, setAbierta] = useState<string | null>(null);
+  return (
+    <div className="vf-ayuda-cuerpo vf-ayuda-guia">
+      {p.guia.pagina && (
+        <section aria-label="Ayuda de esta página">
+          <h3>{p.guia.pagina.titulo}</h3>
+          <Bloques bloques={p.guia.pagina.bloques} />
+        </section>
+      )}
+      {p.guia.guias.length > 0 && (
+        <section aria-label="Cómo hacer las tareas">
+          <h3>Cómo hacer…</h3>
+          <ul className="vf-ayuda-lista">
+            {p.guia.guias.map((g) => (
+              <li key={g.id}>
+                <button type="button" className="vf-ayuda-item" aria-expanded={abierta === g.id} onClick={() => setAbierta(abierta === g.id ? null : g.id)}>
+                  <span>{g.titulo}</span>
+                  {g.resumen && <small>{g.resumen}</small>}
+                </button>
+                {abierta === g.id && (
+                  <ol className="vf-ayuda-pasos">
+                    {g.pasos.map((x, i) => (
+                      <li key={i}>
+                        <Linea texto={x.texto} />
+                        {x.pagina &&
+                          (x.pagina.ruta ? (
+                            <>
+                              {" "}
+                              <Link href={x.pagina.ruta} onClick={p.cerrar}>
+                                (ir a {x.pagina.titulo})
+                              </Link>
+                            </>
+                          ) : (
+                            <small> (en {x.pagina.titulo})</small>
+                          ))}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
 
 type Estado = "nueva" | "analisis" | "curso" | "revision" | "publicada" | "cerrada";
 const ESTADO: Record<Estado, string> = {
@@ -58,6 +149,8 @@ const hora = (iso: string) => new Date(iso).toLocaleString("es-ES", { day: "nume
 export function Ayuda() {
   const ruta = usePathname();
   const [activo, setActivo] = useState(false);
+  const [guia, setGuia] = useState<Guia | null>(null);
+  const [pestana, setPestana] = useState<"guia" | "consultas">("guia");
   const [abierto, setAbierto] = useState(false);
   const [vista, setVista] = useState<"lista" | "nueva" | number>("lista");
   const [lista, setLista] = useState<Resumen[] | null>(null);
@@ -69,10 +162,16 @@ export function Ayuda() {
 
   useEffect(() => {
     escucharErroresNavegador();
-    fetch("/api/ayuda", { cache: "no-store" })
+    fetch(`/api/ayuda?ruta=${encodeURIComponent(ruta)}`, { cache: "no-store" })
       .then((r) => r.json())
-      .then((d: { activo?: boolean }) => setActivo(!!d.activo))
-      .catch(() => setActivo(false));
+      .then((d: { activo?: boolean; guia?: Guia | null }) => {
+        setActivo(!!d.activo);
+        setGuia(d.guia ?? null);
+      })
+      .catch(() => {
+        setActivo(false);
+        setGuia(null);
+      });
   }, [ruta]);
 
   const cargarLista = useCallback(async () => {
@@ -87,13 +186,14 @@ export function Ayuda() {
   }, []);
 
   useEffect(() => {
-    if (!abierto) return;
+    if (!abierto || !activo || (guia && pestana === "guia")) return;
     setError("");
     if (vista === "lista") void cargarLista();
     else if (typeof vista === "number") void cargarDetalle(vista);
-  }, [abierto, vista, cargarLista, cargarDetalle]);
+  }, [abierto, activo, guia, pestana, vista, cargarLista, cargarDetalle]);
 
-  if (!activo) return null;
+  if (!activo && !guia) return null;
+  const enGuia = !!guia && (pestana === "guia" || !activo);
   const errores = erroresNavegador();
 
   async function crear() {
@@ -126,12 +226,21 @@ export function Ayuda() {
       {abierto && (
         <section className="vf-ayuda" role="dialog" aria-label="Ayuda">
           <header className="vf-ayuda-cabeza">
-            {vista !== "lista" ? (
+            {!enGuia && vista !== "lista" ? (
               <button type="button" className="enlace" onClick={() => (setVista("lista"), setDetalle(null), setTexto(""))}>
                 ← Mis consultas
               </button>
+            ) : guia && activo ? (
+              <div className="segmentos" role="tablist" aria-label="Ayuda">
+                <button type="button" role="tab" aria-selected={pestana === "guia"} className={pestana === "guia" ? "activo" : ""} onClick={() => setPestana("guia")}>
+                  Guía
+                </button>
+                <button type="button" role="tab" aria-selected={pestana === "consultas"} className={pestana === "consultas" ? "activo" : ""} onClick={() => setPestana("consultas")}>
+                  Mis consultas
+                </button>
+              </div>
             ) : (
-              <strong>Ayuda</strong>
+              <strong>{guia ? "Guía" : "Ayuda"}</strong>
             )}
             <button type="button" className="enlace" aria-label="Cerrar" onClick={() => setAbierto(false)}>
               ×
@@ -143,7 +252,9 @@ export function Ayuda() {
             </p>
           )}
 
-          {vista === "lista" && (
+          {enGuia && <VerGuia guia={guia!} cerrar={() => setAbierto(false)} />}
+
+          {!enGuia && vista === "lista" && (
             <div className="vf-ayuda-cuerpo">
               <button type="button" className="boton" onClick={() => (setVista("nueva"), setTexto(""))}>
                 Contar un problema o pedir algo
@@ -172,7 +283,7 @@ export function Ayuda() {
             </div>
           )}
 
-          {vista === "nueva" && (
+          {!enGuia && vista === "nueva" && (
             <div className="vf-ayuda-cuerpo">
               <div className="segmentos" role="radiogroup" aria-label="Qué quieres">
                 {MOTIVOS.map(([id, nombre]) => (
@@ -195,7 +306,7 @@ export function Ayuda() {
             </div>
           )}
 
-          {typeof vista === "number" && detalle && (
+          {!enGuia && typeof vista === "number" && detalle && (
             <div className="vf-ayuda-cuerpo">
               <p>
                 <strong>

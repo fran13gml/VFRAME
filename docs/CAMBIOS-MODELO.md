@@ -445,3 +445,10 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - `PreferenciasInforme`, `PersonalizacionCompartida`, `limpiarPreferenciasInforme`, `personalizarInforme`, `literalFormula`.
 - Tema y sistema de diseño: `informes` (estilo de la casa de los informes); `EstiloCasaInformes`, `aplicarEstiloCasa`, `estiloCasaDe`, `estiloCasaDeTema`.
 - **Migración:** ninguna.
+
+## 0.5 — 2027-01-02 (menor) — Textos de la documentación
+
+**Añadido**
+- `Pagina.ayuda` (AyudaPagina: texto, componentes, origen) y `App.guias` (GuiaApp: titulo, roles, resumen, pasos[{texto, pagina?, componente?}], origen).
+- Documentación: `documentacionTecnica`, `documentoHtmlApp`, `documentacionUsuario`, `bloquesDeTexto`, `trozosNegrita`, `estaRevisado`, `validarTextosDocumentacion`; IA: `estructuraPaginaIA`, `estructuraRolIA`, `juzgarAyuda`, `juzgarGuia`, `HERRAMIENTA_AYUDA`, `HERRAMIENTA_GUIA`.
+- **Migración:** ninguna.
