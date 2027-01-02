@@ -26,6 +26,12 @@ const familia = z.enum(Object.keys(FUENTES) as [Familia, ...Familia[]]);
 
 const recurso = z.string().regex(/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|webp|svg|avif)$/i, "fichero de recursos/ (imagen)");
 
+const objetoSuelto = z.record(z.string(), z.unknown());
+const CasaSuelta = z
+  .object({ estilos: z.record(z.string(), objetoSuelto).optional(), cabeceraPagina: objetoSuelto.optional(), piePagina: objetoSuelto.optional(), margenes: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional() })
+  .strict();
+export type CasaSuelta = z.infer<typeof CasaSuelta>;
+
 /** Campos de un tema: los del sistema de diseño y los retoques de la app (todos opcionales). */
 const camposTema = {
   colores: z.object({ claro: PaletaParcial.optional(), oscuro: PaletaParcial.optional() }).strict().optional(),
@@ -40,6 +46,11 @@ const camposTema = {
   favicon: recurso.optional(),
   /** Variantes por componente: valores por defecto de las propiedades de aspecto de cada tipo. */
   componentes: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+  /**
+   * «Estilo de la casa» de los informes (I5b): estilos con nombre, cabecera y pie de página, márgenes. Aquí con su
+   * forma suelta (el tema no depende del formato de los informes); lo comprueba `estiloCasaDeTema` y el validador.
+   */
+  informes: CasaSuelta.optional(),
 };
 
 export const TemaParcial = z.object(camposTema).strict();
@@ -74,6 +85,7 @@ export interface TemaResuelto {
   logo?: string;
   favicon?: string;
   componentes: Record<string, Record<string, unknown>>;
+  informes?: CasaSuelta;
 }
 
 // ---------------------------------------------------------------- color
@@ -159,6 +171,7 @@ export function encima(a: TemaParcial, b: TemaParcial): TemaParcial {
     tipografia: { ...quitarIndefinidos(a.tipografia), ...quitarIndefinidos(b.tipografia) },
     forma: { ...quitarIndefinidos(a.forma), ...quitarIndefinidos(b.forma) },
     componentes: comps,
+    ...(a.informes || b.informes ? { informes: { ...quitarIndefinidos(a.informes), ...quitarIndefinidos(b.informes), estilos: { ...(a.informes?.estilos ?? {}), ...(b.informes?.estilos ?? {}) } } } : {}),
   };
 }
 
@@ -200,6 +213,7 @@ export function resolverTema(t: TemaApp | undefined, buscar: (id: string) => Sis
     ...(p.logo ? { logo: p.logo } : {}),
     ...(p.favicon ? { favicon: p.favicon } : {}),
     componentes: p.componentes ?? {},
+    ...(p.informes ? { informes: p.informes } : {}),
   };
   return { tema, ...(id && !sistema ? { aviso: `El sistema de diseño «${id}» no existe: se usa el de serie` } : {}) };
 }
@@ -217,6 +231,7 @@ export function temaParaPublicar(t: TemaResuelto): TemaApp {
     ...(t.logo ? { logo: t.logo } : {}),
     ...(t.favicon ? { favicon: t.favicon } : {}),
     ...(Object.keys(t.componentes).length ? { componentes: t.componentes } : {}),
+    ...(t.informes ? { informes: t.informes } : {}),
   };
 }
 

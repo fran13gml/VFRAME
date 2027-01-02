@@ -107,6 +107,7 @@ export function DatosDelInforme(p: { inf: Informe; base: Record<string, unknown>
       </section>
 
       <EtiquetasYMarca inf={inf} ponerPagina={ponerPagina} />
+      <PersonalizableDelInforme inf={inf} campos={camposFila} cambiar={cambiar} />
 
       <section>
         <h3 className="informe-subtitulo">Fuentes de datos</h3>
@@ -571,5 +572,55 @@ function EtiquetasYMarca(p: { inf: Informe; ponerPagina: (c: Record<string, unkn
         )}
       </section>
     </>
+  );
+}
+
+/** Lo que el usuario final puede cambiar de este informe (I5a): se guarda como su preferencia; el informe no cambia. */
+function PersonalizableDelInforme(p: { inf: Informe; campos: readonly { id: string; nombre?: string; tipo: string }[]; cambiar: Cambiar }) {
+  const { app } = useEditor();
+  const cfg = p.inf.personalizable ?? {};
+  const poner = (c: Record<string, unknown>, que: string) => {
+    const n = { ...cfg, ...c } as Record<string, unknown>;
+    for (const k of Object.keys(n)) if (n[k] === undefined || n[k] === false || (Array.isArray(n[k]) && !(n[k] as unknown[]).length)) delete n[k];
+    p.cambiar({ personalizable: Object.keys(n).length ? n : undefined }, que);
+  };
+  const alternar = (lista: string[] | undefined, x: string, si: boolean) => (si ? [...new Set([...(lista ?? []), x])] : (lista ?? []).filter((y) => y !== x));
+  const b = p.inf.bandas;
+  const fijos = [b.titulo, b.cabeceraPagina, b.piePagina, b.resumen, b.sinDatos].flatMap((x) => x?.elementos ?? []).filter((e): e is Extract<typeof e, { tipo: "texto" }> => e.tipo === "texto" && e.valor === undefined);
+  const campos = p.campos.filter((c) => c.tipo !== "objeto" && c.tipo !== "binario");
+  return (
+    <section className="inf-personalizable">
+      <h3 className="informe-subtitulo">Lo que puede personalizar el usuario</h3>
+      <p className="prop-ayuda">En la app, el botón «Personalizar» del visor deja a cada usuario guardar su versión (y, si su rol puede, compartirla). El informe original no cambia nunca.</p>
+      <div className="inf-casillas">
+        <Casilla etiqueta="Ocultar y ordenar las columnas de la tabla" valor={cfg.columnas} alCambiar={(v) => poner({ columnas: v }, "personalizar columnas")} />
+        <Casilla etiqueta="Quitar el logo" valor={cfg.logo} alCambiar={(v) => poner({ logo: v }, "personalizar logo")} />
+      </div>
+      {campos.length > 0 && (
+        <fieldset className="inf-grupo">
+          <legend>Campos por los que puede filtrar y ordenar</legend>
+          {campos.map((c) => (
+            <div key={c.id} className="inf-casillas">
+              <Casilla etiqueta={`Filtrar por ${c.nombre || c.id}`} valor={cfg.filtros?.includes(c.id)} alCambiar={(v) => poner({ filtros: alternar(cfg.filtros, c.id, v) }, `filtrar por ${c.id}`)} />
+              <Casilla etiqueta={`Ordenar por ${c.nombre || c.id}`} valor={cfg.orden?.includes(c.id)} alCambiar={(v) => poner({ orden: alternar(cfg.orden, c.id, v) }, `ordenar por ${c.id}`)} />
+            </div>
+          ))}
+        </fieldset>
+      )}
+      {fijos.length > 0 && (
+        <fieldset className="inf-grupo">
+          <legend>Textos que puede cambiar</legend>
+          {fijos.map((e) => (
+            <Casilla key={e.id} etiqueta={`Cambiar «${(e.texto ?? "").slice(0, 40)}» (${e.id})`} valor={cfg.textos?.includes(e.id)} alCambiar={(v) => poner({ textos: alternar(cfg.textos, e.id, v) }, `personalizar el texto ${e.id}`)} />
+          ))}
+        </fieldset>
+      )}
+      <fieldset className="inf-grupo">
+        <legend>Roles que pueden compartir su versión</legend>
+        {app.app.roles.map((r) => (
+          <Casilla key={r.id} etiqueta={`Compartir: ${r.nombre}`} valor={cfg.compartir?.includes(r.id)} alCambiar={(v) => poner({ compartir: alternar(cfg.compartir, r.id, v) }, `compartir: ${r.id}`)} />
+        ))}
+      </fieldset>
+    </section>
   );
 }

@@ -9,6 +9,7 @@ import { csvDeTabla, informesDeApp, rolPermitido, sanearNombreFichero, tablaDeDo
 import { appDeLaPeticion } from "@/lib/app-peticion";
 import { sesionActual } from "@/lib/sesion";
 import { documentosDeInforme, type ConsultaInforme } from "@/lib/informes";
+import { informeDelUsuario } from "@/lib/informes-personalizar";
 import { consultaDe, crearPase } from "@/lib/impresion";
 import { ErrorImpresor, impresorConfigurado, pdfDeUrl, urlImpresion } from "@/lib/impresor";
 import { usarPlazoDeInforme } from "@/lib/velneo";
@@ -37,6 +38,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const informe = informesDeApp(app.app)[id];
   if (!informe) return error("El informe no existe", 404);
   if (!rolPermitido(informe.roles, sesion.usuario.rol)) return error("No tienes permiso para ver este informe", 403);
+  // Excel y CSV con la versión del usuario, como en pantalla (el PDF la aplica en la página que abre el impresor).
+  const delUsuario = informeDelUsuario(app, id, informe, sesion).informe;
 
   const sp: ConsultaInforme = {};
   for (const k of new Set(url.searchParams.keys())) {
@@ -62,7 +65,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
   }
 
-  const r = await documentosDeInforme(app, informe, sesion, sp);
+  const r = await documentosDeInforme(app, delUsuario, sesion, sp);
   if (!r.ok) return error(r.error ?? `Faltan parámetros o no valen: ${[...r.parametros.faltan, ...Object.keys(r.parametros.errores)].join(", ")}`, 400);
   const tabla = tablaDeDocumento(r.documentos);
   if (formato === "csv") return new Response(csvDeTabla(tabla), { headers: cabeceras("csv") });

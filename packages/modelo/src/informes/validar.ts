@@ -50,6 +50,18 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
 
     // Roles
     for (const rol of inf.roles ?? []) if (!roles.includes(rol)) p("roles", `El rol ${rol} no existe`);
+    // Personalización por el usuario final: solo sobre lo que existe.
+    const pz = inf.personalizable;
+    if (pz) {
+      const tFila = inf.recorre && inf.datos[inf.recorre] ? tablaDe(inf.datos[inf.recorre]!) : null;
+      if (pz.columnas && !original.tabla) p("personalizable", "Columnas personalizables sin tabla: el usuario solo puede ocultar y ordenar las columnas de la tabla", "aviso");
+      const esLista = inf.recorre && inf.datos[inf.recorre]?.tipo === "lista";
+      if ((pz.filtros?.length || pz.orden?.length) && !esLista) p("personalizable", "Filtros y orden del usuario solo sobre una lista (la fuente que se recorre)");
+      for (const c of [...(pz.filtros ?? []), ...(pz.orden ?? [])]) if (!campoExiste(tFila, c)) p("personalizable", `${tFila}.${c} no existe`);
+      const fijos = new Set(bandasDe(inf).flatMap(({ banda }) => banda.elementos.filter((e) => e.tipo === "texto" && e.valor === undefined).map((e) => e.id)));
+      for (const t of pz.textos ?? []) if (!fijos.has(t)) p("personalizable", `No hay un texto fijo con id ${t}`);
+      for (const r of pz.compartir ?? []) if (!roles.includes(r)) p("personalizable", `El rol ${r} no existe`);
+    }
     if (contextos) for (const c of inf.contextos ?? []) if (!contextos.includes(c)) p("contextos", `El contexto de datos ${c} no existe`);
 
     // Datos

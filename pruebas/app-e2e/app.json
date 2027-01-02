@@ -716,6 +716,87 @@
           ]
         }
       }
+    },
+    "personalizable": {
+      "nombre": "Listado personalizable",
+      "datos": {
+        "filas": {
+          "tipo": "lista",
+          "tabla": "ART_M",
+          "orden": [
+            "ID"
+          ]
+        }
+      },
+      "recorre": "filas",
+      "tabla": {
+        "columnas": [
+          {
+            "titulo": "Código",
+            "valor": "#ID",
+            "ancho": 20
+          },
+          {
+            "titulo": "Artículo",
+            "valor": "#NAME"
+          },
+          {
+            "titulo": "PVP",
+            "valor": "#PVP",
+            "formato": {
+              "tipo": "numero",
+              "decimales": 2
+            },
+            "total": "suma"
+          }
+        ]
+      },
+      "bandas": {
+        "titulo": {
+          "alto": 12,
+          "elementos": [
+            {
+              "tipo": "imagen",
+              "id": "logo",
+              "x": 0,
+              "y": 0,
+              "ancho": 25,
+              "alto": 10,
+              "origen": "logo"
+            },
+            {
+              "tipo": "texto",
+              "id": "titulo",
+              "x": 30,
+              "y": 1,
+              "ancho": 120,
+              "alto": 8,
+              "texto": "Listado personalizable",
+              "estiloPropio": {
+                "negrita": true,
+                "tamano": 14
+              }
+            }
+          ]
+        }
+      },
+      "personalizable": {
+        "columnas": true,
+        "filtros": [
+          "FAM",
+          "PVP"
+        ],
+        "orden": [
+          "PVP"
+        ],
+        "textos": [
+          "titulo"
+        ],
+        "logo": true,
+        "compartir": [
+          "admin"
+        ]
+      }
     }
   }
 }

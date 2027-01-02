@@ -12,3 +12,5 @@ export * from "./exportar.js";
 export * from "./ia.js";
 export * from "./completar.js";
 export * from "./grafico.js";
+export * from "./personalizar.js";
+export * from "./casa.js";

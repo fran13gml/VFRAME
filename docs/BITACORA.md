@@ -5,6 +5,24 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Informes I5: personalización por el usuario final y estilo de la casa
+
+- **Personalización** (`Informe.personalizable`, `PreferenciasInforme`):
+  - **Qué puede cambiar el usuario:** solo lo que el desarrollador abre (ocultar y ordenar columnas de la tabla, filtros y orden por los campos permitidos, textos fijos marcados, quitar el logo), desde el botón «Personalizar» del visor.
+  - **Dónde se guarda:** en el almacén de preferencias, el mismo que las vistas de las rejillas (`informe:<id>`). El informe original no cambia.
+  - **Qué versión se usa:** la propia del usuario; si no tiene, la compartida para su rol; si no, la original. «Restablecer» borra la propia.
+  - **Compartir:** los roles de `personalizable.compartir` publican su versión para roles concretos o para «*» (todos).
+  - **Seguridad:** el servidor limpia siempre contra lo permitido (campos, operadores, columnas que existen; nunca todas las columnas fuera). Un valor de filtro entra como **dato**: número o booleano según el tipo del campo, o un literal de texto escapado, así que unas comillas no se cuelan como fórmula (probado).
+  - **Dónde vale:** en pantalla, en Excel y CSV y en el PDF (el impresor entra con la sesión del usuario).
+- **Estilo de la casa** (`tema.informes`: estilos con nombre, cabecera y pie de página, márgenes):
+  - vive en el sistema de diseño (compartido por las apps que usan un sistema propio del espacio) y la app lo retoca; `resolverTema` los junta;
+  - se aplica **al diseñar**, con los asistentes y con «Aplicar el estilo de la casa», y se guarda desde un informe en la app o en el sistema;
+  - una hoja de etiquetas conserva sus márgenes;
+  - se comprueba con el validador de la app y al guardar el sistema.
+- **Detalle técnico:** el tema guarda el estilo de la casa con una forma suelta y lo comprueba `estiloCasaDeTema`. Así se evita la importación circular tema → informes → esquema de la app → tema, que rompía todas las pruebas.
+- **Editor:** en «Datos», «Lo que puede personalizar el usuario»; sobre las pestañas, el cuadro «Estilo de la casa».
+- **Pruebas:** unitarias (limpiar, aplicar, literales con comillas y barras, validador, estilo de la casa con sistema y app, etiquetas) y e2e (personalizar, filtro con comillas, CSV con su versión, compartir y restablecer; editor: personalizable y un estilo de la casa que trae el asistente).
+
 ## 2027-01-02 · Informes I4b: gráficos, tablas cruzadas y subinformes
 
 - **Gráficos** (elemento `grafico`):

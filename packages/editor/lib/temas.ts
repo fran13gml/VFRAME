@@ -3,7 +3,7 @@
  * `temas/<id>.json` al lado de las apps, donde también los lee el runtime); al publicar, el tema viaja ya resuelto.
  */
 import "server-only";
-import { resolverTema, SistemaDiseno, temaParaPublicar, TemaApp, TEMAS_DE_SERIE } from "@velneo-builder/modelo";
+import { EstiloCasaInformes, resolverTema, SistemaDiseno, temaParaPublicar, TemaApp, TEMAS_DE_SERIE } from "@velneo-builder/modelo";
 import { almacenes } from "./almacenes";
 
 export async function leerSistema(id: string): Promise<SistemaDiseno | null> {
@@ -41,6 +41,10 @@ export async function guardarSistema(crudo: unknown): Promise<{ ok: true; id: st
   const r = SistemaDiseno.safeParse(crudo);
   if (!r.success) return { ok: false, mensaje: `${r.error.issues[0]?.path.join(".")}: ${r.error.issues[0]?.message}` };
   if (TEMAS_DE_SERIE.some((s) => s.id === r.data.id)) return { ok: false, mensaje: "Ese id es de un tema de serie: elige otro" };
+  if (r.data.informes) {
+    const c = EstiloCasaInformes.safeParse(r.data.informes);
+    if (!c.success) return { ok: false, mensaje: `informes › ${c.error.issues[0]?.path.join(" › ")}: ${c.error.issues[0]?.message}` };
+  }
   await almacenes().temas.guardar(r.data);
   return { ok: true, id: r.data.id };
 }

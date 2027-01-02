@@ -32,6 +32,7 @@ import { parametrosRuta, segmentosRuta } from "./rutas.js";
 import { atajoValido, normalizarAtajo } from "./atajos.js";
 import { validarListas } from "./listas.js";
 import { validarInformes } from "./informes/validar.js";
+import { EstiloCasaInformes } from "./informes/casa.js";
 import { validarContextos, validarLogica } from "./validar-contextos.js";
 import { problemasDeCoherencia } from "./coherencia.js";
 import { CONTENEDORES_FORMULARIO, esFormulario, expandirPagina, formulariosDe, rutaFormulario } from "./formularios.js";
@@ -340,6 +341,12 @@ export function analizarApp(c: AppCargada, esquema: EsquemaLock | null): { probl
   // Componentes y comandos propios (propios.ts): sus definiciones aquí; su contenido, expandido en cada página.
   for (const pr of validarPropios(c.app, (t) => !!declaracion(t), (id) => !!buscarComando(id))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of validarListas(c.app.listas as Record<string, unknown> | undefined, esquema, c.paginas)) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
+  // El estilo de la casa de los informes que retoca la app (el del sistema se comprueba al guardarlo).
+  const casa = (c.app.tema as { informes?: unknown } | undefined)?.informes;
+  if (casa !== undefined) {
+    const r = EstiloCasaInformes.safeParse(casa);
+    if (!r.success) for (const i of r.error.issues.slice(0, 5)) err(`app.json › tema › informes › ${i.path.join(" › ")}`, i.message);
+  }
   for (const pr of validarInformes(c.app.informes as Record<string, unknown> | undefined, esquema, c.app.roles.map((r) => r.id), Object.keys(c.app.contextos ?? {}))) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pr of [...validarContextos(c.app, esquema, c.paginas), ...validarLogica(c.app, esquema), ...problemasDeCoherencia(c, esquema)]) (pr.nivel === "error" ? err : aviso)(pr.donde, pr.mensaje);
   for (const pSinExpandir of c.paginas) {

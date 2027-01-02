@@ -11,6 +11,7 @@ import { informesDeApp, rolPermitido } from "@velneo-builder/modelo";
 import { appDeLaPeticion } from "@/lib/app-peticion";
 import { sesionActual } from "@/lib/sesion";
 import { documentosDeInforme } from "@/lib/informes";
+import { informeDelUsuario, panelPersonalizar } from "@/lib/informes-personalizar";
 import { consultaDe, usarPase } from "@/lib/impresion";
 import { impresorConfigurado } from "@/lib/impresor";
 import { usarPlazoDeInforme } from "@/lib/velneo";
@@ -45,7 +46,9 @@ export default async function PaginaInforme({ params, searchParams }: Props) {
   if (!rolPermitido(informe.roles, sesion.usuario.rol)) return <div className="aviso aviso-error">No tienes permiso para ver este informe.</div>;
 
   const volver = typeof sp._volver === "string" && sp._volver.startsWith("/") && !sp._volver.startsWith("//") ? sp._volver : null;
-  const r = await documentosDeInforme(app, informe, sesion, sp);
+  // La versión del usuario (o la compartida para su rol): también la usa el impresor, que entra con su sesión.
+  const du = informeDelUsuario(app, id, informe, sesion);
+  const r = await documentosDeInforme(app, du.informe, sesion, sp);
 
   if (!r.ok) {
     const prm = r.parametros;
@@ -88,6 +91,7 @@ export default async function PaginaInforme({ params, searchParams }: Props) {
       volver={volver}
       impresion={!!pase}
       descargas={{ pdf: impresorConfigurado() ? `${descarga}pdf` : null, excel: `${descarga}xlsx`, csv: `${descarga}csv` }}
+      personalizar={pase ? null : panelPersonalizar(app, id, informe, du, sesion.usuario.rol)}
     />
   );
 }

@@ -16,6 +16,7 @@ import {
   fichaDeTabla,
   documentoDeTablas,
   etiquetasDeTabla,
+  aplicarEstiloCasa,
   PLANTILLAS_ETIQUETAS,
   type PlantillaEtiquetas,
   lineasPosibles,
@@ -25,6 +26,7 @@ import { useEditor } from "./estado";
 import { SelectorRoles } from "./controles";
 import { EditorColumnas } from "./informe-columnas";
 import { VistaPreviaInforme } from "./informe-vista-previa";
+import { EstiloCasaInforme, useEstiloCasa } from "./informe-casa";
 import { PedirIAInforme } from "./informe-ia";
 import { DisenadorInforme } from "./disenador-informe";
 import { DatosDelInforme } from "./informe-datos";
@@ -57,6 +59,7 @@ export function VistaInformes() {
   const [nombre, setNombre] = useState("");
   const [tipoNuevo, setTipoNuevo] = useState<"lista" | "fichas" | "documento" | "etiquetas" | "ia">("lista");
   const [plantilla, setPlantilla] = useState<PlantillaEtiquetas>("a4_3x8");
+  const { casa } = useEstiloCasa();
   const [lineas, setLineas] = useState("");
   const t = esquema?.tablas.find((x) => x.id === tabla);
   const posiblesLineas = t ? lineasPosibles(t, esquema) : [];
@@ -77,6 +80,8 @@ export function VistaInformes() {
     else if (tipoNuevo === "documento" && tLineas) inf = documentoDeTablas(t, tLineas, esquema, conNombre);
     else if (tipoNuevo === "etiquetas") inf = etiquetasDeTabla(t, esquema, { ...conNombre, plantilla });
     else inf = informeDeTabla(t, esquema, { ...conNombre, ...(agrupar ? { agruparPor: agrupar } : {}) });
+    // Los asistentes salen con el estilo de la casa (si la app lo tiene): sigue siendo definición normal.
+    if (casa && !enBlanco && t) inf = aplicarEstiloCasa(inf as Informe, casa);
     const id = idLibre(nombre.trim() || (tipoNuevo === "lista" ? (t?.nombre ?? t?.id) : (inf as { nombre: string }).nombre) || "informe", new Set(ids));
     cambiarTodos({ ...crudos, [id]: inf }, `nuevo ${(inf as { nombre: string }).nombre}`);
     ed.abrirInforme(id);
@@ -218,6 +223,7 @@ function EditorInforme(p: { id: string; crudo: unknown; alCambiar: (x: unknown, 
         </summary>
         <PedirIAInforme actual={p.crudo} alAceptar={(inf, peticion) => p.alCambiar({ ...inf, origen: (base.origen as object | undefined) ?? { tipo: "ia" } }, `IA: ${peticion.slice(0, 60)}`)} />
       </details>
+      <EstiloCasaInforme inf={r.success ? r.data : (p.crudo as Informe)} alCambiar={cambiar} />
       <div className="pestanas-editor" role="tablist">
         {(
           [

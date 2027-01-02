@@ -450,4 +450,96 @@ test.describe("informes de la app", () => {
     await expect(previa).toContainText("Código"); // cabecera de columnas del subinforme
     await page.keyboard.press("Control+z");
   });
+  test("personalizar: columnas, filtro con comillas como dato, orden, título y logo; restablecer, compartir y Excel igual", async ({ page, request }) => {
+    await reiniciarVelneo();
+    await page.goto(`${RUNTIME}/vf-informe/personalizable`);
+    const informe = page.locator(".vf-informe");
+    const textos = () => informe.locator(".vf-inf-t").allInnerTexts();
+    await expect(informe).toHaveAttribute("data-paginas", "1");
+    expect(await textos()).toEqual(expect.arrayContaining(["Código", "Artículo", "PVP", "Listado personalizable"]));
+
+    await page.getByRole("button", { name: "Personalizar" }).click();
+    const panel = page.getByRole("region", { name: "Personalizar el informe" });
+    await expect(panel).toContainText("Versión original del informe.");
+    await panel.getByRole("checkbox", { name: "Ver Código" }).uncheck();
+    await panel.getByRole("button", { name: "Subir PVP" }).click();
+    await panel.getByRole("button", { name: "Añadir filtro" }).click();
+    await panel.getByLabel("Campo del filtro 1").selectOption("PVP");
+    await panel.getByLabel("Condición del filtro 1").selectOption("gte");
+    await panel.getByLabel("Valor del filtro 1").fill("35");
+    await panel.getByLabel("Ordenar por").selectOption("PVP");
+    await panel.getByRole("checkbox", { name: "De mayor a menor" }).check();
+    await panel.getByLabel("Texto «Listado personalizable»").fill("Mis artículos caros");
+    await panel.getByRole("checkbox", { name: "Quitar el logo" }).check();
+    await Promise.all([page.waitForEvent("load"), panel.getByRole("button", { name: "Guardar y ver" }).click()]);
+
+    // Su versión: sin la columna Código, PVP antes que Artículo, solo PVP ≥ 35 (de mayor a menor), su título, sin logo.
+    await expect(informe.locator(".vf-inf-t", { hasText: "Mis artículos caros" })).toHaveCount(1);
+    const t = await textos();
+    expect(t).not.toContain("Código");
+    expect(t.indexOf("PVP")).toBeLessThan(t.indexOf("Artículo"));
+    expect(t).not.toContain("30,00");
+    const pvps = t.filter((x) => /^\d+,\d\d$/.test(x));
+    expect(pvps.slice(0, -1)).toEqual([...pvps.slice(0, -1)].sort((a, b) => Number(b.replace(",", ".")) - Number(a.replace(",", "."))));
+    await expect(informe.locator("img")).toHaveCount(0);
+    // El filtro llegó a Velneo como dato.
+    expect((await peticionesVelneo()).some((x) => /filter%5BPVP%5D%5Bgte%5D=35/.test(x.ruta))).toBe(true);
+    // El Excel y el CSV salen con su versión.
+    const csv = (await (await request.get(`${RUNTIME}/api/vf-informe/personalizable?formato=csv`)).text()).replace(/^\ufeff/, "");
+    expect(csv.split("\r\n")[0]).toBe("PVP;Artículo");
+
+    // Un texto con comillas en un filtro es un dato (no una fórmula): no da error y no encuentra nada.
+    await page.getByRole("button", { name: "Personalizar" }).click();
+    await expect(panel).toContainText("Estás viendo tu versión");
+    await panel.getByLabel("Campo del filtro 1").selectOption("FAM");
+    await panel.getByLabel("Condición del filtro 1").selectOption("eq");
+    await panel.getByLabel("Valor del filtro 1").fill("x') + ('1");
+    await Promise.all([page.waitForEvent("load"), panel.getByRole("button", { name: "Guardar y ver" }).click()]);
+    await expect(informe.locator(".vf-inf-t", { hasText: "Mis artículos caros" })).toHaveCount(1);
+    await expect(informe).toHaveAttribute("data-paginas", "1");
+    expect(await textos()).not.toContain("Artículo Ejemplo");
+
+    // Compartirla con su rol y restablecer la suya: ve la compartida.
+    await page.getByRole("button", { name: "Personalizar" }).click();
+    await panel.getByRole("checkbox", { name: "Con el rol Administración" }).check();
+    await panel.getByRole("button", { name: "Compartir", exact: true }).click();
+    await expect(panel.getByRole("status")).toContainText("Compartida");
+    await Promise.all([page.waitForEvent("load"), panel.getByRole("button", { name: "Restablecer" }).click()]);
+    await page.getByRole("button", { name: "Personalizar" }).click();
+    await expect(panel).toContainText("Versión compartida por");
+    await expect(informe.locator(".vf-inf-t", { hasText: "Mis artículos caros" })).toHaveCount(1);
+    await panel.getByRole("button", { name: "Dejar de compartir" }).click();
+    await page.reload();
+    await expect(informe.locator(".vf-inf-t", { hasText: "Listado personalizable" })).toHaveCount(1);
+  });
+
+  test("editor: qué puede personalizar el usuario y el estilo de la casa (guardar, aplicar, y los asistentes lo usan)", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Informes/ }).click();
+    const vista = page.getByRole("region", { name: "Informes" });
+    await vista.locator(".propios-item", { hasText: "Artículos por familia" }).click();
+    await vista.getByRole("tab", { name: "Datos" }).click();
+    await vista.getByRole("checkbox", { name: "Ocultar y ordenar las columnas de la tabla" }).check();
+    await vista.getByRole("checkbox", { name: "Filtrar por Familia" }).check();
+    await vista.getByRole("tab", { name: "Definición" }).click();
+    await expect(vista.getByLabel("Definición del informe en JSON")).toHaveValue(/"personalizable": \{\s*"columnas": true,\s*"filtros": \[\s*"FAM"\s*\]/);
+
+    // Con un margen propio, guardarlo como estilo de la casa de la app; un informe nuevo del asistente lo trae.
+    await vista.getByRole("tab", { name: "Datos" }).click();
+    const margen = vista.getByLabel("Margen arriba (mm)");
+    await margen.fill("22");
+    await margen.press("Enter");
+    await vista.locator(".informe-casa > summary").click();
+    await vista.getByRole("button", { name: "Guardar este como estilo de la casa de la app" }).click();
+    await expect(vista.locator(".informe-casa [role=status]")).toContainText("Guardado como estilo de la casa de esta app");
+    await vista.getByLabel("Tabla del nuevo informe").selectOption("ART_M");
+    await vista.getByLabel("Nombre del nuevo informe").fill("Con la casa");
+    await vista.getByRole("button", { name: "Crear con el asistente" }).click();
+    await expect(vista.getByLabel("Nombre del informe")).toHaveValue("Con la casa");
+    await vista.getByRole("tab", { name: "Definición" }).click();
+    const def = JSON.parse(await vista.getByLabel("Definición del informe en JSON").inputValue()) as { pagina: { margenes: number[] } };
+    expect(def.pagina.margenes[0]).toBe(22);
+    await vista.locator(".informe-casa > summary").click();
+    await expect(vista.getByRole("button", { name: "Aplicar el estilo de la casa" })).toBeEnabled();
+  });
 });

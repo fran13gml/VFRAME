@@ -487,6 +487,23 @@ export const Informe = z
       .strict()
       .default({}),
     estilos: z.record(idNodo, EstiloInforme).default({}),
+    /** Lo que el usuario final puede cambiar (I5a): se guarda como su preferencia; el informe no cambia. */
+    personalizable: z
+      .object({
+        /** Ocultar y reordenar las columnas de la tabla. */
+        columnas: z.boolean().optional(),
+        /** Campos de la fuente que se recorre por los que puede filtrar y ordenar. */
+        filtros: z.array(idVelneo).max(30).optional(),
+        orden: z.array(idVelneo).max(30).optional(),
+        /** Textos fijos (por su id) que puede cambiar: el título, un subtítulo… */
+        textos: z.array(idNodo).max(10).optional(),
+        /** Quitar el logo. */
+        logo: z.boolean().optional(),
+        /** Roles que pueden compartir su versión con otros roles. */
+        compartir: z.array(idNodo).optional(),
+      })
+      .strict()
+      .optional(),
     origen: z.object({ tipo: z.enum(["manual", "asistente", "ia", "importado"]), peticion: z.string().max(2000).optional() }).optional(),
   })
   .strict();

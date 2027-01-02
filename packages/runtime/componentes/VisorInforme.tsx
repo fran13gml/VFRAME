@@ -6,6 +6,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { cssInforme, cssTexto, htmlPaginas, paginar, type DocumentoLogico, type FuentesInforme, type MedirTexto } from "@velneo-builder/modelo";
+import type { PanelPersonalizar } from "@/lib/informes-personalizar";
+import { PersonalizarInforme } from "./PersonalizarInforme";
 
 const FUENTES: FuentesInforme = { cuerpo: "var(--fuente, system-ui, sans-serif)", titulos: "var(--fuente-titulos, var(--fuente, system-ui, sans-serif))", mono: "ui-monospace, Consolas, monospace" };
 const PX_A_MM = 25.4 / 96;
@@ -46,7 +48,7 @@ export interface DescargasInforme {
   csv: string;
 }
 
-export function VisorInforme(p: { titulo: string; documentos: DocumentoLogico[]; imprimir: boolean; volver: string | null; impresion?: boolean; descargas?: DescargasInforme }) {
+export function VisorInforme(p: { titulo: string; documentos: DocumentoLogico[]; imprimir: boolean; volver: string | null; impresion?: boolean; descargas?: DescargasInforme; personalizar?: PanelPersonalizar | null }) {
   const { titulo, documentos, imprimir, volver, impresion, descargas } = p;
   const documento = documentos[0]!;
   const [html, setHtml] = useState<string | null>(null);
@@ -94,6 +96,13 @@ export function VisorInforme(p: { titulo: string; documentos: DocumentoLogico[];
 .vf-informe-barra h1{font-size:1rem;margin:0;flex:1}
 .vf-informe-paginas{display:flex;flex-direction:column;align-items:center;gap:1rem;padding-top:1rem}
 .vf-informe-paginas .vf-inf-pagina{box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.vf-informe-barra{flex-wrap:wrap}
+.vf-personalizar{flex-basis:100%;display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));padding:.6rem 0 .2rem;border-top:1px solid var(--borde,#d6dbe1)}
+.vf-personalizar fieldset{border:1px solid var(--borde,#d6dbe1);border-radius:6px;padding:.4rem .6rem;display:flex;flex-direction:column;gap:.35rem;margin:0}
+.vf-personalizar-columnas{margin:0;padding-left:1.2rem}.vf-personalizar-columnas li{display:flex;gap:.3rem;align-items:center}.vf-personalizar-columnas label{flex:1}
+.vf-personalizar-filtro{display:flex;gap:.3rem;flex-wrap:wrap}.vf-personalizar-filtro .entrada{min-width:0;flex:1}
+.vf-personalizar-texto{display:flex;flex-direction:column;gap:.2rem}.vf-personalizar-botones{display:flex;gap:.5rem;align-items:center}
+.vf-personalizar-estado{margin:0;font-size:.82rem;color:var(--texto-suave,#5b6472);grid-column:1/-1}
 .vf-informe-avisos{max-width:60rem;margin:.75rem auto 0;padding:0 1rem}
 .vf-informe-impresion{background:none;padding:0}.vf-informe-impresion .vf-informe-barra,.vf-informe-impresion .vf-informe-avisos{display:none!important}body:has(.vf-informe-impresion) .vf-ayuda-boton{display:none!important}.vf-informe-impresion .vf-informe-paginas{display:block;padding:0}.vf-informe-impresion .vf-inf-pagina{box-shadow:none}
 @media print{.vf-informe-barra,.vf-informe-avisos,.vf-ayuda,.vf-ayuda-boton{display:none!important}.vf-informe{background:none;padding:0}.vf-informe-paginas{display:block;padding:0}body{margin:0}}`}</style>
@@ -123,6 +132,7 @@ export function VisorInforme(p: { titulo: string; documentos: DocumentoLogico[];
             </a>
           </>
         )}
+        {p.personalizar && <PersonalizarInforme panel={p.personalizar} />}
         <button type="button" className="boton boton-primario" disabled={!html} onClick={() => window.print()}>
           Imprimir
         </button>

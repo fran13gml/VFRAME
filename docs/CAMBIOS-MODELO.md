@@ -437,3 +437,11 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 - `BandaInforme.cruzadas[]` (TablaCruzada) y `BandaInforme.subinformes[]` (SubInforme: informe, parametros, sangria, separacion).
 - `EntornoInforme.subinformes`, `profundidad` y `cadena`; `DocumentoLogico.pendientes`; `pivotar`, `opcionGrafico`, `svgDeGrafico`, `PintoresInforme.grafico`.
 - **Migración:** ninguna.
+
+## 0.5 — 2027-01-02 (menor) — Personalización de informes y estilo de la casa
+
+**Añadido**
+- `Informe.personalizable` (columnas, filtros, orden, textos, logo, compartir).
+- `PreferenciasInforme`, `PersonalizacionCompartida`, `limpiarPreferenciasInforme`, `personalizarInforme`, `literalFormula`.
+- Tema y sistema de diseño: `informes` (estilo de la casa de los informes); `EstiloCasaInformes`, `aplicarEstiloCasa`, `estiloCasaDe`, `estiloCasaDeTema`.
+- **Migración:** ninguna.
