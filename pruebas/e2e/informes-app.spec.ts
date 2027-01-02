@@ -1,4 +1,4 @@
-import { EDITOR, IMPRESOR, RUNTIME, expect, peticionesVelneo, reiniciarVelneo, test } from "./apoyo";
+import { EDITOR, IMPRESOR, RUNTIME, cambiarEnVelneo, expect, peticionesVelneo, reiniciarVelneo, test } from "./apoyo";
 
 /** Informes de la app (INFORMES-DISENO.md, I1): parámetros, grupos con maestro, totales, paginador y la pestaña del editor. */
 test.describe("informes de la app", () => {
@@ -315,5 +315,75 @@ test.describe("informes de la app", () => {
     await vista.getByRole("button", { name: "Estilo", exact: true }).click();
     await vista.locator('[data-estilo="destacado"]').getByRole("checkbox", { name: "Negrita" }).check();
     await expect(vista.locator('[data-estilo="destacado"] .inf-muestra-estilo')).toHaveCSS("font-weight", "700");
+  });
+  test("etiquetas: rejilla desde la etiqueta N, copias, códigos en SVG, imagen de un campo incrustada, marca de agua y PDF", async ({ page, request }) => {
+    await reiniciarVelneo();
+    await cambiarEnVelneo(2, { COD_BAR: "8412345678905" });
+    await cambiarEnVelneo(3, { COD_BAR: "84ABC" });
+    await page.goto(`${RUNTIME}/vf-informe/etiquetas?empezar=2`);
+    const informe = page.locator(".vf-informe");
+    await expect(informe).toHaveAttribute("data-paginas", "1");
+    const pagina = informe.locator(".vf-inf-pagina").first();
+    // 4 artículos y el 1 con dos copias: 5 etiquetas, empezando en la 2.ª (columna 2).
+    const nombres = pagina.locator(".vf-inf-t");
+    await expect(nombres).toHaveCount(5);
+    await expect(nombres.first()).toHaveAttribute("style", /left:72mm;top:2.5mm/);
+    await expect(nombres.nth(1)).toHaveAttribute("style", /left:142mm;top:2.5mm/);
+    await expect(nombres.nth(2)).toHaveAttribute("style", /left:2mm;top:39.5mm/); // 4.ª etiqueta: fila 2
+    // Los códigos vienen dibujados del servidor (SVG); el EAN que no vale se avisa y queda como recuadro.
+    await expect(pagina.locator('img[alt="ART-1"]')).toHaveCount(2);
+    await expect(pagina.locator('img[alt="ART-1"]').first()).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
+    await expect(pagina.locator('img[alt="8412345678905"]')).toHaveCount(1);
+    await expect(pagina.locator(".vf-inf-hueco", { hasText: "84ABC" })).toHaveCount(1);
+    await expect(page.locator(".vf-informe-avisos")).toContainText("No se pudo generar el código ean13 de «84ABC»");
+    // Las fotos (artículos 2, 3 y 4; el 1 no tiene), descargadas con la clave del rol e incrustadas: el impresor
+    // no necesita red ni cookie. Cada una se pide una vez.
+    await expect(pagina.locator('img[src^="data:image/jpeg;base64,"]')).toHaveCount(3);
+    const fotos = (await peticionesVelneo()).filter((x) => x.metodo === "GET" && /ART_M\/records\/\d+\/IMG/.test(x.ruta)).map((x) => /records\/(\d+)\//.exec(x.ruta)![1]);
+    expect(fotos.sort()).toEqual(["2", "3", "4"]);
+    await expect(pagina.locator(".vf-inf-marca")).toHaveText("MUESTRA");
+
+    const pdf = await request.get(`${RUNTIME}/api/vf-informe/etiquetas?empezar=2&formato=pdf`);
+    expect(pdf.status()).toBe(200);
+    expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  });
+
+  test("editor: asistente de etiquetas, el detalle con el tamaño de la etiqueta, código y formato condicional, marca de agua", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Informes/ }).click();
+    const vista = page.getByRole("region", { name: "Informes" });
+    await vista.getByLabel("Tipo del nuevo informe").selectOption("etiquetas");
+    await vista.getByLabel("Hoja de etiquetas").selectOption("a4_2x7");
+    await vista.getByLabel("Tabla del nuevo informe").selectOption("ART_M");
+    await vista.getByRole("button", { name: "Crear con el asistente" }).click();
+    await expect(vista.getByLabel("Nombre del informe")).toHaveValue("Etiquetas de artículos");
+
+    // El detalle se dibuja como una etiqueta de 99,1 mm y trae su código de barras (COD_BAR, Code 128).
+    const detalle = vista.locator('.disenador [data-ranura="detalle:0"] .disenador-banda');
+    await expect(detalle).toHaveClass(/es-etiqueta/);
+    await expect(vista.locator('.disenador-elemento[data-id="codigo"]')).toContainText("Code 128 · #COD_BAR");
+
+    // Formato condicional en el nombre: en negrita si el precio pasa de 50.
+    await vista.locator('.disenador-elemento[data-id="nombre"]').click();
+    await vista.getByRole("button", { name: "Condición" }).click();
+    const cond = vista.getByLabel("Condición 1", { exact: true });
+    await cond.fill("#PVP > 50");
+    await cond.press("Enter");
+    await vista.getByRole("checkbox", { name: "Cursiva (condición 1)" }).check();
+    await vista.getByRole("tab", { name: "Definición" }).click();
+    await expect(vista.getByLabel("Definición del informe en JSON")).toHaveValue(/"estiloSi": \[\s*\{\s*"si": "#PVP > 50",\s*"estilo": \{[^}]*"cursiva": true/);
+
+    // Marca de agua y rejilla desde «Datos».
+    await vista.getByRole("tab", { name: "Datos" }).click();
+    await expect(vista.getByRole("checkbox", { name: /Es una hoja de etiquetas/ })).toBeChecked();
+    await expect(vista.getByLabel("Columnas", { exact: true })).toHaveValue("2");
+    await vista.getByRole("checkbox", { name: "Marca de agua en todas las páginas" }).check();
+
+    // Vista previa: los códigos dibujados en el navegador (mismo ZXing), la marca de agua, 7 × 2 por hoja.
+    await vista.getByRole("tab", { name: "Vista previa" }).click();
+    const previa = vista.locator(".informe-vista");
+    await expect(previa.locator(".vf-inf-marca").first()).toHaveText("BORRADOR");
+    await expect(previa.locator('img[src^="data:image/svg+xml;base64,"]').first()).toBeVisible();
+    await expect(previa.locator(".vf-inf-pagina").first().locator('img[src^="data:image/svg+xml"]')).toHaveCount(14);
   });
 });

@@ -233,3 +233,67 @@ export function documentoDeTablas(cab: TablaEsquema, lin: TablaEsquema, esquema:
     origen: { tipo: "asistente" },
   });
 }
+
+// ---------------------------------------------------------------- etiquetas
+
+/** Hojas de etiquetas habituales (A4 adhesivas y rollos de impresora térmica). Medidas en mm. */
+export const PLANTILLAS_ETIQUETAS = {
+  a4_3x8: { nombre: "A4 · 3 × 8 (70 × 37 mm)", pagina: { tamano: "A4" as const, margenes: [0.5, 0, 0.5, 0] as [number, number, number, number] }, etiquetas: { columnas: 3, filas: 8, ancho: 70, alto: 37 } },
+  a4_3x7: { nombre: "A4 · 3 × 7 (70 × 42,3 mm)", pagina: { tamano: "A4" as const, margenes: [0.45, 0, 0.45, 0] as [number, number, number, number] }, etiquetas: { columnas: 3, filas: 7, ancho: 70, alto: 42.3 } },
+  a4_2x7: { nombre: "A4 · 2 × 7 (99,1 × 38,1 mm)", pagina: { tamano: "A4" as const, margenes: [15.15, 4.65, 15.15, 4.65] as [number, number, number, number] }, etiquetas: { columnas: 2, filas: 7, ancho: 99.1, alto: 38.1, separacionH: 2.5 } },
+  a4_4x10: { nombre: "A4 · 4 × 10 (48,5 × 25,4 mm)", pagina: { tamano: "A4" as const, margenes: [21.5, 8, 21.5, 8] as [number, number, number, number] }, etiquetas: { columnas: 4, filas: 10, ancho: 48.5, alto: 25.4 } },
+  a4_2x4: { nombre: "A4 · 2 × 4 (105 × 74 mm, envíos)", pagina: { tamano: "A4" as const, margenes: [0.5, 0, 0.5, 0] as [number, number, number, number] }, etiquetas: { columnas: 2, filas: 4, ancho: 105, alto: 74 } },
+  rollo_100x50: { nombre: "Rollo · 100 × 50 mm", pagina: { tamano: { ancho: 100, alto: 50 }, margenes: [0, 0, 0, 0] as [number, number, number, number] }, etiquetas: { columnas: 1, filas: 1, ancho: 100, alto: 50 } },
+  rollo_62x29: { nombre: "Rollo · 62 × 29 mm", pagina: { tamano: { ancho: 62, alto: 29 }, margenes: [0, 0, 0, 0] as [number, number, number, number] }, etiquetas: { columnas: 1, filas: 1, ancho: 62, alto: 29 } },
+} as const;
+export type PlantillaEtiquetas = keyof typeof PLANTILLAS_ETIQUETAS;
+
+const RE_CODIGO = /^(EAN|GTIN|COD_?BAR|CODBAR|BARRAS|COD_?EAN)/i;
+const RE_PRECIO = /^(PVP|PRECIO|PRE|PRC)/i;
+
+/**
+ * Hoja de etiquetas de una tabla: el nombre arriba, el precio si lo hay y un código de barras (un campo EAN o de
+ * código de barras, en Code 128) o, si no, un QR con la clave. Un parámetro «Empezar en la etiqueta» aprovecha una
+ * hoja empezada. Lo que sale es definición normal: se ajusta en el diseñador.
+ */
+export function etiquetasDeTabla(t: TablaEsquema, esquema: EsquemaLock | null, o: { nombre?: string; plantilla?: PlantillaEtiquetas } = {}): Informe {
+  const pl = PLANTILLAS_ETIQUETAS[o.plantilla ?? "a4_3x8"];
+  const { ancho: w, alto: h } = pl.etiquetas;
+  const nombre = o.nombre ?? `Etiquetas de ${(t.nombre || t.id).toLowerCase()}`;
+  const lista = listaDeTabla(t, esquema).columnas.map((c) => (typeof c === "string" ? c : c.campo));
+  const textos = t.campos.filter((c) => c.tipo === "texto" && !vacioDe(c));
+  const principal = textos.find((c) => /^(NAME|NOM|DESC)/i.test(c.id)) ?? textos.find((c) => lista.includes(c.id) && c.id !== "ID") ?? textos[0];
+  const precio = t.campos.find((c) => c.tipo === "numero" && RE_PRECIO.test(c.id));
+  const barras = t.campos.find((c) => !vacioDe(c) && c.tipo !== "numero" && RE_CODIGO.test(c.id)) ?? t.campos.find((c) => !vacioDe(c) && RE_CODIGO.test(c.id));
+  const clave = t.campos.find((c) => c.id === "ID") ? "ID" : (t.campos[0]?.id ?? "ID");
+  const pad = Math.min(2.5, Math.max(1, w * 0.04));
+  const pequeña = h < 32;
+  const els: Record<string, unknown>[] = [];
+  const r = (n: number) => Math.round(n * 10) / 10;
+  if (barras) {
+    const altoCodigo = r(h * (pequeña ? 0.42 : 0.38));
+    const anchoTexto = w - 2 * pad;
+    if (principal) els.push({ tipo: "texto", id: "nombre", x: pad, y: pad, ancho: r(anchoTexto), alto: r(h * 0.26), valor: `#${principal.id}`, estiloPropio: { negrita: true, tamano: pequeña ? 7.5 : 10 } });
+    if (precio) els.push({ tipo: "texto", id: "precio", x: pad, y: r(pad + h * 0.27), ancho: r(anchoTexto), alto: r(h * 0.2), valor: `#${precio.id}`, formato: { tipo: "moneda" }, estiloPropio: { negrita: true, tamano: pequeña ? 9 : 14 } });
+    els.push({ tipo: "codigo", id: "codigo", x: pad, y: r(h - pad - altoCodigo), ancho: r(anchoTexto), alto: altoCodigo, formato: "code128", valor: `#${barras.id}`, textoLegible: true });
+  } else {
+    const lado = r(Math.min(h - 2 * pad, w * 0.42));
+    const anchoTexto = r(w - 3 * pad - lado);
+    if (principal) els.push({ tipo: "texto", id: "nombre", x: pad, y: pad, ancho: anchoTexto, alto: r(h * 0.45), valor: `#${principal.id}`, estiloPropio: { negrita: true, tamano: pequeña ? 7.5 : 10 } });
+    if (precio) els.push({ tipo: "texto", id: "precio", x: pad, y: r(h - pad - h * 0.28), ancho: anchoTexto, alto: r(h * 0.28), valor: `#${precio.id}`, formato: { tipo: "moneda" }, estiloPropio: { negrita: true, tamano: pequeña ? 9 : 14, vertical: "abajo" } });
+    else els.push({ tipo: "texto", id: "clave", x: pad, y: r(h - pad - 5), ancho: anchoTexto, alto: 5, valor: `#${clave}`, estiloPropio: { tamano: 7, color: "#5b6472", vertical: "abajo" } });
+    els.push({ tipo: "codigo", id: "codigo", x: r(w - pad - lado), y: r((h - lado) / 2), ancho: lado, alto: lado, formato: "qr", valor: `#${clave}` });
+  }
+  const varias = pl.etiquetas.columnas * pl.etiquetas.filas > 1;
+  const entrada: InformeEntrada = {
+    nombre,
+    // Un tamaño propio más ancho que alto (un rollo de 100 × 50) es horizontal: medidasPagina pone el lado menor de ancho en vertical.
+    pagina: { ...pl.pagina, orientacion: typeof pl.pagina.tamano === "object" && pl.pagina.tamano.ancho > pl.pagina.tamano.alto ? "horizontal" : "vertical", etiquetas: { ...pl.etiquetas, ...(varias ? { empezarEn: "param.empezar" } : {}) } },
+    parametros: varias ? { empezar: { tipo: "numero", etiqueta: "Empezar en la etiqueta", obligatorio: false, inicial: "1" } } : {},
+    datos: { filas: { tipo: "lista", tabla: t.id, campos: "auto", pagina: 500 } },
+    recorre: "filas",
+    bandas: { detalle: [{ alto: h, elementos: els as never }] },
+    origen: { tipo: "asistente" },
+  };
+  return EsquemaInforme.parse(entrada);
+}

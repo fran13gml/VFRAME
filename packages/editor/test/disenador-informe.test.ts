@@ -42,4 +42,15 @@ describe("diseñador de informes (lo puro)", () => {
     expect(elementoNuevo("campo", banda, 0, 0, campo)).toMatchObject({ tipo: "texto", id: "pvp1", valor: "#PVP", formato: { tipo: "numero", decimales: 2 }, estiloPropio: { alineacion: "derecha" } });
     expect(elementoNuevo("linea", banda, 0, 0)).toMatchObject({ tipo: "linea", alto: 0 });
   });
+
+  it("códigos e imágenes de un campo: un campo objeto arrastrado es su imagen; lo creado valida", () => {
+    const banda = { alto: 30, elementos: [] };
+    const img = { id: "IMG", nombre: "Imagen", tipo: "objeto", velneo: { tipo: 11, longitud: 8, decimales: 0 }, calculado: false, punteroCompuesto: null, enlace: null } as never;
+    const a = elementoNuevo("campo", banda, 5, 2, img);
+    expect(a).toMatchObject({ tipo: "imagen", id: "img1", origen: "campo", valor: "#IMG", ancho: 25, alto: 20 });
+    const q = elementoNuevo("codigo", banda, 0, 0);
+    expect(q).toMatchObject({ tipo: "codigo", formato: "qr", valor: "#ID", ancho: 20, alto: 20 });
+    const inf = Informe.parse({ nombre: "x", bandas: { titulo: { alto: 30, elementos: [a, q] } } });
+    expect(inf.bandas.titulo!.elementos.map((e) => e.tipo)).toEqual(["imagen", "codigo"]);
+  });
 });

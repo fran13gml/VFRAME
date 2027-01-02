@@ -1,7 +1,7 @@
 "use client";
 /**
  * Pestaña «Datos» del informe (I3a): todo lo que no es dibujo, sin tocar el JSON.
- *   · Página: papel, orientación y márgenes.
+ *   · Página: papel (o un tamaño propio), orientación y márgenes; hoja de etiquetas y marca de agua.
  *   · Fuentes (varias): lista, registro, búsqueda o proceso, con sus filtros, orden y variables; cuál recorre el detalle.
  *   · Parámetros: lo que se pregunta al abrirlo (o llega del comando «Informe de la app»).
  *   · Variables: por fila (importe = #CANT * #PRECIO) o acumuladas (suma, media… por informe, grupo o página).
@@ -68,7 +68,18 @@ export function DatosDelInforme(p: { inf: Informe; base: Record<string, unknown>
       <section>
         <h3 className="informe-subtitulo">Página</h3>
         <div className="inf-rejilla">
-          <Seleccion etiqueta="Papel" valor={typeof pagina.tamano === "string" ? pagina.tamano : "A4"} opciones={(["A4", "A5", "A3", "Carta", "Oficio"] as const).map((x) => [x, x] as const)} alCambiar={(v) => ponerPagina({ tamano: v }, "papel")} />
+          <Seleccion
+            etiqueta="Papel"
+            valor={typeof pagina.tamano === "string" ? pagina.tamano : "propio"}
+            opciones={[...(["A4", "A5", "A3", "Carta", "Oficio"] as const).map((x) => [x, x] as const), ["propio", "Tamaño propio (rollo, sobre…)"] as const]}
+            alCambiar={(v) => ponerPagina({ tamano: v === "propio" ? { ancho: 100, alto: 50 } : v, ...(v === "propio" ? { orientacion: "horizontal" } : {}) }, "papel")}
+          />
+          {typeof pagina.tamano === "object" && (
+            <>
+              <CampoNumero etiqueta="Ancho del papel (mm)" valor={pagina.tamano.ancho} min={20} max={2000} alCambiar={(n) => n && ponerPagina({ tamano: { ...(pagina.tamano as object), ancho: n } }, "ancho del papel")} />
+              <CampoNumero etiqueta="Alto del papel (mm)" valor={pagina.tamano.alto} min={20} max={2000} alCambiar={(n) => n && ponerPagina({ tamano: { ...(pagina.tamano as object), alto: n } }, "alto del papel")} />
+            </>
+          )}
           <Seleccion
             etiqueta="Orientación"
             valor={pagina.orientacion}
@@ -94,6 +105,8 @@ export function DatosDelInforme(p: { inf: Informe; base: Record<string, unknown>
           ))}
         </div>
       </section>
+
+      <EtiquetasYMarca inf={inf} ponerPagina={ponerPagina} />
 
       <section>
         <h3 className="informe-subtitulo">Fuentes de datos</h3>
@@ -489,5 +502,74 @@ function EditorVariable(p: { id: string; v: VariableInforme; reinicios: (readonl
         </button>
       </div>
     </div>
+  );
+}
+
+/** Hoja de etiquetas (rejilla, empezar en N, copias por fila) y marca de agua. */
+function EtiquetasYMarca(p: { inf: Informe; ponerPagina: (c: Record<string, unknown>, que: string) => void }) {
+  const { inf, ponerPagina } = p;
+  const e = inf.pagina.etiquetas;
+  const m = inf.pagina.marcaAgua;
+  const ponerEtq = (c: Record<string, unknown>, que: string) => {
+    const n = { ...e, ...c } as Record<string, unknown>;
+    for (const k of Object.keys(n)) if (n[k] === undefined) delete n[k];
+    ponerPagina({ etiquetas: n }, que);
+  };
+  const ponerMarca = (c: Record<string, unknown>, que: string) => {
+    const n = { ...m, ...c } as Record<string, unknown>;
+    for (const k of Object.keys(n)) if (n[k] === undefined) delete n[k];
+    ponerPagina({ marcaAgua: n }, que);
+  };
+  return (
+    <>
+      <section className="inf-etiquetas">
+        <h3 className="informe-subtitulo">Hoja de etiquetas</h3>
+        <Casilla
+          etiqueta="Es una hoja de etiquetas (cada fila, una etiqueta; el detalle es su diseño)"
+          valor={!!e}
+          alCambiar={(v) => ponerPagina({ etiquetas: v ? { columnas: 3, filas: 8, ancho: 70, alto: 37 } : undefined }, v ? "hoja de etiquetas" : "quitar la hoja de etiquetas")}
+        />
+        {e && (
+          <>
+            <div className="inf-rejilla">
+              <CampoNumero etiqueta="Columnas" valor={e.columnas} min={1} max={20} alCambiar={(n) => n && ponerEtq({ columnas: n }, "columnas de etiquetas")} />
+              <CampoNumero etiqueta="Filas (vacío: las que quepan)" valor={e.filas} min={1} max={60} vacio alCambiar={(n) => ponerEtq({ filas: n }, "filas de etiquetas")} />
+              <CampoNumero etiqueta="Ancho de la etiqueta (mm)" valor={e.ancho} min={5} max={1000} alCambiar={(n) => n && ponerEtq({ ancho: n }, "ancho de la etiqueta")} />
+              <CampoNumero etiqueta="Alto de la etiqueta (mm)" valor={e.alto} min={5} max={1000} alCambiar={(n) => n && ponerEtq({ alto: n }, "alto de la etiqueta")} />
+              <CampoNumero etiqueta="Hueco entre columnas (mm)" valor={e.separacionH} min={0} max={100} alCambiar={(n) => ponerEtq({ separacionH: n ?? 0 }, "hueco entre columnas")} />
+              <CampoNumero etiqueta="Hueco entre filas (mm)" valor={e.separacionV} min={0} max={100} alCambiar={(n) => ponerEtq({ separacionV: n ?? 0 }, "hueco entre filas")} />
+              <Seleccion
+                etiqueta="Orden"
+                valor={e.orden}
+                opciones={[
+                  ["filas", "Por filas (→ y abajo)"],
+                  ["columnas", "Por columnas (↓ y a la derecha)"],
+                ]}
+                alCambiar={(v) => ponerEtq({ orden: v }, "orden de las etiquetas")}
+              />
+            </div>
+            <CampoFormula etiqueta="Empezar en la etiqueta" valor={e.empezarEn} alCambiar={(t) => ponerEtq({ empezarEn: t }, "empezar en la etiqueta")} placeholder="param.empezar (1 = arriba a la izquierda)" />
+            <CampoFormula etiqueta="Etiquetas por fila (copias)" valor={e.copias} alCambiar={(t) => ponerEtq({ copias: t }, "copias por fila")} placeholder="#CANTIDAD (vacío: una)" />
+            <p className="prop-ayuda">Ajusta los márgenes de la página a los de tu hoja. La banda de detalle es la etiqueta: el diseñador la dibuja con su tamaño.</p>
+          </>
+        )}
+      </section>
+      <section className="inf-marca">
+        <h3 className="informe-subtitulo">Marca de agua</h3>
+        <Casilla etiqueta="Marca de agua en todas las páginas" valor={!!m} alCambiar={(v) => ponerPagina({ marcaAgua: v ? { texto: "BORRADOR" } : undefined }, v ? "marca de agua" : "quitar la marca de agua")} />
+        {m && (
+          <>
+            <div className="inf-rejilla">
+              <CampoTexto etiqueta="Texto de la marca" valor={m.texto} alCambiar={(t) => t && ponerMarca({ texto: t }, "texto de la marca")} />
+              <CampoNumero etiqueta="Tamaño de la marca (pt)" valor={m.tamano} min={6} max={300} alCambiar={(n) => n && ponerMarca({ tamano: n }, "tamaño de la marca")} />
+              <CampoNumero etiqueta="Giro (grados)" valor={m.angulo} min={-90} max={90} alCambiar={(n) => ponerMarca({ angulo: n ?? 0 }, "giro de la marca")} />
+              <CampoNumero etiqueta="Opacidad (%)" valor={Math.round(m.opacidad * 100)} min={2} max={100} alCambiar={(n) => n && ponerMarca({ opacidad: n / 100 }, "opacidad de la marca")} />
+              <CampoColor etiqueta="Color de la marca" valor={m.color} alCambiar={(c) => c && ponerMarca({ color: c }, "color de la marca")} />
+            </div>
+            <CampoFormula etiqueta="Solo con esta fórmula (manda sobre el texto; vacía no se pinta)" valor={m.valor} alCambiar={(t) => ponerMarca({ valor: t }, "fórmula de la marca")} placeholder="choose(param.definitivo, '', 'BORRADOR')" />
+          </>
+        )}
+      </section>
+    </>
   );
 }

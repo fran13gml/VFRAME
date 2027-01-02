@@ -259,7 +259,7 @@ async function atender(req, res) {
     if (m[1]) {
       const r = q["key[ID]"] ? registros.find((x) => String(x.ID) === q["key[ID]"]) : registros.find((x) => String(x._dir) === m[1]);
       if (!r) return problema(res, 404, "Registro no encontrado");
-      return responder(res, 200, proyectar(r, q.fields));
+      return responder(res, 200, proyectar(verArt(r), q.fields));
     }
     let rs;
     try {
@@ -269,7 +269,7 @@ async function atender(req, res) {
     }
     const lim = Number(q.limit ?? 50), off = Number(q.offset ?? 0);
     const pag = rs.slice(off, off + lim);
-    return responder(res, 200, { count: pag.length, hasMore: off + lim < rs.length, limit: lim, offset: off, records: pag.map((r) => proyectar(r, q.fields)), totalRecords: rs.length });
+    return responder(res, 200, { count: pag.length, hasMore: off + lim < rs.length, limit: lim, offset: off, records: pag.map((r) => proyectar(verArt(r), q.fields)), totalRecords: rs.length });
   }
 
   if (p === "data/processes/FWK_INFORME" && req.method === "POST") {
@@ -322,6 +322,8 @@ async function cuerpoGrande(req) {
   return s ? JSON.parse(s) : {};
 }
 
+/** En ART_M, un IMG con algo se enseña como la URL del objeto (como Velneo: sondeo 3). */
+const verArt = (r) => (r.IMG ? { ...r, IMG: `/fwk_api/data/tables/ART_M/records/${r._dir}/IMG` } : r);
 const urlObjeto = (tabla, r) => `/fwk_api/data/tables/${tabla}/records/${r._dir}/FICHERO`;
 function verFila(tabla, r, fields) {
   const v = { ...r };

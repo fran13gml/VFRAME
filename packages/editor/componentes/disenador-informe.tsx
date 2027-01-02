@@ -10,9 +10,9 @@
  *   · la tabla rápida se ve (gris) tal como se desplegará; «Convertir en bandas» la vuelve editable.
  * Cada cambio se guarda al soltar (una entrada de Ctrl+Z por gesto). Todo es app.json › informes.
  */
-import { AlignCenterHorizontal, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Copy, Image as Imagen, Minus, Plus, Square, Trash2, Type, Hash, Columns3 } from "lucide-react";
+import { AlignCenterHorizontal, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Copy, Image as Imagen, Minus, Plus, Square, Trash2, Type, Hash, Columns3, QrCode, ImagePlus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as EventoPuntero } from "react";
-import { anchoUtil, expandirTabla, formatoDeCampo, type BandaInforme, type ElementoInforme, type EstiloInforme, type Informe, type SubLista, type ColumnaTabla } from "@velneo-builder/modelo";
+import { anchoUtil, ETIQUETAS_GENERAR, FORMATOS_GENERAR, expandirTabla, formatoDeCampo, type BandaInforme, type ElementoInforme, type EstiloInforme, type Informe, type SubLista, type ColumnaTabla } from "@velneo-builder/modelo";
 import { caja, elementoNuevo, enRuta, idNuevo, ranurasDe, vacia, type Caja, type Ranura, type Ruta } from "@/lib/disenador-informe";
 import type { CampoEsquema } from "@velneo-builder/conector";
 import { useEditor } from "./estado";
@@ -30,6 +30,8 @@ const PALETA = [
   { tipo: "rectangulo", nombre: "Rectángulo", icono: <Square size={14} /> },
   { tipo: "logo", nombre: "Logo", icono: <Imagen size={14} /> },
   { tipo: "numeroPagina", nombre: "Nº de página", icono: <Hash size={14} /> },
+  { tipo: "codigo", nombre: "Código de barras o QR", icono: <QrCode size={14} /> },
+  { tipo: "imagenCampo", nombre: "Imagen de un campo", icono: <ImagePlus size={14} /> },
 ] as const;
 
 const ZOOM = [0.5, 0.75, 1, 1.25, 1.5] as const;
@@ -59,6 +61,9 @@ export function DisenadorInforme(p: { inf: Informe; base: Record<string, unknown
   const { inf, base, cambiar } = p;
   const ranuras = useMemo(() => ranurasDe(inf), [inf]);
   const util = anchoUtil(inf);
+  const etq = inf.pagina.etiquetas;
+  /** En una hoja de etiquetas, el detalle es una etiqueta: se dibuja con su ancho. */
+  const anchoDe = useCallback((r: Pick<Ranura, "clave">) => (etq && r.clave.startsWith("detalle") ? etq.ancho : util), [etq, util]);
   // 0 = ajustar al ancho del lienzo (lo normal); si no, el zoom elegido.
   const [zoomElegido, setZoom] = useState<number>(0);
   const [anchoLienzo, setAnchoLienzo] = useState(0);
@@ -128,7 +133,7 @@ export function DisenadorInforme(p: { inf: Informe; base: Record<string, unknown
       if (a.ids.length === 1 && !libre) {
         const c = a.orig[a.ids[0]!]!;
         const otros = r.banda.elementos.filter((x) => x.id !== a.ids[0]);
-        const xs = [0, util, ...otros.flatMap((o) => [o.x, o.x + o.ancho])];
+        const xs = [0, anchoDe(r), ...otros.flatMap((o) => [o.x, o.x + o.ancho])];
         const ys = [0, r.banda.alto, ...otros.flatMap((o) => [o.y, o.y + o.alto])];
         const pegar = (pos: number, tam: number, cand: number[], guias: number[]) => {
           let mejor: { d: number; v: number } | null = null;
@@ -174,7 +179,7 @@ export function DisenadorInforme(p: { inf: Informe; base: Record<string, unknown
       window.removeEventListener("pointerup", soltar);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ranuras, z, util, guardarBanda]);
+  }, [ranuras, z, anchoDe, guardarBanda]);
 
   // ---------- soltar campos y elementos de la paleta en una banda
   const alSoltar = (e: DragEvent, r: Ranura) => {
@@ -194,7 +199,7 @@ export function DisenadorInforme(p: { inf: Informe; base: Record<string, unknown
   const anadir = (tipo: string) => {
     const r = ranura && !ranura.deLaTabla ? ranura : ranuras.find((x) => !x.deLaTabla);
     if (!r) return;
-    const nuevo = elementoNuevo(tipo, r.banda, 2, 1);
+    const nuevo = elementoNuevo(tipo, r.banda, 2, 1, tipo === "imagenCampo" ? camposFila.find((c) => c.tipo === "objeto") : undefined);
     cambiarElementos(r, (es) => [...es, nuevo], `añadir ${tipo}`, Math.max(r.banda.alto, nuevo.y + nuevo.alto));
     setSel({ ranura: r.clave, ids: [nuevo.id] });
   };
@@ -385,8 +390,8 @@ export function DisenadorInforme(p: { inf: Informe; base: Record<string, unknown
                     <small>{Math.round(alto * 10) / 10} mm</small>
                   </button>
                   <div
-                    className="disenador-banda"
-                    style={{ height: Math.max(alto, 0.5) * z, backgroundSize: `${z * 5}px ${z * 5}px`, ...(r.banda.fondo ? { backgroundColor: r.banda.fondo } : {}) }}
+                    className={`disenador-banda${etq && r.clave.startsWith("detalle") ? " es-etiqueta" : ""}`}
+                    style={{ width: anchoDe(r) * z, height: Math.max(alto, 0.5) * z, backgroundSize: `${z * 5}px ${z * 5}px`, ...(r.banda.fondo ? { backgroundColor: r.banda.fondo } : {}) }}
                     onPointerDown={(e) => e.target === e.currentTarget && setSel({ ranura: r.clave, ids: [] })}
                     onDragOver={(e) => !r.deLaTabla && e.preventDefault()}
                     onDrop={(e) => alSoltar(e, r)}
@@ -472,7 +477,13 @@ function contenido(e: ElementoInforme) {
     case "numeroPagina":
       return <span className="disenador-formula">{e.plantilla}</span>;
     case "imagen":
-      return <span className="disenador-imagen">Logo</span>;
+      return <span className="disenador-imagen">{e.origen === "campo" ? `Imagen · ${e.valor ?? ""}` : "Logo"}</span>;
+    case "codigo":
+      return (
+        <span className="disenador-codigo">
+          <QrCode size={12} aria-hidden /> {ETIQUETAS_GENERAR[e.formato]} · {e.valor}
+        </span>
+      );
     default:
       return null;
   }
@@ -493,7 +504,7 @@ function PropiedadesElemento(p: { el: ElementoInforme; inf: Informe; alCambiar: 
     poner({ estiloPropio: Object.keys(n).length ? (n as EstiloInforme) : undefined }, "estilo");
   };
   const s = el.estiloPropio ?? {};
-  const nombres = { texto: "Texto", linea: "Línea", rectangulo: "Rectángulo", imagen: "Logo", numeroPagina: "Número de página" } as const;
+  const nombres = { texto: "Texto", linea: "Línea", rectangulo: "Rectángulo", imagen: el.tipo === "imagen" && el.origen === "campo" ? "Imagen de un campo" : "Logo", numeroPagina: "Número de página", codigo: "Código" } as const;
   return (
     <div className="inf-propiedades" data-elemento={el.id}>
       <h3>
@@ -555,6 +566,26 @@ function PropiedadesElemento(p: { el: ElementoInforme; inf: Informe; alCambiar: 
           <CampoNumero etiqueta="Esquinas (mm)" valor={el.radio} min={0} max={20} alCambiar={(n) => poner({ radio: n }, "esquinas")} />
         </div>
       )}
+      {el.tipo === "codigo" && (
+        <>
+          <Seleccion etiqueta="Tipo de código" valor={el.formato} opciones={FORMATOS_GENERAR.map((f) => [f, ETIQUETAS_GENERAR[f]] as const)} alCambiar={(v) => poner({ formato: v }, "tipo de código")} />
+          <CampoFormula etiqueta="Lo que lleva el código" valor={el.valor} obligatoria alCambiar={(t) => t && poner({ valor: t }, "valor del código")} placeholder="#EAN, '(01)' + #GTIN + '(10)' + #LOTE" />
+          {!["qr", "datamatrix", "gs1Qr", "gs1Datamatrix", "pdf417", "aztec"].includes(el.formato) && <Casilla etiqueta="Texto legible debajo" valor={el.textoLegible} alCambiar={(v) => poner({ textoLegible: v }, "texto legible")} />}
+          <p className="prop-ayuda">Se dibuja en el servidor al imprimir. Un valor que no vale para el tipo (un EAN-13 con letras) sale como recuadro y se avisa.</p>
+        </>
+      )}
+      {el.tipo === "imagen" && (
+        <Seleccion
+          etiqueta="Imagen"
+          valor={el.origen}
+          opciones={[
+            ["logo", "El logo de la app"],
+            ["campo", "Un campo objeto (imagen)"],
+          ]}
+          alCambiar={(v) => poner(v === "campo" ? { origen: "campo", valor: el.valor ?? "#IMG" } : { origen: "logo", valor: undefined }, "origen de la imagen")}
+        />
+      )}
+      {el.tipo === "imagen" && el.origen === "campo" && <CampoFormula etiqueta="Campo de la imagen" valor={el.valor} obligatoria alCambiar={(t) => t && poner({ valor: t }, "campo de la imagen")} placeholder="#FOTO, datos.cabecera.FOTO" />}
       {el.tipo === "imagen" && (
         <Seleccion
           etiqueta="Ajuste"
@@ -610,8 +641,56 @@ function PropiedadesElemento(p: { el: ElementoInforme; inf: Informe; alCambiar: 
           )}
         </fieldset>
       )}
+      {el.tipo === "texto" && <FormatoCondicional el={el} alCambiar={(reglas, que) => poner({ estiloSi: reglas.length ? reglas : undefined }, que)} />}
       <CampoFormula etiqueta="Solo se ve si…" valor={el.visibleSi} alCambiar={(t) => poner({ visibleSi: t }, "visible si")} placeholder="#TOTAL > 0" />
     </div>
+  );
+}
+
+type ReglaEstilo = NonNullable<ElementoInforme["estiloSi"]>[number];
+
+/** Formato condicional: la primera condición que se cumple suma su estilo (negrita, cursiva, color, fondo). */
+function FormatoCondicional(p: { el: ElementoInforme; alCambiar: (r: ReglaEstilo[], que: string) => void }) {
+  const reglas = p.el.estiloSi ?? [];
+  const cambiar = (i: number, c: Partial<EstiloInforme>, que: string) =>
+    p.alCambiar(
+      reglas.map((r, j) => {
+        if (j !== i) return r;
+        const e = { ...r.estilo, ...c } as Record<string, unknown>;
+        for (const k of Object.keys(e)) if (e[k] === undefined || e[k] === false) delete e[k];
+        return { ...r, estilo: e as EstiloInforme };
+      }),
+      que,
+    );
+  return (
+    <fieldset className="inf-grupo inf-condicional">
+      <legend>Formato condicional</legend>
+      {!reglas.length && <p className="prop-ayuda">Cambia el aspecto según los datos: en rojo si es negativo, en negrita si pasa de un importe… La primera condición que se cumple manda.</p>}
+      {reglas.map((r, i) => {
+        const n = i + 1;
+        return (
+          <div key={i} className="inf-regla" data-regla={n}>
+            <CampoFormula etiqueta={`Condición ${n}`} valor={r.si} obligatoria alCambiar={(t) => t && p.alCambiar(reglas.map((x, j) => (j === i ? { ...x, si: t } : x)), `condición ${n}`)} placeholder="#IMPORTE < 0" />
+            <div className="inf-casillas">
+              <Casilla etiqueta={`Negrita (condición ${n})`} valor={r.estilo.negrita} alCambiar={(v) => cambiar(i, { negrita: v }, `negrita de la condición ${n}`)} />
+              <Casilla etiqueta={`Cursiva (condición ${n})`} valor={r.estilo.cursiva} alCambiar={(v) => cambiar(i, { cursiva: v }, `cursiva de la condición ${n}`)} />
+            </div>
+            <div className="inf-rejilla">
+              <CampoColor etiqueta={`Color (condición ${n})`} valor={r.estilo.color} quitable alCambiar={(c) => cambiar(i, { color: c }, `color de la condición ${n}`)} />
+              <CampoColor etiqueta={`Fondo (condición ${n})`} valor={r.estilo.fondo} quitable alCambiar={(c) => cambiar(i, { fondo: c }, `fondo de la condición ${n}`)} />
+            </div>
+            <button type="button" className="boton-texto" onClick={() => p.alCambiar(reglas.filter((_, j) => j !== i), `quitar la condición ${n}`)}>
+              <Trash2 size={12} /> Quitar la condición {n}
+            </button>
+          </div>
+        );
+      })}
+      {reglas.length < 10 && (
+        <button type="button" className="boton" onClick={() => p.alCambiar([...reglas, { si: "#ID < 0", estilo: { color: "#b91c1c" } }], "añadir una condición")}>
+          <Plus size={13} /> Condición
+        </button>
+      )}
+    </fieldset>
   );
 }
 

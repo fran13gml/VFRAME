@@ -7,7 +7,7 @@
 import type { EsquemaLock } from "@velneo-builder/conector";
 import { formaDe, resumenEsquema, verTablas } from "../ia/catalogo.js";
 import { tablasDePeticion } from "../ia/dominio.js";
-import { BandaInforme, ColumnaTabla, ElementoImagen, ElementoLinea, ElementoNumeroPagina, ElementoRectangulo, ElementoTexto, EstiloInforme, FormatoInforme, FuenteInforme, GrupoInforme, Informe, PaginaInforme, ParametroInforme, SubLista, TablaInforme, VariableInforme } from "./esquema.js";
+import { BandaInforme, ColumnaTabla, ElementoCodigo, ElementoImagen, ElementoLinea, ElementoNumeroPagina, ElementoRectangulo, ElementoTexto, EstiloInforme, FormatoInforme, FuenteInforme, GrupoInforme, Informe, PaginaInforme, ParametroInforme, SubLista, TablaInforme, VariableInforme } from "./esquema.js";
 import { validarInformes } from "./validar.js";
 
 /** Forma de un esquema sin el ruido de las listas anidadas (una línea por pieza). */
@@ -25,10 +25,12 @@ Diseñas informes por bandas como NCReport, Jasper o Crystal. El informe es un J
 - grupos: filas seguidas con el mismo valor (por: "#FAM"); cabecera y pie propios.
 - variables: por fila ({formula}) o acumuladas ({calculo, de, reinicio: informe|pagina|grupo:<id>, corrido}). Se usan como var.X. Las de página solo solas en un texto de cabecera o pie de página.
 - parametros: se usan como param.X; los obligatorios se preguntan al abrir.
+- Etiquetas (pagina.etiquetas): cada fila es una etiqueta y la banda de detalle es su diseño (alto = alto de la etiqueta, elementos dentro de ancho × alto). Sin título, grupos ni tabla. copias: #CANTIDAD; empezarEn: param.empezar.
+- marcaAgua: texto girado detrás de todo («BORRADOR», «COPIA»).
 
 # FÓRMULAS (sintaxis de Velneo)
 - #CAMPO (fila en curso de lo que se recorre), #PUNTERO.CAMPO (campo del maestro), param.X, var.X, datos.X.CAMPO, grupo.X.valor / .cuenta, usuario.nombre, linea (nº de fila), padre.CAMPO (dentro de una lista: la fila de la banda).
-- Texto entre comillas simples; + concatena. Funciones: currentDate(), addDays(f, n), dateToString(f, 'dd/MM/yyyy'), round(x, n), if(c, a, b)…
+- Texto entre comillas simples; + concatena. Funciones: currentDate(), addDays(f, n), dateToString(f, 'dd/MM/yyyy'), round(x, n), choose(condición, siSí, siNo)…
 - Con operadores distintos, PARÉNTESIS siempre: (#CANT * #PRECIO) + #PORTES, (linea % 2) = 0.
 - Los campos que uses TIENEN que existir en la tabla de su fuente (mira TABLAS). Si falta algo, dilo en la explicación en vez de inventarlo.
 
@@ -44,7 +46,8 @@ ${[
   forma("elemento texto", ElementoTexto),
   forma("elemento linea", ElementoLinea),
   forma("elemento rectangulo", ElementoRectangulo),
-  forma("elemento imagen (logo de la app)", ElementoImagen),
+  forma("elemento imagen (origen logo: el de la app; origen campo: un campo objeto, valor #FOTO)", ElementoImagen),
+  forma("elemento codigo (barras o QR; GS1 con paréntesis: '(01)' + #GTIN)", ElementoCodigo),
   forma("elemento numeroPagina (solo cabecera o pie de página)", ElementoNumeroPagina),
   forma("banda.listas[]", SubLista.omit({ tabla: true })),
   forma("tabla (atajo) y lista.tabla", TablaInforme.omit({ columnas: true })),

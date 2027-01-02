@@ -18,6 +18,7 @@ const PERMITIDOS = new Set([
   "lib/postgres/migrar.ts", // lee sus propios ficheros .sql, no datos de las apps
   "lib/importar-zip.ts", // carpeta temporal para leer un .zip como carpeta de trabajo; se borra al terminar
   "lib/correo/correo.ts", // modo «fichero» del correo (pruebas): escribe cada correo en su carpeta
+  "app/api/zxing/[archivo]/route.ts", // lee el .wasm del generador de códigos de node_modules, no datos de las apps
 ]);
 
 function ficheros(dir: string, base = dir): string[] {

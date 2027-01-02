@@ -153,6 +153,21 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
     const fijas = (inf.bandas.cabeceraPagina?.alto ?? 0) + (inf.bandas.piePagina?.alto ?? 0);
     if (mA + mB + fijas >= alto - 10) p("pagina", `Márgenes, cabecera y pie de página ocupan ${mA + mB + fijas} mm de ${alto}: no queda sitio para el contenido`);
     const origenTabla = !!original.tabla;
+    const etq = inf.pagina.etiquetas;
+    if (etq) {
+      const anchoRejilla = etq.columnas * etq.ancho + (etq.columnas - 1) * etq.separacionH;
+      if (anchoRejilla > util + EPS) p("pagina › etiquetas", `${etq.columnas} columnas de ${etq.ancho} mm ocupan ${anchoRejilla.toFixed(1)} mm y el ancho útil es ${util.toFixed(1)} mm`);
+      if (etq.filas) {
+        const altoRejilla = etq.filas * etq.alto + (etq.filas - 1) * etq.separacionV;
+        if (altoRejilla > alto - mA - mB - fijas + EPS) p("pagina › etiquetas", `${etq.filas} filas de ${etq.alto} mm ocupan ${altoRejilla.toFixed(1)} mm y el alto útil es ${(alto - mA - mB - fijas).toFixed(1)} mm`);
+      }
+      if (inf.grupos.length) p("grupos", "Es una hoja de etiquetas: los grupos no se pintan", "aviso");
+      if (original.tabla) p("tabla", "Es una hoja de etiquetas: la tabla no se usa; diseña la etiqueta en el detalle", "aviso");
+      if (!inf.bandas.detalle?.length) p("bandas", "Hoja de etiquetas sin detalle: el detalle es el diseño de cada etiqueta");
+      revisar("pagina › etiquetas › empezarEn", etq.empezarEn, { campos: false });
+      revisar("pagina › etiquetas › copias", etq.copias);
+    }
+    revisar("pagina › marcaAgua › valor", inf.pagina.marcaAgua?.valor, { campos: false });
     // Listas de otra fuente dentro de las bandas.
     const idsListas = new Set<string>();
     const vinculos = new Map<string, string>();
@@ -181,6 +196,10 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
 
     for (const { donde, banda } of bandasDe(inf)) {
       const enPagina = donde.endsWith("cabeceraPagina") || donde.endsWith("piePagina");
+      const enDetalle = donde.includes("detalle");
+      if (etq && !enPagina && !enDetalle) p(donde, "Es una hoja de etiquetas: solo se pintan el detalle (cada etiqueta) y la cabecera y el pie de página", "aviso");
+      if (etq && enDetalle && banda.crecer) p(donde, "En una etiqueta el texto no puede crecer: la etiqueta tiene un tamaño fijo", "aviso");
+      if (etq && enDetalle && banda.listas?.length) p(donde, "En una hoja de etiquetas no se pintan listas dentro del detalle", "aviso");
       const sinFila = donde.endsWith("titulo") || enPagina || donde.endsWith("sinDatos");
       revisar(`${donde} › visibleSi`, banda.visibleSi, sinFila && !inf.recorre ? { campos: false } : {});
       const vistos = new Set<string>();
@@ -197,9 +216,19 @@ export function validarInformes(informes: Record<string, unknown> | undefined, e
           if (e.valor === undefined && e.texto === undefined) p(de, "Texto sin texto ni fórmula");
           revisar(`${de} › valor`, e.valor, o);
         }
+        if (e.tipo === "codigo") revisar(`${de} › valor`, e.valor, o);
+        if (e.tipo === "imagen") {
+          if (e.origen === "campo" && !e.valor) p(de, "Una imagen de un campo necesita la fórmula del campo (valor: #FOTO)");
+          if (e.origen === "logo" && e.valor) p(de, "La imagen es el logo: la fórmula no se usa (pon origen «campo» para la imagen de un campo)", "aviso");
+          revisar(`${de} › valor`, e.valor, o);
+        }
         if (e.tipo === "numeroPagina" && !enPagina) p(de, "El número de página solo se puede poner en la cabecera o el pie de página");
         // Maquetación (lo que crea la tabla ya sale bien colocado).
         if (origenTabla && e.id.startsWith("tabla_")) return;
+        if (etq && enDetalle) {
+          if (e.y + e.alto > etq.alto + EPS || e.x + e.ancho > etq.ancho + EPS) p(de, `«${e.id}» se sale de la etiqueta (${etq.ancho} × ${etq.alto} mm)`, "aviso");
+          return;
+        }
         if (e.y + e.alto > banda.alto + EPS && !(e.tipo === "linea" && e.alto === 0 && Math.abs(e.y - banda.alto) <= EPS)) p(de, `«${e.id}» se sale por abajo de su banda (${(e.y + e.alto).toFixed(1)} de ${banda.alto} mm)`, "aviso");
         if (e.x + e.ancho > util + EPS) p(de, `«${e.id}» se sale por la derecha (${(e.x + e.ancho).toFixed(1)} de ${util.toFixed(1)} mm útiles)`, "aviso");
         if (e.tipo === "texto") textos.push(e);

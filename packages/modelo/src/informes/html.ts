@@ -4,6 +4,7 @@
  */
 import type { EstiloInforme } from "./esquema.js";
 import { escaparHtml } from "./formato.js";
+import type { MarcaAguaResuelta } from "./motor.js";
 import type { ElementoColocado, PaginaColocada } from "./paginador.js";
 
 export interface FuentesInforme {
@@ -64,13 +65,23 @@ function elementoHtml(e: ElementoColocado, fuentes: FuentesInforme): string {
     case "rectangulo":
       return `<div class="vf-inf-e" style="${pos(e)};box-sizing:border-box;${e.grosor > 0 ? `border:${e.grosor}pt solid ${cssColor(e.color)};` : ""}${e.relleno ? `background:${cssColor(e.relleno)};` : ""}border-radius:${e.radio}mm"></div>`;
     case "imagen": {
-      if (!e.src) return "";
+      // Campo objeto sin descargar (vista previa del editor): un recuadro en su sitio.
+      if (!e.src) return e.objeto ? `<div class="vf-inf-e vf-inf-hueco" style="${pos(e)}">Imagen</div>` : "";
       // Solo data: o rutas de la propia app (el impresor no sale a internet).
       if (!/^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,|\/)/.test(e.src)) return "";
       const ajuste = { encajar: "contain", rellenar: "cover", estirar: "fill" }[e.ajuste];
       return `<img class="vf-inf-e" alt="" src="${escaparHtml(e.src)}" style="${pos(e)};object-fit:${ajuste}">`;
     }
+    case "codigo": {
+      // Dibujado (SVG de completarDocumento) o, si no hay quien dibuje, un recuadro con lo que lleva.
+      if (e.src && /^data:image\/svg\+xml;base64,/.test(e.src)) return `<img class="vf-inf-e" alt="${escaparHtml(e.texto)}" src="${e.src}" style="${pos(e)};object-fit:contain">`;
+      return `<div class="vf-inf-e vf-inf-hueco" style="${pos(e)}">${escaparHtml(e.texto)}</div>`;
+    }
   }
+}
+
+function marcaAguaHtml(m: MarcaAguaResuelta, fuentes: FuentesInforme): string {
+  return `<div class="vf-inf-marca" aria-hidden="true" style="font-family:${fuentes.titulos};font-size:${m.tamano}pt;color:${cssColor(m.color)};opacity:${m.opacidad};transform:translate(-50%,-50%) rotate(${m.angulo}deg)">${escaparHtml(m.texto)}</div>`;
 }
 
 /** CSS común de las páginas (pantalla e impresión). */
@@ -80,6 +91,8 @@ export function cssInforme(ancho: number, alto: number): string {
     `.vf-inf-pagina{position:relative;width:${ancho}mm;height:${alto}mm;overflow:hidden;background:#fff;color:#1f2937;box-sizing:border-box}`,
     ".vf-inf-t,.vf-inf-e{position:absolute;margin:0}",
     ".vf-inf-t{display:flex;flex-direction:column;overflow:hidden}",
+    ".vf-inf-hueco{box-sizing:border-box;border:0.3mm dashed #94a3b8;background:#f1f5f9;color:#475569;font:6pt/1.2 monospace;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;overflow-wrap:anywhere;padding:0.5mm}",
+    ".vf-inf-marca{position:absolute;left:50%;top:50%;white-space:nowrap;font-weight:700;pointer-events:none;user-select:none}",
     "@media print{.vf-inf-pagina{break-after:page;box-shadow:none!important;margin:0!important}.vf-inf-pagina:last-child{break-after:auto}}",
   ].join("\n");
 }
@@ -87,7 +100,7 @@ export function cssInforme(ancho: number, alto: number): string {
 /** Las páginas en HTML (sin <html>): un div por página. */
 export function htmlPaginas(paginas: readonly PaginaColocada[], medidas: { ancho: number; alto: number }, fuentes: FuentesInforme = FUENTES_POR_DEFECTO): string {
   return paginas
-    .map((p) => `<div class="vf-inf-pagina" data-pagina="${p.numero}" style="width:${medidas.ancho}mm;height:${medidas.alto}mm">${p.elementos.map((e) => elementoHtml(e, fuentes)).join("")}</div>`)
+    .map((p) => `<div class="vf-inf-pagina" data-pagina="${p.numero}" style="width:${medidas.ancho}mm;height:${medidas.alto}mm">${p.marcaAgua ? marcaAguaHtml(p.marcaAgua, fuentes) : ""}${p.elementos.map((e) => elementoHtml(e, fuentes)).join("")}</div>`)
     .join("\n");
 }
 

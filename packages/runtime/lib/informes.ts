@@ -4,7 +4,7 @@
  * recorre se lee entero hasta `limiteFilas`. Las fórmulas de las fuentes solo ven param, usuario y la sesión.
  */
 import "server-only";
-import { camposDeInforme, construirDocumento, evaluarValor, expandirTabla, listasDe, type DocumentoLogico, type FuenteInforme, esLista, esObjeto, comoValor, type ContextoValores, type DatosInforme, type Informe, type ParametroInforme } from "@velneo-builder/modelo";
+import { camposDeInforme, completarDocumentos, construirDocumento, type PintoresInforme, evaluarValor, expandirTabla, listasDe, type DocumentoLogico, type FuenteInforme, esLista, esObjeto, comoValor, type ContextoValores, type DatosInforme, type Informe, type ParametroInforme } from "@velneo-builder/modelo";
 import type { Filtro, Registro } from "@velneo-builder/conector";
 import { mensajeError } from "./errores";
 import type { SesionActual } from "./sesion";
@@ -14,6 +14,7 @@ import { filtroDe } from "./datos";
 import { nuevaCacheMaestros, resolverMaestros } from "./maestros";
 import { ejecutarBusqueda } from "./reglas";
 import { campoClave, clienteVelneo, reglasDe, tablaEsquema } from "./velneo";
+import { svgDeCodigo } from "./zxing";
 
 export interface ParametrosInforme {
   valores: Record<string, string | number | boolean | null>;
@@ -213,6 +214,60 @@ export async function datosDeInforme(app: AppEnEjecucion, informe: Informe, ctx:
   return primero;
 }
 
+// ---------------------------------------------------------------- códigos e imágenes de campo
+
+/** Tope de una imagen de campo que se incrusta (bytes). */
+export const LIMITE_IMAGEN_CAMPO = 4 * 1024 * 1024;
+const TIPOS_IMAGEN = /^image\/(png|jpeg|gif|webp|svg\+xml)$/;
+
+async function leerHasta(cuerpo: ReadableStream<Uint8Array> | null, limite: number): Promise<Uint8Array | null> {
+  if (!cuerpo) return new Uint8Array();
+  const trozos: Uint8Array[] = [];
+  let total = 0;
+  const lector = cuerpo.getReader();
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    total += value.length;
+    if (total > limite) {
+      await lector.cancel();
+      return null;
+    }
+    trozos.push(value);
+  }
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const t of trozos) out.set(t, (o += t.length) - t.length);
+  return out;
+}
+
+/**
+ * Pintores del servidor: códigos con ZXing y las imágenes de los campos objeto descargadas con la clave del rol
+ * (y sus reglas de datos), como data:. Solo URLs de objetos de Velneo (data/tables/…/records/…/CAMPO).
+ */
+export function pintoresDeInforme(app: AppEnEjecucion, ctx: ContextoValores & { usuario: { rol: string } }): PintoresInforme {
+  return {
+    codigo: svgDeCodigo,
+    async objeto(url) {
+      if (!/\/data\/tables\/[A-Za-z0-9_]+\/records\/[^/]+\/[A-Za-z0-9_]+$/.test(url.split("?")[0]!)) throw new Error("no es la dirección de un campo objeto de Velneo");
+      const obj = await clienteVelneo(app, ctx.usuario.rol, ctx).objetos.descargarUrl(url);
+      const tipo = (obj.contentType.split(";")[0] ?? "").trim().toLowerCase();
+      if (!TIPOS_IMAGEN.test(tipo)) {
+        await obj.cuerpo?.cancel();
+        return null;
+      }
+      if (obj.longitud !== undefined && obj.longitud > LIMITE_IMAGEN_CAMPO) {
+        await obj.cuerpo?.cancel();
+        throw new Error(`una imagen pasa de ${LIMITE_IMAGEN_CAMPO / 1024 / 1024} MB`);
+      }
+      const bytes = await leerHasta(obj.cuerpo, LIMITE_IMAGEN_CAMPO);
+      if (!bytes) throw new Error(`una imagen pasa de ${LIMITE_IMAGEN_CAMPO / 1024 / 1024} MB`);
+      if (!bytes.length) return null;
+      return `data:${tipo};base64,${Buffer.from(bytes).toString("base64")}`;
+    },
+  };
+}
+
 // ---------------------------------------------------------------- documentos (uno o un lote)
 
 /** Tope de documentos de un lote. */
@@ -253,6 +308,8 @@ export async function documentosDeInforme(app: AppEnEjecucion, informe: Informe,
     const doc = construirDocumento(informe, datos, { parametros: prm.valores, sesion: sesion.variables, usuario, zonaHoraria: app.app.zonaHoraria, logo: logo ? `/api/recurso/${logo}` : null });
     documentos.push(doc);
   }
+  // Códigos como SVG e imágenes de campo incrustadas: el documento va entero a la página y al impresor.
+  await completarDocumentos(documentos, pintoresDeInforme(app, { ...base }));
   if (lote && Array.isArray(sp[lote.parametro]) && (sp[lote.parametro] as string[]).length > LIMITE_LOTE) documentos[0]!.avisos.unshift(`El lote tiene más de ${LIMITE_LOTE} documentos: se sacan los ${LIMITE_LOTE} primeros`);
   return { ok: true, documentos, lote };
 }

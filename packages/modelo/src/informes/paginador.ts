@@ -10,7 +10,7 @@
 import type { ValorFormula } from "../formulas/index.js";
 import { LIMITE_PAGINAS, type EstiloInforme } from "./esquema.js";
 import { formatearValor } from "./formato.js";
-import { acumular, type DocumentoLogico, type ElementoResuelto, type InstanciaBanda } from "./motor.js";
+import { acumular, type DocumentoLogico, type ElementoResuelto, type InstanciaBanda, type MarcaAguaResuelta } from "./motor.js";
 
 /** Alto en mm que ocupa un texto con ese ancho y ese estilo (relleno incluido). */
 export type MedirTexto = (texto: string, anchoMm: number, estilo: EstiloInforme) => number;
@@ -20,6 +20,7 @@ export type ElementoColocado = Exclude<ElementoResuelto, { tipo: "marcador" }>;
 export interface PaginaColocada {
   numero: number;
   elementos: ElementoColocado[];
+  marcaAgua?: MarcaAguaResuelta;
 }
 
 export interface ResultadoPaginar {
@@ -97,26 +98,60 @@ export function paginar(doc: DocumentoLogico, medir: MedirTexto): ResultadoPagin
     return h;
   };
 
-  let hoja: Hoja | null = null;
-  let saltar = false;
-  for (let i = 0; i < doc.instancias.length; i++) {
-    const b = doc.instancias[i]!;
-    if (!hoja) hoja = nueva(b);
-    const m = maq(b);
-    const sig = doc.instancias[i + 1];
-    const junto = b.mantenerJunto && sig ? maq(sig).alto : 0;
-    if (!hoja.vacia && (saltar || b.saltoAntes || hoja.y + m.alto + junto > abajo + EPS)) hoja = nueva(b);
-    if (hojas.length > LIMITE_PAGINAS) {
-      avisos.push(`El informe pasa de ${LIMITE_PAGINAS} páginas: se corta ahí`);
-      hojas.pop();
-      break;
+  if (doc.etiquetas) {
+    // Hoja de etiquetas: cada detalle va a su celda; lo demás no se pinta (el validador lo avisa).
+    const e = doc.etiquetas;
+    const filasHoja = e.filas ?? Math.max(1, Math.floor((disponible + e.separacionV + EPS) / (e.alto + e.separacionV)));
+    const porHoja = e.columnas * filasHoja;
+    if (arriba + filasHoja * e.alto + (filasHoja - 1) * e.separacionV > abajo + EPS) avisos.push(`Las ${filasHoja} filas de etiquetas de ${e.alto} mm no caben en el alto útil de la página (${disponible.toFixed(1)} mm)`);
+    let k = Math.min(Math.max(0, e.empezarEn - 1), porHoja - 1);
+    let h: Hoja | null = null;
+    for (const b of doc.instancias) {
+      if (b.clase !== "detalle") continue;
+      if (k >= porHoja) {
+        k = 0;
+        h = null;
+      }
+      if (!h) {
+        h = { elementos: [], y: arriba, vacia: false, aportes: [] };
+        hojas.push(h);
+        if (hojas.length > LIMITE_PAGINAS) {
+          avisos.push(`El informe pasa de ${LIMITE_PAGINAS} páginas: se corta ahí`);
+          hojas.pop();
+          break;
+        }
+      }
+      const col = e.orden === "filas" ? k % e.columnas : Math.floor(k / filasHoja);
+      const fila = e.orden === "filas" ? Math.floor(k / e.columnas) : k % filasHoja;
+      const x0 = mIzq + col * (e.ancho + e.separacionH);
+      const y0 = arriba + fila * (e.alto + e.separacionV);
+      if (b.fondo) h.elementos.push({ tipo: "rectangulo", id: "_fondo", x: x0, y: y0, ancho: e.ancho, alto: e.alto, estilo: {}, grosor: 0, color: b.fondo, relleno: b.fondo, radio: 0 });
+      for (const el of b.elementos) h.elementos.push({ ...el, x: el.x + x0, y: el.y + y0 });
+      if (b.aportes) h.aportes.push(b.aportes);
+      k++;
     }
-    saltar = false;
-    if (m.alto > disponible + EPS) avisos.push(`Una banda (${b.clase}) mide ${m.alto.toFixed(1)} mm y en la página caben ${disponible.toFixed(1)} mm: se corta`);
-    colocar(hoja, b);
-    hoja.vacia = false;
-    if (b.aportes) hoja.aportes.push(b.aportes);
-    if (b.saltoDespues) saltar = true;
+  } else {
+    let hoja: Hoja | null = null;
+    let saltar = false;
+    for (let i = 0; i < doc.instancias.length; i++) {
+      const b = doc.instancias[i]!;
+      if (!hoja) hoja = nueva(b);
+      const m = maq(b);
+      const sig = doc.instancias[i + 1];
+      const junto = b.mantenerJunto && sig ? maq(sig).alto : 0;
+      if (!hoja.vacia && (saltar || b.saltoAntes || hoja.y + m.alto + junto > abajo + EPS)) hoja = nueva(b);
+      if (hojas.length > LIMITE_PAGINAS) {
+        avisos.push(`El informe pasa de ${LIMITE_PAGINAS} páginas: se corta ahí`);
+        hojas.pop();
+        break;
+      }
+      saltar = false;
+      if (m.alto > disponible + EPS) avisos.push(`Una banda (${b.clase}) mide ${m.alto.toFixed(1)} mm y en la página caben ${disponible.toFixed(1)} mm: se corta`);
+      colocar(hoja, b);
+      hoja.vacia = false;
+      if (b.aportes) hoja.aportes.push(b.aportes);
+      if (b.saltoDespues) saltar = true;
+    }
   }
   if (!hojas.length) nueva(null);
 
@@ -152,7 +187,7 @@ export function paginar(doc: DocumentoLogico, medir: MedirTexto): ResultadoPagin
     fija(doc.cabeceraPagina, mArriba, valores[p]!.cab);
     elementos.push(...h.elementos);
     fija(doc.piePagina, abajo, valores[p]!.pie);
-    return { numero: p + 1, elementos: elementos.map((e) => resolver(e, p, valores[p]!.pie)) };
+    return { numero: p + 1, elementos: elementos.map((e) => resolver(e, p, valores[p]!.pie)), ...(doc.marcaAgua ? { marcaAgua: doc.marcaAgua } : {}) };
   });
   return { paginas, avisos };
 }

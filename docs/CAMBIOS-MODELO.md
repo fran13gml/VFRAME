@@ -419,3 +419,13 @@ Cambio menor (solo añade), dentro de 0.4. Diseño: `claude/IA-APP-COMPLETA.md` 
 **Cambiado**
 - Fórmulas: `leerRuta` encuentra una clave con puntos en cualquier nivel del contexto (`datos.cabecera.CLT.NAME` con el maestro ya resuelto). Antes solo en la raíz. Lo que ya funcionaba sigue igual.
 - **Migración:** ninguna.
+
+## 0.5 — 2027-01-02 (menor) — Etiquetas, códigos, imagen de un campo, marca de agua
+
+**Añadido**
+- Elemento de informe `codigo` (formato de `FORMATOS_GENERAR`, `valor`, `textoLegible`).
+- `ElementoImagen.origen` admite `"campo"` con `valor` (un campo objeto). Sin `origen`, sigue siendo `"logo"`.
+- `pagina.etiquetas` (columnas, filas, ancho, alto, separacionH/V, empezarEn, copias, orden) y `pagina.marcaAgua`.
+- `completarDocumentos` y `PintoresInforme`; `etiquetasDeTabla` y `PLANTILLAS_ETIQUETAS`.
+- Documento lógico: `etiquetas`, `marcaAgua` y los elementos resueltos `codigo` e `imagen.objeto`.
+- **Migración:** ninguna. Todo lo que ya había valida igual.

@@ -9,6 +9,7 @@
 import { comparar, aNumero, esVerdadero, type ValorFormula, evaluarFormula, comoValor } from "../formulas/index.js";
 import { formula as compilar } from "../valores.js";
 import { anchoUtil, expandirTabla, piezasTabla } from "./expandir.js";
+import type { FormatoGenerar } from "../codigos/formatos.js";
 import { medidasPagina, type BandaInforme, type ElementoInforme, type EstiloInforme, type FormatoInforme, type Informe, type VariableInforme } from "./esquema.js";
 import { formatearValor } from "./formato.js";
 
@@ -45,8 +46,28 @@ export type ElementoResuelto = BaseResuelto &
     | { tipo: "marcador"; marcador: Marcador }
     | { tipo: "linea"; grosor: number; color: string; trazo: "continuo" | "discontinuo" | "punteado" }
     | { tipo: "rectangulo"; grosor: number; color: string; relleno: string | null; radio: number }
-    | { tipo: "imagen"; src: string | null; ajuste: "encajar" | "rellenar" | "estirar" }
+    | { tipo: "imagen"; src: string | null; ajuste: "encajar" | "rellenar" | "estirar"; /** Campo objeto: la URL que dio Velneo; el servidor la cambia por `src` (completarDocumento). */ objeto?: string }
+    | { tipo: "codigo"; formato: FormatoGenerar; texto: string; textoLegible: boolean; /** SVG ya dibujado (completarDocumento); sin él, un recuadro con el texto. */ src: string | null }
   );
+
+/** La rejilla de etiquetas ya resuelta (con la etiqueta por la que se empieza). */
+export interface EtiquetasResueltas {
+  columnas: number;
+  filas: number | null;
+  ancho: number;
+  alto: number;
+  separacionH: number;
+  separacionV: number;
+  empezarEn: number;
+  orden: "filas" | "columnas";
+}
+export interface MarcaAguaResuelta {
+  texto: string;
+  tamano: number;
+  color: string;
+  opacidad: number;
+  angulo: number;
+}
 
 export type ClaseBanda = "titulo" | "cabeceraGrupo" | "detalle" | "pieGrupo" | "resumen" | "sinDatos" | "tituloLista" | "cabeceraLista" | "detalleLista" | "pieLista";
 
@@ -79,7 +100,13 @@ export interface DocumentoLogico {
   variablesPagina: Record<string, { calculo: Extract<VariableInforme, { calculo: string }>["calculo"]; corrido: boolean }>;
   filas: number;
   avisos: string[];
+  /** Hoja de etiquetas: el paginador pone cada detalle en una celda. */
+  etiquetas?: EtiquetasResueltas | null;
+  marcaAgua?: MarcaAguaResuelta | null;
 }
+
+/** Tope de etiquetas de una fila (copias). */
+export const MAXIMO_COPIAS = 1000;
 
 const ESTILO_BASE: EstiloInforme = { fuente: "cuerpo", tamano: 9, color: "#1f2937" };
 
@@ -286,9 +313,20 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
         case "rectangulo":
           elementos.push({ ...base, tipo: "rectangulo", grosor: e.grosor, color: e.color ?? "#1f2937", relleno: e.relleno ?? null, radio: e.radio });
           break;
-        case "imagen":
-          elementos.push({ ...base, tipo: "imagen", src: entorno.logo ?? null, ajuste: e.ajuste });
+        case "imagen": {
+          if (e.origen === "campo") {
+            const v = e.valor ? comoValor(ev(e.valor, registro, c.vars, c.grupo, linea, padre)) : null;
+            if (typeof v !== "string" || !v) break; // campo vacío: nada
+            elementos.push({ ...base, tipo: "imagen", src: /^data:image\//.test(v) ? v : null, ajuste: e.ajuste, objeto: v });
+          } else elementos.push({ ...base, tipo: "imagen", src: entorno.logo ?? null, ajuste: e.ajuste });
           break;
+        }
+        case "codigo": {
+          const v = comoValor(ev(e.valor, registro, c.vars, c.grupo, linea, padre));
+          if (vacio(v)) break;
+          elementos.push({ ...base, tipo: "codigo", formato: e.formato, texto: typeof v === "string" ? v : String(v), textoLegible: e.textoLegible, src: null });
+          break;
+        }
       }
     }
     return {
@@ -310,6 +348,7 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
 
   const b = informe.bandas;
   const ultimo = grupos.length - 1;
+  const etq = informe.pagina.etiquetas;
   const instancias: InstanciaBanda[] = [];
   const poner = (x: InstanciaBanda | null) => {
     if (x) instancias.push(x);
@@ -400,12 +439,22 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
         for (let k = g + 1; k < grupos.length; k++) abiertos[k] = -1;
         conListas(gr.cabecera, x, i, g, false, abiertos.slice(0, g + 1).filter((k) => k >= 0));
       }
+      let copias = 1;
+      if (etq?.copias) {
+        const cx = contexto(i, ultimo, true);
+        const v = aNumero(comoValor(ev(etq.copias, filas[i], cx.vars, cx.grupo, i + 1)));
+        copias = Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 1;
+        if (copias > MAXIMO_COPIAS) {
+          avisar("copias", `Una fila pide ${copias} etiquetas: se sacan ${MAXIMO_COPIAS}`);
+          copias = MAXIMO_COPIAS;
+        }
+      }
       for (const d of b.detalle ?? []) {
         const x = instanciar(d, "detalle", i, ultimo, true, false);
         if (x) {
           x.aportes = aportesPagina[i]!;
           x.abiertos = abiertos.filter((k) => k >= 0);
-          poner(x);
+          for (let k = 0; k < copias; k++) poner(x);
         }
         conListas(d, x, i, ultimo, true, abiertos.filter((k) => k >= 0));
       }
@@ -429,7 +478,24 @@ export function construirDocumento(entrada: Informe, datos: DatosInforme, entorn
   poner(resumen);
   conListas(b.resumen, resumen, null, -1, false, []);
   const { ancho, alto } = medidasPagina(informe.pagina);
+  let etiquetas: EtiquetasResueltas | null = null;
+  if (etq) {
+    let empezar = 1;
+    if (etq.empezarEn) {
+      const v = aNumero(comoValor(ev(etq.empezarEn, undefined, {}, {}, null)));
+      empezar = Number.isFinite(v) && v >= 1 ? Math.floor(v) : 1;
+    }
+    etiquetas = { columnas: etq.columnas, filas: etq.filas ?? null, ancho: etq.ancho, alto: etq.alto, separacionH: etq.separacionH, separacionV: etq.separacionV, empezarEn: empezar, orden: etq.orden };
+  }
+  let marcaAgua: MarcaAguaResuelta | null = null;
+  const ma = informe.pagina.marcaAgua;
+  if (ma) {
+    const texto = ma.valor ? formatearValor(comoValor(ev(ma.valor, undefined, {}, {}, null)), undefined) : ma.texto;
+    if (texto.trim()) marcaAgua = { texto, tamano: ma.tamano, color: ma.color, opacidad: ma.opacidad, angulo: ma.angulo };
+  }
   return {
+    etiquetas,
+    marcaAgua,
     pagina: { ancho, alto, margenes: informe.pagina.margenes },
     cabeceraPagina: instanciar(b.cabeceraPagina, "titulo", null, -1, false, true),
     piePagina: instanciar(b.piePagina, "titulo", null, -1, false, true),

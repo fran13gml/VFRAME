@@ -1,7 +1,8 @@
 "use client";
 /** Vista previa de un informe con datos de muestra: el mismo motor y el mismo paginador que la app. */
 import { useEffect, useState } from "react";
-import { construirDocumento, cssInforme, cssTexto, datosDeMuestra, evaluarFormula, htmlPaginas, paginar, type Informe, type MedirTexto } from "@velneo-builder/modelo";
+import { completarDocumentos, construirDocumento, cssInforme, cssTexto, datosDeMuestra, evaluarFormula, htmlPaginas, paginar, type Informe, type MedirTexto } from "@velneo-builder/modelo";
+import { svgDeCodigoNavegador } from "@/lib/codigos-navegador";
 import { useEditor } from "./estado";
 
 const PX_A_MM = 25.4 / 96;
@@ -11,6 +12,7 @@ export function VistaPreviaInforme(p: { inf: Informe }) {
   const { esquema } = useEditor();
   const [res, setRes] = useState<{ html: string; paginas: number; avisos: string[]; medidas: { ancho: number; alto: number } } | null>(null);
   useEffect(() => {
+    let vigente = true;
     const caja = document.createElement("div");
     caja.setAttribute("aria-hidden", "true");
     caja.style.cssText = "position:absolute;left:-10000px;top:0;visibility:hidden";
@@ -24,21 +26,29 @@ export function VistaPreviaInforme(p: { inf: Informe }) {
       caja.removeChild(d);
       return mm;
     };
-    try {
-      const parametros: Record<string, unknown> = {};
-      for (const [k, x] of Object.entries(p.inf.parametros)) {
-        try {
-          parametros[k] = x.inicial ? evaluarFormula(x.inicial) : x.tipo === "numero" ? 1 : x.tipo === "booleano" ? true : x.tipo === "fecha" ? "2026-01-01" : "muestra";
-        } catch {
-          parametros[k] = null;
+    void (async () => {
+      try {
+        const parametros: Record<string, unknown> = {};
+        for (const [k, x] of Object.entries(p.inf.parametros)) {
+          try {
+            parametros[k] = x.inicial ? evaluarFormula(x.inicial) : x.tipo === "numero" ? 1 : x.tipo === "booleano" ? true : x.tipo === "fecha" ? "2026-01-01" : "muestra";
+          } catch {
+            parametros[k] = null;
+          }
         }
+        const doc = construirDocumento(p.inf, datosDeMuestra(p.inf, esquema), { parametros, usuario: { rol: "muestra", nombre: "Usuario de muestra" }, logo: null });
+        // Los códigos se dibujan de verdad (con los datos de muestra); las imágenes de campo quedan como recuadro.
+        await completarDocumentos([doc], { codigo: svgDeCodigoNavegador }).catch(() => undefined);
+        if (!vigente) return;
+        const r = paginar(doc, medir);
+        setRes({ html: htmlPaginas(r.paginas, doc.pagina), paginas: r.paginas.length, avisos: [...doc.avisos, ...r.avisos], medidas: doc.pagina });
+      } finally {
+        caja.remove();
       }
-      const doc = construirDocumento(p.inf, datosDeMuestra(p.inf, esquema), { parametros, usuario: { rol: "muestra", nombre: "Usuario de muestra" }, logo: null });
-      const r = paginar(doc, medir);
-      setRes({ html: htmlPaginas(r.paginas, doc.pagina), paginas: r.paginas.length, avisos: [...doc.avisos, ...r.avisos], medidas: doc.pagina });
-    } finally {
-      caja.remove();
-    }
+    })();
+    return () => {
+      vigente = false;
+    };
   }, [p.inf, esquema]);
   if (!res) return <p className="prop-ayuda">Preparando la vista previa…</p>;
   return (

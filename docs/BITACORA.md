@@ -5,6 +5,32 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Informes I4a: etiquetas, códigos de barras y QR, imagen de un campo, marca de agua y formato condicional
+
+- **Hoja de etiquetas** (`pagina.etiquetas`):
+  - columnas, filas (o las que quepan), tamaño, huecos y orden por filas o por columnas;
+  - **empezar en la etiqueta N** (fórmula, para aprovechar una hoja empezada) y **copias por fila** (`#CANTIDAD`, hasta 1.000);
+  - cada fila es una etiqueta y la banda de detalle es su diseño; la cabecera y el pie de página siguen, y el resto no se pinta (el validador lo avisa, igual que lo que se sale de la etiqueta o no cabe en la hoja).
+- **Asistente de etiquetas:** siete hojas habituales (A4 3 × 8, 3 × 7, 2 × 7, 4 × 10, 2 × 4 y rollos de 100 × 50 y 62 × 29).
+  - Pone el nombre, el precio y un Code 128 del campo de código de barras; si no lo hay, un QR con la clave.
+  - Añade el parámetro «Empezar en la etiqueta».
+- **Códigos** (elemento `codigo`): los formatos de «Generar código», GS1 incluido, con el texto legible opcional.
+  - Los dibuja **el servidor**, con ZXing en Node y el .wasm leído del disco, así el servidor no sale a internet; quedó **validado aquí**.
+  - En el editor los dibuja el navegador, con el mismo ZXing, que sirve `/api/zxing`.
+  - Un valor que no vale se avisa y sale como recuadro.
+- **Imagen de un campo** (`imagen` con `origen: "campo"`):
+  - el runtime descarga el objeto con la clave del rol y sus reglas de datos y lo incrusta como `data:`, así el impresor no necesita cookie ni red;
+  - solo admite direcciones de objetos de Velneo y tipos de imagen, hasta 4 MB por imagen y 60 MB por informe;
+  - cada imagen distinta se pide una vez.
+- **Arrastrar un campo objeto** al diseñador crea su imagen.
+- **`completarDocumentos`** (modelo): el paso asíncrono que dibuja los códigos y pone las imágenes, con el «pintor» de cada sitio.
+- **Marca de agua** (`pagina.marcaAgua`): texto o fórmula (vacía no se pinta), tamaño, giro, color y opacidad.
+- **Formato condicional en el diseñador:** «Condición N» con negrita, cursiva, color y fondo. El modelo ya lo tenía (`estiloSi`).
+- **«Datos»:** tamaño de papel propio (rollos), hoja de etiquetas y marca de agua.
+- **IA de informes:** conoce los códigos, la imagen de un campo, las etiquetas y la marca de agua. Se corrigió que le decíamos `if(c, a, b)`: en Velella es `choose(c, a, b)`.
+- **Simulador:** el IMG de ART_M se enseña como la URL del objeto también después de grabarlo, como en Velneo.
+- **Pruebas:** unitarias del modelo (motor, rejilla, copias, empezar en N, marca, validador, asistente con las siete hojas), del runtime (ZXing en Node: EAN-13, QR, GS1 Data Matrix, valores que no valen) y del editor; e2e de la app (etiquetas con fotos y códigos, avisos, PDF) y del editor (asistente, condición, marca, vista previa con códigos).
+
 ## 2027-01-02 · Informes I3b: IA de informes, asistentes de fichas y documento, estilos y contextos
 
 - **IA de informes** (`modelo/src/informes/ia.ts`, `editor/lib/ia/informe.ts`, `POST /api/ia/informe`):

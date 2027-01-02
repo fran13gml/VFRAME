@@ -15,6 +15,9 @@ import {
   informeDeTabla,
   fichaDeTabla,
   documentoDeTablas,
+  etiquetasDeTabla,
+  PLANTILLAS_ETIQUETAS,
+  type PlantillaEtiquetas,
   lineasPosibles,
   type ColumnaTabla,
 } from "@velneo-builder/modelo";
@@ -52,7 +55,8 @@ export function VistaInformes() {
   const [tabla, setTabla] = useState("");
   const [agrupar, setAgrupar] = useState("");
   const [nombre, setNombre] = useState("");
-  const [tipoNuevo, setTipoNuevo] = useState<"lista" | "fichas" | "documento" | "ia">("lista");
+  const [tipoNuevo, setTipoNuevo] = useState<"lista" | "fichas" | "documento" | "etiquetas" | "ia">("lista");
+  const [plantilla, setPlantilla] = useState<PlantillaEtiquetas>("a4_3x8");
   const [lineas, setLineas] = useState("");
   const t = esquema?.tablas.find((x) => x.id === tabla);
   const posiblesLineas = t ? lineasPosibles(t, esquema) : [];
@@ -71,6 +75,7 @@ export function VistaInformes() {
     if (enBlanco || !t) inf = { nombre: nombre.trim() || "Informe nuevo", origen: { tipo: "manual" } };
     else if (tipoNuevo === "fichas") inf = fichaDeTabla(t, esquema, conNombre);
     else if (tipoNuevo === "documento" && tLineas) inf = documentoDeTablas(t, tLineas, esquema, conNombre);
+    else if (tipoNuevo === "etiquetas") inf = etiquetasDeTabla(t, esquema, { ...conNombre, plantilla });
     else inf = informeDeTabla(t, esquema, { ...conNombre, ...(agrupar ? { agruparPor: agrupar } : {}) });
     const id = idLibre(nombre.trim() || (tipoNuevo === "lista" ? (t?.nombre ?? t?.id) : (inf as { nombre: string }).nombre) || "informe", new Set(ids));
     cambiarTodos({ ...crudos, [id]: inf }, `nuevo ${(inf as { nombre: string }).nombre}`);
@@ -106,6 +111,7 @@ export function VistaInformes() {
             <option value="lista">Listado (columnas y totales)</option>
             <option value="fichas">Fichas (un registro con sus campos)</option>
             <option value="documento">Documento (cabecera y líneas: albarán, factura…)</option>
+            <option value="etiquetas">Etiquetas (hoja o rollo, con código de barras)</option>
             <option value="ia">Con IA (descríbelo)</option>
           </select>
           {tipoNuevo === "ia" ? (
@@ -126,6 +132,15 @@ export function VistaInformes() {
               {posiblesLineas.map((x) => (
                 <option key={x.id} value={x.id}>
                   Líneas: {x.nombre ? `${x.nombre} (${x.id})` : x.id}
+                </option>
+              ))}
+            </select>
+          )}
+          {tipoNuevo === "etiquetas" && (
+            <select className="entrada" aria-label="Hoja de etiquetas" value={plantilla} onChange={(e) => setPlantilla(e.target.value as PlantillaEtiquetas)}>
+              {Object.entries(PLANTILLAS_ETIQUETAS).map(([k, x]) => (
+                <option key={k} value={k}>
+                  {x.nombre}
                 </option>
               ))}
             </select>

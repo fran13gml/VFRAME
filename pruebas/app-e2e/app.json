@@ -548,6 +548,98 @@
           ]
         }
       }
+    },
+    "etiquetas": {
+      "nombre": "Etiquetas de artículos",
+      "parametros": {
+        "empezar": {
+          "tipo": "numero",
+          "etiqueta": "Empezar en la etiqueta"
+        }
+      },
+      "pagina": {
+        "tamano": "A4",
+        "margenes": [
+          0.5,
+          0,
+          0.5,
+          0
+        ],
+        "etiquetas": {
+          "columnas": 3,
+          "filas": 8,
+          "ancho": 70,
+          "alto": 37,
+          "empezarEn": "param.empezar",
+          "copias": "choose(#ID = 1, 2, 1)"
+        },
+        "marcaAgua": {
+          "texto": "MUESTRA"
+        }
+      },
+      "datos": {
+        "filas": {
+          "tipo": "lista",
+          "tabla": "ART_M",
+          "orden": [
+            "ID"
+          ]
+        }
+      },
+      "recorre": "filas",
+      "bandas": {
+        "detalle": [
+          {
+            "alto": 37,
+            "elementos": [
+              {
+                "tipo": "texto",
+                "id": "nombre",
+                "x": 2,
+                "y": 2,
+                "ancho": 40,
+                "alto": 6,
+                "valor": "#NAME",
+                "estiloPropio": {
+                  "negrita": true
+                }
+              },
+              {
+                "tipo": "imagen",
+                "id": "foto",
+                "x": 46,
+                "y": 2,
+                "ancho": 22,
+                "alto": 16,
+                "origen": "campo",
+                "valor": "#IMG"
+              },
+              {
+                "tipo": "codigo",
+                "id": "ref",
+                "x": 2,
+                "y": 9,
+                "ancho": 40,
+                "alto": 10,
+                "formato": "code128",
+                "valor": "'ART-' + #ID",
+                "textoLegible": true
+              },
+              {
+                "tipo": "codigo",
+                "id": "ean",
+                "x": 2,
+                "y": 21,
+                "ancho": 40,
+                "alto": 14,
+                "formato": "ean13",
+                "valor": "#COD_BAR",
+                "textoLegible": true
+              }
+            ]
+          }
+        ]
+      }
     }
   }
 }

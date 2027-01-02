@@ -10,6 +10,7 @@
  */
 import { z } from "zod";
 import { FuenteBusqueda, FuenteLista, FuenteRegistro, ValorExpresion } from "../esquemas.js";
+import { FORMATOS_GENERAR } from "../codigos/formatos.js";
 
 const idNodo = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, "id: minúscula inicial, letras, números y _");
 const idVelneo = z.string().regex(/^[A-Za-z0-9_]+$/, "identificador Velneo: letras, números y _");
@@ -99,8 +100,12 @@ export const ElementoImagen = z
   .object({
     tipo: z.literal("imagen"),
     ...comunElemento,
-    /** logo: el logo de la app (sistema de diseño). */
-    origen: z.literal("logo"),
+    /**
+     * logo: el logo de la app (sistema de diseño). campo: un campo objeto (imagen) del registro, con `valor`
+     * (#FOTO, datos.cabecera.FOTO). El servidor la descarga con la clave del rol y la incrusta en el documento.
+     */
+    origen: z.enum(["logo", "campo"]).default("logo"),
+    valor: formula.optional(),
     ajuste: z.enum(["encajar", "rellenar", "estirar"]).default("encajar"),
   })
   .strict();
@@ -137,7 +142,20 @@ export const ElementoNumeroPagina = z
   })
   .strict();
 
-export const ElementoInforme = z.discriminatedUnion("tipo", [ElementoTexto, ElementoImagen, ElementoLinea, ElementoRectangulo, ElementoNumeroPagina]);
+/** Código de barras o QR (los formatos de «Generar código», LECTORES.md §5). Se dibuja como SVG en el servidor. */
+export const ElementoCodigo = z
+  .object({
+    tipo: z.literal("codigo"),
+    ...comunElemento,
+    formato: z.enum(FORMATOS_GENERAR).default("qr"),
+    /** Fórmula con lo que se codifica (#EAN, "(01)" + #GTIN + "(10)" + #LOTE para GS1). */
+    valor: formula,
+    /** El texto legible debajo de las barras (no en QR, Data Matrix, PDF417 ni Aztec). */
+    textoLegible: z.boolean().default(false),
+  })
+  .strict();
+
+export const ElementoInforme = z.discriminatedUnion("tipo", [ElementoTexto, ElementoImagen, ElementoLinea, ElementoRectangulo, ElementoNumeroPagina, ElementoCodigo]);
 export type ElementoInforme = z.infer<typeof ElementoInforme>;
 
 // ---------------------------------------------------------------- tabla (atajo)
@@ -288,6 +306,43 @@ export type ParametroInforme = z.infer<typeof ParametroInforme>;
 
 // ---------------------------------------------------------------- informe
 
+/**
+ * Rejilla de etiquetas, desde la esquina de arriba a la izquierda del área útil (márgenes y cabecera de página
+ * fuera). Sin `filas`, las que quepan.
+ */
+export const EtiquetasInforme = z
+  .object({
+    columnas: z.number().int().min(1).max(20),
+    filas: z.number().int().min(1).max(60).optional(),
+    ancho: z.number().min(5).max(1000),
+    alto: z.number().min(5).max(1000),
+    /** Hueco entre columnas y entre filas, en mm. */
+    separacionH: z.number().min(0).max(100).default(0),
+    separacionV: z.number().min(0).max(100).default(0),
+    /** Fórmula: la etiqueta por la que se empieza en la primera hoja (1 = arriba a la izquierda), para aprovechar una hoja empezada. */
+    empezarEn: formula.optional(),
+    /** Fórmula por fila: cuántas etiquetas de esa fila (#CANTIDAD). Sin ella, una. Máximo 1000 por fila. */
+    copias: formula.optional(),
+    /** Se recorre por filas (de izquierda a derecha y luego abajo) o por columnas. */
+    orden: z.enum(["filas", "columnas"]).default("filas"),
+  })
+  .strict();
+export type EtiquetasInforme = z.infer<typeof EtiquetasInforme>;
+
+export const MarcaAgua = z
+  .object({
+    texto: z.string().min(1).max(200),
+    /** Si hay fórmula, manda sobre el texto choose(param.estado = "borrador", "BORRADOR", ""). Vacío: no se pinta. */
+    valor: formula.optional(),
+    tamano: z.number().min(6).max(300).default(72),
+    color: color.default("#94a3b8"),
+    opacidad: z.number().min(0.02).max(1).default(0.18),
+    /** Grados (negativo: sube hacia la derecha). */
+    angulo: z.number().min(-90).max(90).default(-40),
+  })
+  .strict();
+export type MarcaAgua = z.infer<typeof MarcaAgua>;
+
 export const TAMANOS_PAGINA = { A4: [210, 297], A5: [148, 210], A3: [297, 420], Carta: [215.9, 279.4], Oficio: [215.9, 355.6] } as const;
 
 export const PaginaInforme = z
@@ -296,6 +351,10 @@ export const PaginaInforme = z
     orientacion: z.enum(["vertical", "horizontal"]).default("vertical"),
     /** [arriba, derecha, abajo, izquierda] en mm. */
     margenes: z.tuple([mm, mm, mm, mm]).default([15, 12, 15, 12]),
+    /** Hoja de etiquetas: cada fila de datos es una etiqueta (la banda de detalle es su diseño). */
+    etiquetas: EtiquetasInforme.optional(),
+    /** Texto grande y girado detrás de todo, en todas las páginas («BORRADOR», «COPIA»). */
+    marcaAgua: MarcaAgua.optional(),
   })
   .strict();
 export type PaginaInforme = z.infer<typeof PaginaInforme>;

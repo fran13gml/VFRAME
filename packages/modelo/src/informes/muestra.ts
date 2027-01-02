@@ -17,9 +17,10 @@ function formulasDe(inf: Informe): string[] {
     for (const e of banda.elementos) {
       if (e.visibleSi) out.push(e.visibleSi);
       for (const s of e.estiloSi ?? []) out.push(s.si);
-      if (e.tipo === "texto" && e.valor) out.push(e.valor);
+      if ((e.tipo === "texto" || e.tipo === "codigo" || e.tipo === "imagen") && e.valor) out.push(e.valor);
     }
   }
+  if (inf.pagina.etiquetas?.copias) out.push(inf.pagina.etiquetas.copias);
   return out.filter(Boolean);
 }
 

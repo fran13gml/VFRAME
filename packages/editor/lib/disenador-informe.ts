@@ -70,6 +70,8 @@ export function elementoNuevo(tipo: string, banda: BandaInforme, x: number, y: n
   const pos = (ancho: number, alto: number) => ({ x: Math.max(0, Math.round(x)), y: Math.max(0, Math.min(Math.round(y), Math.max(0, banda.alto - alto))), ancho, alto });
   switch (tipo) {
     case "campo": {
+      // Un campo objeto (imagen) se convierte en la imagen de ese campo.
+      if (campo!.tipo === "objeto") return { tipo: "imagen", id: idNuevo(banda, campo!.id.toLowerCase().replace(/[^a-z0-9_]/g, "_").replace(/^[^a-z]+/, "") || "imagen"), ...pos(25, Math.min(20, Math.max(5, banda.alto))), origen: "campo", valor: `#${campo!.id}`, ajuste: "encajar" };
       const f = formatoDeCampo(campo);
       const numerico = f && ["numero", "moneda", "porcentaje"].includes(f.tipo);
       return { tipo: "texto", id: idNuevo(banda, campo!.id.toLowerCase().replace(/[^a-z0-9_]/g, "_").replace(/^[^a-z]+/, "") || "campo"), ...pos(numerico ? 25 : 45, 5), valor: `#${campo!.id}`, ...(f ? { formato: f } : {}), ...(numerico ? { estiloPropio: { alineacion: "derecha" as const } } : {}) };
@@ -80,6 +82,12 @@ export function elementoNuevo(tipo: string, banda: BandaInforme, x: number, y: n
       return { tipo: "rectangulo", id: idNuevo(banda, "rect"), ...pos(40, Math.min(10, banda.alto)), grosor: 0.5, radio: 0 };
     case "logo":
       return { tipo: "imagen", id: idNuevo(banda, "logo"), ...pos(30, Math.min(12, banda.alto)), origen: "logo", ajuste: "encajar" };
+    case "codigo": {
+      const lado = Math.max(5, Math.min(20, banda.alto));
+      return { tipo: "codigo", id: idNuevo(banda, "codigo"), ...pos(lado, lado), formato: "qr", valor: campo ? `#${campo.id}` : "#ID", textoLegible: false };
+    }
+    case "imagenCampo":
+      return { tipo: "imagen", id: idNuevo(banda, "imagen"), ...pos(25, Math.min(20, Math.max(5, banda.alto))), origen: "campo", valor: campo ? `#${campo.id}` : "#IMG", ajuste: "encajar" };
     case "numeroPagina":
       return { tipo: "numeroPagina", id: idNuevo(banda, "paginas"), ...pos(50, 5), plantilla: "Página {pagina} de {paginas}", estiloPropio: { alineacion: "derecha" } };
     default:
