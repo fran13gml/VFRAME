@@ -8,7 +8,7 @@
  *   (nunca datos reales, nunca a la IA).
  * Todo es app.json › informes (cambiarApp): se deshace con Ctrl+Z.
  */
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   construirDocumento,
@@ -16,17 +16,18 @@ import {
   cssTexto,
   datosDeMuestra,
   evaluarFormula,
-  formatoDeCampo,
   htmlPaginas,
   Informe,
   informeDeTabla,
   paginar,
   type ColumnaTabla,
-  type FormatoInforme,
   type MedirTexto,
 } from "@velneo-builder/modelo";
 import { useEditor } from "./estado";
 import { SelectorRoles } from "./controles";
+import { EditorColumnas } from "./informe-columnas";
+import { DisenadorInforme } from "./disenador-informe";
+import { DatosDelInforme } from "./informe-datos";
 
 const idLibre = (base: string, usados: Set<string>) => {
   let id = base.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_]/g, "_").replace(/^[^a-z]+/, "") || "informe";
@@ -34,26 +35,6 @@ const idLibre = (base: string, usados: Set<string>) => {
   for (let i = 2; usados.has(id); i++) id = `${b}_${i}`;
   return id;
 };
-
-const FORMATOS: [FormatoInforme["tipo"] | "", string][] = [
-  ["", "Tal cual"],
-  ["texto", "Texto"],
-  ["numero", "Número"],
-  ["moneda", "Moneda"],
-  ["porcentaje", "Porcentaje"],
-  ["fecha", "Fecha"],
-  ["fechaHora", "Fecha y hora"],
-  ["hora", "Hora"],
-  ["sino", "Sí / No"],
-];
-const TOTALES: [NonNullable<ColumnaTabla["total"]> | "", string][] = [
-  ["", "Sin total"],
-  ["suma", "Suma"],
-  ["media", "Media"],
-  ["cuenta", "Cuenta"],
-  ["minimo", "Mínimo"],
-  ["maximo", "Máximo"],
-];
 
 export function VistaInformes() {
   const ed = useEditor();
@@ -162,11 +143,11 @@ export function VistaInformes() {
   );
 }
 
-type Pestana = "general" | "definicion" | "vista";
+type Pestana = "diseno" | "datos" | "general" | "definicion" | "vista";
 
 function EditorInforme(p: { id: string; crudo: unknown; alCambiar: (x: unknown, que: string) => void; alBorrar: () => void }) {
   const ed = useEditor();
-  const [pestana, setPestana] = useState<Pestana>("general");
+  const [pestana, setPestana] = useState<Pestana>("diseno");
   const r = Informe.safeParse(p.crudo);
   const problemas = ed.problemas.filter((x) => x.donde.startsWith(`app.json › informes › ${p.id}`));
   const base = (p.crudo ?? {}) as Record<string, unknown>;
@@ -187,6 +168,8 @@ function EditorInforme(p: { id: string; crudo: unknown; alCambiar: (x: unknown, 
       <div className="pestanas-editor" role="tablist">
         {(
           [
+            ["diseno", "Diseño"],
+            ["datos", "Datos"],
             ["general", "General y columnas"],
             ["definicion", "Definición"],
             ["vista", "Vista previa"],
@@ -206,6 +189,8 @@ function EditorInforme(p: { id: string; crudo: unknown; alCambiar: (x: unknown, 
           ))}
         </ul>
       )}
+      {pestana === "diseno" && (r.success ? <DisenadorInforme inf={r.data} base={base} cambiar={cambiar} /> : <p className="prop-ayuda">La definición no es válida: corrígela en «Definición».</p>)}
+      {pestana === "datos" && (r.success ? <DatosDelInforme inf={r.data} base={base} cambiar={cambiar} /> : <p className="prop-ayuda">La definición no es válida: corrígela en «Definición».</p>)}
       {pestana === "definicion" && <EditorJson id={p.id} crudo={p.crudo} alCambiar={(x) => p.alCambiar(x, "definición")} />}
       {pestana === "general" && (r.success ? <General inf={r.data} base={base} cambiar={cambiar} /> : <p className="prop-ayuda">La definición no es válida: corrígela en «Definición».</p>)}
       {pestana === "vista" && (r.success ? <VistaPreviaInforme inf={r.data} /> : <p className="prop-ayuda">La definición no es válida: corrígela en «Definición».</p>)}
@@ -223,24 +208,6 @@ function General(p: { inf: Informe; base: Record<string, unknown>; cambiar: (c: 
   const tabla = base.tabla as { columnas: ColumnaTabla[] } & Record<string, unknown> | undefined;
   const columnas = tabla?.columnas ?? [];
   const setColumnas = (cs: ColumnaTabla[], que: string) => cambiar({ tabla: { ...tabla, columnas: cs } }, que);
-  const col = (i: number, c: Partial<ColumnaTabla>, que: string) =>
-    setColumnas(
-      columnas.map((x, j) => {
-        if (j !== i) return x;
-        const n = { ...x, ...c } as Record<string, unknown>;
-        for (const k of Object.keys(n)) if (n[k] === undefined) delete n[k];
-        return n as ColumnaTabla;
-      }),
-      que,
-    );
-  const mover = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= columnas.length) return;
-    const cs = [...columnas];
-    [cs[i], cs[j]] = [cs[j]!, cs[i]!];
-    setColumnas(cs, "orden de columnas");
-  };
-  const [nuevoCampo, setNuevoCampo] = useState("");
   return (
     <div className="informe-general">
       <label className="plan-campo">
@@ -276,90 +243,10 @@ function General(p: { inf: Informe; base: Record<string, unknown>; cambiar: (c: 
       {tabla ? (
         <>
           <h3 className="informe-subtitulo">Columnas</h3>
-          <table className="tabla-columnas informe-columnas">
-            <thead>
-              <tr>
-                <th>Título</th>
-                <th>Valor (fórmula)</th>
-                <th>Ancho mm</th>
-                <th>Formato</th>
-                <th>Total</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {columnas.map((c, i) => (
-                <tr key={i}>
-                  <td>
-                    <input className="entrada" aria-label={`Título de la columna ${i + 1}`} value={c.titulo} onChange={(e) => col(i, { titulo: e.target.value }, "título de columna")} />
-                  </td>
-                  <td>
-                    <input className="entrada mono" aria-label={`Valor de la columna ${i + 1}`} value={c.valor} onChange={(e) => e.target.value && col(i, { valor: e.target.value }, "valor de columna")} />
-                  </td>
-                  <td>
-                    <input className="entrada" type="number" min={3} aria-label={`Ancho de la columna ${i + 1}`} value={c.ancho ?? ""} placeholder="auto" onChange={(e) => col(i, { ancho: e.target.value ? Number(e.target.value) : undefined }, "ancho de columna")} />
-                  </td>
-                  <td>
-                    <select className="entrada" aria-label={`Formato de la columna ${i + 1}`} value={c.formato?.tipo ?? ""} onChange={(e) => col(i, { formato: e.target.value ? { ...c.formato, tipo: e.target.value as FormatoInforme["tipo"] } : undefined }, "formato")}>
-                      {FORMATOS.map(([v, t]) => (
-                        <option key={v} value={v}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <select className="entrada" aria-label={`Total de la columna ${i + 1}`} value={c.total ?? ""} onChange={(e) => col(i, { total: (e.target.value || undefined) as ColumnaTabla["total"] }, "total")}>
-                      {TOTALES.map(([v, t]) => (
-                        <option key={v} value={v}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="acciones-fila">
-                    <button type="button" className="boton-icono" aria-label="Subir" onClick={() => mover(i, -1)}>
-                      <ArrowUp size={12} />
-                    </button>
-                    <button type="button" className="boton-icono" aria-label="Bajar" onClick={() => mover(i, 1)}>
-                      <ArrowDown size={12} />
-                    </button>
-                    <button type="button" className="boton-icono" aria-label={`Quitar la columna ${c.titulo}`} disabled={columnas.length <= 1} onClick={() => setColumnas(columnas.filter((_, j) => j !== i), "quitar columna")}>
-                      <Trash2 size={12} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {campos.length > 0 && (
-            <div className="fila-controles">
-              <select className="entrada" aria-label="Campo para una columna nueva" value={nuevoCampo} onChange={(e) => setNuevoCampo(e.target.value)}>
-                <option value="">Añadir columna de…</option>
-                {campos.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre || c.id} ({c.id})
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="boton"
-                disabled={!nuevoCampo}
-                onClick={() => {
-                  const c = campos.find((x) => x.id === nuevoCampo)!;
-                  const f = formatoDeCampo(c);
-                  setColumnas([...columnas, { titulo: c.nombre || c.id, valor: `#${c.id}`, ...(f ? { formato: f } : {}) }], `columna ${c.id}`);
-                  setNuevoCampo("");
-                }}
-              >
-                <Plus size={13} /> Añadir
-              </button>
-            </div>
-          )}
+          <EditorColumnas columnas={columnas} campos={campos} alCambiar={setColumnas} />
         </>
       ) : (
-        <p className="prop-ayuda">Este informe no usa la tabla rápida: sus bandas se editan en «Definición» (el diseñador visual llega en la siguiente entrega).</p>
+        <p className="prop-ayuda">Este informe no usa la tabla rápida: sus bandas se editan en «Diseño».</p>
       )}
     </div>
   );

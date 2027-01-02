@@ -5,6 +5,31 @@ Diseño y decisiones de fondo: documentos del proyecto (`claude/*.md`). Hoja de 
 
 ---
 
+## 2027-01-02 · Informes I3a: diseñador visual y pestaña «Datos»
+
+- **I3 se parte en dos:** I3a, el diseñador (esta entrada), e I3b, la IA de informes (la siguiente).
+- **Pestaña «Diseño»** (se abre por defecto, `componentes/disenador-informe.tsx`):
+  - lienzo de la página en mm, con las bandas apiladas en el orden en que se pintan;
+  - arrastrar para mover, tirador para el tamaño y el borde de la banda para su alto;
+  - ajuste a 1 mm (Alt: libre) y **guías** que pegan a los bordes de los vecinos y de la banda;
+  - Mayús+clic para elegir varios; alinear (izquierda, centro, derecha, arriba, abajo, igualar ancho) y repartir;
+  - teclado: flechas (Mayús: 5 mm), Supr, Ctrl+C, Ctrl+V y Ctrl+D;
+  - **arrastrar un campo de Velneo** a una banda crea el texto con su fórmula y el formato de su tipo;
+  - paleta: texto, línea, rectángulo, logo y número de página;
+  - zoom que **ajusta la página al ancho** (o 50–150 %); el lienzo se reparte según el ancho de su hueco (container queries), no el de la pantalla.
+- **Tabla rápida:** sus bandas se ven en gris tal como se desplegarán. «Convertir la tabla en bandas» las vuelve editables.
+- **Propiedades:**
+  - de un elemento: posición y tamaño, texto fijo o fórmula (una fórmula rota no se guarda), formato, crecer, letra, colores, estilo con nombre y «solo se ve si»;
+  - de una banda: alto, fondo, crecer, mantener junto, saltos, «solo se ve si» y **listas de otra fuente** (fuente, vínculo, título, sangría, «sin datos» y columnas).
+- **Pestaña «Datos»** (`informe-datos.tsx`):
+  - página y márgenes;
+  - fuentes (lista, registro, búsqueda o proceso, con filtros, orden y variables) y cuál recorre el detalle;
+  - parámetros, variables (por fila o acumuladas, con reinicio y corrida) y grupos (orden, repetir cabecera, página nueva);
+  - «ordenar por grupos» y tope de filas.
+- Cada gesto es un cambio (una entrada de Ctrl+Z); los controles guardan al salir del campo o con Intro. Los cambios seguidos con la misma descripción se funden en uno: por eso el vínculo tiene «campo del vínculo» y «valor del vínculo».
+- **Refactor:** `EditorColumnas` se comparte entre la tabla rápida y las listas. Lo puro del diseñador va en `lib/disenador-informe.ts`, con pruebas unitarias.
+- **e2e:** convertir la tabla, arrastrar un campo, mover con ratón y flechas, propiedades, fórmula rota, copiar, pegar, borrar, fuente nueva, variable, lista vinculada, vista previa y deshacer.
+
 ## 2027-01-02 · Informes I2: PDF en el servidor, Excel y CSV, lotes
 
 - **Impresor:** Gotenberg (Chromium) al lado del runtime o del agente. Se usa su ruta de **URL**: abre la propia página `/vf-informe`, con el mismo paginador que en pantalla, espera a `window.vfInformeListo` y la imprime con el `@page` del informe.

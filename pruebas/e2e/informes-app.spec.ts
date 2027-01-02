@@ -144,6 +144,9 @@ test.describe("informes de la app", () => {
     await vista.getByLabel("Nombre del nuevo informe").fill("Catálogo");
     await vista.getByRole("button", { name: "Crear con el asistente" }).click();
     await expect(vista.getByLabel("Nombre del informe")).toHaveValue("Catálogo");
+    // Se abre en «Diseño», con las bandas de la tabla rápida en gris.
+    await expect(vista.locator(".disenador .de-la-tabla").first()).toBeVisible();
+    await vista.getByRole("tab", { name: "General y columnas" }).click();
     await expect(vista.locator(".informe-columnas tbody tr").first()).toBeVisible();
     const antes = await vista.locator(".informe-columnas tbody tr").count();
     await vista.getByLabel("Campo para una columna nueva").selectOption("PVP");
@@ -168,5 +171,92 @@ test.describe("informes de la app", () => {
     await page.keyboard.press("Control+z");
     await vista.getByRole("tab", { name: "General y columnas" }).click();
     await expect(vista.locator(".informe-columnas tbody tr")).toHaveCount(antes);
+  });
+  test("diseñador: convertir la tabla, arrastrar un campo, mover, propiedades, copiar, fuentes y listas, deshacer", async ({ page }) => {
+    await page.goto(`${EDITOR}/app/art`);
+    await page.getByRole("navigation", { name: "Proyecto" }).getByRole("button", { name: /^Informes/ }).click();
+    const vista = page.getByRole("region", { name: "Informes" });
+    await vista.locator(".propios-item", { hasText: "Artículos por familia" }).click();
+    const dis = vista.locator(".disenador");
+    // La tabla rápida se ve en gris hasta convertirla.
+    await expect(dis.locator(".de-la-tabla").first()).toBeVisible();
+    await dis.getByRole("button", { name: "Convertir la tabla en bandas" }).click();
+    await expect(dis.locator(".de-la-tabla")).toHaveCount(0);
+    await expect(dis.locator('[data-ranura="detalle:0"] .disenador-elemento')).not.toHaveCount(0);
+
+    // Arrastrar un campo de Velneo al título.
+    const titulo = dis.locator('[data-ranura="titulo"] .disenador-banda');
+    await dis.locator(".disenador-campo", { hasText: "REF" }).dragTo(titulo, { targetPosition: { x: 200, y: 10 } });
+    const nuevo = titulo.locator('.disenador-elemento[data-id="ref1"]');
+    await expect(nuevo).toContainText("=#REF");
+    await expect(dis.locator('[data-elemento="ref1"]')).toBeVisible();
+    const x = dis.getByLabel("X (mm)");
+    const x0 = Number(await x.inputValue());
+
+    // Mover con el ratón (ajuste a 1 mm; a 100 %, 3,2 px por mm) y con las flechas.
+    await dis.getByLabel("Zoom").selectOption("1");
+    await nuevo.click();
+    const caja = (await nuevo.boundingBox())!;
+    await page.mouse.move(caja.x + 5, caja.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(caja.x + 5 + 3.2 * 10, caja.y + 3, { steps: 4 });
+    await page.mouse.up();
+    await expect(x).toHaveValue(String(x0 + 10));
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(x).toHaveValue(String(x0 + 16));
+
+    // Propiedades: texto fijo, negrita.
+    await dis.getByLabel("Contenido").selectOption("fijo");
+    const texto = dis.getByLabel("Texto", { exact: true });
+    await texto.fill("Referencias");
+    await texto.press("Enter");
+    await expect(nuevo).toHaveText("Referencias");
+    await dis.getByRole("checkbox", { name: "Negrita" }).check();
+    await expect(nuevo).toHaveCSS("font-weight", "700");
+
+    // Una fórmula rota no se guarda.
+    await dis.getByLabel("Contenido").selectOption("formula");
+    const formula = dis.getByLabel("Fórmula", { exact: true });
+    await formula.fill("#REF +");
+    await expect(dis.locator(".inf-error")).toBeVisible();
+    await formula.fill("#REF + ' ·'");
+    await formula.press("Enter");
+    await expect(nuevo).toContainText("=#REF + ' ·'");
+
+    // Copiar y pegar, y borrar.
+    await nuevo.click();
+    await page.keyboard.press("Control+c");
+    await page.keyboard.press("Control+v");
+    await expect(titulo.locator(".disenador-elemento")).toHaveCount(3);
+    await page.keyboard.press("Delete");
+    await expect(titulo.locator(".disenador-elemento")).toHaveCount(2);
+
+    // Datos: otra fuente y, en el detalle, una lista vinculada de ella.
+    await vista.getByRole("tab", { name: "Datos" }).click();
+    await vista.getByLabel("Nombre de la fuente nueva").fill("otros");
+    await vista.getByLabel("Tabla de la fuente nueva").selectOption("ART_M");
+    await vista.getByRole("button", { name: "Añadir fuente" }).click();
+    await expect(vista.locator('[data-fuente="otros"]')).toBeVisible();
+    await vista.getByRole("button", { name: "Acumulada" }).click();
+    await expect(vista.locator('[data-variable="total1"]')).toBeVisible();
+    await vista.getByRole("tab", { name: "Diseño" }).click();
+    await dis.locator('[data-ranura="detalle:0"] .disenador-nombre').click();
+    await dis.getByRole("button", { name: "Lista de otra fuente" }).click();
+    await dis.getByLabel("Vinculada por").selectOption("FAM");
+    await expect(dis.locator(".disenador-lista")).toContainText("Lista de otros · FAM = #ID");
+    const vinculo = dis.getByLabel("Igual a (fila de la banda)");
+    await vinculo.fill("#FAM");
+    await vinculo.press("Enter");
+    await expect(dis.locator(".disenador-lista")).toContainText("FAM = #FAM");
+
+    // La vista previa pinta la lista de la otra fuente.
+    await vista.getByRole("tab", { name: "Vista previa" }).click();
+    await expect(vista.locator(".informe-vista .vf-inf-pagina").first()).toBeVisible();
+
+    // Deshacer: vuelve el último cambio (el vínculo).
+    await vista.getByRole("tab", { name: "Diseño" }).click();
+    await page.keyboard.press("Control+z");
+    await expect(dis.locator(".disenador-lista")).toContainText("FAM = #ID");
   });
 });
